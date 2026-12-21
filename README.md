@@ -35,12 +35,12 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), een groter stijlmode
 ## Installeren
 
 1. Zet de JAR in je `mods`-map naast Fabric API (Minecraft 26.3, Fabric Loader 0.19.5 of nieuwer). Bij Prism: rechtsklik op de instance, *Map openen*, dan `mods`.
-2. Zet Ollama op je MS-S1 Max met de korte gids in [docs/OLLAMA.md](docs/OLLAMA.md). De mod vindt Ollama zelf: op deze pc, als `ms-s1`, of ergens in je thuisnetwerk.
-3. Start Minecraft en typ `@ai model installeren`, of druk op F12 en dan *Aanbevolen model installeren*. Ollama downloadt dan `qwen4:35b-a3b` (37 GB). Heb je al een model, dan kiest de mod zelf het beste dat je hebt.
+2. Zorg dat er een taalmodel-server in je thuisnetwerk draait: llama.cpp, Ollama of LM Studio. De mod vindt hem zelf en kiest zelf het beste model. Zie [docs/TAALMODEL.md](docs/TAALMODEL.md).
+3. Start Minecraft. Heeft je server nog geen model en is het Ollama, typ dan `@ai model installeren` (of F12, *Aanbevolen model installeren*); Ollama downloadt dan `qwen4:35b-a3b` (37 GB).
 
 Daarna werkt `@ai hak 3 stacks hout`.
 
-**Welk model?** Met 64 GB videogeheugen raad ik `qwen4:35b-a3b` aan: het nieuwste Qwen-model, kan tools gebruiken, en is snel omdat er per woord maar 3 miljard parameters actief zijn. Het past met ruimte over voor de context. Een kleiner alternatief is `qwen3.6:35b` (23 GB). Wil je toch iets anders, vul het dan in op de webinterface.
+**Welk model?** Met 64 GB videogeheugen raad ik `qwen4:35b-a3b` aan: het nieuwste Qwen-model, kan tools gebruiken, en is snel omdat er per woord maar 3 miljard parameters actief zijn. Het past met ruimte over voor de context. Een kleiner alternatief is `qwen3.6:35b` (23 GB). Draai je llama.cpp met Qwen3, dan is dat ook prima. Wil je toch iets anders, vul het dan in op de webinterface.
 
 ### Instellingen (niet nodig)
 
@@ -60,7 +60,7 @@ Alles staat goed als standaard. Wil je toch iets veranderen, doe dat op de webin
 }
 ```
 
-- `adres`: Ollama (poort 11434) of LM Studio (poort 1234). Draait Ollama op een andere pc, zet daar `OLLAMA_HOST=0.0.0.0` en vul hier het adres in.
+- `adres`: llama.cpp (poort 8080), Ollama (poort 11434) of LM Studio (poort 1234). Staat het op de standaard, dan zoekt de mod zelf. Draait Ollama op een andere pc, zet daar `OLLAMA_HOST=0.0.0.0` en vul hier het adres in.
 - `model`: leeg betekent dat de mod zelf het beste geïnstalleerde model kiest.
 - `opnameMap`: waar de opnames komen. Leeg betekent `<minecraft>/aispeler/opnames`; vul bijvoorbeeld `D:/minecraft-opnames` in om ze op een andere schijf te zetten. Bij Prism is `<minecraft>` de map `.minecraft` van je instance.
 
@@ -123,7 +123,7 @@ Vereist JDK 25. GitHub Actions doet hetzelfde bij elke pull request, en maakt bi
 | --- | --- |
 | [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de mod in elkaar zit |
 | [docs/OPNAMEFORMAAT.md](docs/OPNAMEFORMAAT.md) | Wat er in de opnames staat |
-| [docs/OLLAMA.md](docs/OLLAMA.md) | Ollama op de MS-S1 Max zetten |
+| [docs/TAALMODEL.md](docs/TAALMODEL.md) | Het taalmodel: llama.cpp, Ollama of LM Studio |
 | [docs/KOPPELING.md](docs/KOPPELING.md) | Een eigen programma koppelen |
 | [docs/TESTEN.md](docs/TESTEN.md) | Testen in het spel |
 | [CHANGELOG.md](CHANGELOG.md) | Wat er per versie veranderde |

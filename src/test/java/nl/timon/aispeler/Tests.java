@@ -198,9 +198,16 @@ public class Tests {
         ok("qwen4:35b-a3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b", "qwen4:35b-a3b"))), "beste model kiezen");
         ok("llama3.2:3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b"))), "geen embedding-model kiezen");
         ok(Planner.pick(List.of()) == null, "geen modellen");
-        try (var listen = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
-            String found = Planner.scan(List.of(java.net.InetAddress.getByName("127.0.0.2"), java.net.InetAddress.getByName("127.0.0.1")), listen.getLocalPort());
-            ok(("http://127.0.0.1:" + listen.getLocalPort() + "/v1").equals(found), "Ollama in het netwerk vinden");
+        ok("Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf".equals(Planner.pick(List.of("Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf"))) && Planner.good(List.of("models/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf")), "llama.cpp-modelnaam herkennen");
+        try (var leeg = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
+            var llm = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 4);
+            llm.createContext("/v1/models", ex -> { byte[] b = "{\"object\":\"list\",\"data\":[{\"id\":\"Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf\"}]}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
+            llm.start();
+            try {
+                int port = llm.getAddress().getPort();
+                String found = Planner.scan(List.of(java.net.InetAddress.getByName("127.0.0.2"), java.net.InetAddress.getByName("127.0.0.1")), leeg.getLocalPort(), port);
+                ok(("http://127.0.0.1:" + port + "/v1").equals(found), "taalmodel-server in het netwerk vinden, andere poorten overslaan");
+            } finally { llm.stop(0); }
         }
         c.adres = "ms-s1:11434/"; c.fix();
         ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");

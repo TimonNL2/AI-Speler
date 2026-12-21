@@ -10,7 +10,7 @@ final class Config {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** OpenAI-compatibel adres van Ollama, LM Studio of iets dergelijks. Standaard Ollama op deze pc; werkt dat niet,
-     * dan Ollama op de MS-S1 Max (http://ms-s1:11434), en anders zoekt hij Ollama in het thuisnetwerk (Planner.findOnNetwork). */
+     * dan Ollama op de MS-S1 Max (http://ms-s1:11434), en anders zoekt hij een taalmodel-server in het thuisnetwerk (Planner.findOnNetwork). */
     static final String OLLAMA = "http://localhost:11434/v1", MS_S1 = "http://ms-s1:11434/v1";
     String adres = OLLAMA;
     /** Leeg betekent: kies zelf het beste geïnstalleerde model (zie Planner.pick). */

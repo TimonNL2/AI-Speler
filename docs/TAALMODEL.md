@@ -1,16 +1,26 @@
-# Ollama op de MS-S1 Max zetten
+# Het taalmodel
 
-De AI-speler denkt met een taalmodel in Ollama. Dat draait het fijnst op de Minisforum MS-S1 Max, zodat je game-pc vrij blijft. De mod zoekt Ollama zelf: eerst op de game-pc, dan op `ms-s1`, en anders in je thuisnetwerk. Je hoeft in Minecraft dus niets in te vullen.
+De AI-speler denkt met een taalmodel op een server in je thuisnetwerk. Hij werkt met elke server met een OpenAI-API: **llama.cpp** (`llama-server`, poort 8080), **Ollama** (poort 11434) en **LM Studio** (poort 1234).
 
-## 1. Videogeheugen
+**Je hoeft niets in te stellen.** De mod zoekt de server zelf: eerst op je game-pc, dan op `ms-s1`, en anders in je hele thuisnetwerk op die drie poorten. Daarna kiest hij zelf het beste model dat de server heeft (Qwen eerst). Op de webinterface (F12) zie je bij *Instellingen* met welke server en welk model hij verbonden is.
+
+## Draai je al llama.cpp?
+
+Dan ben je klaar. Start `llama-server` met `--host 0.0.0.0`, zodat andere pc's erbij kunnen (bijvoorbeeld `llama-server -m model.gguf --host 0.0.0.0 --port 8080 --jinja`). Een Qwen3-model werkt goed; Qwen3-Coder is ook prima, al is een gewoon instructiemodel van dezelfde grootte iets beter in plannen. `@ai model installeren` werkt alleen met Ollama; bij llama.cpp kies je het model door de server met een ander `.gguf`-bestand te starten.
+
+## Liever Ollama?
+
+Hieronder staat hoe je Ollama op de Minisforum MS-S1 Max zet.
+
+### 1. Videogeheugen
 
 Zet in het BIOS van de MS-S1 Max het geheugen voor de GPU (UMA / iGPU memory) op 64 GB, als dat nog niet zo is.
 
-## 2. Ollama installeren
+### 2. Ollama installeren
 
 Download Ollama via [ollama.com/download](https://ollama.com/download) en installeer het.
 
-## 3. Ollama open zetten voor je netwerk
+### 3. Ollama open zetten voor je netwerk
 
 Standaard luistert Ollama alleen naar de MS-S1 zelf. Zet `OLLAMA_HOST` op `0.0.0.0`.
 
@@ -35,19 +45,21 @@ sudo systemctl restart ollama
 sudo ufw allow from 192.168.0.0/16 to any port 11434 proto tcp   # alleen als ufw aanstaat
 ```
 
-## 4. Controleren
+### 4. Controleren
 
 Open op je game-pc in de browser `http://ms-s1:11434` (of `http://<ip-van-de-ms-s1>:11434`). Daar moet *Ollama is running* staan.
 
-## 5. Model installeren
+### 5. Model installeren
 
 Dit kan op twee manieren:
 - In Minecraft: typ `@ai model installeren`, of druk op F12 en klik op *Aanbevolen model installeren*. De MS-S1 downloadt dan `qwen4:35b-a3b` (37 GB). De voortgang zie je in de chat en op de webinterface.
 - Op de MS-S1 zelf: `ollama pull qwen4:35b-a3b`.
 
-Klaar. Typ in Minecraft bijvoorbeeld `@ai hak 3 stacks hout`.
+Klaar.
 
 ## Lukt het niet?
 
 - Op de webinterface (F12) staat bij *Instellingen* met welk adres de mod verbonden is. Klik op *Verbinding testen*.
-- Vindt de mod de MS-S1 niet, vul dan bij *Adres taalmodel* het IP-adres in, bijvoorbeeld `192.168.1.20:11434`, en klik op *Opslaan*. Het IP-adres zie je op de MS-S1 met `ipconfig` (Windows) of `ip a` (Linux). Geef de MS-S1 in je router een vast IP-adres, dan blijft dat zo.
+- Vindt de mod je server niet, vul dan bij *Adres taalmodel* het IP-adres in, bijvoorbeeld `192.168.1.20:8080` (llama.cpp) of `192.168.1.20:11434` (Ollama), en klik op *Opslaan*. Het IP-adres zie je op de server met `ipconfig` (Windows) of `ip a` (Linux). Geef de server in je router een vast IP-adres, dan blijft dat zo.
+
+Typ daarna in Minecraft bijvoorbeeld `@ai hak 3 stacks hout`.

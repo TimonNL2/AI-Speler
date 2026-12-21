@@ -50,7 +50,7 @@ final class Planner {
             body.addProperty("temperature", 0.2);
             body.addProperty("stream", false);
             // Denkende modellen (Qwen, gpt-oss) zijn voor een kort plan veel sneller met weinig nadenken.
-            if (PREFERRED.stream().anyMatch(model::startsWith)) body.addProperty("reasoning_effort", "low");
+            if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
             var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
             return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
@@ -70,7 +70,7 @@ final class Planner {
     }
     /** Staat er een model uit de voorkeurslijst op de server? */
     static boolean good(List<String> models) {
-        for (String m : models) for (String want : PREFERRED) if (m.equals(want) || m.startsWith(want + ":") || m.startsWith(want + "-")) return true;
+        for (String m : models) for (String want : PREFERRED) if (family(m, want)) return true;
         return false;
     }
     /** Laat Ollama een model downloaden (POST /api/pull) en meldt de voortgang. Alleen voor Ollama. */
@@ -83,6 +83,7 @@ final class Planner {
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body)));
             if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
             return http.sendAsync(b.build(), HttpResponse.BodyHandlers.ofLines()).thenAccept(r -> {
+                if (r.statusCode() == 404 || r.statusCode() == 405) throw new IllegalStateException("je server is geen Ollama (bijvoorbeeld llama.cpp); daar kies je het model op de server zelf");
                 if (r.statusCode() / 100 != 2) throw new IllegalStateException("Ollama gaf fout " + r.statusCode() + " bij downloaden.");
                 var it = r.body().iterator();
                 String last = "";
@@ -112,7 +113,7 @@ final class Planner {
             .exceptionallyCompose(e -> models(cfg, other).thenApply(l -> { working = other; return l; })
                 .exceptionallyCompose(e2 -> CompletableFuture.supplyAsync(Planner::findOnNetwork).thenCompose(found -> {
                     if (found == null) return CompletableFuture.failedFuture(new IllegalStateException(
-                        "Ollama niet gevonden op deze pc, als ms-s1 of in je thuisnetwerk. Staat OLLAMA_HOST=0.0.0.0 aan op de MS-S1? Of vul het adres in op de webinterface (F12)."));
+                        "Geen taalmodel-server gevonden op deze pc, als ms-s1 of in je thuisnetwerk (Ollama, llama.cpp of LM Studio). Draait hij? Of vul het adres in op de webinterface (F12)."));
                     return models(cfg, found).thenApply(l -> { working = found; return l; });
                 })));
     }
@@ -135,25 +136,35 @@ final class Planner {
             }
         } catch (java.io.IOException e) { return null; }
         if (candidates.isEmpty() || candidates.size() > 2048) return null;
-        return scan(candidates, 11434);
+        return scan(candidates, PORTS);
     }
+    /** Poorten van Ollama, llama.cpp (llama-server) en LM Studio. */
+    static final int[] PORTS = { 11434, 8080, 1234 };
     /** Het eerste adres waar iets luistert op de poort, als OpenAI-adres van Ollama. */
-    static String scan(Collection<java.net.InetAddress> candidates, int port) {
+    static String scan(Collection<java.net.InetAddress> candidates, int... ports) {
+        var probe = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).proxy(HttpClient.Builder.NO_PROXY).build();
+        int total = candidates.size() * ports.length;
         try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
             var done = new java.util.concurrent.ExecutorCompletionService<String>(pool);
-            for (var addr : candidates) done.submit(() -> {
-                try (var s = new java.net.Socket()) {
-                    s.connect(new java.net.InetSocketAddress(addr, port), 500);
-                    return "http://" + addr.getHostAddress() + ":" + port + "/v1";
-                } catch (java.io.IOException e) { return null; }
+            for (var addr : candidates) for (int port : ports) done.submit(() -> {
+                try (var s = new java.net.Socket()) { s.connect(new java.net.InetSocketAddress(addr, port), 500); }
+                catch (java.io.IOException e) { return null; }
+                // Iets luistert; is het een taalmodel-server met een OpenAI-API?
+                String base = "http://" + addr.getHostAddress() + ":" + port + "/v1";
+                try {
+                    var r = probe.send(HttpRequest.newBuilder(URI.create(base + "/models")).timeout(Duration.ofSeconds(3)).GET().build(), HttpResponse.BodyHandlers.ofString());
+                    var o = JsonParser.parseString(r.body()).getAsJsonObject();
+                    return r.statusCode() == 200 && o.has("data") ? base : null;
+                } catch (Exception e) { return null; }
             });
-            for (int i = 0; i < candidates.size(); i++) {
+            for (int i = 0; i < total; i++) {
                 String r = done.take().get();
                 if (r != null) { pool.shutdownNow(); return r; }
             }
         } catch (InterruptedException | java.util.concurrent.ExecutionException e) { Thread.currentThread().interrupt(); }
         return null;
     }
+
     private CompletableFuture<List<String>> models(Config cfg, String base) {
         var b = HttpRequest.newBuilder(URI.create(base + "/models"));
         if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
@@ -171,9 +182,15 @@ final class Planner {
     static final String RECOMMENDED = "qwen4:35b-a3b";
     static final List<String> PREFERRED = List.of("qwen4", "qwen3.6", "qwen3.5", "gpt-oss", "qwen3", "mistral-small", "gemma4", "gemma3", "llama3.3");
     /** Kiest het beste geïnstalleerde model; geen voorkeur gevonden, dan het eerste dat geen embedding-model is. */
+    /** Hoort deze modelnaam bij die familie? Werkt voor Ollama ("qwen4:35b-a3b") en llama.cpp ("Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf"). */
+    static boolean family(String model, String want) {
+        String m = model.toLowerCase(Locale.ROOT);
+        int slash = m.lastIndexOf('/'); if (slash >= 0) m = m.substring(slash + 1);
+        return m.equals(want) || m.startsWith(want + ":") || m.startsWith(want + "-") || m.startsWith(want + "_") || m.startsWith(want + ".");
+    }
     static String pick(List<String> models) {
         for (String want : PREFERRED)
-            for (String m : models) if (m.equals(want) || m.startsWith(want + ":") || m.startsWith(want + "-")) return m;
+            for (String m : models) if (family(m, want)) return m;
         for (String m : models) if (!m.contains("embed")) return m;
         return models.isEmpty() ? null : models.get(0);
     }
