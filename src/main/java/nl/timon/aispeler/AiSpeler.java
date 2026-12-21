@@ -24,6 +24,8 @@ import net.minecraft.world.phys.HitResult;
 import org.slf4j.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.*;
 
@@ -75,6 +77,8 @@ public final class AiSpeler implements ClientModInitializer {
         minihud = FabricLoader.getInstance().isModLoaded("minihud");
         brain = new Brain(this::tell);
         testModel(); // meteen zien of Ollama draait en welk model de AI gebruikt
+        Style.use(Style.read(dataDir.resolve("stijl.json")));
+        learnStyle(false); // leert opnieuw als er nieuwe opnames zijn
 
         var cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("aispeler", "controls"));
         recordKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.record", InputConstants.KEY_F6, cat));
@@ -358,6 +362,11 @@ public final class AiSpeler implements ClientModInitializer {
                 else tell(allowed() ? "AI is hier toegestaan." : "AI staat hier uit.");
             }
             case "web", "dashboard", "webinterface" -> openWeb(c);
+            case "stijl" -> {
+                if (arg.startsWith("leer") || arg.startsWith("opnieuw")) learnStyle(true);
+                else { var s = Style.current().summary(); tell(((int) s.get("minuten")) == 0 ? "Nog geen stijl geleerd; dat gebeurt vanzelf als er opnames zijn. \"" + prefix() + " stijl leren\" doet het nu."
+                    : "Stijl uit " + s.get("minuten") + " minuten spelen en " + s.get("draaien") + " draaien: je draait " + s.get("snelheid") + "% van de resterende hoek per tick, hooguit " + s.get("maxDraai") + "°, en sprint " + s.get("sprint") + "% van de tijd."); }
+            }
             case "model" -> {
                 if (arg.startsWith("install")) installModel();
                 else tell("Taalmodel: " + (cfg.model.isBlank() ? "kiest zelf het beste geïnstalleerde model" : cfg.model) + " op " + cfg.adres
@@ -539,10 +548,37 @@ public final class AiSpeler implements ClientModInitializer {
                 scanSessions();
             }
             case "model_installeren" -> installModel();
+            case "stijl_leren" -> learnStyle(true);
             case "test_model" -> testModel();
             default -> throw new IllegalArgumentException("Onbekende actie.");
         }
         return "";
+    }
+    private volatile String styleStatus = "";
+    /** Leert je stijl uit de opnames op een achtergrondthread. Zonder force alleen als er nieuwe opnames zijn. */
+    private void learnStyle(boolean force) {
+        if (styleStatus.equals("bezig")) return;
+        Path file = dataDir.resolve("stijl.json"), dir = recordingsDir();
+        styleStatus = "bezig";
+        Thread.ofVirtual().name("aispeler-stijl").start(() -> {
+            try {
+                if (!force && Files.isRegularFile(file)) {
+                    long learned = Files.getLastModifiedTime(file).toMillis();
+                    boolean newer;
+                    try (var f = Files.walk(dir, 4)) { newer = f.anyMatch(p -> { try { return p.toString().endsWith(".ndjson.gz") && Files.getLastModifiedTime(p).toMillis() > learned + 3_600_000; } catch (IOException e) { return false; } }); }
+                    catch (IOException e) { newer = false; }
+                    if (!newer) { styleStatus = ""; return; }
+                }
+                var s = Style.learn(dir);
+                if (s.minutes > 0) { s.write(file); Style.use(s); }
+                styleStatus = "";
+                if (force) Minecraft.getInstance().execute(() -> tell(s.minutes == 0 ? "Nog te weinig opnames om je stijl te leren. Speel eerst even met de opname aan."
+                    : "Stijl geleerd uit " + s.minutes + " minuten spelen. De AI draait en loopt nu meer zoals jij."));
+            } catch (IOException | RuntimeException e) {
+                styleStatus = "";
+                LOG.warn("Stijl leren mislukt", e);
+            }
+        });
     }
     private volatile String installing;
     /** Laat Ollama het aanbevolen model downloaden; voortgang in de chat en op de webinterface. */
@@ -595,6 +631,7 @@ public final class AiSpeler implements ClientModInitializer {
         m.put("online", false); m.put("versie", VERSION);
         synchronized (log) { m.put("log", List.copyOf(log)); }
         m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest); m.put("installeren", installing == null ? "" : installing);
+        var st = new LinkedHashMap<String, Object>(Style.current().summary()); st.put("bezig", styleStatus.equals("bezig")); m.put("stijl", st);
         return m;
     }
     private Map<String, Object> lastMemory = Map.of();
@@ -635,6 +672,7 @@ public final class AiSpeler implements ClientModInitializer {
         }
         m.put("geheugen", lastMemory);
         m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest); m.put("installeren", installing == null ? "" : installing);
+        var st = new LinkedHashMap<String, Object>(Style.current().summary()); st.put("bezig", styleStatus.equals("bezig")); m.put("stijl", st);
     }
 
 

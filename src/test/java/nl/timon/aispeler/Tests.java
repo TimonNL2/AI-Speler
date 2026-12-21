@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -316,6 +316,40 @@ public class Tests {
             Files.writeString(dir.resolve("timon-aispeler/koppeling.json"), "{}");
             var scan = Recorder.scanConfig(dir);
             ok(scan != null && scan.containsKey("minihud.json") && scan.size() == 1, "configmap scannen zonder eigen bestanden");
+        } finally { Sink.deleteTree(dir); }
+    }
+
+    static void style() throws Exception {
+        Path dir = Files.createTempDirectory("aispeler-stijl");
+        try {
+            // Nagebootste speler: draait steeds 30% van de resterende hoek, sprint de helft van de tijd.
+            var sb = new StringBuilder("{\"t\":\"kop\"}\n");
+            var rnd = new Random(1);
+            double yaw = 0, pitch = 0; long n = 0;
+            for (int turn = 0; turn < 200; turn++) {
+                double ty = yaw + (rnd.nextDouble() * 160 - 80), tp = Math.max(-80, Math.min(80, pitch + rnd.nextDouble() * 40 - 20));
+                for (int i = 0; i < 25; i++) {
+                    yaw += (ty - yaw) * .3; pitch += (tp - pitch) * .3;
+                    int k = 1 | (n % 2 == 0 ? 64 : 0);
+                    sb.append("{\"t\":\"tik\",\"n\":").append(n++).append(",\"k\":").append(k).append(",\"yaw\":").append(Style.wrap(yaw))
+                        .append(",\"pitch\":").append(pitch).append(",\"f\":").append(1 | 1024 | (k >= 64 ? 8 : 0)).append("}\n");
+                }
+                for (int i = 0; i < 5; i++) sb.append("{\"t\":\"tik\",\"n\":").append(n++).append(",\"k\":1,\"yaw\":").append(Style.wrap(yaw)).append(",\"pitch\":").append(pitch).append(",\"f\":1025}\n");
+            }
+            Path f = dir.resolve("server-x/20261221-1200/deel-0001.ndjson.gz");
+            Files.createDirectories(f.getParent());
+            try (var out = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(Files.newOutputStream(f)), java.nio.charset.StandardCharsets.UTF_8)) { out.write(sb.toString()); }
+            var s = Style.learn(dir);
+            ok(s.turns >= 150, "draaien gevonden: " + s.turns);
+            ok(Math.abs(s.ratio[Style.bin(20)] - .3) < .08 && Math.abs(s.ratio[Style.bin(5)] - .3) < .1, "draaisnelheid geleerd: " + Arrays.toString(s.ratio));
+            ok(Math.abs(s.sprint - .5) < .1, "sprinten geleerd: " + s.sprint);
+            ok(s.jitter < .05, "geen zijwaartse afwijking bij rechte draaien");
+            s.write(dir.resolve("stijl.json"));
+            var back = Style.read(dir.resolve("stijl.json"));
+            ok(back != null && back.turns == s.turns, "stijl opslaan en inlezen");
+            double[] st = back.step(50);
+            ok(st[0] > 5 && st[0] <= back.maxStep, "stap volgens stijl");
+            ok(new Style().step(.5)[0] <= .5, "nooit verder draaien dan nodig");
         } finally { Sink.deleteTree(dir); }
     }
 

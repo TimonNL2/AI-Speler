@@ -48,11 +48,13 @@ final class Skills {
         double dy = wrap(yaw - p.getYRot()), dp = Math.max(-90, Math.min(90, pitch)) - p.getXRot();
         double err = Math.hypot(dy, dp);
         if (err <= tolerance) return true;
-        // Snel bij een grote draai, afremmen bij het doel, net als een hand op een muis.
-        double step = Math.min(err, Math.max(1.2, err * .42));
-        step = Math.min(step, 38);
+        // Snel bij een grote draai, afremmen bij het doel, zoals jij: de verhouding komt uit je opnames (Style).
+        double[] st = Style.current().step(err);
+        double step = st[0], side = st[1];
+        double ux = dy / err, uy = dp / err; // richting naar het doel; opzij is (uy, -ux)
+        double mx = ux * step + uy * side, my = uy * step - ux * side;
         double sx = c.options.invertMouseX().get() ? -1 : 1, sy = c.options.invertMouseY().get() ? -1 : 1;
-        Hands.move(Hands.pixels(c, dy * step / err) * sx, Hands.pixels(c, dp * step / err) * sy);
+        Hands.move(Hands.pixels(c, mx) * sx, Hands.pixels(c, my) * sy);
         return false;
     }
     static double wrap(double a) { a %= 360; if (a > 180) a -= 360; if (a < -180) a += 360; return a; }
@@ -151,7 +153,7 @@ final class Skills {
             double err = Math.abs(wrap(yaw - p.getYRot()));
             h.hold(c, Hands.Key.VOORUIT, err < 40);
             int ahead = path.size() - index;
-            h.hold(c, Hands.Key.SPRINT, err < 15 && ahead > 4 && !p.isInWater());
+            h.hold(c, Hands.Key.SPRINT, Style.current().sprints() && err < 15 && ahead > 4 && !p.isInWater());
             boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() >= p.getY();
             h.hold(c, Hands.Key.SPRING, up);
             if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }

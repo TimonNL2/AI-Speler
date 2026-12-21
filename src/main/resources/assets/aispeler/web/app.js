@@ -64,6 +64,7 @@ function teken(s) {
   taak(s);
   speler(s);
   opname(rec);
+  stijl(s.stijl || {});
   geheugen(s.geheugen || {});
   opnames(s.opnames || []);
   instellingen(s.instellingen || {}, s.modeltest || {}, s.installeren || "");
@@ -144,6 +145,15 @@ function opname(rec) {
   }));
 }
 
+function stijl(st) {
+  const knop = $("stijl-leren");
+  knop.disabled = !!st.bezig;
+  knop.textContent = st.bezig ? "Bezig met leren…" : "Stijl opnieuw leren";
+  $("stijl").textContent = !st.minuten
+    ? "Nog niet geleerd. Dat gebeurt vanzelf zodra er opnames zijn; de AI gebruikt tot die tijd een menselijke standaard."
+    : "Geleerd uit " + st.minuten + " min spelen en " + st.draaien + " draaien. Je draait " + st.snelheid + "% van de resterende hoek per tick (max " + st.maxDraai + "°), sprint " + st.sprint + "% van de tijd en springt " + st.springen + "× per minuut tijdens sprinten.";
+}
+
 function geheugen(g) {
   $("geheugen-telling").textContent = g.chunks !== undefined ? (g.aantalKisten || 0) + " kisten • " + g.chunks + " chunks • " + (g.portalen || 0) + " portalen" : "";
   const plekken = g.plekken || [];
@@ -210,6 +220,7 @@ $("opname-weg").addEventListener("click", () => {
   if (confirm("De laatste 5 minuten opname weggooien?")) actie({ actie: "opname_weg", minuten: 5 });
 });
 $("test-model").addEventListener("click", () => actie({ actie: "test_model" }));
+$("stijl-leren").addEventListener("click", () => actie({ actie: "stijl_leren" }));
 $("installeer-model").addEventListener("click", () => actie({ actie: "model_installeren" }));
 $("instellingen").addEventListener("submit", (e) => {
   e.preventDefault();

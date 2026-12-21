@@ -12,6 +12,7 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - Werkt zonder instellen met Ollama: standaard `localhost:11434`, als daar niets draait `ms-s1:11434`, en anders zoekt hij Ollama in je thuisnetwerk. Gids voor de MS-S1 Max in docs/OLLAMA.md. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
 - `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
 - Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
+- Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
 
 ## 0.1.1

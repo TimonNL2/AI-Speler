@@ -25,11 +25,12 @@ Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/release
 | Geheugen per server (fase 2) | Plekken die je een naam geeft, kisten en hun inhoud (bijgewerkt bij elke keer openen), verkend terrein per chunk (ondergrond, bomen, water, lava, ertsen), waar je vaak bent en nether-portalen. Blijft bewaard na herstarten. |
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel in Ollama maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
+| Jouw stijl (fase 5, eerste stap) | Leert uit je opnames hoe snel en precies jij met de muis draait en hoe vaak je sprint. De AI doet dat daarna net zo. Gaat vanzelf; `@ai stijl` laat zien wat hij geleerd heeft. |
 | Op de achtergrond | Je kunt je pc gewoon gebruiken: Minecraft hoeft niet het actieve venster te zijn terwijl de AI speelt. Zie [hoe dat werkt](#doorspelen-op-de-achtergrond). |
 | Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
 | Lokale koppeling | Een apart programma op je pc kan zien wat er gebeurt en toetsen en muis sturen. Zie [docs/KOPPELING.md](docs/KOPPELING.md) en [extern/aispeler.py](extern/aispeler.py). |
 
-Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen met een getraind model (fase 5) en spraak (fase 6).
+Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), een groter stijlmodel voor hele bewegingen (rest van fase 5) en spraak (fase 6).
 
 ## Installeren
 
@@ -79,7 +80,7 @@ Opdrachten in de chat:
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
 - `@ai hoek` (kijk naar een blok; twee keer voor A en B), `@ai hoek wis`
 - `@ai ja` / `@ai nee` (plan bevestigen), `@ai pauze`, `@ai verder`, `@ai overslaan`, `@ai stop`
-- `@ai opname aan|uit|weg 10`, `@ai status`, `@ai server toestaan|weigeren`, `@ai web`, `@ai model installeren`
+- `@ai opname aan|uit|weg 10`, `@ai status`, `@ai server toestaan|weigeren`, `@ai web`, `@ai model installeren`, `@ai stijl`, `@ai stijl leren`
 
 Zodra je zelf een bewegingstoets of muisknop indrukt of je muis beweegt, pauzeert hij. `@ai verder` laat hem doorgaan.
 
