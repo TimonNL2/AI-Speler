@@ -13,6 +13,7 @@
 *.log
 *.class
 *.jar
+!downloads/*/AiSpeler-*-mc*.jar
 !downloads/*/AutoPilot-*-mc*.jar
 *.zip
 *.mp4

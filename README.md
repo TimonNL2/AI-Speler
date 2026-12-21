@@ -19,7 +19,7 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 
 ## Installeren
 
-1. Bouw de JAR (zie hieronder) of neem `build/AiSpeler-0.1.0-mc26.3.jar`.
+1. Download [AiSpeler-0.1.0-mc26.3.jar](downloads/0.1.0/AiSpeler-0.1.0-mc26.3.jar) (controlesom in `downloads/0.1.0/SHA256SUMS.txt`) of bouw hem zelf (zie hieronder).
 2. Zet hem in je `mods`-map naast Fabric API, voor Minecraft 26.3 met Fabric Loader 0.19.5 of nieuwer.
 3. Start Minecraft één keer. Pas daarna `config/timon-aispeler/instellingen.json` aan:
 
