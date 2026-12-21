@@ -2,6 +2,6 @@
   "required": true,
   "package": "nl.timon.aispeler.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["MouseMixin", "InteractMixin", "ScreenAccess", "BackgroundMixin"],
+  "client": ["MouseMixin", "InteractMixin", "ScreenAccess", "BackgroundMixin", "InputMixin$Keys", "InputMixin$Buttons", "ChatMixin"],
   "injectors": { "defaultRequire": 1 }
 }

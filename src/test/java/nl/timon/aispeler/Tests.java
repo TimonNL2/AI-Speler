@@ -31,8 +31,11 @@ public class Tests {
         var fly = new Labeler.Tick(true, false, false, false, 1.5);
         for (int i = 0; i < 9; i++) l.update(fly);
         ok(l.current() == Labeler.Act.HAKKEN, "label houdt even vast (geen losse stukjes)");
-        for (int i = 0; i < 20; i++) l.update(fly);
+        for (int i = 0; i < 70; i++) l.update(fly);
         ok(l.current() == Labeler.Act.VLIEGEN, "vliegen");
+        var hover = new Labeler.Tick(false, true, false, false, .02);
+        for (int i = 0; i < 40; i++) { if (i % 6 == 0) l.broke(true); l.update(hover); }
+        ok(l.current() == Labeler.Act.HAKKEN && l.flyingShare() == 1.0, "hakken tijdens vliegen blijft hakken, met vliegend erbij");
         var still = new Labeler.Tick(false, false, false, false, 0);
         for (int i = 0; i < 80; i++) { if (i % 10 == 0) l.broke(false); l.update(still); }
         ok(l.current() == Labeler.Act.GRAVEN, "graven");
@@ -43,6 +46,8 @@ public class Tests {
         ok(l.current() == Labeler.Act.SORTEREN, "sorteren");
         for (int i = 0; i < 80; i++) l.update(still);
         ok(l.current() == Labeler.Act.STIL, "stil");
+        ok(ClientMods.flying(Set.of("Flight")) && ClientMods.flying(Set.of("elytra-fly")) && !ClientMods.flying(Set.of("auto-eat")), "vliegmodule herkennen");
+        ok(ClientMods.clientCommand(".toggle flight") && ClientMods.clientCommand("#goto 0 0") && !ClientMods.clientCommand("hoi") && !ClientMods.clientCommand("/msg"), "client-commando");
         ok(Labeler.isLog("minecraft:oak_log") && Labeler.isLog("minecraft:crimson_stem") && !Labeler.isLog("minecraft:oak_planks"), "stammen herkennen");
     }
 
@@ -193,6 +198,11 @@ public class Tests {
         ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");
         c.adres = "http://192.168.1.20:1234/v1"; c.fix();
         ok(c.adres.equals("http://192.168.1.20:1234/v1"), "adres laten staan");
+        ok(c.recordings(Path.of("/standaard")).equals(Path.of("/standaard")), "standaard opnamemap");
+        c.opnameMap = " D:/opnames "; c.fix();
+        ok(c.recordings(Path.of("/standaard")).toString().endsWith("opnames") && !c.recordings(Path.of("/standaard")).toString().startsWith("/standaard"), "eigen opnamemap");
+        c.opnameMap = "~/mc-opnames"; c.fix();
+        ok(c.recordings(Path.of("/x")).startsWith(Path.of(System.getProperty("user.home"))), "thuismap");
         c.voorvoegsel = " "; c.wachttijdSeconden = 0; c.fix();
         ok(c.voorvoegsel.equals("@ai") && c.wachttijdSeconden == 120, "standaardwaarden");
     }

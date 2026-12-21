@@ -18,6 +18,8 @@ final class Config {
     String voorvoegsel = "@ai";
     int wachttijdSeconden = 120;
     boolean opnameStandaardAan = true;
+    /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
+    String opnameMap = "";
     int maxOpnameMbPerServer = 4096;
     /** Servers (als anonieme sleutel) waar je bevestigd hebt dat een bot mag. Singleplayer mag altijd. */
     Set<String> toegestaneServers = new TreeSet<>();
@@ -46,6 +48,14 @@ final class Config {
         if (wachttijdSeconden < 10 || wachttijdSeconden > 600) wachttijdSeconden = 120;
         if (maxOpnameMbPerServer < 64) maxOpnameMbPerServer = 64;
         if (toegestaneServers == null) toegestaneServers = new TreeSet<>();
+        if (opnameMap == null) opnameMap = "";
+        opnameMap = opnameMap.strip();
+    }
+    /** De map voor opnames: de ingestelde map (~ mag voor je thuismap), anders de standaard. */
+    Path recordings(Path fallback) {
+        if (opnameMap.isEmpty()) return fallback;
+        String p = opnameMap.startsWith("~") ? System.getProperty("user.home") + opnameMap.substring(1) : opnameMap;
+        return Path.of(p).toAbsolutePath().normalize();
     }
     static void write(Path file, Config c) {
         try {

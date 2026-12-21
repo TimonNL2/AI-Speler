@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.1.1 na eerste speeltest
+
+- **Door** Claude
+- **Aanleiding** Timon speelde met Meteor (Prism): het aanzetten van Meteor-vliegen stond niet in de opname, hakken tijdens vliegen kreeg het label vliegen, F6 zette de opname uit zonder dat goed te zien was, en hij wil opnames op een andere schijf kunnen zetten.
+- **Wat veranderde** Ruwe toetsaanslagen en muisklikken (`InputMixin`), eigen commando's vóór Meteor ze onderschept (`ChatMixin`), Meteor-modulestatus met hoe hij aanging (`ClientMods`, via reflectie), vlag 4096 voor een vliegmodule, label "hakken" gaat voor "vliegen" met `vliegend` erbij, instelbare `opnameMap`, duidelijke HUD bij opname uit, opname start bij iedere nieuwe wereld weer volgens `opnameStandaardAan`.
+- **Controle** 15 mixin-doelen gevonden, 76 controles geslaagd. Namen in Meteor (`Modules.get`, `getActive`, `Module.name`) nagekeken in de broncode van Meteor. Grootte: nagebootst uur ongeveer 12 MB. **In het spel nog te controleren**: modulegebeurtenissen met Meteor, en of Meteor de toets- of chatinvoer niet eerder afvangt.
+
 ## 2026-12-21 · KLAAR · Eerste versie 0.1.0
 
 - **Door** Claude

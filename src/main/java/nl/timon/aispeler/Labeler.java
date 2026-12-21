@@ -38,6 +38,13 @@ final class Labeler {
         return current;
     }
 
+    /** Deel van de laatste 20 ticks dat de speler vloog (elytra, creative of een vliegmodule). */
+    double flyingShare() {
+        int n = 0, f = 0, i = 0;
+        for (Tick t : ticks) { if (i++ >= ticks.size() - 20) { n++; if (t.elytra() || t.flying()) f++; } }
+        return n == 0 ? 0 : (double) f / n;
+    }
+
     private Act classify() {
         int l = 0, d = 0, p = 0, h = 0, fly = 0, box = 0, eat = 0, move = 0, recent = 0;
         int i = 0, n = ticks.size();
@@ -54,13 +61,15 @@ final class Labeler {
             }
             i++;
         }
-        if (recent > 0 && fly * 2 >= recent) return Act.VLIEGEN;
+        // Wat je met blokken doet gaat voor: hakken terwijl je zweeft of met een vliegmodule vliegt blijft hakken.
+        // Of je daarbij vloog staat apart in het label ("vliegend").
         if (box * 2 >= recent && box > 0) return Act.SORTEREN;
         if (eat * 2 >= recent && eat > 0) return Act.ETEN;
         if (h >= 2 && h >= l + d) return Act.VECHTEN;
         if (l > 0 && l >= d) return Act.HAKKEN;
         if (d >= 2 && d >= p) return Act.GRAVEN;
         if (p >= 2) return Act.BOUWEN;
+        if (recent > 0 && fly * 2 >= recent) return Act.VLIEGEN;
         if (move * 2 >= recent && move > 0) return Act.LOPEN;
         return Act.STIL;
     }

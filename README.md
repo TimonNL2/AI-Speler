@@ -2,13 +2,13 @@
 
 Een clientside Fabric-mod voor Minecraft 26.3 (Java 25): een AI-speler die je in gewone taal zegt wat hij moet doen, en die het spel daarna zelf bedient zoals jij dat doet, met toetsen en muisbewegingen. Op de achtergrond neemt hij op hoe jij speelt, zodat hij later jouw stijl kan leren. Volledig los van AutoPilot en Baritone.
 
-> Status 0.1.0: gebouwd en getest met 70 automatische controles. **Nog niet in het spel zelf getest.** Zie [STATUS.md](STATUS.md) en het [testprotocol](docs/TESTEN.md).
+> Status 0.1.1: gebouwd en getest met 70 automatische controles. **Nog niet in het spel zelf getest.** Zie [STATUS.md](STATUS.md) en het [testprotocol](docs/TESTEN.md).
 
 ## Wat hij kan
 
 | Onderdeel | Wat het doet |
 | --- | --- |
-| Opname (fase 1) | Start vanzelf als je een wereld opent. Elke tick: toetsen, ruwe muisbeweging per frame, kijkhoek, positie, snelheid, slot en het blok in je vizier. Verder: blokken breken en plaatsen met gereedschap, klikken in menu's, inventaris, kisten, leven, honger, elytra, gevaar, een kubus van 9×9×9 blokken rond je, en je instellingen (gevoeligheid, FOV, toetsen). Automatische labels: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen, stil. |
+| Opname (fase 1) | Start vanzelf als je een wereld opent. Linksboven knippert een rood blokje zolang hij opneemt; staat hij uit, dan zie je "opname uit (F6)". Elke tick: toetsen, ruwe muisbeweging per frame, kijkhoek, positie, snelheid, slot en het blok in je vizier. Verder: blokken breken en plaatsen met gereedschap, klikken in menu's, inventaris, kisten, leven, honger, elytra, gevaar, een kubus van 9×9×9 blokken rond je, en je instellingen (gevoeligheid, FOV, toetsen). Automatische labels: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen, stil (hakken tijdens het vliegen blijft hakken, met "vliegend" erbij). Ook alle ruwe toetsaanslagen en muisklikken, je eigen commando's (zoals `.toggle flight`) en welke Meteor-modules aan- of uitgaan, met hoe: sneltoets, klik in het Meteor-menu of commando. |
 | Geheugen per server (fase 2) | Plekken die je een naam geeft, kisten en hun inhoud (bijgewerkt bij elke keer openen), verkend terrein per chunk (ondergrond, bomen, water, lava, ertsen), waar je vaak bent en nether-portalen. Blijft bewaard na herstarten. |
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel op je MS-S1 Max maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
@@ -19,7 +19,7 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 
 ## Installeren
 
-1. Download [AiSpeler-0.1.0-mc26.3.jar](downloads/0.1.0/AiSpeler-0.1.0-mc26.3.jar) (controlesom in `downloads/0.1.0/SHA256SUMS.txt`) of bouw hem zelf (zie hieronder).
+1. Download [AiSpeler-0.1.1-mc26.3.jar](downloads/0.1.1/AiSpeler-0.1.1-mc26.3.jar) (controlesom in `downloads/0.1.1/SHA256SUMS.txt`) of bouw hem zelf (zie hieronder).
 2. Zet hem in je `mods`-map naast Fabric API, voor Minecraft 26.3 met Fabric Loader 0.19.5 of nieuwer.
 3. Start Minecraft één keer. Pas daarna `config/timon-aispeler/instellingen.json` aan:
 
@@ -32,9 +32,12 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
   "wachttijdSeconden": 120,
   "opnameStandaardAan": true,
   "maxOpnameMbPerServer": 4096,
+  "opnameMap": "",
   "toegestaneServers": []
 }
 ```
+
+`opnameMap` is waar de opnames komen. Leeg betekent `<minecraft>/aispeler/opnames`; vul bijvoorbeeld `D:/minecraft-opnames` in om ze op een andere schijf te zetten (gebruik `/` of `\\` in het pad). Bij Prism is `<minecraft>` de map `.minecraft` van je instance. Kan de mod niet in die map schrijven, dan neemt hij op in de standaardmap en zegt dat in de chat.
 
 `adres` is het OpenAI-compatibele adres van Ollama (poort 11434) of LM Studio (poort 1234) op de MS-S1 Max. Laat `model` leeg om het eerste model te nemen dat de server aanbiedt, of vul de naam in, bijvoorbeeld je Qwen-model. Zet Ollama open op je netwerk met `OLLAMA_HOST=0.0.0.0`.
 
@@ -78,7 +81,9 @@ Terwijl de AI (of het externe programma) speelt, zorgt de mod dat Minecraft niet
 | `config/timon-aispeler/instellingen.json` | Instellingen. |
 | `config/timon-aispeler/koppeling.json` | Adres en sleutel voor het externe programma. Niet delen. |
 
-Servers staan als anonieme sleutel opgeslagen, nooit met hun adres. Chat en namen van andere spelers worden niet opgenomen. Bekijk je opnames met `python extern/opname_lezen.py <minecraft>/aispeler/opnames`.
+**Hoe groot?** Een uur spelen is ongeveer 10 tot 15 MB (gemeten met nagebootste opnames; ongecomprimeerd ongeveer 50 MB). 100 uur is dus ongeveer 1,5 GB. Per server geldt de grens `maxOpnameMbPerServer` (standaard 4 GB); daarboven verdwijnen de oudste sessies.
+
+Servers staan als anonieme sleutel opgeslagen, nooit met hun adres. Chat en namen van andere spelers worden niet opgenomen, en je eigen chatberichten ook niet: alleen commando's. Van `/`-commando's alleen het eerste woord (bijvoorbeeld `/fly`), omdat er privéberichten in kunnen staan; client-commando's die met `.` of `#` beginnen helemaal. Toetsen die je typt in de chat, een bord of een boek worden niet opgenomen. Bekijk je opnames met `python extern/opname_lezen.py <minecraft>/aispeler/opnames`.
 
 ## Bouwen
 

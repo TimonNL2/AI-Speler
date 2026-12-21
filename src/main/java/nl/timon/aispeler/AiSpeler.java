@@ -30,7 +30,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.1.0";
+    static final String VERSION = "0.1.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -101,9 +101,15 @@ public final class AiSpeler implements ClientModInitializer {
             if (c.player == null) return;
             int y = 4;
             if (Recorder.recording()) {
-                g.fill(4, y, 10, y + 6, 0xFFE02020);
+                // Knippert zacht, zodat je ziet dat hij echt loopt.
+                boolean on = (System.currentTimeMillis() / 600) % 2 == 0;
+                g.fill(4, y, 10, y + 6, on ? 0xFFE02020 : 0xFF901010);
                 var r = Recorder.current();
                 g.text(c.font, "opname • " + r.label().name().toLowerCase(Locale.ROOT), 14, y - 1, 0xFFBBBBBB, true);
+                y += 11;
+            } else {
+                g.fill(4, y, 10, y + 6, 0xFF606060);
+                g.text(c.font, "opname uit (" + recordKey.getTranslatedKeyMessage().getString() + ")", 14, y - 1, 0xFFFFD050, true);
                 y += 11;
             }
             String s = brain.status();
@@ -129,6 +135,7 @@ public final class AiSpeler implements ClientModInitializer {
             server = "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + c.getCurrentServer().ip).getBytes(StandardCharsets.UTF_8));
         } else { kind = "onbekend"; server = "onbekend"; }
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
+        recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
         if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
@@ -142,9 +149,20 @@ public final class AiSpeler implements ClientModInitializer {
         pendingPlan = null; thinking = null;
     }
     private boolean allowed() { return kind.equals("singleplayer") || cfg.toegestaneServers.contains(server); }
+    Path recordingsDir() { return cfg.recordings(dataDir.resolve("opnames")); }
     private void startRecording(Minecraft c) {
-        try { Recorder.start(c, dataDir.resolve("opnames").resolve(server), server, kind, (long) cfg.maxOpnameMbPerServer << 20); }
-        catch (Exception e) { LOG.error("Opname kon niet starten", e); tell("Opname kon niet starten: " + e.getMessage()); }
+        Path dir = recordingsDir();
+        try { Recorder.start(c, dir.resolve(server), server, kind, (long) cfg.maxOpnameMbPerServer << 20); }
+        catch (Exception e) {
+            LOG.error("Opname kon niet starten in {}", dir, e);
+            Path fallback = dataDir.resolve("opnames");
+            if (!dir.equals(fallback)) {
+                tell("Opnamemap " + dir + " is niet bruikbaar (" + e.getMessage() + "). Ik neem op in de standaardmap.");
+                try { Recorder.start(c, fallback.resolve(server), server, kind, (long) cfg.maxOpnameMbPerServer << 20); return; }
+                catch (Exception e2) { LOG.error("Ook de standaardmap werkt niet", e2); }
+            }
+            tell("Opname kon niet starten: " + e.getMessage());
+        }
     }
     private void saveMemory(boolean now) {
         if (memory == null || !memory.dirty()) return;
@@ -188,8 +206,8 @@ public final class AiSpeler implements ClientModInitializer {
     }
     private void toggleRecording(Minecraft c, boolean on) {
         recordWanted = on;
-        if (on && !Recorder.recording()) { startRecording(c); tell("Opname aan."); }
-        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); tell("Opname uit."); }
+        if (on && !Recorder.recording()) { startRecording(c); if (Recorder.recording()) tell("Opname aan. Opslag: " + Recorder.current().dir()); }
+        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); tell("Opname uit. Druk nog een keer op " + recordKey.getTranslatedKeyMessage().getString() + " om weer op te nemen."); }
     }
     private void discard(int minutes) {
         var r = Recorder.current();
@@ -307,7 +325,8 @@ public final class AiSpeler implements ClientModInitializer {
                     discard(m);
                 } else {
                     var r = Recorder.current();
-                    tell(r == null ? "Opname staat uit." : "Opname loopt: " + (r.bytes() >> 10) + " kB ongecomprimeerd deze sessie, nu: " + r.label().name().toLowerCase(Locale.ROOT) + ".");
+                    tell(r == null ? "Opname staat uit." : "Opname loopt in " + r.dir() + ": " + (r.bytes() >> 20) + " MB ongecomprimeerd deze sessie, nu: " + r.label().name().toLowerCase(Locale.ROOT)
+                        + (r.activeModules().isEmpty() ? "" : ", modules aan: " + String.join(", ", r.activeModules())) + ".");
                 }
             }
             case "server" -> {

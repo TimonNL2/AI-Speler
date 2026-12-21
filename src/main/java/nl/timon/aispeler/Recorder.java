@@ -96,7 +96,9 @@ public final class Recorder {
         for (KeyMapping k : o.keyMappings) keys.put(k.getName(), k.saveString());
         m.put("toetsen", keys);
         m.put("venster", List.of(c.getWindow().getWidth(), c.getWindow().getHeight()));
-        m.put("mods", Map.of("litematica", AiSpeler.litematica, "minihud", AiSpeler.minihud));
+        m.put("mods", net.fabricmc.loader.api.FabricLoader.getInstance().getAllMods().stream().map(x -> x.getMetadata().getId())
+            .filter(id -> !id.startsWith("fabric") && !id.equals("java") && !id.equals("minecraft") && !id.equals("mixinextras")).sorted().toList());
+        m.put("modulesActief", List.copyOf(ClientMods.active()));
         return m;
     }
 
@@ -162,6 +164,62 @@ public final class Recorder {
         r.write(m);
     }
 
+    // ---- ruwe invoer, commando's en modules ----
+    private record Input(long tick, String how) {}
+    private Input lastInput = new Input(-1000, "");
+    private Set<String> modules = Set.of();
+    private boolean moduleFlight;
+
+    private static boolean typing(Minecraft c) {
+        var s = c.gui.screen();
+        return s instanceof net.minecraft.client.gui.screens.ChatScreen
+            || s instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
+            || s instanceof net.minecraft.client.gui.screens.inventory.BookEditScreen;
+    }
+    private static String screenName(Minecraft c) {
+        var s = c.gui.screen();
+        return s == null ? "" : s.getClass().getName().replace("net.minecraft.client.gui.screens.", "");
+    }
+    public static void rawKey(int key, int action, int mods) {
+        var r = active; var c = Minecraft.getInstance();
+        if (r == null || action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
+        String name = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(key).getName();
+        String screen = screenName(c);
+        r.write(Map.of("t", "toets", "ns", r.ns(), "n", r.tick, "toets", name, "code", key, "actie", action == 1 ? "in" : "uit", "mods", mods, "scherm", screen, "ai", botActive));
+        if (action == 1) r.lastInput = new Input(r.tick, screen.isEmpty() ? "sneltoets " + name : "toets " + name + " in " + screen);
+    }
+    public static void rawButton(int button, int action, int mods) {
+        var r = active; var c = Minecraft.getInstance();
+        if (r == null) return;
+        String screen = screenName(c);
+        r.write(Map.of("t", "muisknop", "ns", r.ns(), "n", r.tick, "knop", button, "actie", action == 1 ? "in" : "uit", "mods", mods, "scherm", screen,
+            "cursor", List.of(c.mouseHandler.xpos(), c.mouseHandler.ypos()), "ai", botActive));
+        if (action == 1 && !screen.isEmpty()) r.lastInput = new Input(r.tick, "klik in " + screen);
+    }
+    /** Alleen je eigen commando's: "/"-commando's zonder argumenten (die kunnen privéberichten bevatten),
+     * client-commando's zoals ".toggle flight" volledig. Gewone chat nooit. */
+    public static void chatInput(String text) {
+        var r = active;
+        if (r == null || text == null) return;
+        String t = text.strip();
+        String rec;
+        if (ClientMods.clientCommand(t)) rec = t.length() > 100 ? t.substring(0, 100) : t;
+        else if (t.startsWith("/")) rec = t.split("\\s+", 2)[0];
+        else return;
+        r.write(Map.of("t", "commando", "ns", r.ns(), "n", r.tick, "tekst", rec));
+        r.lastInput = new Input(r.tick, "commando " + rec);
+    }
+    private void modules() {
+        var now = ClientMods.active();
+        if (now.equals(modules)) return;
+        String how = tick - lastInput.tick() <= 20 ? lastInput.how() : "onbekend (zelf of door de mod)";
+        for (String m : now) if (!modules.contains(m)) write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", true, "hoe", how, "ai", botActive));
+        for (String m : modules) if (!now.contains(m)) write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", false, "hoe", how, "ai", botActive));
+        modules = now;
+        moduleFlight = ClientMods.flying(now);
+    }
+    Set<String> activeModules() { return modules; }
+
     // ---- per tick ----
     void tick(Minecraft c) {
         var p = c.player; var level = c.level;
@@ -178,7 +236,7 @@ public final class Recorder {
         int flags = (p.onGround() ? 1 : 0) | (p.isFallFlying() ? 2 : 0) | (p.getAbilities().flying ? 4 : 0) | (p.isSprinting() ? 8 : 0)
             | (p.isShiftKeyDown() ? 16 : 0) | (p.isInWater() ? 32 : 0) | (p.isInLava() ? 64 : 0) | (p.isUsingItem() ? 128 : 0)
             | (p.isSwimming() ? 256 : 0) | (c.gui.screen() != null ? 512 : 0) | (c.mouseHandler.isMouseGrabbed() ? 1024 : 0)
-            | (botActive ? 2048 : 0);
+            | (botActive ? 2048 : 0) | (moduleFlight ? 4096 : 0);
         var m = new LinkedHashMap<String, Object>();
         m.put("t", "tik"); m.put("n", tick); m.put("ns", ns()); m.put("k", keys);
         m.put("mx", dx); m.put("my", dy);
@@ -191,6 +249,7 @@ public final class Recorder {
         if (!target.equals(lastTarget)) { m.put("doel", target); lastTarget = target; }
         write(m);
 
+        if (tick % 5 == 1) modules();
         int dim = level.dimension().identifier().hashCode();
         if (dim != lastDim) { if (lastDim != 0) event("dimensie", Map.of("naar", level.dimension().identifier().toString())); lastDim = dim; }
         if (tick % CUBE_EVERY == 0) cube(c);
@@ -201,7 +260,7 @@ public final class Recorder {
         var stack = p.getUseItem();
         boolean eating = p.isUsingItem() && stack.has(net.minecraft.core.component.DataComponents.FOOD);
         boolean box = c.gui.screen() instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu);
-        var act = labeler.update(new Labeler.Tick(p.isFallFlying(), p.getAbilities().flying, box, eating, Math.hypot(v.x, v.z)));
+        var act = labeler.update(new Labeler.Tick(p.isFallFlying(), p.getAbilities().flying || moduleFlight, box, eating, Math.hypot(v.x, v.z)));
         if (act != lastAct) {
             closeLabel();
             lastAct = act; labelStart = tick;
@@ -209,7 +268,7 @@ public final class Recorder {
     }
     private void closeLabel() {
         if (lastAct != null && tick > labelStart)
-            write(Map.of("t", "label", "van", labelStart, "tot", tick, "activiteit", lastAct.name().toLowerCase(Locale.ROOT), "bron", "regels"));
+            write(Map.of("t", "label", "van", labelStart, "tot", tick, "activiteit", lastAct.name().toLowerCase(Locale.ROOT), "bron", "regels", "vliegend", labeler.flyingShare() >= .5));
     }
     private static int bit(KeyMapping k, int b) { return k.isDown() ? 1 << b : 0; }
 
@@ -258,6 +317,7 @@ public final class Recorder {
         m.put("valhoogte", fall);
         m.put("dimensie", c.level.dimension().identifier().toString());
         m.put("label", labeler.current().name().toLowerCase(Locale.ROOT));
+        if (!modules.isEmpty()) m.put("modules", List.copyOf(modules));
         write(m);
     }
 
