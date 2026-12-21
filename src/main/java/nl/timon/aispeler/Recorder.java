@@ -131,13 +131,17 @@ public final class Recorder {
             "hand", hand.name(), "item", held, "blok", block(c.level.getBlockState(p)), "gelukt", ok, "ai", botActive));
         r.pending.add(new Pending(p, block(c.level.getBlockState(p)), q, block(c.level.getBlockState(q)), held, 3));
     }
+    /** Tellers voor oorzaak en gevolg (ook zonder opname). */
+    static volatile int attacks, uses;
     public static void used(InteractionHand hand, boolean ok) {
+        uses++;
         var r = active; var c = Minecraft.getInstance();
         if (r == null || c.player == null) return;
         r.write(Map.of("t", "gebruik_item", "ns", r.ns(), "n", r.tick, "hand", hand.name(),
             "item", item(c.player.getItemInHand(hand)), "gelukt", ok, "ai", botActive));
     }
     public static void attacked(Entity e) {
+        attacks++;
         var r = active;
         if (r == null) return;
         r.labeler.hit();

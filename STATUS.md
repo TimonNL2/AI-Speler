@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.4 farms vastleggen, ontdekken en gebruiken
+
+- **Door** Claude
+- **Aanleiding** Timon (22:25): zelf leren van scenario's zoals de xp-farm (op een plek met een kijkhoek slaan geeft veel xp), en farms vastleggen met precieze plek, houding (crouch, liggen, minecart) en kijkrichting.
+- **Wat veranderde** `Memory.Spot` (plek als double, yaw/pitch, houding, actie, effect, gezien). `onthoud` slaat een spot op. Nieuw `Effects`: elke seconde een meting (zonder AI-taak); 30 s binnen 1,5 blok zonder scherm en ≥40 xp-punten of ≥24 van één item → farm met actie uit `Recorder.attacks/uses` (nieuwe tellers). `Skills.Assume` (precies sturen, sneaken, instappen, draaien), `Skills.UseSpot` (slaan bij volle aanval op een wezen in het vizier, rechtsklikken of wachten), stap `gebruik_farm` en snelle opdracht "gebruik <farm> [n min]". `Repair` gebruikt de spot.
+- **Getest** `java Build.java`, 159 controles.
+- **Nog in het spel testen** Ontdekken in de echte xp-farm (drempel 40 punten/30 s), instappen in een minecart, kijkrichting, item-farm afk.
+
 ## 2026-12-21 · KLAAR · 0.3.3 machines afleiden en gebruiken
 
 - **Door** Claude

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.3";
+    static final String VERSION = "0.3.4";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -216,6 +216,7 @@ public final class AiSpeler implements ClientModInitializer {
         external(c);
         handleBridge(c, true);
         if (tick % 1200 == 0) saveMemory(false);
+        if (tick % 20 == 7 && c.player != null && memory != null) watchEffects(c);
         if (tick % 36000 == 18000) learnStyle(false); // elk half uur: stijl bijwerken met nieuwe opnames
     }
 
@@ -298,6 +299,46 @@ public final class AiSpeler implements ClientModInitializer {
         Long k = scanQueue.poll();
         if (k != null) scanChunk(c, (int) (k >> 32), (int) (long) k);
     }
+    // ------------------------------------------------------------------ farms ontdekken
+    private final Effects effects = new Effects();
+    /** Waar je nu precies staat, hoe, en waar je naar kijkt. */
+    static Memory.Spot spotNow(Minecraft c, String actie, String effect) {
+        var p = c.player;
+        return new Memory.Spot(c.level.dimension().identifier().toString(), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), pose(p), actie, effect, 1, System.currentTimeMillis());
+    }
+    static String pose(net.minecraft.world.entity.player.Player p) {
+        if (p.isPassenger() && p.getVehicle() != null) return "in " + BuiltInRegistries.ENTITY_TYPE.getKey(p.getVehicle().getType()).getPath();
+        if (p.isSleeping()) return "liggen";
+        if (p.isShiftKeyDown()) return "sneaken";
+        if (p.isVisuallyCrawling()) return "kruipen";
+        return "staan";
+    }
+    private void watchEffects(Minecraft c) {
+        var p = c.player;
+        if (brain.active()) { effects.clear(); return; }
+        var items = new HashMap<String, Integer>();
+        for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && !s.isDamageableItem()) items.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+        var f = effects.add(new Effects.Sample(dim, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), pose(p), p.totalExperience, items,
+            Recorder.attacks, Recorder.uses, c.gui.screen() != null), System.currentTimeMillis());
+        if (f == null) return;
+        // Al bekend (zelfde plek)? Dan sterker maken; anders een nieuwe farm onder een vrije naam.
+        String name = null;
+        for (var e : memory.spots().entrySet()) {
+            var s = e.getValue();
+            if (s.dim().equals(f.dim()) && Math.hypot(Math.hypot(s.x() - f.x(), s.y() - f.y()), s.z() - f.z()) < 2.5) { name = e.getKey(); break; }
+        }
+        var old = name == null ? null : memory.spot(name);
+        if (name == null) { name = f.name(); for (int i = 2; memory.spot(name) != null; i++) name = f.name() + " " + i; }
+        memory.spot(name, new Memory.Spot(f.dim(), f.x(), f.y(), f.z(), f.yaw(), f.pitch(), f.pose(), f.actie(), f.effect(), old == null ? 1 : old.gezien() + 1, System.currentTimeMillis()));
+        if (memory.place(name) == null) try { memory.remember(name, f.dim(), (int) Math.floor(f.x()), (int) Math.floor(f.y()), (int) Math.floor(f.z()), System.currentTimeMillis()); } catch (IllegalArgumentException e) { }
+        if (old == null || old.effect().isEmpty()) {
+            String what = f.effect().equals("xp") ? "veel xp" : "veel " + f.effect().substring(5).replace("minecraft:", "").replace('_', ' ');
+            String how = switch (f.actie()) { case "aanvallen" -> "door te slaan"; case "gebruiken" -> "door te rechtsklikken"; default -> "door stil te staan"; };
+            tell("Ik zie dat je hier " + what + " krijgt " + how + ". Onthouden als \"" + name + "\" met je plek, houding (" + f.pose() + ") en kijkrichting. Zeg \""
+                + prefix() + " gebruik " + name + "\" en ik doe het net zo.");
+        }
+    }
+
     // ------------------------------------------------------------------ machines afleiden
     private BlockPos openPos; private Map<String, Integer> openC0, openP0, lastC, lastP;
     private final List<Machines.Deposit> deposits = new ArrayList<>();
@@ -381,7 +422,11 @@ public final class AiSpeler implements ClientModInitializer {
                 String n = Plan.name(arg.replaceFirst("(?i)^(dit|deze plek)\\s+als\\s+", ""));
                 var p = c.player.blockPosition();
                 memory.remember(n, dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis());
-                tell("Onthouden: " + n + " op " + p.toShortString() + ".");
+                var sp = spotNow(c, "", "");
+                var old = memory.spot(n);
+                if (old != null && old.dim().equals(dim) && Math.hypot(old.x() - sp.x(), old.z() - sp.z()) < 2) sp = new Memory.Spot(sp.dim(), sp.x(), sp.y(), sp.z(), sp.yaw(), sp.pitch(), sp.houding(), old.actie(), old.effect(), old.gezien(), sp.laatst());
+                memory.spot(n, sp);
+                tell("Onthouden: " + n + " op " + p.toShortString() + " (" + sp.houding() + ", kijkrichting " + Math.round(sp.yaw()) + "/" + Math.round(sp.pitch()) + "). Wat je hier doet, leer ik vanzelf.");
             }
             case "vergeet" -> tell(memory.forget(Plan.name(arg)) ? "Vergeten: " + arg + "." : "Die plek kende ik niet.");
             case "plekken" -> tell(memory.places().isEmpty() ? "Nog geen plekken. Zeg \"" + prefix() + " onthoud <naam>\"." :
@@ -432,6 +477,12 @@ public final class AiSpeler implements ClientModInitializer {
         if (quick != null) {
             try { start(c, Plan.area(quick, context(c))); }
             catch (IllegalArgumentException e) { tell(e.getMessage()); }
+            return;
+        }
+        // "gebruik xp farm": een bekende farm direct, zonder taalmodel.
+        var gm = java.util.regex.Pattern.compile("(?i)^gebruik (?:de |mijn )?(.+?)(?: (\\d+) ?min(?:uten)?)?$").matcher(text.trim());
+        if (lastQuestion == null && gm.matches() && memory.spot(Plan.name(gm.group(1))) != null) {
+            start(c, new Plan(List.of(new Plan.GebruikFarm(Plan.name(gm.group(1)), gm.group(2) == null ? 5 : Math.max(1, Math.min(120, Integer.parseInt(gm.group(2)))))), "", null));
             return;
         }
         String situation = situation(c);

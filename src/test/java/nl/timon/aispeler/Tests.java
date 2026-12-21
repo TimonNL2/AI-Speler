@@ -478,6 +478,18 @@ public class Tests {
         ok(Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:iron_ingot", 3_000_000, List.of()) == null, "machines: te lang geleden telt niet");
         var links = new ArrayList<Machines.Link>(); Machines.merge(links, lk); Machines.merge(links, lk);
         ok(links.size() == 1 && links.get(0).gezien() == 2 && Machines.forItem(links, "minecraft:overworld", "raw_iron") != null, "machines: vaker gezien wordt zekerder en is te gebruiken");
+        var ef = new Effects(); Effects.Found fo = null;
+        for (int k = 0; k < 30; k++) {
+            var rr = ef.add(new Effects.Sample("minecraft:overworld", 10.3, 64, 5.7, 90, 20, "sneaken", 100 + k * 2, Map.of(), k, 0, false), 1000L * k);
+            if (rr != null) fo = rr;
+        }
+        ok(fo != null && fo.effect().equals("xp") && fo.actie().equals("aanvallen") && fo.pose().equals("sneaken") && Math.abs(fo.yaw() - 90) < 1, "farms: veel xp op één plek met slaan wordt een xp-farm");
+        var ef2 = new Effects(); Effects.Found fo2 = null;
+        for (int k = 0; k < 30; k++) { var rr = ef2.add(new Effects.Sample("minecraft:overworld", k * .3, 64, 0, 0, 0, "staan", 100 + k * 2, Map.of(), 0, 0, false), 1000L * k); if (rr != null) fo2 = rr; }
+        ok(fo2 == null, "farms: rondlopen telt niet");
+        var ef3 = new Effects(); Effects.Found fo3 = null;
+        for (int k = 0; k < 30; k++) { var rr = ef3.add(new Effects.Sample("minecraft:overworld", 0, 64, 0, 0, 0, "staan", 0, Map.of("minecraft:iron_ingot", k), 0, 0, false), 1000L * k); if (rr != null) fo3 = rr; }
+        ok(fo3 != null && fo3.effect().equals("item:minecraft:iron_ingot") && fo3.actie().equals("staan") && fo3.name().equals("iron ingot farm"), "farms: afk-plek die ijzer oplevert");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm {
         String titel();
         default boolean risico() { return false; }
     }
@@ -43,6 +43,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Verwerk(String item, int aantal) implements Step {
         public String titel() { return aantal + "x " + item + " verwerken in een machine (bijvoorbeeld je smelter)"; }
+    }
+    record GebruikFarm(String naam, int minuten) implements Step {
+        public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
     }
     record Opruimen() implements Step {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
@@ -185,6 +188,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "gebruik_farm", "farm" -> {
+                String naam = name(string(s, "naam", 28, false));
+                if (ctx.place(naam) == null) throw new IllegalArgumentException("Ik ken geen farm met de naam " + naam + ".");
+                int m = s.has("minuten") ? s.get("minuten").getAsInt() : 5;
+                if (m < 1 || m > 120) throw new IllegalArgumentException("Minuten moet tussen 1 en 120 liggen.");
+                yield new GebruikFarm(naam, m);
+            }
             case "verwerk", "smelt", "smelten" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");
                 if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");

@@ -29,6 +29,14 @@ final class Memory {
         Set<String> voorgesteld = new TreeSet<>();
         /** Machines (invoer- en uitvoerkist) die de AI zelf afleidde uit wat jij erin stopte en eruit haalde. */
         List<Machines.Link> machines = new ArrayList<>();
+        /** Precieze plekken (farms): positie, houding, kijkrichting, wat je daar doet en wat het oplevert. */
+        Map<String, Spot> spots = new TreeMap<>();
+    }
+    record Spot(String dim, double x, double y, double z, float yaw, float pitch, String houding, String actie, String effect, int gezien, long laatst) {
+        String text() {
+            return String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f, kijkrichting %.0f/%.0f, %s%s%s", x, y, z, yaw, pitch, houding,
+                actie.isEmpty() ? "" : ", " + actie, effect.isEmpty() ? "" : " → " + effect.replace("item:", "").replace("minecraft:", ""));
+        }
     }
 
     private Data data = new Data();
@@ -110,6 +118,9 @@ final class Memory {
         dirty = true;
     }
     List<Portal> portals() { return Collections.unmodifiableList(data.portalen); }
+    void spot(String name, Spot s) { data.spots.put(name, s); while (data.spots.size() > 64) data.spots.remove(data.spots.keySet().iterator().next()); dirty = true; }
+    Spot spot(String name) { return data.spots.get(name); }
+    Map<String, Spot> spots() { return Collections.unmodifiableMap(data.spots); }
     void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
     List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
 
@@ -132,6 +143,7 @@ final class Memory {
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);
                 if (d.voorgesteld != null) m.data.voorgesteld.addAll(d.voorgesteld);
                 if (d.machines != null) m.data.machines.addAll(d.machines);
+                if (d.spots != null) m.data.spots.putAll(d.spots);
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;
@@ -169,6 +181,11 @@ final class Memory {
                     .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }
+        }
+        var sp = data.spots.entrySet().stream().filter(e -> e.getValue().dim().equals(dim)).toList();
+        if (!sp.isEmpty()) {
+            sb.append("\nFarms en precieze plekken (gebruik_farm met de naam):");
+            for (var e : sp) sb.append("\n- ").append(e.getKey()).append(": ").append(e.getValue().text());
         }
         var ms = data.machines.stream().filter(l -> l.dim().equals(dim)).toList();
         if (!ms.isEmpty()) {

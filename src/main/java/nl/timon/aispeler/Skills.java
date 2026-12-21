@@ -758,6 +758,71 @@ final class Skills {
             return Status.BUSY;
         }
     }
+    /** Gaat precies op een vastgelegde plek staan zoals jij: zelfde blokdeel, houding (sneaken, in een minecart of boot)
+     * en kijkrichting. */
+    static final class Assume implements Task {
+        final Memory.Spot spot; private int t;
+        Assume(Memory.Spot spot) { this.spot = spot; }
+        public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
+        public void reset() { t = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
+            String pose = spot.houding();
+            if (pose.startsWith("in ")) {
+                if (!p.isPassenger()) {
+                    // Instappen: naar het voertuig kijken en rechtsklikken.
+                    var cart = c.level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(spot.x() - 2, spot.y() - 1, spot.z() - 2, spot.x() + 2, spot.y() + 2, spot.z() + 2),
+                        e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(pose.substring(3))).stream().findFirst().orElse(null);
+                    if (cart == null) return Status.fail("Ik zie hier geen " + pose.substring(3) + ".");
+                    if (p.distanceTo(cart) > 3) { steer(c, h, cart.getX(), cart.getZ()); return Status.BUSY; }
+                    stopAll(c, h);
+                    look(c, cart.getBoundingBox().getCenter(), 3);
+                    if (c.hitResult instanceof EntityHitResult eh && eh.getEntity() == cart && t % 10 == 0) h.tap(c, Hands.Key.GEBRUIK);
+                    return Status.BUSY;
+                }
+            } else {
+                double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
+                if (d > .2) { steer(c, h, spot.x(), spot.z()); h.hold(c, Hands.Key.SNEAK, d < 1.2 || pose.equals("sneaken")); return Status.BUSY; }
+                stopAll(c, h);
+                h.hold(c, Hands.Key.SNEAK, pose.equals("sneaken"));
+            }
+            return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
+        }
+        private static void steer(Minecraft c, Hands h, double x, double z) {
+            var p = c.player;
+            double ex = x - p.getX(), ez = z - p.getZ();
+            double yr = Math.toRadians(p.getYRot());
+            double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
+            h.hold(c, Hands.Key.VOORUIT, fwd > .1); h.hold(c, Hands.Key.ACHTERUIT, fwd < -.1);
+            h.hold(c, Hands.Key.RECHTS, right > .1); h.hold(c, Hands.Key.LINKS, right < -.1);
+        }
+        static void stopAll(Minecraft c, Hands h) {
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS)) h.hold(c, k, false);
+        }
+    }
+    /** Een farm gebruiken zoals jij: op de plek, met jouw houding en kijkrichting, en dan doen wat jij daar deed
+     * (slaan als de aanval vol is en er een wezen in het vizier is, rechtsklikken, of wachten). */
+    static final class UseSpot implements Task {
+        final Memory.Spot spot; final String name; final int seconds; private int t;
+        UseSpot(Memory.Spot spot, String name, int seconds) { this.spot = spot; this.name = name; this.seconds = seconds; }
+        public String titel() { return name + " gebruiken (" + Math.max(0, seconds - t / 20) + " s)"; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > seconds * 20) { h.hold(c, Hands.Key.SNEAK, false); return Status.done(name + " gebruikt."); }
+            h.hold(c, Hands.Key.SNEAK, spot.houding().equals("sneaken"));
+            turn(c, spot.yaw(), spot.pitch(), 1.5);
+            switch (spot.actie()) {
+                case "aanvallen" -> {
+                    if (c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof LivingEntity le && !(le instanceof net.minecraft.world.entity.player.Player)
+                        && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+                }
+                case "gebruiken" -> { if (t % 10 == 0) h.tap(c, Hands.Key.GEBRUIK); }
+                default -> {}
+            }
+            return Status.BUSY;
+        }
+    }
     /** Taken na elkaar. */
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;
@@ -787,8 +852,8 @@ final class Skills {
     /** Staat in de xp-farm met het versleten gereedschap in de hand en slaat de mobs, zoals jij: richten, wachten tot de
      * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
     static final class Repair implements Task {
-        private final Item item; private int ticks, idle; private ToHotbar fetch;
-        Repair(Item item) { this.item = item; }
+        private final Item item; private final Memory.Spot spot; private int ticks, idle; private ToHotbar fetch;
+        Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; }
         public String titel() { return "Repareren in de xp-farm (" + BuiltInRegistries.ITEM.getKey(item).getPath() + ")"; }
         public void reset() { fetch = null; idle = 0; }
         public Status tick(Minecraft c, Hands h) {
@@ -809,8 +874,10 @@ final class Skills {
                 double d = e.distanceToSqr(p.getEyePosition());
                 if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; }
             }
+            if (best == null && spot != null && c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && eh.getEntity() instanceof LivingEntity le) best = le;
             if (best == null) {
                 h.hold(c, Hands.Key.AANVAL, false);
+                if (spot != null) turn(c, spot.yaw(), spot.pitch(), 1.5); // jouw kijkrichting in de farm
                 if (++idle > 20 * 60) return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
                 return Status.BUSY;
             }

@@ -24,6 +24,7 @@ final class Planner {
         {"actie":"druk_toets","toets":"<letter, cijfer of f1-f12>"}  (een sneltoets van een mod, bijvoorbeeld "v" om Meteor Flight aan te zetten als de speler dat zegt)
         {"actie":"eet"}
         {"actie":"verwerk","item":"<item-id>","aantal":<n>}  (in een machine die bij "Machines" staat, bijvoorbeeld de smelter: erin, wachten, resultaat ophalen)
+        {"actie":"gebruik_farm","naam":"<farm uit 'Farms en precieze plekken'>","minuten":<n>}  (precies op de plek, houding en kijkrichting, en doen wat de speler daar doet)
         {"actie":"repareer"}  (naar de xp-farm, mobs slaan tot gereedschap met Mending weer heel is; gebeurt ook vanzelf als het bijna op is)
         {"actie":"opruimen"}  (inventaris gesorteerd in kisten: elk item naar een kist waar het al in zit, de rest naar "opslag"; gereedschap en eten blijven)
         {"actie":"wacht","seconden":<n>}

@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Farms precies vastleggen: `@ai onthoud <naam>` bewaart nu ook je precieze plek (tot op een deel van een blok), je houding (staan, sneaken, kruipen, liggen, in een minecart of boot) en je kijkrichting.
+- Zelf farms ontdekken: sta je een halve minuut op dezelfde plek en krijg je ineens veel xp (of veel van één item, zonder kist), dan snapt de AI dat dat een farm is. Hij onthoudt de plek, houding, kijkrichting en wat je deed (slaan, rechtsklikken of wachten), meldt het één keer, en een bekende plek wordt zekerder elke keer dat hij het weer ziet.
+- Farms gebruiken: `@ai gebruik xp farm` (of `@ai gebruik xp farm 10 min`). Hij gaat erheen, gaat precies zo staan (stapt in de minecart als jij daar zat), kijkt dezelfde kant op en doet wat jij deed. Repareren in de xp-farm gebruikt die plek en kijkrichting ook. Het taalmodel kent je farms (stap `gebruik_farm`).
+
 ## 0.3.3
 
 Voor Minecraft 26.3 met Fabric API.

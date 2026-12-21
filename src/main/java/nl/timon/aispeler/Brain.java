@@ -186,7 +186,9 @@ public final class Brain {
         hands.releaseAll(c);
         var back = c.player.blockPosition();
         if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
-        extra.push(new Skills.Repair(worst.getItem()));
+        var spot = memory.spot(farmName);
+        extra.push(new Skills.Repair(worst.getItem(), spot));
+        if (spot != null && spot.dim().equals(dim)) extra.push(new Skills.Assume(spot));
         extra.push(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
         say.accept(worst.getHoverName().getString() + " is bijna op. Ik ga naar " + farmName + " om te repareren" + (asked ? "." : " en kom daarna terug."));
         return true;
@@ -296,6 +298,11 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.GebruikFarm g -> {
+                var spot = memory.spot(g.naam());
+                if (spot == null || !spot.dim().equals(dim)) { pause("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\"."); yield null; }
+                yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), g.naam()), new Skills.Assume(spot), new Skills.UseSpot(spot, g.naam(), g.minuten() * 60)));
+            }
             case Plan.Verwerk v -> {
                 var link = Machines.forItem(memory.machines(), dim, v.item());
                 if (link == null) { pause("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband."); yield null; }
