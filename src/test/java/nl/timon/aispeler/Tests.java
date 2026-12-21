@@ -451,6 +451,10 @@ public class Tests {
         ok(so.choice("lava", "dichtmaken").equals("dichtmaken") && so.choice("water", "x").equals("x"), "oplossingen: te weinig gezien, dan de standaard");
         ok(so.describe().contains("lava") && so.describe().contains("cobblestone"), "oplossingen: beschrijving voor het taalmodel");
         ok(Solutions.gravity("minecraft:gravel") && Solutions.gravity("minecraft:sand") && !Solutions.gravity("minecraft:sandstone"), "vallende blokken herkennen");
+        ok(Terrain.preferFly(20, 0, true, false) && Terrain.preferFly(4, 6, true, false) && !Terrain.preferFly(5, 1, true, false) && !Terrain.preferFly(50, 20, false, false)
+            && Terrain.preferFly(4, 0, true, true), "vliegen of lopen: ver of hoog vliegen, dichtbij lopen, zonder vliegen altijd lopen");
+        var st = Terrain.bestStand(List.of(new int[] { 0, 70, 0, 0 }, new int[] { 3, 66, 0, 0 }, new int[] { 1, 66, 1, 1 }), 3, 66, 5, 65);
+        ok(st != null && st[0] == 3 && st[1] == 66, "beginplek: naast het gebied op de hoogte van de bovenste laag, dichtbij");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

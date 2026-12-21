@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.0";
+    static final String VERSION = "0.3.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -446,7 +446,12 @@ public final class AiSpeler implements ClientModInitializer {
             pendingPlan = p;
             tell("Plan" + (p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")") + ":");
             int i = 1;
-            for (var s : p.steps()) tell(" " + (i++) + ". " + s.titel());
+            for (var s : p.steps()) {
+                tell(" " + (i++) + ". " + s.titel());
+                if (s instanceof Plan.Graaf g) try {
+                    tell("    " + Terrain.survey(c, new BlockPos(g.van().x(), g.van().y(), g.van().z()), new BlockPos(g.tot().x(), g.tot().y(), g.tot().z())).text());
+                } catch (RuntimeException e) { }
+            }
             tell("Dit breekt of verplaatst dingen. Zeg \"" + prefix() + " ja\" om te beginnen of \"" + prefix() + " nee\".");
             return;
         }
@@ -524,7 +529,11 @@ public final class AiSpeler implements ClientModInitializer {
           .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
         if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');
         sb.append(memory.summary(dim, b.getX(), b.getY(), b.getZ())).append('\n');
-        for (var box : ClientMods.minihudBoxes()) { sb.append("MiniHUD-box \"").append(box.name()).append("\": ").append(box.text()).append(" (gebruik selectie \"minihud\")\n"); break; }
+        for (var box : ClientMods.minihudBoxes()) {
+            sb.append("MiniHUD-box \"").append(box.name()).append("\": ").append(box.text()).append(" (gebruik selectie \"minihud\")\n");
+            try { sb.append("  ").append(Terrain.survey(c, new BlockPos(box.x1(), box.y1(), box.z1()), new BlockPos(box.x2(), box.y2(), box.z2())).text()).append('\n'); } catch (RuntimeException e) { }
+            break;
+        }
         var sel = ClientMods.litematicaSelection();
         if (sel != null) sb.append("Litematica-selectie \"").append(sel.name()).append("\": ").append(sel.text()).append(" (gebruik selectie \"litematica\")\n");
         return sb.toString();

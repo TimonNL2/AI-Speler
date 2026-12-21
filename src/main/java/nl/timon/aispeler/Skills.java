@@ -180,7 +180,7 @@ final class Skills {
         private final Predicate<BlockState> wanted;
         private final String titel;
         private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;
-        private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged;
+        private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged; private BlockPos flownFor;
         private int ticks, skipped, broken, unreachable, empty;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
@@ -285,9 +285,19 @@ final class Skills {
                 }
                 var s = walk.tick(c, h);
                 if (s.state() == State.MISLUKT) {
+                    walk = null;
+                    // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
+                    if (Fly.canFly(c) && flownFor != current) {
+                        flownFor = current;
+                        var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
+                        var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
+                        dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
+                        fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
+                        return Status.BUSY;
+                    }
                     // Later nog een keer: vaak zit er eerst een ander blok uit het gebied in de weg.
                     if (!retried) later.add(current); else { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); }
-                    current = null; walk = null;
+                    current = null;
                 }
                 return Status.BUSY;
             }
@@ -677,10 +687,42 @@ final class Skills {
         }
     }
 
-    /** Gaat naar een punt: vliegend als dat kan en het verder is dan een paar blokken, anders lopend. */
-    static Task travel(Minecraft c, BlockPos to, String title) {
-        if (Fly.flying(c) || Fly.canFly(c) && c.player.blockPosition().distManhattan(to) > 8) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
-        return new Walk(to, 1.5, title);
+    /** Gaat naar een punt en kiest zelf: vliegen of lopen. */
+    static Task travel(Minecraft c, BlockPos to, String title) { return new Go(to, title); }
+    /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),
+     * anders lopen. Vindt hij lopend geen pad, dan vliegt hij alsnog. */
+    static final class Go implements Task {
+        final BlockPos to; final String title; private Task inner; private boolean flew;
+        Go(BlockPos to, String title) { this.to = to; this.title = title; }
+        public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
+        public void reset() { if (inner != null) inner.reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            if (inner == null) {
+                var feet = c.player.blockPosition();
+                flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
+                inner = flew ? Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()))
+                    : new Walk(to, 1.2, title);
+            }
+            var s = inner.tick(c, h);
+            if (s.state() == State.MISLUKT && !flew && Fly.canFly(c)) {
+                Walk.stop(c, h); flew = true;
+                inner = Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()));
+                return Status.BUSY;
+            }
+            return s;
+        }
+    }
+    /** Taken na elkaar. */
+    static final class Seq implements Task {
+        private final List<Task> tasks; private int i;
+        Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
+        public String titel() { return tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
+        public void reset() { if (i < tasks.size()) tasks.get(i).reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            var s = tasks.get(i).tick(c, h);
+            if (s.state() == State.KLAAR && i < tasks.size() - 1) { i++; return Status.BUSY; }
+            return s;
+        }
     }
 
     // ------------------------------------------------------------------ repareren in de xp-farm

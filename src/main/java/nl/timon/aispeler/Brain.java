@@ -275,11 +275,15 @@ public final class Brain {
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
-            case Plan.GaNaar g -> Skills.Fly.flying(c) || Skills.Fly.canFly(c) && c.player.blockPosition().distManhattan(new net.minecraft.core.Vec3i(g.doel().x(), g.doel().y(), g.doel().z())) > 8
-                ? Skills.Fly.to(c, g.doel().x(), g.doel().y(), g.doel().z(), "Vlieg naar " + (g.plek() != null ? g.plek() : g.doel().toString()))
-                : new Skills.Walk(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), 1.5, g.plek());
-            case Plan.Graaf g -> Skills.area(new BlockPos(g.van().x(), g.van().y(), g.van().z()), new BlockPos(g.tot().x(), g.tot().y(), g.tot().z()),
-                g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
+            case Plan.GaNaar g -> new Skills.Go(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), g.plek());
+            case Plan.Graaf g -> {
+                var a = new BlockPos(g.van().x(), g.van().y(), g.van().z()); var b = new BlockPos(g.tot().x(), g.tot().y(), g.tot().z());
+                var mine = Skills.area(a, b, g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
+                // Eerst het terrein bekijken en naar de beste beginplek gaan (vliegend of lopend), dan van boven naar beneden.
+                var r = Terrain.survey(c, a, b);
+                say.accept(r.text());
+                yield c.player.blockPosition().distSqr(r.stand()) > 9 ? new Skills.Seq(List.of(new Skills.Go(r.stand(), "de beginplek"), mine)) : mine;
+            }
             case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());
             case Plan.Pak p -> {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
@@ -296,8 +300,8 @@ public final class Brain {
             case Plan.Opruimen o -> { if (!sortAway(c, c.player.blockPosition(), false)) say.accept("Niets op te ruimen, of ik ken nog geen kisten. Open je kisten een keer zodat ik weet wat erin zit."); yield new Skills.Wait(0); }
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
-            case Plan.Beweeg m -> m.vliegen() || Skills.Fly.canFly(c) ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())
-                : new Skills.Walk(c.player.blockPosition().offset(m.oost(), m.omhoog(), m.zuid()), 1, null);
+            case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())
+                : new Skills.Go(c.player.blockPosition().offset(m.oost(), m.omhoog(), m.zuid()), null);
             case Plan.Onthoud o -> {
                 var p = c.player.blockPosition();
                 try { memory.remember(o.naam(), dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis()); say.accept("Onthouden: " + o.naam() + "."); }

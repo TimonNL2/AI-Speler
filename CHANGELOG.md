@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eerst het terrein bekijken: voor het uitgraven verkent de AI het gebied en de rand eromheen. Hij kijkt wat erin zit (soorten blokken, lava, water, grind of zand, wat al lucht is) en hoeveel blokken hij bij zich heeft om lava dicht te maken. Ook zoekt hij de beste plek om te beginnen: naast het gebied op de hoogte van de bovenste laag, het dichtst bij jou. Is er geen plek om te staan, dan begint hij vliegend boven het gebied. Dat terreinverslag zie je bij het plan voordat je "ja" zegt, en het taalmodel krijgt het ook mee.
+- Zelf kiezen tussen vliegen en lopen bij elke verplaatsing: hij vliegt als hij al vliegt, als het ver is (meer dan 8 blokken) of veel hoger of lager ligt (meer dan 3), en loopt dichtbij. Vindt hij lopend geen pad, dan vliegt hij alsnog. Bij het uitgraven vliegt hij naast een blok dat hij lopend niet kan bereiken.
+
 ## 0.3.0
 
 Voor Minecraft 26.3 met Fabric API. De AI lost lastige situaties op zoals jij.

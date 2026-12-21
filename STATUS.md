@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.1 terrein verkennen, beginplek, zelf vliegen of lopen
+
+- **Door** Claude
+- **Aanleiding** Timon (22:17): bij een opdracht zelf een plan maken op basis van het terrein en zijn aanpak, beste beginplek, hoogteverschillen en gevaren, zelf bepalen wanneer vliegen of lopen.
+- **Wat veranderde** Nieuw `Terrain.survey` (gebied + rand van 1, tot 200.000 blokken): soorten, lava, water, grind, lucht, `bestStand` (ringplek of bovenop, score afstand + 3x hoogteverschil met bovenste laag), `preferFly`, tekst. `Skills.Go` (vliegen/lopen kiezen, lopen faalt → vliegen) en `Skills.Seq`. `Brain`: Graaf = Go(beginplek) + Mine met verslag in de chat; ga_naar en beweeg (zonder "vliegen") via Go. `Mine`: lopend geen plek → vliegend naast het blok. Bevestigingsbericht en situatie (MiniHUD-box) bevatten het verslag.
+- **Getest** `java Build.java`, 146 controles.
+- **Nog in het spel testen** Verslag bij een echte box, of de beginplek logisch is, wissel lopen → vliegen, situatie-scan niet te traag bij grote boxen.
+
 ## 2026-12-21 · KLAAR · 0.3.0 gevaren bij minen, jouw oplossingen, meedenken
 
 - **Door** Claude
