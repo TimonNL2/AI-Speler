@@ -17,6 +17,7 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
 - De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
 - "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
+- De webinterface liet de opname altijd als "uit" zien (en geen Meteor-modules), ook als hij in het spel aanstond. Opgelost.
 - Taalmodel-server vinden werkt beter: virtuele netwerkkaarten (WSL, Hyper-V, VPN) worden overgeslagen, 192.168-netwerken eerst, ook een zelf ingevuld adres valt terug op zoeken, en een gevonden server wordt onthouden. "Verbinding testen" blijft niet meer hangen.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
 

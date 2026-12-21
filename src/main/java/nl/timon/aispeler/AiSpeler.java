@@ -740,7 +740,8 @@ public final class AiSpeler implements ClientModInitializer {
             m.put("menu", slots);
         }
         m.put("ai", Map.of("actief", brain.active(), "status", brain.status(), "extern", externalLeft > 0, "toegestaan", allowed()));
-        m.put("opname", Recorder.recording()); if (Recorder.current() != null) m.put("activiteit", Recorder.current().label().name().toLowerCase(Locale.ROOT));
+        // "opname" is al gevuld door web() (aan, map, labels, ...); hier niet overschrijven.
+        if (Recorder.current() != null) m.put("activiteit", Recorder.current().label().name().toLowerCase(Locale.ROOT));
         m.put("toetsen", Map.copyOf(externalKeys));
         return m;
     }
