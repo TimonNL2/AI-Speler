@@ -45,7 +45,7 @@ public final class AiSpeler implements ClientModInitializer {
     private final ExecutorService saver = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("AiSpeler-opslaan").factory());
 
     // per wereld
-    private Object level, player;
+    private Object level, player, connection;
     private String server = "", kind = "", dim = "";
     private Memory memory;
     private boolean recordWanted = true, warnedServer;
@@ -53,6 +53,7 @@ public final class AiSpeler implements ClientModInitializer {
     private Plan pendingPlan;
     private CompletableFuture<String> thinking;
     private String thinkingFor;
+    private int retries;
     private static String lastQuestion;
     private BlockPos lastUsed;
     private int containerTicks;
@@ -105,19 +106,7 @@ public final class AiSpeler implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("aispeler", "status"), (g, dt) -> {
             var c = Minecraft.getInstance();
             if (c.player == null) return;
-            int y = 4;
-            if (Recorder.recording()) {
-                // Knippert zacht, zodat je ziet dat hij echt loopt.
-                boolean on = (System.currentTimeMillis() / 600) % 2 == 0;
-                g.fill(4, y, 10, y + 6, on ? 0xFFE02020 : 0xFF901010);
-                var r = Recorder.current();
-                g.text(c.font, "opname • " + r.label().name().toLowerCase(Locale.ROOT), 14, y - 1, 0xFFBBBBBB, true);
-                y += 11;
-            } else {
-                g.fill(4, y, 10, y + 6, 0xFF606060);
-                g.text(c.font, "opname uit (" + recordKey.getTranslatedKeyMessage().getString() + ")", 14, y - 1, 0xFFFFD050, true);
-                y += 11;
-            }
+            int y = 4; // de opname zie en bedien je in de webinterface (F12)
             String s = brain.status();
             if (!s.isEmpty()) { g.text(c.font, "AI: " + s, 4, y, 0xFF7FDBFF, true); y += 11; }
             if (externalLeft > 0) g.text(c.font, "AI: extern programma bestuurt", 4, y, 0xFF7FDBFF, true);
@@ -137,6 +126,8 @@ public final class AiSpeler implements ClientModInitializer {
     private KeyMapping webKey;
     private long offlineTicks;
 
+    /** Alleen in de webinterface (en het logboek), niet in de chat van het spel. */
+    void note(String s) { addLog("ai", s); LOG.info("{}", s); }
     void tell(String s) {
         addLog("ai", s);
         var p = Minecraft.getInstance().player;
@@ -175,11 +166,11 @@ public final class AiSpeler implements ClientModInitializer {
             LOG.error("Opname kon niet starten in {}", dir, e);
             Path fallback = dataDir.resolve("opnames");
             if (!dir.equals(fallback)) {
-                tell("Opnamemap " + dir + " is niet bruikbaar (" + e.getMessage() + "). Ik neem op in de standaardmap.");
+                note("Opnamemap " + dir + " is niet bruikbaar (" + e.getMessage() + "). Ik neem op in de standaardmap.");
                 try { Recorder.start(c, fallback.resolve(server), server, kind, (long) cfg.maxOpnameMbPerServer << 20); return; }
                 catch (Exception e2) { LOG.error("Ook de standaardmap werkt niet", e2); }
             }
-            tell("Opname kon niet starten: " + e.getMessage());
+            note("Opname kon niet starten: " + e.getMessage());
         }
     }
     private void saveMemory(boolean now) {
@@ -192,9 +183,15 @@ public final class AiSpeler implements ClientModInitializer {
     // ------------------------------------------------------------------ tick
     private void tick(Minecraft c) {
         if (c.level != level || c.player != player) {
-            if (level != null) leave("wereld verlaten");
-            level = c.level; player = c.player;
-            if (c.level != null && c.player != null) join(c);
+            // Door een portaal of na respawn: dezelfde verbinding, alleen een nieuwe wereld of speler. Dan gaat alles door.
+            boolean sameSession = level != null && c.level != null && c.player != null && c.getConnection() != null && c.getConnection() == connection;
+            if (!sameSession) {
+                if (level != null) leave("wereld verlaten");
+                connection = c.getConnection();
+                level = c.level; player = c.player;
+                if (c.level != null && c.player != null) join(c);
+            } else { level = c.level; player = c.player; }
+            if (c.level == null) { level = null; player = null; connection = null; }
         }
         if (c.player == null || c.level == null) { handleBridge(c, false); return; }
         tick++;
@@ -231,8 +228,8 @@ public final class AiSpeler implements ClientModInitializer {
     }
     private void toggleRecording(Minecraft c, boolean on) {
         recordWanted = on;
-        if (on && !Recorder.recording()) { startRecording(c); if (Recorder.recording()) tell("Opname aan. Opslag: " + Recorder.current().dir()); }
-        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); tell("Opname uit. Druk nog een keer op " + recordKey.getTranslatedKeyMessage().getString() + " om weer op te nemen."); }
+        if (on && !Recorder.recording()) { startRecording(c); if (Recorder.recording()) note("Opname aan. Opslag: " + Recorder.current().dir()); }
+        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); note("Opname uit."); }
     }
     private void discard(int minutes) {
         var r = Recorder.current();
@@ -392,7 +389,7 @@ public final class AiSpeler implements ClientModInitializer {
         String situation = situation(c);
         String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
         lastQuestion = null;
-        thinkingFor = text;
+        thinkingFor = text; retries = 0;
         tell("Even nadenken…");
         thinking = planner.ask(cfg, situation, cmd);
     }
@@ -408,7 +405,16 @@ public final class AiSpeler implements ClientModInitializer {
         }
         Plan p;
         try { p = Plan.parse(answer, context(c)); }
-        catch (IllegalArgumentException e) { tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return; }
+        catch (IllegalArgumentException e) {
+            // Eén keer opnieuw vragen met de reden erbij; meestal lost het model het dan zelf op.
+            if (retries++ < 1 && thinkingFor != null) {
+                note("Plan klopte niet (" + e.getMessage() + "); ik vraag het opnieuw.");
+                thinking = planner.ask(cfg, situation(c), "Je vorige plan kon niet: " + e.getMessage()
+                    + " Maak een nieuw plan met alleen de bouwstenen voor deze opdracht, of stel een vraag: " + thinkingFor);
+                return;
+            }
+            tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return;
+        }
         start(c, p);
     }
     private void start(Minecraft c, Plan p) {
@@ -730,8 +736,17 @@ public final class AiSpeler implements ClientModInitializer {
         var inv = new ArrayList<List<Object>>();
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) { var s = p.getInventory().getItem(i); if (!s.isEmpty()) inv.add(List.of(i, Brain.itemId(s), s.getCount(), s.getDamageValue())); }
         m.put("inventaris", inv);
-        if (c.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK)
-            m.put("doel", Map.of("pos", Recorder.pos(h.getBlockPos()), "blok", World.id(c.level.getBlockState(h.getBlockPos())), "kant", h.getDirection().getName()));
+        // Waar je naar kijkt: binnen bereik (wat je kunt slaan) of verder weg tot 128 blokken, ook tijdens vliegen.
+        HitResult look = c.hitResult;
+        if (look instanceof net.minecraft.world.phys.EntityHitResult e)
+            m.put("doel", Map.of("wezen", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getEntity().getType()).toString(),
+                "afstand", Math.round(e.getEntity().distanceTo(p) * 10) / 10.0));
+        else {
+            if (!(look instanceof BlockHitResult b0) || b0.getType() != HitResult.Type.BLOCK) look = p.pick(128, 1f, false);
+            if (look instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK)
+                m.put("doel", Map.of("pos", Recorder.pos(h.getBlockPos()), "blok", World.id(c.level.getBlockState(h.getBlockPos())), "kant", h.getDirection().getName(),
+                    "afstand", Math.round(Math.sqrt(h.getBlockPos().distToCenterSqr(p.getEyePosition())) * 10) / 10.0));
+        }
         var screen = c.gui.screen();
         m.put("scherm", screen == null ? "" : screen.getClass().getSimpleName());
         if (screen instanceof AbstractContainerScreen<?> s) {

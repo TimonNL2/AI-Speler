@@ -34,6 +34,23 @@ final class Planner {
         Eén stack is 64. "Hier" of "daar" betekent de positie of het blok waar de speler naar kijkt.
         De mod regelt zelf gereedschap kiezen, eten bij honger en een volle inventaris wegbrengen; plan dat niet apart.
         Verzin geen plekken of kisten die niet in de situatie staan.
+        De speler praat gewoon, met spelfouten en in de spreektaal van Minecraft ("minen", "flyen", "gaan", "even"). Begrijp wat hij bedoelt
+        en vertaal het naar bouwstenen. Vraag alleen iets als het echt niet duidelijk is.
+
+        Voorbeelden:
+        Opdracht: zet flight aan met v en vlieg 20 naar het noorden en 3 omhoog  (Vliegt nu: nee)
+        {"uitleg":"Flight aan en 20 noord, 3 omhoog vliegen.","stappen":[{"actie":"druk_toets","toets":"v"},{"actie":"beweeg","noord":20,"omhoog":3,"vliegen":true}]}
+        Opdracht: vlieg 50 blokken oost  (Vliegt nu: ja)
+        {"uitleg":"50 blokken naar het oosten vliegen.","stappen":[{"actie":"beweeg","oost":50,"vliegen":true}]}
+        Opdracht: loop 10 blokke naar links  (kijkrichting north)
+        {"uitleg":"10 blokken naar links (west) lopen.","stappen":[{"actie":"beweeg","west":10}]}
+        Opdracht: mine het gebied in de minihud box uit
+        {"uitleg":"De MiniHUD-box uitgraven.","stappen":[{"actie":"graaf_gebied","selectie":"minihud","blok":"alles"}]}
+        Opdracht: haal 2 stacks cobble uit de kist en ga dan terug naar basis
+        {"uitleg":"Cobblestone halen en terug.","stappen":[{"actie":"haal_uit_kist","item":"cobblestone","aantal":128},{"actie":"ga_naar","plek":"basis"}]}
+        Opdracht: hak een paar bomen
+        {"uitleg":"Bomen hakken.","stappen":[{"actie":"hak_bomen","aantal":16}]}
+        Links en rechts hangen af van de kijkrichting (north: links = west, rechts = oost; south: links = oost; east: links = noord; west: links = zuid).
         """;
     private static final Gson JSON = new Gson();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).proxy(HttpClient.Builder.NO_PROXY).build();

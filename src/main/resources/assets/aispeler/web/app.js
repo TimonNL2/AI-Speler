@@ -117,7 +117,8 @@ function speler(s) {
   $("activiteit").textContent = s.activiteit || (s.opname && s.opname.activiteit) || "–";
   const hand = (s.inventaris || []).find((r) => r[0] === s.slot);
   $("hand").textContent = hand ? hand[2] + "× " + naam(hand[1]) : "niets";
-  $("doel").textContent = s.doel ? naam(s.doel.blok) : "–";
+  const d = s.doel;
+  $("doel").textContent = !d ? "lucht" : (naam(d.blok || d.wezen) + (d.afstand > 5 ? " (" + Math.round(d.afstand) + " blokken)" : ""));
   const mods = (s.opname && s.opname.modules) || [];
   vervang($("modules"), mods.length ? mods.map((m) => el("span", m, "chip")) : [el("span", "geen", "muted klein")]);
   $("server-toestaan").hidden = !(s.ai && s.ai.toegestaan === false);
