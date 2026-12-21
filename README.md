@@ -1,14 +1,27 @@
 # AI-speler
 
-Een clientside Fabric-mod voor Minecraft 26.3 (Java 25): een AI-speler die je in gewone taal zegt wat hij moet doen, en die het spel daarna zelf bedient zoals jij dat doet, met toetsen en muisbewegingen. Op de achtergrond neemt hij op hoe jij speelt, zodat hij later jouw stijl kan leren. Volledig los van AutoPilot en Baritone.
+[![Bouwen en release](https://github.com/TimonNL2/AI-Speler/actions/workflows/build.yml/badge.svg)](https://github.com/TimonNL2/AI-Speler/actions/workflows/build.yml)
+[![Nieuwste versie](https://img.shields.io/github/v/release/TimonNL2/AI-Speler?label=versie)](https://github.com/TimonNL2/AI-Speler/releases/latest)
+![Minecraft 26.3](https://img.shields.io/badge/Minecraft-26.3-62B47A) ![Fabric](https://img.shields.io/badge/Fabric-client-DBD0B4) ![Java 25](https://img.shields.io/badge/Java-25-E76F00)
 
-> Status 0.1.1: gebouwd en getest met 70 automatische controles. **Nog niet in het spel zelf getest.** Zie [STATUS.md](STATUS.md) en het [testprotocol](docs/TESTEN.md).
+Een AI-speler voor Minecraft. Je zegt in gewone taal wat hij moet doen, bijvoorbeeld `@ai hak 3 stacks hout`, en hij doet het zelf: met toetsen en muisbewegingen, net zoals jij speelt. Op de achtergrond neemt hij op hoe jij speelt, zodat hij later jouw stijl kan leren.
+
+- **Volledig clientside.** Geen servermod nodig, werkt naast Meteor, Litematica en MiniHUD.
+- **Speelt zoals jij.** Alleen virtuele toetsen en muis, met jouw gevoeligheid en toetsbindingen.
+- **Je pc blijft vrij.** Hij speelt door terwijl Minecraft op de achtergrond staat.
+- **Alles lokaal.** Het taalmodel draait op je eigen server (Ollama of LM Studio); opnames blijven op je eigen schijf.
+
+> **Status:** testversie. Gebouwd en automatisch getest, maar nog niet uitgebreid in het spel gebruikt. Zie [STATUS.md](STATUS.md) en [CHANGELOG.md](CHANGELOG.md).
+
+## Downloaden
+
+Download de nieuwste JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/releases/latest). Iedere versie krijgt daar automatisch een eigen release met de JAR en de SHA-256-controlesom.
 
 ## Wat hij kan
 
 | Onderdeel | Wat het doet |
 | --- | --- |
-| Opname (fase 1) | Start vanzelf als je een wereld opent. Linksboven knippert een rood blokje zolang hij opneemt; staat hij uit, dan zie je "opname uit (F6)". Elke tick: toetsen, ruwe muisbeweging per frame, kijkhoek, positie, snelheid, slot en het blok in je vizier. Verder: blokken breken en plaatsen met gereedschap, klikken in menu's, inventaris, kisten, leven, honger, elytra, gevaar, een kubus van 9×9×9 blokken rond je, en je instellingen (gevoeligheid, FOV, toetsen). Automatische labels: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen, stil (hakken tijdens het vliegen blijft hakken, met "vliegend" erbij). Ook alle ruwe toetsaanslagen en muisklikken, je eigen commando's (zoals `.toggle flight`) en welke Meteor-modules aan- of uitgaan, met hoe: sneltoets, klik in het Meteor-menu of commando. |
+| Opname (fase 1) | Start vanzelf als je een wereld opent; linksboven knippert een rood blokje. Neemt per tick je toetsen, muisbeweging per frame, kijkhoek en positie op, plus blokken breken en plaatsen, menu-klikken, inventaris, kisten, status, de blokken rond je, je instellingen, en welke Meteor-modules je aanzet en hoe. Labelt automatisch wat je doet: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen of stil. |
 | Geheugen per server (fase 2) | Plekken die je een naam geeft, kisten en hun inhoud (bijgewerkt bij elke keer openen), verkend terrein per chunk (ondergrond, bomen, water, lava, ertsen), waar je vaak bent en nether-portalen. Blijft bewaard na herstarten. |
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel op je MS-S1 Max maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
@@ -19,7 +32,7 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 
 ## Installeren
 
-1. Download [AiSpeler-0.1.1-mc26.3.jar](downloads/0.1.1/AiSpeler-0.1.1-mc26.3.jar) (controlesom in `downloads/0.1.1/SHA256SUMS.txt`) of bouw hem zelf (zie hieronder).
+1. Download de JAR bij [Releases](https://github.com/TimonNL2/AI-Speler/releases/latest) of bouw hem zelf (zie hieronder).
 2. Zet hem in je `mods`-map naast Fabric API, voor Minecraft 26.3 met Fabric Loader 0.19.5 of nieuwer.
 3. Start Minecraft één keer. Pas daarna `config/timon-aispeler/instellingen.json` aan:
 
@@ -91,8 +104,20 @@ Servers staan als anonieme sleutel opgeslagen, nooit met hun adres. Chat en name
 java Build.java
 ```
 
-Vereist JDK 25. Downloadt Minecraft 26.3, Fabric Loader en Fabric API met vaste SHA-256-controles (zie `dependencies.lock`), controleert dat alle mixin-doelen in Minecraft bestaan, compileert, draait de controles en schrijft de JAR naar `build/`.
+Vereist JDK 25. GitHub Actions doet hetzelfde bij elke pull request, en maakt bij elke nieuwe versie op `main` een release (versie uit `Build.java`, releasetekst uit het bovenste stuk van `CHANGELOG.md`). Downloadt Minecraft 26.3, Fabric Loader en Fabric API met vaste SHA-256-controles (zie `dependencies.lock`), controleert dat alle mixin-doelen in Minecraft bestaan, compileert, draait de controles en schrijft de JAR naar `build/`.
 
-## Opzet
+## Meer lezen
 
-Zie [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md).
+| Document | Over |
+| --- | --- |
+| [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de mod in elkaar zit |
+| [docs/OPNAMEFORMAAT.md](docs/OPNAMEFORMAAT.md) | Wat er in de opnames staat |
+| [docs/KOPPELING.md](docs/KOPPELING.md) | Een eigen programma koppelen |
+| [docs/TESTEN.md](docs/TESTEN.md) | Testen in het spel |
+| [CHANGELOG.md](CHANGELOG.md) | Wat er per versie veranderde |
+
+## Een nieuwe versie uitbrengen
+
+1. Verhoog `VERSION` in `Build.java`, `VERSION` in `AiSpeler.java` en `version` in `fabric.mod.json`.
+2. Zet bovenaan `CHANGELOG.md` een stuk `## <versie>` met de wijzigingen.
+3. Merge naar `main`. De workflow bouwt, test en maakt release `v<versie>` met de JAR.

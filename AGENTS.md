@@ -8,3 +8,4 @@ Losse, volledig clientside Fabric-mod voor Minecraft 26.3 en JDK 25. Projecttaal
 - Veiligheid (levens, lava, vuur, lucht, jouw invoer, toegestane servers) gaat altijd voor.
 - Zet nooit opnames, geheugenbestanden, `koppeling.json`, serveradressen of echte coördinaten in Git.
 - Werk STATUS.md bij met wat er veranderde, wat getest is en wat nog in het spel getest moet worden.
+- Nieuwe versie: verhoog de versie op drie plekken (zie README, "Een nieuwe versie uitbrengen") en zet een stuk bovenaan CHANGELOG.md. Na merge naar main maakt GitHub Actions de release. Zet geen JAR's in Git.
