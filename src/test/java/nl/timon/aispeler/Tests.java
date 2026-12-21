@@ -413,6 +413,17 @@ public class Tests {
         ok(i == 2, "graven: niets bereikbaar, dan dichtstbijzijnde van de hoogste laag");
         i = Skills.Mine.choose(todo, b -> b[1], d2, b -> b[1] == 66, b -> 0);
         ok(i == 1, "graven: lager blok als dat het enige bereikbare is (niet eerst lopen)");
+        List<String[]> keys = List.of(new String[] { "key.debug.reloadChunks", "Reload Chunks", "debug" }, new String[] { "key.left", "Links", "minecraft" });
+        var r = ClientMods.reacting(keys, false, false);
+        ok(r.size() == 1 && r.get(0)[0].equals("key.left"), "sneltoets: A zonder F3 is lopen, geen debug");
+        r = ClientMods.reacting(keys, false, true);
+        ok(r.size() == 1 && r.get(0)[0].equals("key.debug.reloadChunks"), "sneltoets: F3 + A is de debugfunctie");
+        List<String[]> shift = List.of(new String[] { "key.sneak", "Sluipen", "minecraft" }, new String[] { "key.ie.transfer", "Transfer on Hover", "inventoryessentials" });
+        ok(ClientMods.reacting(shift, false, false).size() == 1 && ClientMods.reacting(shift, false, false).get(0)[2].equals("minecraft"), "sneltoets: Shift in het spel is sluipen");
+        ok(ClientMods.reacting(shift, true, false).size() == 1 && ClientMods.reacting(shift, true, false).get(0)[2].equals("inventoryessentials"), "sneltoets: Shift in een menu is de mod");
+        List<String[]> v = List.<String[]>of(new String[] { "key.meteor.flight", "Flight", "meteor-client" });
+        ok(ClientMods.reacting(v, false, false).size() == 1, "sneltoets: eigen modtoets blijft");
+        ok(Skills.Fly.brakeDistance(1, true) > Skills.Fly.brakeDistance(1, false) && Skills.Fly.brakeDistance(0, true) == 0, "remweg: creative glijdt verder door");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

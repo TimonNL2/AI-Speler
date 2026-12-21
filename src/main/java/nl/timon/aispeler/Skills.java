@@ -177,7 +177,7 @@ final class Skills {
         private final List<BlockPos> todo;
         private final Predicate<BlockState> wanted;
         private final String titel;
-        private BlockPos current; private Walk walk; private ToHotbar fetch;
+        private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch;
         private int ticks, skipped, broken, unreachable;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
@@ -186,7 +186,7 @@ final class Skills {
             this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
         public String titel() { return titel + " (" + broken + " gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" : "") + ")"; }
-        public void reset() { walk = null; fetch = null; ticks = 0; }
+        public void reset() { walk = null; fly = null; fetch = null; ticks = 0; }
         int broken() { return broken; }
         boolean empty() { return todo.isEmpty() && current == null; }
 
@@ -216,7 +216,7 @@ final class Skills {
             if (free(c) == 0) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
             if (current == null) {
                 current = nextTarget(c);
-                ticks = 0; walk = null;
+                ticks = 0; walk = null; fly = null;
                 if (current == null) return pickup(c, h);
             }
             var lvl = c.level;
@@ -228,6 +228,19 @@ final class Skills {
             Vec3 aim = World.aim(c, current, REACH);
             if (aim == null) {
                 release(c, h);
+                if (fly != null) {
+                    var s = fly.tick(c, h);
+                    if (s.state() != State.BEZIG) fly = null;
+                    return Status.BUSY;
+                }
+                // Ver weg en je vliegt: er vliegend heen (sneller), naar een plek naast het blok aan jouw kant.
+                if (walk == null && Fly.flying(c) && c.player.position().distanceTo(Vec3.atCenterOf(current)) > 6) {
+                    var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
+                    var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
+                    dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
+                    fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
+                    return Status.BUSY;
+                }
                 if (walk == null) {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
@@ -250,6 +263,7 @@ final class Skills {
                 return Status.BUSY;
             }
             if (walk != null) { Walk.stop(c, h); walk = null; }
+            if (fly != null) { Fly.stop(c, h); fly = null; }
             int tool = bestTool(c, state);
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
@@ -503,38 +517,61 @@ final class Skills {
     }
 
     /** Vliegt (met creative-vliegen, Meteor Flight of iets dergelijks) naar een punt ten opzichte van het begin:
-     * kijken waar je heen wilt, vooruit, springen om te stijgen en sneaken om te dalen. */
+     * zet zelf vliegen aan met jouw toets, kijkt waar hij heen wil, vooruit met sprint, springen om te stijgen en
+     * sneaken om te dalen, en remt op tijd af zodat hij uitkomt waar hij moet zijn. */
     static final class Fly implements Task {
         private final int dx, dy, dz; private final String title;
-        private Vec3 target, last; private int grounded, stuck;
+        private Vec3 target; private int toggle, blockedUp, blockedDown, noProgress;
+        private double best = Double.MAX_VALUE;
         Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
-        /** Naar een vast punt (bij "ga naar" terwijl je vliegt; de pathfinder werkt alleen op de grond). */
+        /** Naar een vast punt. */
         static Fly to(Minecraft c, int x, int y, int z, String title) {
             var p = c.player;
             return new Fly(x - (int) Math.floor(p.getX()), y - (int) Math.floor(p.getY()), z - (int) Math.floor(p.getZ()), title);
         }
         public String titel() { return title; }
-        public void reset() { stuck = 0; grounded = 0; last = null; }
+        public void reset() { toggle = 0; noProgress = 0; best = Double.MAX_VALUE; }
         static boolean flying(Minecraft c) {
             var p = c.player;
             return p.getAbilities().flying || ClientMods.flying(ClientMods.active());
         }
+        /** Kan hij zelf vliegen aanzetten? (creative, of er is een vliegtoets bekend) */
+        static boolean canFly(Minecraft c) {
+            return flying(c) || c.player.getAbilities().mayfly || ClientMods.flightKey() != null;
+        }
+        /** Remweg bij deze snelheid: creative-vliegen glijdt lang door, Meteor Flight stopt bijna meteen. */
+        static double brakeDistance(double speed, boolean creative) { return speed * (creative ? 10 : 2.5); }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
             if (!flying(c)) {
-                if (++grounded > 40) { stop(c, h); return Status.fail("Ik vlieg niet. Zet eerst vliegen aan (bijvoorbeeld je Flight-toets) of laat me lopen."); }
-            } else grounded = 0;
-            double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
-            if (hd < .6 && Math.abs(ey) < .4) { stop(c, h); return Status.done(""); }
-            // Remweg: met Meteor Flight ga je hard; laat de toetsen los als je met deze snelheid het doel bereikt.
-            Vec3 v = p.getDeltaMovement();
-            double hv = Math.hypot(v.x, v.z), brake = hv * 4;
-            if (hd > 4) {
-                // Ver weg: kijk ernaartoe en vlieg vooruit met sprint, zoals jij.
-                double yaw = Math.toDegrees(Math.atan2(-ex, ez));
-                turn(c, yaw, 0, 3);
+                // Zelf vliegen aanzetten, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative).
+                stop(c, h);
+                toggle++;
+                String key = ClientMods.flightKey();
+                if (key != null) {
+                    if (toggle == 1) { String err = Hands.pressRaw(c, key, true); if (!err.isEmpty()) return Status.fail(err); }
+                    if (toggle == 3) Hands.pressRaw(c, key, false);
+                } else if (p.getAbilities().mayfly) {
+                    h.hold(c, Hands.Key.SPRING, toggle == 1 || toggle == 5);
+                } else return Status.fail("Ik kan vliegen niet aanzetten: ik ken je vliegtoets niet. Zet Flight één keer zelf aan met je toets, dan onthoud ik hem.");
+                if (toggle > 40) return Status.fail("Vliegen ging niet aan" + (key != null ? " met toets " + key.toUpperCase(Locale.ROOT) : "") + ".");
+                return Status.BUSY;
             }
+            if (toggle > 0) { toggle = 0; h.hold(c, Hands.Key.SPRING, false); }
+            double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
+            // Hoger of lager kan niet (plafond of grond): dan is de juiste plek horizontaal goed genoeg.
+            if (ey > .3 && p.verticalCollision && p.getDeltaMovement().y >= -0.01) blockedUp++; else if (ey <= .3) blockedUp = 0;
+            if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
+            boolean yOk = Math.abs(ey) < .4 || blockedUp > 10 || blockedDown > 10;
+            if (hd < .6 && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
+            double dist = Math.hypot(hd, yOk ? 0 : ey);
+            if (dist < best - .3) { best = dist; noProgress = 0; }
+            else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
+            Vec3 v = p.getDeltaMovement();
+            boolean creative = p.getAbilities().flying;
+            double brake = brakeDistance(Math.hypot(v.x, v.z), creative);
+            if (hd > 4) turn(c, Math.toDegrees(Math.atan2(-ex, ez)), 0, 3);
             // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
             double yr = Math.toRadians(p.getYRot());
             double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
@@ -544,11 +581,9 @@ final class Skills {
             h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
             h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
             h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
-            double vbrake = Math.abs(v.y) * 3;
-            h.hold(c, Hands.Key.SPRING, ey > Math.max(.3, v.y > 0 ? vbrake : 0));
-            h.hold(c, Hands.Key.SNEAK, ey < -Math.max(.3, v.y < 0 ? vbrake : 0));
-            if (last == null || p.position().distanceTo(last) > .2) { last = p.position(); stuck = 0; }
-            else if (++stuck > 80) { stop(c, h); return Status.fail("Ik kom niet verder; er zit iets in de weg."); }
+            double vb = Math.abs(v.y) * (creative ? 2.5 : 1.5);
+            h.hold(c, Hands.Key.SPRING, !yOk && ey > Math.max(.3, v.y > 0 ? vb : 0));
+            h.hold(c, Hands.Key.SNEAK, !yOk && ey < -Math.max(.3, v.y < 0 ? vb : 0));
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {

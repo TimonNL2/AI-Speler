@@ -184,6 +184,7 @@ public final class Recorder {
         var r = active; var c = Minecraft.getInstance();
         if (action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
         String name = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(key).getName();
+        if (action == 1 && screenName(c).isEmpty()) { lastKey = name.replace("key.keyboard.", ""); lastKeyAt = System.currentTimeMillis(); }
         if (r == null) {
             if (action == 1) {
                 var functions = keyFunctions(c, name);
@@ -207,9 +208,18 @@ public final class Recorder {
             for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
         }
     }
-    /** Alle toetsfuncties (van Minecraft en van elke mod) die op deze toets zitten, met de mod waar ze bij horen. */
-    private static List<Map<String, String>> keyFunctions(Minecraft c, String keyName) {
-        var out = new ArrayList<Map<String, String>>();
+    static volatile String lastKey = ""; static volatile long lastKeyAt;
+    /** Een vliegmodule ging aan of uit: kwam dat vlak na een toets, dan is dat jouw vliegtoets (die gebruikt de AI ook). */
+    static void flightChanged(Set<String> before, Set<String> now) {
+        if (ClientMods.flying(before) != ClientMods.flying(now) && System.currentTimeMillis() - lastKeyAt < 700 && !lastKey.isEmpty())
+            ClientMods.learnedFlightKey = lastKey;
+    }
+    /** De toetsfuncties die op deze toets echt reageren, met de mod waar ze bij horen. Veel mods delen toetsen, dus:
+     * debugfuncties (F3 + toets) alleen als F3 vastzit, en zonder open menu geen modfunctie die op een gewone
+     * speltoets van Minecraft zit (zoals Shift voor "Transfer on Hover", dat alleen in een inventaris werkt).
+     * In een menu juist geen speltoetsen. */
+    static List<Map<String, String>> keyFunctions(Minecraft c, String keyName) {
+        var all = new ArrayList<String[]>();
         try {
             for (KeyMapping k : c.options.keyMappings) {
                 if (!k.saveString().equals(keyName)) continue;
@@ -217,9 +227,13 @@ public final class Recorder {
                 try { ns = k.getCategory().id().getNamespace(); } catch (RuntimeException e) { }
                 String label;
                 try { label = net.minecraft.network.chat.Component.translatable(k.getName()).getString(); } catch (RuntimeException e) { label = k.getName(); }
-                out.add(Map.of("naam", k.getName(), "label", label, "mod", ClientMods.keyOwner(k.getName(), ns)));
+                all.add(new String[] { k.getName(), label, ClientMods.keyOwner(k.getName(), ns) });
             }
         } catch (RuntimeException e) { }
+        boolean f3 = false;
+        try { f3 = com.mojang.blaze3d.platform.InputConstants.isKeyDown(292); } catch (RuntimeException | LinkageError e) { }
+        var out = new ArrayList<Map<String, String>>();
+        for (String[] f : ClientMods.reacting(all, c.gui.screen() != null, f3)) out.add(Map.of("naam", f[0], "label", f[1], "mod", f[2]));
         return out;
     }
     public static void rawButton(int button, int action, int mods) {
@@ -278,6 +292,7 @@ public final class Recorder {
         String how = tick - lastInput.tick() <= 20 ? lastInput.how() : "onbekend (zelf of door de mod)";
         for (String m : now) if (!modules.contains(m)) { write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", true, "hoe", how, "ai", botActive)); modAction("meteor-client", m + " aan (" + how + ")"); }
         for (String m : modules) if (!now.contains(m)) { write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", false, "hoe", how, "ai", botActive)); modAction("meteor-client", m + " uit (" + how + ")"); }
+        flightChanged(modules, now);
         modules = now;
         moduleFlight = ClientMods.flying(now);
     }
@@ -308,6 +323,7 @@ public final class Recorder {
                 String how = System.currentTimeMillis() - watchInputAt < 1500 ? watchInput.how() : "zelf of door de mod";
                 for (String m : now) if (!watchModules.contains(m)) modAction("meteor-client", m + " aan (" + how + ")");
                 for (String m : watchModules) if (!now.contains(m)) modAction("meteor-client", m + " uit (" + how + ")");
+                flightChanged(watchModules, now);
             }
             watchModules = now;
         }

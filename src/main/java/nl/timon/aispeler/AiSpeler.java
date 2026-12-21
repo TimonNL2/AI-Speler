@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.2.12";
+    static final String VERSION = "0.2.13";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -475,7 +475,8 @@ public final class AiSpeler implements ClientModInitializer {
             sb.append("Kijkt naar blok: ").append(World.id(c.level.getBlockState(h.getBlockPos())).replace("minecraft:", "")).append(" op ").append(h.getBlockPos().toShortString().replace(",", "")).append('\n');
         var mods = ClientMods.active();
         sb.append("Vliegt nu: ").append(p.getAbilities().flying || ClientMods.flying(mods) ? "ja" : "nee")
-          .append(mods.isEmpty() ? "" : " • Meteor-modules aan: " + String.join(", ", mods)).append('\n');
+          .append(mods.isEmpty() ? "" : " • Meteor-modules aan: " + String.join(", ", mods))
+          .append(ClientMods.flightKey() != null ? " • vliegtoets " + ClientMods.flightKey().toUpperCase(java.util.Locale.ROOT) + " (de AI zet vliegen zelf aan)" : "").append('\n');
         sb.append("Leven ").append((int) p.getHealth()).append("/20, honger ").append(p.getFoodData().getFoodLevel()).append("/20\n");
         var items = new TreeMap<String, Integer>();
         for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) items.merge(Brain.itemId(s).replace("minecraft:", ""), s.getCount(), Integer::sum);

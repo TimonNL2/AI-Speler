@@ -47,6 +47,50 @@ final class ClientMods {
         if (meteor == null) meteor = FabricLoader.getInstance().isModLoaded("meteor-client");
         return !meteor ? "geen" : broken ? "kapot" : "ok";
     }
+    /** Vliegtoets die de mod zag werken: een toets waarna een vliegmodule aan of uit ging. */
+    static volatile String learnedFlightKey;
+    /** De toets waarmee jij vliegen aanzet: de sneltoets van Meteor Flight, anders de geleerde toets, anders null. */
+    static String flightKey() {
+        String k = meteorKey("flight");
+        return k != null ? k : learnedFlightKey;
+    }
+    /** Sneltoets van een Meteor-module ("v"), of null. Via reflectie: Module.keybind, Keybind.isSet/isKey/getValue. */
+    static String meteorKey(String module) {
+        if (meteor == null) meteor = FabricLoader.getInstance().isModLoaded("meteor-client");
+        if (!meteor) return null;
+        try {
+            Class<?> modules = Class.forName("meteordevelopment.meteorclient.systems.modules.Modules");
+            Object m = modules.getMethod("get").invoke(null);
+            Object mod = modules.getMethod("get", String.class).invoke(m, module);
+            if (mod == null) return null;
+            Object kb = mod.getClass().getField("keybind").get(mod);
+            var k = kb.getClass();
+            if (!(Boolean) k.getMethod("isSet").invoke(kb) || !(Boolean) k.getMethod("isKey").invoke(kb)) return null;
+            int code = (Integer) k.getMethod("getValue").invoke(kb);
+            String name = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(code).getName();
+            return name.startsWith("key.keyboard.") ? name.substring(13) : null;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+    /** Welke van de toetsfuncties op één toets ({naam, label, mod}) echt reageren. */
+    static List<String[]> reacting(List<String[]> all, boolean screen, boolean f3) {
+        var out = new ArrayList<String[]>();
+        boolean game = false;
+        for (String[] f : all) if (f[2].equals("minecraft") && !f[0].startsWith("key.debug.")) game = true;
+        for (String[] f : all) {
+            boolean debug = f[0].startsWith("key.debug.");
+            if (debug) { if (f3) out.add(f); continue; }
+            if (f3) continue; // F3 + toets is een debugcombinatie, niets anders
+            if (screen) { if (!f[2].equals("minecraft") || !game) out.add(f); else if (inScreen(f[0])) out.add(f); continue; }
+            if (f[2].equals("minecraft") || !game) out.add(f);
+        }
+        return out;
+    }
+    /** Minecraft-toetsen die ook in een menu iets doen. */
+    private static boolean inScreen(String name) {
+        return name.equals("key.inventory") || name.equals("key.drop") || name.equals("key.swapOffhand") || name.startsWith("key.hotbar.") || name.equals("key.pickItem");
+    }
     /** Een vliegmodule zoals Meteor "flight" (of "elytra-fly" e.d.). */
     static boolean flying(Set<String> modules) {
         for (String n : modules) { String l = n.toLowerCase(Locale.ROOT); if (l.contains("flight") || l.contains("fly")) return true; }

@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.2.13
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI zet vliegen zelf aan, zoals jij: met de sneltoets van Meteor Flight (die leest hij uit Meteor), of met de toets waarmee hij jou Flight zag aanzetten, of in creative door twee keer te springen. Je hoeft niet meer eerst zelf V in te drukken.
+- Verplaatsen gaat standaard vliegend: "beweeg" en "ga naar" (verder dan een paar blokken) vliegen als vliegen kan, anders lopen. Bij uitgraven kiest hij zelf: naar een ver blok vliegt hij, bij het hakken zakt hij naar de grond als die vlak onder hem is (in de lucht hak je vijf keer zo traag).
+- Vliegen houdt rekening met doorglijden: hij remt op tijd af, met creative-vliegen eerder dan met Meteor Flight, ook bij stijgen en dalen.
+- Kan hij niet hoger (Nether-plafond) of niet lager (grond), dan stopt hij op de goede plek in plaats van te blijven hangen. Komt hij een tijd niet dichterbij, dan stopt hij ook.
+- Sneltoetsen: veel mods delen toetsen. De mod laat nu alleen de functie zien die echt reageert: debugfuncties (zoals Reload Chunks op A) alleen als F3 ingedrukt is, en een modfunctie op een gewone speltoets (zoals Shift voor "Transfer on Hover") alleen in een menu. Dat geldt voor de webinterface en de opname.
+
 ## 0.2.12
 
 Voor Minecraft 26.3 met Fabric API.
