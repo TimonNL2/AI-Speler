@@ -1,0 +1,66 @@
+package nl.timon.aispeler;
+
+import com.google.gson.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/** Instellingen in config/timon-aispeler/instellingen.json. Velden die ontbreken krijgen de standaardwaarde. */
+final class Config {
+    private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+    /** OpenAI-compatibel adres, bijvoorbeeld van Ollama of LM Studio op de MS-S1 Max. */
+    String adres = "http://ms-s1:11434/v1";
+    /** Leeg betekent: neem het eerste model dat de server aanbiedt. */
+    String model = "";
+    /** Alleen nodig als de server een sleutel vraagt. Blijft lokaal. */
+    String sleutel = "";
+    String voorvoegsel = "@ai";
+    int wachttijdSeconden = 120;
+    boolean opnameStandaardAan = true;
+    /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
+    String opnameMap = "";
+    int maxOpnameMbPerServer = 4096;
+    /** Servers (als anonieme sleutel) waar je bevestigd hebt dat een bot mag. Singleplayer mag altijd. */
+    Set<String> toegestaneServers = new TreeSet<>();
+
+    static Config read(Path file) {
+        Config c = new Config();
+        try {
+            if (Files.isRegularFile(file)) {
+                Config r = JSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), Config.class);
+                if (r != null) c = r;
+            }
+        } catch (Exception e) { AiSpeler.LOG.warn("Instellingen niet ingelezen, standaard gebruikt", e); }
+        c.fix();
+        write(file, c);
+        return c;
+    }
+    void fix() {
+        if (adres == null || adres.isBlank()) adres = "http://ms-s1:11434/v1";
+        adres = adres.strip();
+        while (adres.endsWith("/")) adres = adres.substring(0, adres.length() - 1);
+        if (!adres.matches("https?://.+")) adres = "http://" + adres;
+        if (!adres.endsWith("/v1")) adres = adres + "/v1";
+        if (model == null) model = "";
+        if (sleutel == null) sleutel = "";
+        if (voorvoegsel == null || voorvoegsel.isBlank()) voorvoegsel = "@ai";
+        if (wachttijdSeconden < 10 || wachttijdSeconden > 600) wachttijdSeconden = 120;
+        if (maxOpnameMbPerServer < 64) maxOpnameMbPerServer = 64;
+        if (toegestaneServers == null) toegestaneServers = new TreeSet<>();
+        if (opnameMap == null) opnameMap = "";
+        opnameMap = opnameMap.strip();
+    }
+    /** De map voor opnames: de ingestelde map (~ mag voor je thuismap), anders de standaard. */
+    Path recordings(Path fallback) {
+        if (opnameMap.isEmpty()) return fallback;
+        String p = opnameMap.startsWith("~") ? System.getProperty("user.home") + opnameMap.substring(1) : opnameMap;
+        return Path.of(p).toAbsolutePath().normalize();
+    }
+    static void write(Path file, Config c) {
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, JSON.toJson(c), StandardCharsets.UTF_8);
+        } catch (Exception e) { AiSpeler.LOG.warn("Instellingen niet opgeslagen", e); }
+    }
+}

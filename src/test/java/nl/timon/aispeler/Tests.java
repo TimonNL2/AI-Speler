@@ -1,0 +1,283 @@
+package nl.timon.aispeler;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.GZIPInputStream;
+
+/** Controles zonder Minecraft: labels, kubus, plannen, geheugen, padzoeken, instellingen en opnamebestanden. */
+public class Tests {
+    static int checks;
+    static void ok(boolean b, String what) {
+        checks++;
+        if (!b) throw new AssertionError("Controle " + checks + ": " + what);
+    }
+    static void rejects(String json, Plan.Context ctx, String what) {
+        try { Plan.parse(json, ctx); throw new AssertionError("Onverwacht geaccepteerd (" + what + "): " + json); }
+        catch (IllegalArgumentException expected) { checks++; }
+    }
+
+    public static void main(String[] args) throws Exception {
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner();
+        System.out.println(checks + " controles geslaagd.");
+    }
+
+    static void labels() {
+        var l = new Labeler();
+        var walk = new Labeler.Tick(false, false, false, false, .2);
+        for (int i = 0; i < 30; i++) l.update(walk);
+        ok(l.current() == Labeler.Act.LOPEN, "lopen");
+        for (int i = 0; i < 30; i++) { if (i % 8 == 0) l.broke(true); l.update(walk); }
+        ok(l.current() == Labeler.Act.HAKKEN, "hakken");
+        var fly = new Labeler.Tick(true, false, false, false, 1.5);
+        for (int i = 0; i < 9; i++) l.update(fly);
+        ok(l.current() == Labeler.Act.HAKKEN, "label houdt even vast (geen losse stukjes)");
+        for (int i = 0; i < 70; i++) l.update(fly);
+        ok(l.current() == Labeler.Act.VLIEGEN, "vliegen");
+        var hover = new Labeler.Tick(false, true, false, false, .02);
+        for (int i = 0; i < 40; i++) { if (i % 6 == 0) l.broke(true); l.update(hover); }
+        ok(l.current() == Labeler.Act.HAKKEN && l.flyingShare() == 1.0, "hakken tijdens vliegen blijft hakken, met vliegend erbij");
+        var still = new Labeler.Tick(false, false, false, false, 0);
+        for (int i = 0; i < 80; i++) { if (i % 10 == 0) l.broke(false); l.update(still); }
+        ok(l.current() == Labeler.Act.GRAVEN, "graven");
+        for (int i = 0; i < 80; i++) { if (i % 10 == 0) l.placed(); l.update(still); }
+        ok(l.current() == Labeler.Act.BOUWEN, "bouwen");
+        var box = new Labeler.Tick(false, false, true, false, 0);
+        for (int i = 0; i < 80; i++) l.update(box);
+        ok(l.current() == Labeler.Act.SORTEREN, "sorteren");
+        for (int i = 0; i < 80; i++) l.update(still);
+        ok(l.current() == Labeler.Act.STIL, "stil");
+        ok(ClientMods.flying(Set.of("Flight")) && ClientMods.flying(Set.of("elytra-fly")) && !ClientMods.flying(Set.of("auto-eat")), "vliegmodule herkennen");
+        ok(ClientMods.clientCommand(".toggle flight") && ClientMods.clientCommand("#goto 0 0") && !ClientMods.clientCommand("hoi") && !ClientMods.clientCommand("/msg"), "client-commando");
+        ok(Labeler.isLog("minecraft:oak_log") && Labeler.isLog("minecraft:crimson_stem") && !Labeler.isLog("minecraft:oak_planks"), "stammen herkennen");
+    }
+
+    static void cube() {
+        int r = 2, side = 5;
+        String[] ids = new String[side * side * side];
+        for (int i = 0; i < ids.length; i++) ids[i] = i % 7 == 0 ? "minecraft:stone" : i % 3 == 0 ? "minecraft:dirt" : "minecraft:air";
+        var c = Cube.encode(ids);
+        ok(c.palette().size() == 3, "palet");
+        ok(Arrays.equals(c.decode(), ids), "kubus terug te lezen");
+        ok(Cube.index(-r, -r, -r, r) == 0 && Cube.index(r, r, r, r) == ids.length - 1 && Cube.index(1, -r, -r, r) == 3, "indexvolgorde x, z, y");
+        String[] many = new String[400];
+        for (int i = 0; i < many.length; i++) many[i] = "b" + i;
+        var m = Cube.encode(many);
+        ok(m.palette().size() == 255 && m.decode()[399].equals("overig") && m.decode()[254].equals("b254"), "groot palet wordt overig");
+        ok(Base64.getDecoder().decode(c.base64()).length == ids.length, "base64");
+    }
+
+    static Plan.Context ctx(boolean marked) {
+        return new Plan.Context() {
+            public Plan.Pos place(String n) { return n.equals("basis") ? new Plan.Pos(10, 64, -20) : null; }
+            public Plan.Pos[] marked() { return marked ? new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)} : null; }
+            public boolean block(String id) { return Set.of("stone", "cobblestone", "oak_log", "dirt").contains(id); }
+            public boolean item(String id) { return Set.of("oak_log", "cobblestone", "diamond_pickaxe", "bread").contains(id); }
+            public int minY() { return -64; }
+            public int maxY() { return 320; }
+        };
+    }
+
+    static void plans() {
+        var c = ctx(false);
+        var p = Plan.parse("Natuurlijk! Hier is het plan:\n```json\n{\"uitleg\":\"naar de basis en hakken\",\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"Basis\"},{\"actie\":\"hak_bomen\",\"aantal\":192}]}\n```", c);
+        ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.GaNaar g && g.doel().equals(new Plan.Pos(10, 64, -20)), "plek opzoeken");
+        ok(p.steps().get(1) instanceof Plan.Hak h && h.aantal() == 192 && h.straal() == 24, "hakken met standaardstraal");
+        ok(!p.risico(), "hakken en lopen vragen geen bevestiging");
+        var dig = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[9,55,9],\"blok\":\"minecraft:stone\"}]}", c);
+        ok(dig.risico() && dig.steps().get(0) instanceof Plan.Graaf g && g.blok().equals("stone") && g.volume() == 600, "graven vraagt bevestiging");
+        var terrain = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1,60,1],\"blok\":\"terrain\"}]}", c);
+        ok(((Plan.Graaf) terrain.steps().get(0)).blok().equals("alles"), "terrein is alles");
+        var marked = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"selectie\":\"markering\"}]}", ctx(true));
+        ok(((Plan.Graaf) marked.steps().get(0)).tot().equals(new Plan.Pos(4, 62, 4)), "markering gebruiken");
+        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"selectie\":\"markering\"}]}", c, "zonder markering");
+        var q = Plan.parse("{\"vraag\":\"Welke basis bedoel je?\"}", c);
+        ok(q.vraag() != null && q.steps().isEmpty(), "vraag terug");
+        var chest = Plan.parse("{\"stappen\":[{\"actie\":\"haal_uit_kist\",\"item\":\"bread\",\"aantal\":16},{\"actie\":\"leg_in_kist\",\"item\":\"alles\",\"plek\":\"basis\"},{\"actie\":\"eet\"},{\"actie\":\"onthoud_plek\",\"naam\":\"Mijn Mijn\"},{\"actie\":\"wacht\",\"seconden\":5},{\"actie\":\"vraag_gebruiker\",\"vraag\":\"Klaar?\"}]}", c);
+        ok(chest.steps().size() == 6 && chest.steps().get(1) instanceof Plan.Leg l && l.item() == null && "basis".equals(l.plek()), "kist en overige stappen");
+        ok(chest.steps().get(3) instanceof Plan.Onthoud o && o.naam().equals("mijn mijn"), "namen in kleine letters");
+        rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"nergens\"}]}", c, "onbekende plek");
+        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[80,60,0]}]}", c, "te groot gebied");
+        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1,60,1],\"blok\":\"lava_fake\"}]}", c, "onbekend blok");
+        rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0,999,0]}]}", c, "hoogte buiten de wereld");
+        rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0.5,60,0]}]}", c, "geen geheel getal");
+        rejects("{\"stappen\":[{\"actie\":\"rm_rf\"}]}", c, "onbekende actie");
+        rejects("{\"stappen\":[{\"actie\":\"bouw_schematic\"}]}", c, "schematic komt later");
+        rejects("{\"stappen\":[]}", c, "leeg plan");
+        rejects("geen json", c, "geen JSON");
+        rejects("{\"stappen\":[{\"actie\":\"wacht\",\"seconden\":1}" + ",{\"actie\":\"wacht\",\"seconden\":1}".repeat(8) + "]}", c, "te veel stappen");
+        rejects("{\"stappen\":[{\"actie\":\"haal_uit_kist\",\"item\":\"nep_item\",\"aantal\":1}]}", c, "onbekend item");
+        rejects("{\"stappen\":[{\"actie\":\"onthoud_plek\",\"naam\":\"<script>\"}]}", c, "rare naam");
+        var tricky = Plan.extract("tekst {\"uitleg\":\"een } in tekst\",\"stappen\":[]} meer {");
+        ok(tricky.get("uitleg").getAsString().equals("een } in tekst"), "accolade in tekst");
+    }
+
+    static void memory() {
+        var m = new Memory();
+        m.remember("basis", "minecraft:overworld", 100, 64, 100, 1);
+        m.chest("minecraft:overworld", 101, 64, 100, "minecraft:chest", Map.of("minecraft:oak_log", 64, "minecraft:bread", 5), 2);
+        m.chest("minecraft:overworld", 140, 64, 100, "minecraft:chest", Map.of("minecraft:oak_log", 200), 3);
+        m.chunk(new Memory.Chunk("minecraft:overworld", 6, 6, "grass_block", 3, 0, 4, Map.of("coal_ore", 12), 70, 4));
+        m.portal(new Memory.Portal("minecraft:overworld", 1, 64, 1, "minecraft:the_nether", 0, 64, 0, 5));
+        var copy = Memory.fromJson(m.toJson());
+        ok(copy.place("basis").x() == 100 && copy.chests().size() == 2 && copy.chunkCount() == 1 && copy.portals().size() == 1, "geheugen blijft na herstart");
+        ok(copy.find("minecraft:oak_log").get(0).x() == 140, "meeste stammen eerst");
+        ok("basis".equals(copy.nearestPlace("minecraft:overworld", 110, 90, 48)) && copy.nearestPlace("minecraft:the_nether", 100, 100, 48) == null, "plek in de buurt per dimensie");
+        ok(copy.summary("minecraft:overworld", 100, 64, 100).contains("basis: 100 64 100") && copy.summary("minecraft:overworld", 100, 64, 100).contains("64x oak_log"), "samenvatting");
+        m.chest("minecraft:overworld", 101, 64, 100, "minecraft:chest", Map.of(), 6);
+        ok(m.find("minecraft:bread").isEmpty(), "kist bijgewerkt");
+        boolean suggest = false;
+        for (int i = 0; i < Memory.FREQUENT; i++) suggest |= m.visit("minecraft:overworld", 500, 500);
+        ok(suggest, "vaak bezochte plek");
+        m.suggested("minecraft:overworld", 500, 500);
+        ok(!m.visit("minecraft:overworld", 500, 500), "maar één keer voorstellen");
+        boolean nearBase = false;
+        for (int i = 0; i < Memory.FREQUENT + 5; i++) nearBase |= m.visit("minecraft:overworld", 100, 100);
+        ok(!nearBase, "geen voorstel bij een bekende plek");
+        ok(Memory.fromJson("{kapot").places().isEmpty(), "kapot bestand geeft leeg geheugen");
+        try { for (int i = 0; i < Memory.MAX_PLACES + 1; i++) m.remember("p" + i, "d", 0, 0, 0, 0); ok(false, "maximum plekken"); }
+        catch (IllegalArgumentException e) { ok(true, "maximum plekken"); }
+    }
+
+    /** Een kleine testwereld: een vloer op y=0 met een muur, een trap, een gat en lava. */
+    static final class Grid implements Pathfinder.Grid {
+        final Set<String> solid = new HashSet<>(), lava = new HashSet<>(), water = new HashSet<>();
+        static String k(int x, int y, int z) { return x + "," + y + "," + z; }
+        public boolean loaded(int x, int y, int z) { return Math.abs(x) < 40 && Math.abs(z) < 40 && y > -10 && y < 30; }
+        public boolean passable(int x, int y, int z) { return !solid.contains(k(x, y, z)) && !lava.contains(k(x, y, z)); }
+        public boolean solid(int x, int y, int z) { return solid.contains(k(x, y, z)); }
+        public boolean danger(int x, int y, int z) { return lava.contains(k(x, y, z)); }
+        public boolean water(int x, int y, int z) { return water.contains(k(x, y, z)); }
+    }
+    static void paths() {
+        var g = new Grid();
+        for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) g.solid.add(Grid.k(x, 0, z));
+        // Muur over z = 5 met een opening bij x = 8.
+        for (int x = -20; x <= 20; x++) if (x != 8) { g.solid.add(Grid.k(x, 1, 5)); g.solid.add(Grid.k(x, 2, 5)); }
+        var start = new Pathfinder.Node(0, 1, 0); var goal = new Pathfinder.Node(0, 1, 10);
+        var r = Pathfinder.find(g, start, n -> n.equals(goal), goal, 20000);
+        ok(r.complete() && r.path().getLast().equals(goal), "pad om de muur");
+        ok(r.path().stream().anyMatch(n -> n.x() == 8 && n.z() == 5), "door de opening");
+        // Trap: één blok omhoog is te doen, twee niet.
+        var g2 = new Grid();
+        for (int x = -5; x <= 5; x++) { g2.solid.add(Grid.k(x, 0, 0)); }
+        for (int x = 3; x <= 5; x++) g2.solid.add(Grid.k(x, 1, 0));
+        var up = Pathfinder.find(g2, new Pathfinder.Node(0, 1, 0), n -> n.x() == 5, new Pathfinder.Node(5, 2, 0), 5000);
+        ok(up.complete() && up.path().getLast().y() == 2, "een blok opstappen");
+        var g3 = new Grid();
+        for (int x = -5; x <= 5; x++) g3.solid.add(Grid.k(x, 0, 0));
+        for (int x = 3; x <= 5; x++) { g3.solid.add(Grid.k(x, 1, 0)); g3.solid.add(Grid.k(x, 2, 0)); }
+        var high = Pathfinder.find(g3, new Pathfinder.Node(0, 1, 0), n -> n.x() == 5, new Pathfinder.Node(5, 3, 0), 5000);
+        ok(!high.complete(), "twee blokken hoog gaat niet");
+        // Lava op de route: eromheen.
+        var g4 = new Grid();
+        for (int x = -6; x <= 6; x++) for (int z = -2; z <= 2; z++) g4.solid.add(Grid.k(x, 0, z));
+        for (int z = -2; z <= 1; z++) { g4.solid.remove(Grid.k(0, 0, z)); g4.lava.add(Grid.k(0, 0, z)); }
+        var lava = Pathfinder.find(g4, new Pathfinder.Node(-4, 1, 0), n -> n.x() == 4 && n.z() == 0, new Pathfinder.Node(4, 1, 0), 5000);
+        ok(lava.complete() && lava.path().stream().noneMatch(n -> n.x() == 0 && n.z() != 2) && lava.path().stream().noneMatch(n -> Math.abs(n.x()) <= 1 && n.y() < 1), "om lava heen");
+        // Diepe val: niet meer dan drie blokken naar beneden.
+        var g5 = new Grid();
+        g5.solid.add(Grid.k(0, 10, 0)); g5.solid.add(Grid.k(1, 5, 0)); g5.solid.add(Grid.k(1, 8, 0));
+        var fall = Pathfinder.find(g5, new Pathfinder.Node(0, 11, 0), n -> n.y() == 6, new Pathfinder.Node(1, 6, 0), 5000);
+        ok(!fall.complete(), "geen diepe val");
+        var drop = Pathfinder.find(g5, new Pathfinder.Node(0, 11, 0), n -> n.y() == 9, new Pathfinder.Node(1, 9, 0), 5000);
+        ok(drop.complete(), "kleine stap omlaag mag");
+        // Onbereikbaar: beste stuk pad richting doel.
+        var part = Pathfinder.find(g, start, n -> false, new Pathfinder.Node(0, 1, 100), 20000);
+        ok(!part.complete() && !part.path().isEmpty() && part.path().getLast().z() > 10, "deelpad richting doel");
+        // Diagonaal niet langs een hoek snijden.
+        var g6 = new Grid();
+        for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) g6.solid.add(Grid.k(x, 0, z));
+        g6.solid.add(Grid.k(1, 1, 0)); g6.solid.add(Grid.k(1, 2, 0));
+        var diag = Pathfinder.find(g6, new Pathfinder.Node(0, 1, 0), n -> n.x() == 1 && n.z() == 1, new Pathfinder.Node(1, 1, 1), 5000);
+        ok(diag.complete() && diag.path().size() == 2, "geen hoek afsnijden");
+    }
+
+    static void config() {
+        var c = new Config();
+        c.adres = "ms-s1:11434/"; c.fix();
+        ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");
+        c.adres = "http://192.168.1.20:1234/v1"; c.fix();
+        ok(c.adres.equals("http://192.168.1.20:1234/v1"), "adres laten staan");
+        ok(c.recordings(Path.of("/standaard")).equals(Path.of("/standaard")), "standaard opnamemap");
+        c.opnameMap = " D:/opnames "; c.fix();
+        ok(c.recordings(Path.of("/standaard")).toString().endsWith("opnames") && !c.recordings(Path.of("/standaard")).toString().startsWith("/standaard"), "eigen opnamemap");
+        c.opnameMap = "~/mc-opnames"; c.fix();
+        ok(c.recordings(Path.of("/x")).startsWith(Path.of(System.getProperty("user.home"))), "thuismap");
+        c.voorvoegsel = " "; c.wachttijdSeconden = 0; c.fix();
+        ok(c.voorvoegsel.equals("@ai") && c.wachttijdSeconden == 120, "standaardwaarden");
+    }
+
+    /** Een nep-taalmodel met de OpenAI-API, zoals Ollama en LM Studio die aanbieden. */
+    static void planner() throws Exception {
+        var seen = new java.util.concurrent.atomic.AtomicReference<String>();
+        var srv = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 4);
+        srv.createContext("/v1/models", ex -> { byte[] b = "{\"data\":[{\"id\":\"qwen-test\"}]}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
+        srv.createContext("/v1/chat/completions", ex -> {
+            seen.set(new String(ex.getRequestBody().readAllBytes()));
+            String content = "Hier is het plan: {\"uitleg\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":64}]}";
+            var o = new com.google.gson.JsonObject(); var ch = new com.google.gson.JsonArray(); var c = new com.google.gson.JsonObject(); var m = new com.google.gson.JsonObject();
+            m.addProperty("role", "assistant"); m.addProperty("content", content); c.add("message", m); ch.add(c); o.add("choices", ch);
+            byte[] b = o.toString().getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+        });
+        srv.start();
+        try {
+            var cfg = new Config(); cfg.adres = "127.0.0.1:" + srv.getAddress().getPort(); cfg.fix();
+            var answer = new Planner().ask(cfg, "Positie speler: 0 64 0", "hak een stack hout").get(10, java.util.concurrent.TimeUnit.SECONDS);
+            var plan = Plan.parse(answer, ctx(false));
+            ok(plan.steps().get(0) instanceof Plan.Hak h && h.aantal() == 64, "plan van het taalmodel");
+            ok(seen.get().contains("\"model\":\"qwen-test\"") && seen.get().contains("hak een stack hout"), "eerste model gekozen en opdracht meegestuurd");
+        } finally { srv.stop(0); }
+    }
+
+    static void bridge() throws Exception {
+        Path dir = Files.createTempDirectory("aispeler-koppeling");
+        var b = new Bridge(dir);
+        try {
+            var k = com.google.gson.JsonParser.parseString(Files.readString(dir.resolve("koppeling.json"))).getAsJsonObject();
+            String adres = k.get("adres").getAsString(), sleutel = k.get("sleutel").getAsString();
+            ok(adres.startsWith("http://127.0.0.1:879"), "alleen lokaal adres");
+            var http = java.net.http.HttpClient.newBuilder().proxy(java.net.http.HttpClient.Builder.NO_PROXY).build();
+            var zonder = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/toestand")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(zonder.statusCode() == 401, "sleutel verplicht");
+            b.publish(Map.of("leven", 20));
+            var met = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/toestand")).header("Authorization", "Bearer " + sleutel).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(met.statusCode() == 200 && met.body().contains("\"leven\":20"), "toestand lezen");
+            var browser = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/toestand")).header("Authorization", "Bearer " + sleutel).header("Origin", "http://evil.example").build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(browser.statusCode() == 403, "geen verzoeken vanuit een browser");
+            var spel = Thread.ofVirtual().start(() -> {
+                for (int i = 0; i < 200; i++) {
+                    var r = b.poll();
+                    if (r != null) { r.result().complete(r.path().equals("/invoer") && r.body().has("muis") ? "" : "fout"); return; }
+                    try { Thread.sleep(10); } catch (InterruptedException e) { return; }
+                }
+            });
+            var post = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/invoer")).header("Authorization", "Bearer " + sleutel)
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"muis\":[5,0]}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            spel.join();
+            ok(post.statusCode() == 200, "invoer komt aan op de spelthread");
+        } finally { b.close(); Sink.deleteTree(dir); }
+    }
+
+    static void sink() throws Exception {
+        Path dir = Files.createTempDirectory("aispeler-test");
+        try {
+            var s = new Sink(dir.resolve("server-x"), "{\"t\":\"kop\"}", 1 << 30);
+            for (int i = 0; i < 1000; i++) s.add("{\"t\":\"tik\",\"n\":" + i + "}");
+            s.close();
+            List<Path> parts;
+            try (var w = Files.walk(dir)) { parts = w.filter(p -> p.toString().endsWith(".gz")).toList(); }
+            ok(parts.size() == 1, "één deel");
+            List<String> lines;
+            try (var in = new GZIPInputStream(Files.newInputStream(parts.get(0)))) { lines = new String(in.readAllBytes()).lines().toList(); }
+            ok(lines.size() == 1001 && lines.get(0).contains("kop") && lines.get(1000).contains("999"), "regels met kop terug te lezen");
+            var s2 = new Sink(dir.resolve("server-x"), "{\"t\":\"kop\"}", 1 << 30);
+            s2.add("{\"t\":\"tik\"}");
+            int removed = s2.discard(5).get();
+            s2.close();
+            ok(removed == 1 && !Files.exists(s2.dir()), "laatste minuten weggooien");
+            // Schijfgrens: de oudste sessie verdwijnt.
+            Sink.prune(dir.resolve("server-x"), 10);
+            try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
+        } finally { Sink.deleteTree(dir); }
+    }
+}

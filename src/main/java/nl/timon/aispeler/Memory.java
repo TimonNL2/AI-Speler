@@ -1,0 +1,170 @@
+package nl.timon.aispeler;
+
+import com.google.gson.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/** Blijvend geheugen per server of singleplayerwereld. Alles is een aanwijzing: wat hier staat wordt ter plekke
+ * opnieuw gecontroleerd, omdat andere spelers dingen kunnen veranderen. Zuiver Java, zodat het zonder Minecraft te testen is. */
+final class Memory {
+    static final int MAX_PLACES = 64, MAX_CHESTS = 2048, MAX_CHUNKS = 40000, MAX_CELLS = 40000, MAX_PORTALS = 64;
+    /** Na zoveel ticks (30 minuten) in één cel stelt de AI voor om de plek een naam te geven. */
+    static final int FREQUENT = 36000;
+    private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().create();
+
+    record Place(String dim, int x, int y, int z, long saved) {}
+    record Chest(String dim, int x, int y, int z, String type, Map<String, Integer> items, long seen) {}
+    record Chunk(String dim, int cx, int cz, String ground, int water, int lava, int trees, Map<String, Integer> ores, int top, long seen) {}
+    record Portal(String fromDim, int fx, int fy, int fz, String toDim, int tx, int ty, int tz, long seen) {}
+
+    static final class Data {
+        int versie = 1;
+        Map<String, Place> plekken = new TreeMap<>();
+        Map<String, Chest> kisten = new LinkedHashMap<>();
+        Map<String, Chunk> chunks = new LinkedHashMap<>();
+        /** Ticks per cel van 16 bij 16 blokken: laat zien waar je vaak bent en welke routes je loopt. */
+        Map<String, Integer> cellen = new LinkedHashMap<>();
+        List<Portal> portalen = new ArrayList<>();
+        Set<String> voorgesteld = new TreeSet<>();
+    }
+
+    private Data data = new Data();
+    private boolean dirty;
+
+    Data data() { return data; }
+    boolean dirty() { return dirty; }
+
+    // --- plekken ---
+    void remember(String name, String dim, int x, int y, int z, long now) {
+        if (!data.plekken.containsKey(name) && data.plekken.size() >= MAX_PLACES) throw new IllegalArgumentException("Maximaal " + MAX_PLACES + " plekken. Vergeet er eerst een.");
+        data.plekken.put(name, new Place(dim, x, y, z, now));
+        dirty = true;
+    }
+    boolean forget(String name) { dirty = true; return data.plekken.remove(name) != null; }
+    Place place(String name) { return data.plekken.get(name); }
+    Map<String, Place> places() { return Collections.unmodifiableMap(data.plekken); }
+    String nearestPlace(String dim, int x, int z, int within) {
+        String best = null; long bd = (long) within * within;
+        for (var e : data.plekken.entrySet()) {
+            var p = e.getValue();
+            if (!p.dim().equals(dim)) continue;
+            long d = (long) (p.x() - x) * (p.x() - x) + (long) (p.z() - z) * (p.z() - z);
+            if (d <= bd) { bd = d; best = e.getKey(); }
+        }
+        return best;
+    }
+
+    // --- kisten ---
+    static String key(String dim, int x, int y, int z) { return dim + "|" + x + "," + y + "," + z; }
+    void chest(String dim, int x, int y, int z, String type, Map<String, Integer> items, long now) {
+        String k = key(dim, x, y, z);
+        data.kisten.remove(k);
+        data.kisten.put(k, new Chest(dim, x, y, z, type, new TreeMap<>(items), now));
+        trim(data.kisten, MAX_CHESTS);
+        dirty = true;
+    }
+    void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
+    Collection<Chest> chests() { return Collections.unmodifiableCollection(data.kisten.values()); }
+    /** Kisten waarin een item ligt, het meeste eerst. */
+    List<Chest> find(String item) {
+        return data.kisten.values().stream().filter(c -> c.items().getOrDefault(item, 0) > 0)
+            .sorted(Comparator.comparingInt((Chest c) -> -c.items().get(item))).toList();
+    }
+
+    // --- terrein ---
+    void chunk(Chunk c) {
+        String k = c.dim() + "|" + c.cx() + "," + c.cz();
+        data.chunks.remove(k);
+        data.chunks.put(k, c);
+        trim(data.chunks, MAX_CHUNKS);
+        dirty = true;
+    }
+    Chunk chunk(String dim, int cx, int cz) { return data.chunks.get(dim + "|" + cx + "," + cz); }
+    int chunkCount() { return data.chunks.size(); }
+
+    /** Telt een tick in de cel van 16x16 en geeft true als die cel net vaak genoeg bezocht is voor een voorstel. */
+    boolean visit(String dim, int x, int z) {
+        String k = dim + "|" + Math.floorDiv(x, 16) + "," + Math.floorDiv(z, 16);
+        int n = data.cellen.merge(k, 1, Integer::sum);
+        if (data.cellen.size() > MAX_CELLS) {
+            // Vergeet de minst bezochte helft.
+            var sorted = data.cellen.values().stream().sorted().toList();
+            int cut = sorted.get(sorted.size() / 2);
+            data.cellen.values().removeIf(v -> v <= cut);
+        }
+        if (n % 1200 == 0) dirty = true;
+        return n >= FREQUENT && !data.voorgesteld.contains(k) && nearestPlace(dim, x, z, 48) == null;
+    }
+    void suggested(String dim, int x, int z) {
+        data.voorgesteld.add(dim + "|" + Math.floorDiv(x, 16) + "," + Math.floorDiv(z, 16));
+        dirty = true;
+    }
+
+    void portal(Portal p) {
+        data.portalen.removeIf(o -> o.fromDim().equals(p.fromDim()) && Math.abs(o.fx() - p.fx()) < 8 && Math.abs(o.fz() - p.fz()) < 8 && Math.abs(o.fy() - p.fy()) < 8);
+        data.portalen.add(p);
+        while (data.portalen.size() > MAX_PORTALS) data.portalen.removeFirst();
+        dirty = true;
+    }
+    List<Portal> portals() { return Collections.unmodifiableList(data.portalen); }
+
+    private static <V> void trim(Map<String, V> map, int max) {
+        var it = map.keySet().iterator();
+        while (map.size() > max && it.hasNext()) { it.next(); it.remove(); }
+    }
+
+    // --- opslag ---
+    String toJson() { dirty = false; return JSON.toJson(data); }
+    static Memory fromJson(String json) {
+        var m = new Memory();
+        try {
+            Data d = JSON.fromJson(json, Data.class);
+            if (d != null && d.versie == 1) {
+                if (d.plekken != null) m.data.plekken.putAll(d.plekken);
+                if (d.kisten != null) m.data.kisten.putAll(d.kisten);
+                if (d.chunks != null) m.data.chunks.putAll(d.chunks);
+                if (d.cellen != null) m.data.cellen.putAll(d.cellen);
+                if (d.portalen != null) m.data.portalen.addAll(d.portalen);
+                if (d.voorgesteld != null) m.data.voorgesteld.addAll(d.voorgesteld);
+            }
+        } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
+        return m;
+    }
+    static Memory read(Path file) {
+        try { return Files.isRegularFile(file) ? fromJson(Files.readString(file, StandardCharsets.UTF_8)) : new Memory(); }
+        catch (Exception e) { AiSpeler.LOG.warn("Geheugen niet ingelezen", e); return new Memory(); }
+    }
+    static void write(Path file, String json) {
+        try {
+            Files.createDirectories(file.getParent());
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(tmp, json, StandardCharsets.UTF_8);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception e) { AiSpeler.LOG.warn("Geheugen niet opgeslagen", e); }
+    }
+
+    /** Korte samenvatting voor het taalmodel. */
+    String summary(String dim, int x, int y, int z) {
+        var sb = new StringBuilder();
+        sb.append("Bekende plekken:");
+        if (data.plekken.isEmpty()) sb.append(" geen");
+        for (var e : data.plekken.entrySet()) {
+            var p = e.getValue();
+            sb.append("\n- ").append(e.getKey()).append(": ").append(p.x()).append(' ').append(p.y()).append(' ').append(p.z());
+            if (!p.dim().equals(dim)) sb.append(" (").append(p.dim().replace("minecraft:", "")).append(')');
+        }
+        var near = data.kisten.values().stream().filter(c -> c.dim().equals(dim))
+            .sorted(Comparator.comparingLong(c -> (long) (c.x() - x) * (c.x() - x) + (long) (c.z() - z) * (c.z() - z))).limit(8).toList();
+        if (!near.isEmpty()) {
+            sb.append("\nKisten in de buurt (laatst gezien):");
+            for (var c : near) {
+                sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z()).append(": ");
+                var top = c.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
+                    .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
+                sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
+            }
+        }
+        return sb.toString();
+    }
+}

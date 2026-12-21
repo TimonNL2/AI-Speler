@@ -1,0 +1,18 @@
+# AI-speler · actuele overdracht
+
+Het bovenste bericht is het meest recente.
+
+## 2026-12-21 · KLAAR · 0.1.1 na eerste speeltest
+
+- **Door** Claude
+- **Aanleiding** Timon speelde met Meteor (Prism): het aanzetten van Meteor-vliegen stond niet in de opname, hakken tijdens vliegen kreeg het label vliegen, F6 zette de opname uit zonder dat goed te zien was, en hij wil opnames op een andere schijf kunnen zetten.
+- **Wat veranderde** Ruwe toetsaanslagen en muisklikken (`InputMixin`), eigen commando's vóór Meteor ze onderschept (`ChatMixin`), Meteor-modulestatus met hoe hij aanging (`ClientMods`, via reflectie), vlag 4096 voor een vliegmodule, label "hakken" gaat voor "vliegen" met `vliegend` erbij, instelbare `opnameMap`, duidelijke HUD bij opname uit, opname start bij iedere nieuwe wereld weer volgens `opnameStandaardAan`.
+- **Controle** 15 mixin-doelen gevonden, 76 controles geslaagd. Namen in Meteor (`Modules.get`, `getActive`, `Module.name`) nagekeken in de broncode van Meteor. Grootte: nagebootst uur ongeveer 12 MB. **In het spel nog te controleren**: modulegebeurtenissen met Meteor, en of Meteor de toets- of chatinvoer niet eerder afvangt.
+
+## 2026-12-21 · KLAAR · Eerste versie 0.1.0
+
+- **Door** Claude
+- **Doel en stand** Losse mod naast (niet gekoppeld aan) AutoPilot, volgens het plan "AI-speler-mod voor Minecraft". Fase 0 tot en met 3: skelet, achtergrondopname met labels, geheugen per server, opdrachten via `@ai` en het taalmodel. Daarbovenop eigen vaardigheden (lopen met padzoeken, graven, hakken, kisten, eten) die het spel alleen via virtuele toetsen en muis bedienen, doorspelen terwijl Minecraft op de achtergrond staat, en een lokale koppeling voor een extern programma.
+- **Controle** `java Build.java` met JDK 25: 12 mixin-doelen gevonden, 70 controles geslaagd. **Nog niet in het spel getest**: zie [docs/TESTEN.md](docs/TESTEN.md).
+- **Bekende grenzen** Padzoeken breekt en plaatst geen blokken (geen tunnels of torens). Bomen hakken bereikt alleen stammen tot ongeveer zes blokken hoog. Bouwen met Litematica en MiniHUD (fase 4), stijl leren (fase 5) en spraak (fase 6) volgen.
+- **Volgende stap** Testprotocol in het spel doorlopen, opnamegrootte per uur meten, daarna fase 4.

@@ -1,0 +1,30 @@
+# Opzet van de AI-speler
+
+De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet gebeuren) en later in een klein stijlmodel (hoe het eruitziet). De code staat in [src/main/java/nl/timon/aispeler](../src/main/java/nl/timon/aispeler).
+
+| Klasse | Rol |
+| --- | --- |
+| `AiSpeler` | Ingang. Toetsen, chatopdrachten (`@ai`), HUD, wereldwissel, geheugen bijhouden, terrein samenvatten, verzoeken van de koppeling. |
+| `Recorder`, `Sink`, `Cube`, `Labeler` | Opname. `Recorder` verzamelt per tick en per gebeurtenis, `Sink` schrijft op een eigen thread gzip-bestanden per minuut, `Cube` codeert de blokken rond de speler, `Labeler` geeft activiteitlabels met eenvoudige regels. |
+| `Memory` | Blijvend geheugen per server: plekken, kisten, chunks, bezochte cellen, portalen. |
+| `Planner`, `Plan` | Vraagt het taalmodel om een plan en controleert het. Alleen vaste bouwstenen, maximaal 8 stappen, grenzen op gebieden en hoogtes. |
+| `Brain` | Voert een plan uit, regelt eten en een volle inventaris, en bewaakt de veiligheid. |
+| `Skills` | Vaardigheden: lopen, graven, bomen hakken, kisten, eten, wachten. |
+| `Hands` | Virtuele toetsen en muis. Het enige onderdeel dat het spel bedient. |
+| `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
+| `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma. |
+| `mixin/*` | `MouseMixin` meet je muis en voegt die van de AI toe, `InteractMixin` meldt slaan, gebruiken, aanvallen en klikken aan de opname, `ScreenAccess` leest de plek van een menu, `BackgroundMixin` laat de AI op de achtergrond doorspelen. |
+
+## Afspraken
+
+- **Alleen via `Hands`.** Een vaardigheid zet nooit zelf een kijkhoek, roept geen `gameMode` aan en klikt niet buiten de gewone schermafhandeling om. Zo ziet het spel en de server precies dezelfde invoer als wanneer jij speelt, en passen opnames van jouw invoer één op één als trainingsdata.
+- **Muis in pixels.** De AI beweegt de muis in pixels; Minecraft rekent die om met jouw gevoeligheid, omkering en vloeiende camera. `Hands.pixels` rekent een draai in graden om naar pixels.
+- **Mixins lezen alleen**, behalve `MouseMixin` (voegt AI-muisbeweging toe) en `BackgroundMixin` (alleen actief terwijl de AI speelt). `Build.java` controleert bij elke build of alle doelen nog bestaan.
+- **Veiligheid wint.** `Brain.tick` controleert eerst levens, lava, vuur en lucht, daarna jouw invoer, en pas dan de taak.
+- **Geheugen is een aanwijzing.** Wat in `Memory` staat wordt ter plekke opnieuw gecontroleerd.
+
+## Volgende fasen
+
+- **Fase 4 Litematica en MiniHUD**: een apart, klein onderdeel dat via reflectie de actieve plaatsing en vormen leest, zodat de mod zonder die mods blijft starten. Nieuwe bouwsteen `bouw_schematic`.
+- **Fase 5 stijl**: een klein model dat per tick muis- en toetsinvoer voorspelt, getraind op de opnames (alleen ticks zonder `ai`-vlag). Het vervangt de vaste versnellingscurve in `Skills.turn` en de toetsbeslissingen in `Skills.Walk`. Draait via de koppeling of in de mod.
+- **Fase 6 spraak**: push-to-talk naar Whisper op de MS-S1 Max, daarna dezelfde weg als `@ai`.
