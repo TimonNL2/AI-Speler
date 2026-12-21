@@ -29,6 +29,8 @@ final class Planner {
         {"actie":"onthoud_plek","naam":"<naam>"}  (de huidige positie van de speler)
         {"actie":"vraag_gebruiker","vraag":"<korte vraag>"}
 
+        Houd rekening met "Gevaren dichtbij" (lava, water, vallend grind of zand, diepe val) en doe het zoals in "Jouw oplossingen" staat: zo lost de speler zulke dingen zelf op. Graven maakt vrijkomende lava zelf dicht.
+
         Formaat: {"uitleg":"<één korte zin in het Nederlands>","stappen":[ ... maximaal 8 stappen ... ]}
         Is de opdracht onduidelijk of ontbreekt er iets belangrijks, antwoord dan alleen: {"vraag":"<korte vraag>"}.
         Gebruik item- en blok-id's zonder "minecraft:", bijvoorbeeld "oak_log" of "cobblestone".

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.2.15";
+    static final String VERSION = "0.3.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -77,6 +77,15 @@ public final class AiSpeler implements ClientModInitializer {
         litematica = FabricLoader.getInstance().isModLoaded("litematica");
         minihud = FabricLoader.getInstance().isModLoaded("minihud");
         brain = new Brain(this::tell);
+        brain.helper = (step, why) -> {
+            var mc = Minecraft.getInstance();
+            if (thinking != null || !allowed() || mc.player == null) return false;
+            recovering = true; thinkingFor = null; retries = 0;
+            thinking = planner.ask(cfg, situation(mc), "Je voert een taak uit en de stap \"" + step + "\" mislukte: " + why
+                + " Bedenk wat de speler zelf in deze situatie zou doen (zie 'Jouw oplossingen' hierboven) en maak een kort plan met bouwstenen"
+                + " dat het probleem oplost en de stap afmaakt. De rest van de taak gaat daarna vanzelf verder. Kan het niet veilig, stel dan een vraag.");
+            return true;
+        };
         testModel(); // meteen zien of Ollama draait en welk model de AI gebruikt
         Style.use(Style.read(dataDir.resolve("stijl.json")));
         learnStyle(false); // leert opnieuw als er nieuwe opnames zijn
@@ -395,8 +404,10 @@ public final class AiSpeler implements ClientModInitializer {
         tell("Even nadenken…");
         thinking = planner.ask(cfg, situation, cmd);
     }
+    private boolean recovering;
     private void finishThinking(Minecraft c) {
         var f = thinking; thinking = null;
+        if (recovering) { recovering = false; finishRecovery(c, f); return; }
         String answer;
         try { answer = f.getNow(null); }
         catch (CompletionException | CancellationException e) {
@@ -418,6 +429,16 @@ public final class AiSpeler implements ClientModInitializer {
             tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return;
         }
         start(c, p);
+    }
+    /** Antwoord van het taalmodel op een mislukte stap. */
+    private void finishRecovery(Minecraft c, CompletableFuture<String> f) {
+        Plan p;
+        try { p = Plan.parse(f.getNow(null), context(c)); }
+        catch (CompletionException | CancellationException | IllegalArgumentException e) { brain.unhelped("(Ik kon zelf geen andere aanpak bedenken.)"); return; }
+        if (p.vraag() != null) { lastQuestion = p.vraag(); brain.unhelped(p.vraag() + " (antwoord met \"" + prefix() + " <antwoord>\")"); return; }
+        // Breekt het nieuwe plan dingen terwijl de taak dat niet deed, dan eerst vragen.
+        if (p.risico() && brain.plan() != null && !brain.plan().risico()) { brain.unhelped("Mijn idee (" + p.uitleg() + ") breekt blokken; geef het als opdracht als dat mag."); return; }
+        brain.helped(p);
     }
     private void start(Minecraft c, Plan p) {
         if (p.vraag() != null) { lastQuestion = p.vraag(); tell(p.vraag() + " (antwoord met \"" + prefix() + " <antwoord>\")"); return; }
@@ -466,6 +487,22 @@ public final class AiSpeler implements ClientModInitializer {
     private static Plan.Pos pos(BlockPos b) { return new Plan.Pos(b.getX(), b.getY(), b.getZ()); }
 
     /** Korte samenvatting van de situatie voor het taalmodel. Geen namen van andere spelers, geen chat. */
+    /** Gevaren en lastige dingen dichtbij (5 blokken): lava, water, vallend grind/zand, diepe val onder je. */
+    static String hazards(Minecraft c) {
+        var p = c.player; var feet = p.blockPosition(); var lvl = c.level;
+        int lava = 0, water = 0, gravel = 0;
+        var mp = new BlockPos.MutableBlockPos();
+        for (int y = -3; y <= 4; y++) for (int z = -5; z <= 5; z++) for (int x = -5; x <= 5; x++) {
+            mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
+            var s = lvl.getBlockState(mp);
+            if (World.lava(s)) lava++; else if (!s.getFluidState().isEmpty()) water++;
+            else if (Solutions.gravity(World.id(s))) gravel++;
+        }
+        int drop = 0; var q = feet.below();
+        while (drop < 24 && lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && !World.lava(lvl.getBlockState(q))) { drop++; q = q.below(); }
+        return "Gevaren dichtbij: " + (lava + water + gravel == 0 && drop < 3 ? "geen" : (lava > 0 ? lava + " lava " : "") + (water > 0 ? water + " water " : "")
+            + (gravel > 0 ? gravel + " grind/zand " : "") + (drop >= 3 ? "val van " + drop + " blokken onder je" : "")).trim();
+    }
     String situation(Minecraft c) {
         var p = c.player; var sb = new StringBuilder();
         var b = p.blockPosition();
@@ -477,6 +514,9 @@ public final class AiSpeler implements ClientModInitializer {
         sb.append("Vliegt nu: ").append(p.getAbilities().flying || ClientMods.flying(mods) ? "ja" : "nee")
           .append(mods.isEmpty() ? "" : " • Meteor-modules aan: " + String.join(", ", mods))
           .append(ClientMods.flightKey() != null ? " • vliegtoets " + ClientMods.flightKey().toUpperCase(java.util.Locale.ROOT) + " (de AI zet vliegen zelf aan)" : "").append('\n');
+        String sol = Style.current().solutions().describe();
+        if (!sol.isEmpty()) sb.append("Jouw oplossingen (uit je opnames): ").append(sol).append('\n');
+        sb.append(hazards(c)).append('\n');
         sb.append("Leven ").append((int) p.getHealth()).append("/20, honger ").append(p.getFoodData().getFoodLevel()).append("/20\n");
         var items = new TreeMap<String, Integer>();
         for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) items.merge(Brain.itemId(s).replace("minecraft:", ""), s.getCount(), Integer::sum);

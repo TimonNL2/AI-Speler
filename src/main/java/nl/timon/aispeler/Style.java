@@ -28,6 +28,9 @@ final class Style {
     double jumps = 0;
     int minutes, turns;
     String learned = "";
+    /** Hoe jij lava, water en vallend grind oplost. */
+    Solutions oplossingen = new Solutions();
+    Solutions solutions() { return oplossingen == null ? new Solutions() : oplossingen; }
 
     private static volatile Style current = new Style();
     static Style current() { return current; }
@@ -62,16 +65,25 @@ final class Style {
         parts.sort(Comparator.comparingLong((Path f) -> { try { return Files.getLastModifiedTime(f).toMillis(); } catch (IOException e) { return 0L; } }).reversed());
         if (parts.size() > 240) parts = parts.subList(0, 240);
         var acc = new Acc();
+        var sol = new Solutions.Learner();
+        // Oudste eerst, zodat gebeurtenissen in volgorde binnenkomen.
+        parts = new ArrayList<>(parts); Collections.reverse(parts);
         for (Path f : parts) {
             try (var in = new BufferedReader(new InputStreamReader(new GZIPInputStream(Files.newInputStream(f)), StandardCharsets.UTF_8))) {
-                acc.newFile();
+                acc.newFile(); sol.newFile();
                 for (String line; (line = in.readLine()) != null; ) {
-                    if (!line.startsWith("{\"t\":\"tik\"")) continue;
-                    try { acc.tick(JsonParser.parseString(line).getAsJsonObject()); } catch (RuntimeException e) { acc.newFile(); }
+                    boolean tik = line.startsWith("{\"t\":\"tik\"");
+                    if (!tik && !line.startsWith("{\"t\":\"breek\"") && !line.startsWith("{\"t\":\"plaats\"") && !line.startsWith("{\"t\":\"kubus\"")) continue;
+                    JsonObject o;
+                    try { o = JsonParser.parseString(line).getAsJsonObject(); } catch (RuntimeException e) { acc.newFile(); continue; }
+                    try { if (tik) acc.tick(o); } catch (RuntimeException e) { acc.newFile(); }
+                    try { sol.line(o); } catch (RuntimeException e) { sol.newFile(); }
                 }
             } catch (EOFException e) { /* deel dat nog geschreven wordt */ }
         }
-        return acc.result();
+        var s = acc.result();
+        s.oplossingen = sol.result();
+        return s;
     }
 
     private static final class Acc {
@@ -172,6 +184,7 @@ final class Style {
         m.put("geleerd", learned); m.put("minuten", minutes); m.put("draaien", turns);
         m.put("snelheid", Math.round(ratio[5] * 100)); m.put("maxDraai", Math.round(maxStep));
         m.put("sprint", Math.round(sprint * 100)); m.put("springen", Math.round(jumps * 600) / 10.0);
+        m.put("oplossingen", solutions().describe());
         return m;
     }
 }

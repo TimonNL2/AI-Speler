@@ -159,7 +159,7 @@ function stijl(st) {
   knop.textContent = st.bezig ? "Bezig met leren…" : "Stijl opnieuw leren";
   $("stijl").textContent = !st.minuten
     ? "Nog niet geleerd. Dat gebeurt vanzelf zodra er opnames zijn; de AI gebruikt tot die tijd een menselijke standaard."
-    : "Geleerd uit " + st.minuten + " min spelen en " + st.draaien + " draaien. Je draait " + st.snelheid + "% van de resterende hoek per tick (max " + st.maxDraai + "°), sprint " + st.sprint + "% van de tijd en springt " + st.springen + "× per minuut tijdens sprinten.";
+    : "Geleerd uit " + st.minuten + " min spelen en " + st.draaien + " draaien. Je draait " + st.snelheid + "% van de resterende hoek per tick (max " + st.maxDraai + "°), sprint " + st.sprint + "% van de tijd en springt " + st.springen + "× per minuut tijdens sprinten." + (st.oplossingen ? " Jouw oplossingen: " + st.oplossingen + "." : "");
 }
 
 function geheugen(g) {

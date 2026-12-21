@@ -435,6 +435,22 @@ public class Tests {
         ok(Brain.sortPlan(List.of("minecraft:dirt"), id -> null, null).isEmpty(), "opruimen: zonder kist niets");
         ok(!Hands.takeover(List.of(0.0, 80.0, 0.0, 0.0)), "overnemen: één muissprong telt niet");
         ok(Hands.takeover(List.of(6.0, 9.0, 12.0, 8.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
+        var sl = new Solutions.Learner();
+        for (String line : List.of(
+            "{\"t\":\"kubus\",\"n\":1,\"lava\":0,\"water\":0}",
+            "{\"t\":\"tik\",\"n\":2,\"f\":1,\"pos\":[0.5,12,0.5]}",
+            "{\"t\":\"breek\",\"n\":3,\"pos\":[1,12,0],\"blok\":\"minecraft:stone\",\"ai\":false}",
+            "{\"t\":\"kubus\",\"n\":6,\"lava\":3,\"water\":0}",
+            "{\"t\":\"plaats\",\"n\":20,\"pos\":[1,12,0],\"blok\":\"minecraft:cobblestone\",\"item\":\"minecraft:cobblestone\",\"ai\":false}",
+            "{\"t\":\"breek\",\"n\":100,\"pos\":[2,13,0],\"blok\":\"minecraft:gravel\",\"ai\":false}",
+            "{\"t\":\"breek\",\"n\":110,\"pos\":[2,13,0],\"blok\":\"minecraft:gravel\",\"ai\":false}"))
+            sl.line(com.google.gson.JsonParser.parseString(line).getAsJsonObject());
+        var so = sl.result();
+        ok(so.counts.get("lava").get("dichtmaken") == 1 && so.fillerOrder().get(0).equals("minecraft:cobblestone"), "oplossingen: lava dichtgemaakt met cobblestone geleerd");
+        ok(so.counts.get("grind").get("doorhakken") == 1, "oplossingen: vallend grind doorhakken geleerd");
+        ok(so.choice("lava", "dichtmaken").equals("dichtmaken") && so.choice("water", "x").equals("x"), "oplossingen: te weinig gezien, dan de standaard");
+        ok(so.describe().contains("lava") && so.describe().contains("cobblestone"), "oplossingen: beschrijving voor het taalmodel");
+        ok(Solutions.gravity("minecraft:gravel") && Solutions.gravity("minecraft:sand") && !Solutions.gravity("minecraft:sandstone"), "vallende blokken herkennen");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

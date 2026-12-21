@@ -30,12 +30,33 @@ public final class Brain {
 
     Brain(Consumer<String> say) { this.say = say; }
 
+    /** Laat het taalmodel meedenken als een stap mislukt: krijgt de stap en de reden, true als het gaat nadenken. */
+    java.util.function.BiPredicate<String, String> helper;
+    private boolean waitingHelp; private int rethinks; private String failedMsg;
+    boolean waitingHelp() { return waitingHelp; }
+    /** Het taalmodel had een oplossing: die stappen eerst, daarna de rest van het plan na de mislukte stap. */
+    void helped(Plan p) {
+        if (plan == null || !waitingHelp) return;
+        waitingHelp = false;
+        var steps = new ArrayList<>(p.steps());
+        steps.addAll(plan.steps().subList(Math.min(step + 1, plan.steps().size()), plan.steps().size()));
+        plan = new Plan(steps, plan.uitleg(), null); step = 0; task = null; extra.clear(); hands.settle();
+        say.accept("Nieuwe aanpak: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse("")
+            + (p.uitleg() == null || p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")"));
+    }
+    /** Geen oplossing: pauzeren zoals vroeger, met de reden. */
+    void unhelped(String extraInfo) {
+        if (!waitingHelp) return;
+        waitingHelp = false;
+        pause(failedMsg + (extraInfo == null || extraInfo.isBlank() ? "" : " " + extraInfo));
+    }
+
     boolean active() { return plan != null; }
     boolean paused() { return paused; }
     String status() {
         if (plan == null) return "";
         String t = !extra.isEmpty() ? extra.peek().titel() : task != null ? task.titel() : "";
-        return (paused ? "gepauzeerd • " : "") + "stap " + Math.min(step + 1, plan.steps().size()) + "/" + plan.steps().size() + (t.isEmpty() ? "" : " • " + t);
+        return (paused ? "gepauzeerd • " : waitingHelp ? "denkt na • " : "") + "stap " + Math.min(step + 1, plan.steps().size()) + "/" + plan.steps().size() + (t.isEmpty() ? "" : " • " + t);
     }
     String info() { return info; }
     Plan plan() { return plan; }
@@ -65,7 +86,7 @@ public final class Brain {
     }
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
     private void stopQuiet(Minecraft c) {
-        plan = null; task = null; extra.clear(); paused = false; release();
+        plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; release();
     }
     void release() {
         var c = Minecraft.getInstance();
@@ -75,7 +96,7 @@ public final class Brain {
 
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
-        if (plan == null || paused) { if (playing) release(); return; }
+        if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
@@ -116,13 +137,20 @@ public final class Brain {
             case KLAAR -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) extra.pop();
-                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; }
+                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; rethinks = 0; }
             }
             case MISLUKT -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) { extra.pop(); if (!s.info().isEmpty()) say.accept(s.info()); }
-                else pause("Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
-                    + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".");
+                else {
+                    failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
+                        + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
+                    // Eerst zelf nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
+                    if (rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
+                        rethinks++; waitingHelp = true; release();
+                        say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
+                    } else pause(failedMsg);
+                }
             }
             case OPSLAG_NODIG -> storage(c);
         }

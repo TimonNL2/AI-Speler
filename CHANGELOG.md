@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.0
+
+Voor Minecraft 26.3 met Fabric API. De AI lost lastige situaties op zoals jij.
+
+- Leren van jouw oplossingen: uit je opnames leert de mod wat jij doet als er lava of water vrijkomt bij het hakken (dichtmaken met een blok, weglopen of niets doen), met welk blok je dichtmaakt, en of je vallend grind of zand doorhakt of er een fakkel onder zet. Je ziet het op de webinterface bij je stijl.
+- Minen met gevaren: komt er lava (of water, als jij dat ook dichtmaakt) vrij, dan zet hij er meteen een blok in, met jouw vaste blok (cobblestone, netherrack, ...). Een blok naast lava hakt hij alleen als hij blokken heeft om het dicht te maken. Ligt er grind of zand boven een blok en staat hij eronder, dan stapt hij eerst opzij. Hij hakt nog steeds niet het blok onder zich als hij dan diep valt.
+- Meedenken: mislukt een stap, dan pauzeert hij niet meteen, maar vraagt hij het taalmodel wat jij in deze situatie zou doen. Het taalmodel krijgt de gevaren in de buurt (lava, water, grind, diepe val) en jouw geleerde oplossingen erbij. Met een goed idee gaat hij verder met de nieuwe aanpak en daarna de rest van de taak; anders pauzeert hij zoals vroeger. Gewoon werk wacht nooit op het taalmodel, alleen een vastgelopen stap.
+- Het taalmodel kent bij elke opdracht de gevaren in de buurt en jouw oplossingen.
+
 ## 0.2.15
 
 Voor Minecraft 26.3 met Fabric API.

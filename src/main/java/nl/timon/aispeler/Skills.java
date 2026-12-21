@@ -179,7 +179,8 @@ final class Skills {
         private final List<BlockPos> todo;
         private final Predicate<BlockState> wanted;
         private final String titel;
-        private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch;
+        private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;
+        private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged;
         private int ticks, skipped, broken, unreachable, empty;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
@@ -194,7 +195,8 @@ final class Skills {
 
         private boolean safe(Minecraft c, BlockPos pos) {
             var lvl = c.level;
-            for (var d : Direction.values()) if (World.lava(lvl.getBlockState(pos.relative(d)))) { note("lava naast " + pos.toShortString()); return false; }
+            boolean canPlug = filler(c) >= 0 && !Style.current().solutions().choice("lava", "dichtmaken").equals("weglopen");
+            for (var d : Direction.values()) if (World.lava(lvl.getBlockState(pos.relative(d))) && !canPlug) { note("lava naast " + pos.toShortString() + (filler(c) < 0 ? " en geen blokken om dicht te maken" : "")); return false; }
             var s = lvl.getBlockState(pos);
             if (s.getDestroySpeed(lvl, pos) < 0) return false;
             // Het blok onder je voeten: niet als je daarna diep valt of in iets gevaarlijks landt.
@@ -215,6 +217,18 @@ final class Skills {
                 fetch = null;
                 if (s.state() == State.MISLUKT) return s;
             }
+            if (plug != null) {
+                var s = plug.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                plug = null;
+                if (s.state() == State.KLAAR) plugged++; else note(s.info());
+                return Status.BUSY;
+            }
+            if (!leaks.isEmpty()) {
+                var f = leaks.poll();
+                if (!c.level.getBlockState(f).getFluidState().isEmpty()) { release(c, h); plug = new Plug(f); }
+                return Status.BUSY;
+            }
             if (free(c) == 0) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
             if (current == null) {
                 current = nextTarget(c);
@@ -223,12 +237,24 @@ final class Skills {
             }
             var lvl = c.level;
             var state = lvl.getBlockState(current);
-            if (state.isAir() || !wanted.test(state)) { current = null; broken++; release(c, h); return Status.BUSY; }
+            if (state.isAir() || !wanted.test(state)) {
+                // Kwam er lava of water vrij? Dan dichtmaken zoals jij dat doet, voor hij verder hakt.
+                boolean water = Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
+                for (var q : List.of(current, current.above(), current.below(), current.north(), current.south(), current.east(), current.west())) {
+                    var fs = c.level.getBlockState(q).getFluidState();
+                    if (fs.isEmpty() || leaks.contains(q)) continue;
+                    boolean isLava = World.lava(c.level.getBlockState(q));
+                    if (isLava || water && fs.isSource()) { if (isLava) leaks.addFirst(q); else leaks.addLast(q); }
+                }
+                current = null; broken++; release(c, h); return Status.BUSY;
+            }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
             if (++ticks > 20 * 40) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
 
             Vec3 aim = World.aim(c, current, REACH);
-            if (aim == null) {
+            // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
+            boolean under = underFalling(c, current);
+            if (aim == null || under) {
                 release(c, h);
                 if (fly != null) {
                     var s = fly.tick(c, h);
@@ -246,12 +272,13 @@ final class Skills {
                 if (walk == null) {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
-                        @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH); }
+                        @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH) && !underFalling(c2, t); }
                         // Staan waar je met je ogen binnen bereik van het blok bent, niet alleen ergens in de buurt.
                         @Override boolean goal(Pathfinder.Node n) {
                             double ex = n.x() + .5, ey = n.y() + 1.62, ez = n.z() + .5;
                             double dx = Math.max(t.getX() - ex, Math.max(0, ex - (t.getX() + 1))), dy = Math.max(t.getY() - ey, Math.max(0, ey - (t.getY() + 1))),
                                 dz = Math.max(t.getZ() - ez, Math.max(0, ez - (t.getZ() + 1)));
+                            if (under && n.x() == t.getX() && n.z() == t.getZ()) return false;
                             return Math.sqrt(dx * dx + dy * dy + dz * dz) <= REACH - .6;
                         }
                     };
@@ -351,9 +378,63 @@ final class Skills {
             return Status.BUSY;
         }
         String summary() {
-            return broken + " blokken gebroken" + (empty > 0 ? " (" + empty + " waren al lucht)" : "") + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
+            return broken + " blokken gebroken" + (plugged > 0 ? ", " + plugged + "x lava of water dichtgemaakt" : "") + (empty > 0 ? " (" + empty + " waren al lucht)" : "") + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
         }
         static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.SNEAK, false); }
+    }
+
+    /** Sta je onder dit blok terwijl er grind of zand op ligt? Breken laat het op je hoofd vallen. */
+    static boolean underFalling(Minecraft c, BlockPos b) {
+        var feet = c.player.blockPosition();
+        return b.getX() == feet.getX() && b.getZ() == feet.getZ() && b.getY() >= feet.getY() + 1
+            && Solutions.gravity(World.id(c.level.getBlockState(b.above())));
+    }
+    /** Een blok om lava of water mee dicht te maken: jouw vaste blok eerst (uit je opnames), anders gewone steen of aarde. */
+    static final List<String> FILLERS = List.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:netherrack", "minecraft:dirt",
+        "minecraft:stone", "minecraft:deepslate", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff", "minecraft:blackstone",
+        "minecraft:basalt", "minecraft:end_stone", "minecraft:sandstone");
+    static int filler(Minecraft c) {
+        var inv = c.player.getInventory();
+        var order = new ArrayList<>(Style.current().solutions().fillerOrder());
+        for (var f : FILLERS) if (!order.contains(f)) order.add(f);
+        for (String id : order)
+            for (int i = 0; i < 36; i++) {
+                var s = inv.getItem(i);
+                if (!s.isEmpty() && s.getItem() instanceof net.minecraft.world.item.BlockItem && BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(id)) return i;
+            }
+        return -1;
+    }
+    /** Waar je moet mikken om een blok in deze plek (lava, water, lucht) te zetten: op de zijkant van een blok ernaast. */
+    static Vec3 placeAim(Minecraft c, BlockPos at) {
+        var p = c.player; Vec3 eye = p.getEyePosition();
+        for (Vec3 v : World.candidates(eye, at)) {
+            Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().relative(hit.getDirection()).equals(at) && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
+        }
+        return null;
+    }
+    /** Zet een blok in een plek met lava of water, zoals jij een lek dichtmaakt. */
+    static final class Plug implements Task {
+        final BlockPos at; private int t; private ToHotbar fetch;
+        Plug(BlockPos at) { this.at = at; }
+        public String titel() { return "Dichtmaken bij " + at.toShortString(); }
+        public void reset() { t = 0; fetch = null; }
+        public Status tick(Minecraft c, Hands h) {
+            if (c.level.getBlockState(at).getFluidState().isEmpty()) return Status.done("");
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            int slot = filler(c);
+            if (slot < 0) return Status.fail("geen blokken om " + at.toShortString() + " dicht te maken");
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (c.player.getInventory().getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            if (++t > 60) return Status.fail("kon " + at.toShortString() + " niet dichtmaken");
+            Vec3 aim = placeAim(c, at);
+            if (aim == null) return Status.BUSY;
+            look(c, aim, 1.5);
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
+                h.tap(c, Hands.Key.GEBRUIK);
+            return Status.BUSY;
+        }
     }
 
     /** Graaft een gebied laag voor laag van boven naar beneden, binnen een laag rij voor rij heen en terug. */

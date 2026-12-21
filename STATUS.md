@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.0 gevaren bij minen, jouw oplossingen, meedenken
+
+- **Door** Claude
+- **Aanleiding** Timon (21:59): bij minen rekening houden met hoogtes, gravel, water, lava; dat oplossen zoals hij, geleerd uit zijn acties, en de AI laten nadenken "wat kan ik in deze situatie doen".
+- **Wat veranderde** Nieuw `Solutions` (+ `Solutions.Learner`): leert uit `breek`/`plaats`/`kubus`/`tik` (alleen niet-AI): lava/water erbij binnen 15 ticks na breken → binnen 80 ticks `plaats` (dichtmaken + blok), >2,5 blokken weg (weglopen) of niets; grind/zand opnieuw breken op dezelfde x,z (doorhakken) of fakkel. Bewaard in `stijl.json` (`oplossingen`). `Skills.Plug` + `placeAim` (door de vloeistof heen op de zijkant van het blok erachter mikken), `filler` (jouw blok eerst). `Mine`: na elk gebroken blok lava (en water als jij dat dichtmaakt) eromheen dichtmaken; `underFalling` → eerst opzij. `Brain.helper`/`helped`/`unhelped`: bij een mislukte stap (max 2x per stap) async het taalmodel met `situation` + `hazards()` + oplossingen; nieuw plan = oplossing + rest; breekt het plan iets terwijl de taak dat niet deed, dan pauzeren met uitleg.
+- **Getest** `java Build.java`, 144 controles (nieuw: oplossingen leren, vallende blokken).
+- **Nog in het spel testen** Lava dichtmaken tijdens uitgraven (mikken door de lava heen), opzij stappen onder grind, of oplossingen uit echte opnames herkend worden (drempels 15/80 ticks), meedenken bij een echte mislukte stap.
+
 ## 2026-12-21 · KLAAR · 0.2.15 xp-farm, gesorteerd opruimen, minder vaak overnemen
 
 - **Door** Claude
