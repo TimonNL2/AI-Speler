@@ -51,12 +51,31 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** Wat de controle over de wereld moet weten. */
     interface Context {
         Pos place(String name);
-        /** Hoek A en B die je met "@ai hoek" hebt aangewezen, of null. */
-        Pos[] marked();
+        /** Twee hoeken (inclusief) van een gebied: "markering" (met "@ai hoek" aangewezen), "minihud" (een box-vorm van MiniHUD)
+         * of "litematica" (de huidige selectie). Gooit een uitleg als het gebied er niet is. */
+        Pos[] area(String source);
         boolean block(String id);
         boolean item(String id);
         int minY();
         int maxY();
+    }
+
+    /** Herkent "graaf/mine het gebied in de minihud box (of litematica-selectie, markering) uit" zonder taalmodel. */
+    static String quickArea(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(mine|minen|graaf|graven|uitgraven|leeg|dig|uithakken|weghalen)\\b.*")) return null;
+        if (t.contains("minihud") || t.contains("mini hud") || t.contains("box") && !t.contains("litematica")) return "minihud";
+        if (t.contains("litematica") || t.contains("selectie")) return "litematica";
+        if (t.contains("markering") || t.contains("hoeken")) return "markering";
+        return null;
+    }
+    static Plan area(String source, Context ctx) {
+        var o = new JsonObject();
+        o.addProperty("uitleg", "Het gebied uit " + (source.equals("minihud") ? "de MiniHUD-box" : source.equals("litematica") ? "de Litematica-selectie" : "de markering") + " uitgraven.");
+        var st = new JsonArray(); var g = new JsonObject();
+        g.addProperty("actie", "graaf_gebied"); g.addProperty("selectie", source); g.addProperty("blok", "alles"); st.add(g);
+        o.add("stappen", st);
+        return parse(o.toString(), ctx);
     }
 
     boolean risico() { return steps.stream().anyMatch(Step::risico); }
@@ -115,8 +134,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "graaf_gebied" -> {
                 Pos a, b;
                 if (s.has("selectie")) {
-                    Pos[] m = ctx.marked();
-                    if (m == null) throw new IllegalArgumentException("Wijs eerst twee hoeken aan met " + "\"@ai hoek\".");
+                    String bron = string(s, "selectie", 20, false).toLowerCase(Locale.ROOT);
+                    if (!Set.of("markering", "minihud", "litematica").contains(bron)) bron = "markering";
+                    Pos[] m = ctx.area(bron);
                     a = m[0]; b = m[1];
                 } else { a = pos(s, "van", ctx); b = pos(s, "tot", ctx); }
                 String blok = s.has("blok") ? string(s, "blok", 40, false).replace("minecraft:", "") : "alles";

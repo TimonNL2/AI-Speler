@@ -47,6 +47,65 @@ final class ClientMods {
         for (String n : modules) { String l = n.toLowerCase(Locale.ROOT); if (l.contains("flight") || l.contains("fly")) return true; }
         return false;
     }
+    /** Een gebied in blokken (beide hoeken inclusief) met een naam. */
+    record Area(String name, int x1, int y1, int z1, int x2, int y2, int z2) {
+        String text() { return x1 + " " + y1 + " " + z1 + " tot " + x2 + " " + y2 + " " + z2; }
+    }
+    /** Blokken binnen een box met wereldcoördinaten van de randen (zoals MiniHUD die tekent). */
+    static Area blocks(String name, double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
+        int x1 = (int) Math.floor(minX + 1e-3), y1 = (int) Math.floor(minY + 1e-3), z1 = (int) Math.floor(minZ + 1e-3);
+        int x2 = Math.max(x1, (int) Math.ceil(maxX - 1e-3) - 1), y2 = Math.max(y1, (int) Math.ceil(maxY - 1e-3) - 1), z2 = Math.max(z1, (int) Math.ceil(maxZ - 1e-3) - 1);
+        return new Area(name, x1, y1, z1, x2, y2, z2);
+    }
+    /** Box-vormen van MiniHUD die aanstaan. De geselecteerde vorm komt eerst. Leeg zonder MiniHUD. */
+    static List<Area> minihudBoxes() {
+        if (!AiSpeler.minihud) return List.of();
+        try {
+            Class<?> mgr = Class.forName("fi.dy.masa.minihud.renderer.shapes.ShapeManager");
+            Object inst = mgr.getField("INSTANCE").get(null);
+            Object selected = mgr.getMethod("getSelectedShape").invoke(inst);
+            var shapes = new ArrayList<Object>((Collection<?>) mgr.getMethod("getAllShapes").invoke(inst));
+            if (selected != null && shapes.remove(selected)) shapes.add(0, selected);
+            var out = new ArrayList<Area>();
+            for (Object s : shapes) {
+                Method box;
+                try { box = s.getClass().getMethod("getBox"); } catch (NoSuchMethodException e) { continue; }
+                try { if (!(Boolean) s.getClass().getMethod("isEnabled").invoke(s)) continue; } catch (NoSuchMethodException e) { /* geen aan/uit */ }
+                if (!(box.invoke(s) instanceof net.minecraft.world.phys.AABB b)) continue;
+                String name = String.valueOf(s.getClass().getMethod("getDisplayName").invoke(s));
+                out.add(blocks(name, b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ));
+            }
+            return out;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            AiSpeler.LOG.warn("MiniHUD-vormen niet leesbaar", e);
+            return List.of();
+        }
+    }
+    /** Het geselecteerde deelgebied van de huidige Litematica-selectie, of null. */
+    static Area litematicaSelection() {
+        if (!AiSpeler.litematica) return null;
+        try {
+            Object sm = Class.forName("fi.dy.masa.litematica.data.DataManager").getMethod("getSelectionManager").invoke(null);
+            Object sel = sm.getClass().getMethod("getCurrentSelection").invoke(sm);
+            if (sel == null) return null;
+            Object box = sel.getClass().getMethod("getSelectedSubRegionBox").invoke(sel);
+            if (box == null) {
+                var all = (List<?>) sel.getClass().getMethod("getAllSubRegionBoxes").invoke(sel);
+                if (all.size() != 1) return null;
+                box = all.get(0);
+            }
+            var a = (net.minecraft.core.BlockPos) box.getClass().getMethod("getPos1").invoke(box);
+            var b = (net.minecraft.core.BlockPos) box.getClass().getMethod("getPos2").invoke(box);
+            if (a == null || b == null) return null;
+            String name = String.valueOf(sel.getClass().getMethod("getName").invoke(sel));
+            return new Area(name, Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+                Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            AiSpeler.LOG.warn("Litematica-selectie niet leesbaar", e);
+            return null;
+        }
+    }
+
     private static final Map<String, String> OWNERS = new java.util.concurrent.ConcurrentHashMap<>();
     /** Bij welke mod hoort deze klasse (een scherm, een knop)? "minecraft" voor het spel zelf, "?" als het niet te vinden is. */
     static String owner(Class<?> cls) {

@@ -382,6 +382,13 @@ public final class AiSpeler implements ClientModInitializer {
     private void plan(Minecraft c, String text) {
         if (!allowed()) { tell("AI-opdrachten staan uit op deze server. Zeg \"" + prefix() + " server toestaan\" als bots hier mogen."); return; }
         if (thinking != null) { tell("Ik ben nog aan het nadenken over de vorige opdracht."); return; }
+        // "Mine het gebied in de minihud box uit" en dergelijke: direct, zonder taalmodel.
+        String quick = lastQuestion == null ? Plan.quickArea(text) : null;
+        if (quick != null) {
+            try { start(c, Plan.area(quick, context(c))); }
+            catch (IllegalArgumentException e) { tell(e.getMessage()); }
+            return;
+        }
         String situation = situation(c);
         String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
         lastQuestion = null;
@@ -420,12 +427,33 @@ public final class AiSpeler implements ClientModInitializer {
     Plan.Context context(Minecraft c) {
         return new Plan.Context() {
             public Plan.Pos place(String n) { var p = memory.place(n); return p == null || !p.dim().equals(dim) ? null : new Plan.Pos(p.x(), p.y(), p.z()); }
-            public Plan.Pos[] marked() { return cornerA == null || cornerB == null ? null : new Plan.Pos[]{pos(cornerA), pos(cornerB)}; }
+            public Plan.Pos[] area(String source) { return AiSpeler.this.area(source); }
             public boolean block(String id) { return BuiltInRegistries.BLOCK.containsKey(Identifier.withDefaultNamespace(id)); }
             public boolean item(String id) { return BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)); }
             public int minY() { return c.level.getMinY(); }
             public int maxY() { return c.level.getMaxY(); }
         };
+    }
+    Plan.Pos[] area(String source) {
+        switch (source) {
+            case "minihud" -> {
+                if (!minihud) throw new IllegalArgumentException("MiniHUD is niet geïnstalleerd.");
+                var boxes = ClientMods.minihudBoxes();
+                if (boxes.isEmpty()) throw new IllegalArgumentException("Ik zie geen MiniHUD-box die aanstaat. Maak een vorm \"Box\" in MiniHUD (Shapes) en zet hem aan.");
+                var b = boxes.get(0);
+                return new Plan.Pos[] { new Plan.Pos(b.x1(), b.y1(), b.z1()), new Plan.Pos(b.x2(), b.y2(), b.z2()) };
+            }
+            case "litematica" -> {
+                if (!litematica) throw new IllegalArgumentException("Litematica is niet geïnstalleerd.");
+                var b = ClientMods.litematicaSelection();
+                if (b == null) throw new IllegalArgumentException("Ik zie geen Litematica-selectie. Maak er een met het selectiegereedschap (houten stok) en kies een deelgebied.");
+                return new Plan.Pos[] { new Plan.Pos(b.x1(), b.y1(), b.z1()), new Plan.Pos(b.x2(), b.y2(), b.z2()) };
+            }
+            default -> {
+                if (cornerA == null || cornerB == null) throw new IllegalArgumentException("Wijs eerst twee hoeken aan met \"" + prefix() + " hoek\".");
+                return new Plan.Pos[] { pos(cornerA), pos(cornerB) };
+            }
+        }
     }
     private static Plan.Pos pos(BlockPos b) { return new Plan.Pos(b.getX(), b.getY(), b.getZ()); }
 
@@ -444,7 +472,9 @@ public final class AiSpeler implements ClientModInitializer {
           .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
         if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');
         sb.append(memory.summary(dim, b.getX(), b.getY(), b.getZ())).append('\n');
-        if (litematica) sb.append("Litematica is geïnstalleerd (bouwen met schematics komt in een volgende versie).\n");
+        for (var box : ClientMods.minihudBoxes()) { sb.append("MiniHUD-box \"").append(box.name()).append("\": ").append(box.text()).append(" (gebruik selectie \"minihud\")\n"); break; }
+        var sel = ClientMods.litematicaSelection();
+        if (sel != null) sb.append("Litematica-selectie \"").append(sel.name()).append("\": ").append(sel.text()).append(" (gebruik selectie \"litematica\")\n");
         return sb.toString();
     }
 

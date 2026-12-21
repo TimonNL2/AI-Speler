@@ -30,7 +30,7 @@ Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/release
 | Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
 | Lokale koppeling | Een apart programma op je pc kan zien wat er gebeurt en toetsen en muis sturen. Zie [docs/KOPPELING.md](docs/KOPPELING.md) en [extern/aispeler.py](extern/aispeler.py). |
 
-Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), een groter stijlmodel voor hele bewegingen (rest van fase 5) en spraak (fase 6).
+Nog niet: bouwen met Litematica-schematics (rest van fase 4), een groter stijlmodel voor hele bewegingen (rest van fase 5) en spraak (fase 6).
 
 ## Installeren
 
@@ -78,6 +78,7 @@ Opdrachten in de chat:
 
 - `@ai hak bomen tot ik 3 stacks heb`, `@ai ga naar de basis`, `@ai graaf de markering uit`, `@ai haal 32 brood uit de kist`
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
+- `@ai mine het gebied in de minihud box uit`, `@ai graaf de litematica selectie uit` (daarna `@ai ja`)
 - `@ai hoek` (kijk naar een blok; twee keer voor A en B), `@ai hoek wis`
 - `@ai ja` / `@ai nee` (plan bevestigen), `@ai pauze`, `@ai verder`, `@ai overslaan`, `@ai stop`
 - `@ai opname aan|uit|weg 10`, `@ai status`, `@ai server toestaan|weigeren`, `@ai web`, `@ai model installeren`, `@ai stijl`, `@ai stijl leren`

@@ -69,7 +69,10 @@ public class Tests {
     static Plan.Context ctx(boolean marked) {
         return new Plan.Context() {
             public Plan.Pos place(String n) { return n.equals("basis") ? new Plan.Pos(10, 64, -20) : null; }
-            public Plan.Pos[] marked() { return marked ? new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)} : null; }
+            public Plan.Pos[] area(String source) {
+                if (!marked) throw new IllegalArgumentException("Geen " + source + ".");
+                return source.equals("minihud") ? new Plan.Pos[]{new Plan.Pos(10, 60, 10), new Plan.Pos(12, 61, 12)} : new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)};
+            }
             public boolean block(String id) { return Set.of("stone", "cobblestone", "oak_log", "dirt").contains(id); }
             public boolean item(String id) { return Set.of("oak_log", "cobblestone", "diamond_pickaxe", "bread").contains(id); }
             public int minY() { return -64; }
@@ -311,6 +314,17 @@ public class Tests {
     }
 
     static void mods() throws Exception {
+        ok("minihud".equals(Plan.quickArea("mine het gebied in de minihud box uit")), "minihud-opdracht herkennen");
+        ok("minihud".equals(Plan.quickArea("graaf de box uit")), "box-opdracht herkennen");
+        ok("litematica".equals(Plan.quickArea("graaf de litematica selectie uit")), "litematica-opdracht herkennen");
+        ok(Plan.quickArea("hak 20 eiken") == null && Plan.quickArea("wat zit er in de box?") == null, "andere opdrachten naar het taalmodel");
+        var mp = Plan.area("minihud", ctx(true));
+        ok(mp.risico() && mp.steps().get(0) instanceof Plan.Graaf g && g.van().x() == 10 && g.tot().y() == 61, "plan uit de MiniHUD-box");
+        try { Plan.area("minihud", ctx(false)); ok(false, "zonder box geen plan"); } catch (IllegalArgumentException e) { ok(true, ""); }
+        var box = ClientMods.blocks("Box", 10, 60, 10, 13, 62, 13);
+        ok(box.x1() == 10 && box.x2() == 12 && box.y2() == 61, "randen van de box naar blokken");
+        var plat = ClientMods.blocks("Box", 5, 64, 5, 5, 64, 5);
+        ok(plat.x1() == 5 && plat.x2() == 5, "box van nul dik is één blok");
         ok(ClientMods.keyOwner("key.meteor-client.open-gui", null).equals("meteor-client"), "toets van Meteor");
         ok(ClientMods.keyOwner("key.forward", "minecraft").equals("minecraft"), "toets van Minecraft");
         ok(ClientMods.keyOwner("iets", "litematica").equals("litematica"), "toets via categorie");

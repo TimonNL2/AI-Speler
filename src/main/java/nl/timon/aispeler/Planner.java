@@ -16,7 +16,7 @@ final class Planner {
 
         {"actie":"ga_naar","plek":"<bekende plek>"}  of  {"actie":"ga_naar","doel":[x,y,z]}
         {"actie":"graaf_gebied","van":[x,y,z],"tot":[x,y,z],"blok":"alles"|"<blok-id>"}  (max 64 per as, 32768 blokken)
-        {"actie":"graaf_gebied","selectie":"markering","blok":"alles"}  (het gebied dat de speler met hoeken aanwees)
+        {"actie":"graaf_gebied","selectie":"markering"|"minihud"|"litematica","blok":"alles"}  (markering: met hoeken aangewezen; minihud: de box van MiniHUD; litematica: de Litematica-selectie)
         {"actie":"hak_bomen","aantal":<stammen>,"straal":<blokken, standaard 24>}
         {"actie":"haal_uit_kist","item":"<item-id>","aantal":<n>}
         {"actie":"leg_in_kist","item":"alles"|"<item-id>","plek":"<bekende plek, optioneel>"}

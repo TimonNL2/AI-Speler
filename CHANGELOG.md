@@ -13,6 +13,7 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
 - Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
 - Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
+- Gebied uitgraven uit een MiniHUD-box of een Litematica-selectie: `@ai mine het gebied in de minihud box uit` of `@ai graaf de litematica selectie uit`. Zo'n opdracht werkt direct, ook zonder taalmodel, en vraagt eerst om bevestiging (`@ai ja`). Het taalmodel kent de box en de selectie ook.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
 
 ## 0.1.1
