@@ -94,9 +94,10 @@
     <div class="kaart">
       <div class="kop"><h2>Instellingen</h2></div>
       <form id="instellingen" class="formulier">
-        <label>Adres taalmodel<input id="i-adres" placeholder="http://ms-s1:11434/v1"></label>
-        <label>Model<input id="i-model" list="modellen" placeholder="leeg = eerste model van de server"><datalist id="modellen"></datalist></label>
+        <label>Adres taalmodel<input id="i-adres" placeholder="http://localhost:11434"></label>
+        <label>Model<input id="i-model" list="modellen" placeholder="leeg = kiest zelf het beste model"><datalist id="modellen"></datalist></label>
         <div class="knoppen"><button type="button" id="test-model">Verbinding testen</button><span id="modeltest" class="muted"></span></div>
+        <div class="knoppen"><button type="button" id="installeer-model" hidden>Aanbevolen model installeren</button></div>
         <label>Opnamemap<input id="i-map" placeholder="leeg = standaard, bijvoorbeeld D:/minecraft-opnames"></label>
         <p id="i-map-echt" class="muted klein"></p>
         <label>Maximaal per server (MB)<input id="i-max" type="number" min="64" step="64"></label>

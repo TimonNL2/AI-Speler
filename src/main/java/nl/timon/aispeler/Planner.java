@@ -49,12 +49,15 @@ final class Planner {
             body.add("messages", messages);
             body.addProperty("temperature", 0.2);
             body.addProperty("stream", false);
+            // Denkende modellen (Qwen, gpt-oss) zijn voor een kort plan veel sneller met weinig nadenken.
+            if (PREFERRED.stream().anyMatch(model::startsWith)) body.addProperty("reasoning_effort", "low");
             var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
             return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
                 if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
                 var o = JsonParser.parseString(r.body()).getAsJsonObject();
-                String content = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString();
+                String content = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString()
+                    .replaceAll("(?s)<think>.*?</think>", "").strip();
                 // Korte geschiedenis, zodat een antwoord op een vraag in context blijft.
                 synchronized (history) {
                     history.add(msg("user", "Opdracht: " + command));
@@ -65,11 +68,54 @@ final class Planner {
             });
         });
     }
+    /** Staat er een model uit de voorkeurslijst op de server? */
+    static boolean good(List<String> models) {
+        for (String m : models) for (String want : PREFERRED) if (m.equals(want) || m.startsWith(want + ":") || m.startsWith(want + "-")) return true;
+        return false;
+    }
+    /** Laat Ollama een model downloaden (POST /api/pull) en meldt de voortgang. Alleen voor Ollama. */
+    CompletableFuture<Void> install(Config cfg, String model, java.util.function.Consumer<String> progress) {
+        return models(cfg).handle((l, e) -> null).thenCompose(x -> {
+            String base = working != null && (cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1)) ? working : cfg.adres;
+            String root = base.endsWith("/v1") ? base.substring(0, base.length() - 3) : base;
+            var body = new JsonObject(); body.addProperty("model", model); body.addProperty("stream", true);
+            var b = HttpRequest.newBuilder(URI.create(root + "/api/pull")).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body)));
+            if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
+            return http.sendAsync(b.build(), HttpResponse.BodyHandlers.ofLines()).thenAccept(r -> {
+                if (r.statusCode() / 100 != 2) throw new IllegalStateException("Ollama gaf fout " + r.statusCode() + " bij downloaden.");
+                var it = r.body().iterator();
+                String last = "";
+                while (it.hasNext()) {
+                    String line = it.next();
+                    if (line.isBlank()) continue;
+                    var o = JsonParser.parseString(line).getAsJsonObject();
+                    if (o.has("error")) throw new IllegalStateException(o.get("error").getAsString());
+                    String status = o.has("status") ? o.get("status").getAsString() : "";
+                    if (o.has("total") && o.has("completed") && o.get("total").getAsLong() > 0) {
+                        long total = o.get("total").getAsLong(), done = o.get("completed").getAsLong();
+                        status = "downloaden " + (done * 100 / total) + "% van " + (total >> 30) + " GB";
+                    }
+                    if (!status.equals(last)) { progress.accept(status); last = status; }
+                }
+            });
+        });
+    }
     void forget() { synchronized (history) { history.clear(); } }
 
     /** Alle modellen die de server aanbiedt, om de verbinding te testen. */
     CompletableFuture<List<String>> models(Config cfg) {
-        var req = request(cfg, "/models").timeout(Duration.ofSeconds(10)).GET().build();
+        boolean standard = cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1);
+        if (!standard) return models(cfg, cfg.adres);
+        String first = working != null ? working : cfg.adres, other = first.equals(Config.OLLAMA) ? Config.MS_S1 : Config.OLLAMA;
+        return models(cfg, first).thenApply(l -> { working = first; return l; })
+            .exceptionallyCompose(e -> models(cfg, other).thenApply(l -> { working = other; return l; })
+                .exceptionallyCompose(e2 -> CompletableFuture.failedFuture(e)));
+    }
+    private CompletableFuture<List<String>> models(Config cfg, String base) {
+        var b = HttpRequest.newBuilder(URI.create(base + "/models"));
+        if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
+        var req = b.timeout(Duration.ofSeconds(10)).GET().build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
             if (r.statusCode() / 100 != 2) throw new IllegalStateException("Server antwoordde met " + r.statusCode() + ".");
             var out = new ArrayList<String>();
@@ -78,18 +124,31 @@ final class Planner {
             return out;
         });
     }
+    /** Modellen in volgorde van voorkeur voor het plannen (eerste deel van de naam bij Ollama). */
+    /** Het model dat de mod aanraadt en kan installeren: snel (3B actief) en past met ruimte in 64 GB. */
+    static final String RECOMMENDED = "qwen4:35b-a3b";
+    static final List<String> PREFERRED = List.of("qwen4", "qwen3.6", "qwen3.5", "gpt-oss", "qwen3", "mistral-small", "gemma4", "gemma3", "llama3.3");
+    /** Kiest het beste geïnstalleerde model; geen voorkeur gevonden, dan het eerste dat geen embedding-model is. */
+    static String pick(List<String> models) {
+        for (String want : PREFERRED)
+            for (String m : models) if (m.equals(want) || m.startsWith(want + ":") || m.startsWith(want + "-")) return m;
+        for (String m : models) if (!m.contains("embed")) return m;
+        return models.isEmpty() ? null : models.get(0);
+    }
     private CompletableFuture<String> model(Config cfg) {
         if (!cfg.model.isBlank()) return CompletableFuture.completedFuture(cfg.model);
-        var req = request(cfg, "/models").timeout(Duration.ofSeconds(10)).GET().build();
-        return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
-            if (r.statusCode() / 100 != 2) throw new IllegalStateException("Kan de modellen niet ophalen (" + r.statusCode() + ").");
-            var data = JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("data");
-            if (data == null || data.isEmpty()) throw new IllegalStateException("De server biedt geen model aan.");
-            return data.get(0).getAsJsonObject().get("id").getAsString();
+        return models(cfg).thenApply(list -> {
+            String m = pick(list);
+            if (m == null) throw new IllegalStateException("Ollama heeft nog geen taalmodel. Typ \"@ai model installeren\" of druk op de knop in de webinterface (F12).");
+            return m;
         });
     }
+    /** Het adres dat werkt. Staat het adres op de standaard en antwoordt daar niets, dan ook de MS-S1 Max proberen. */
+    private volatile String working;
     private HttpRequest.Builder request(Config cfg, String path) {
-        var b = HttpRequest.newBuilder(URI.create(cfg.adres + path));
+        String base = cfg.adres;
+        if (working != null && (base.equals(Config.OLLAMA) || base.equals(Config.MS_S1))) base = working;
+        var b = HttpRequest.newBuilder(URI.create(base + path));
         if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
         return b;
     }

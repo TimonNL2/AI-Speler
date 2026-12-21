@@ -66,7 +66,7 @@ function teken(s) {
   opname(rec);
   geheugen(s.geheugen || {});
   opnames(s.opnames || []);
-  instellingen(s.instellingen || {}, s.modeltest || {});
+  instellingen(s.instellingen || {}, s.modeltest || {}, s.installeren || "");
 }
 
 function gesprek(s) {
@@ -174,7 +174,7 @@ function opnames(lijst) {
   $("opnames-totaal").textContent = lijst.length ? mb(totaal) + " totaal" : "";
 }
 
-function instellingen(i, test) {
+function instellingen(i, test, installeren) {
   if (!ingevuld && i.adres !== undefined) {
     $("i-adres").value = i.adres; $("i-model").value = i.model || ""; $("i-map").value = i.opnameMap || "";
     $("i-max").value = i.maxOpnameMbPerServer; $("i-auto").checked = !!i.opnameStandaardAan;
@@ -184,10 +184,14 @@ function instellingen(i, test) {
   const t = $("modeltest");
   if (test.bezig) t.textContent = "testen…";
   else if (test.ok === true) {
-    t.textContent = "verbonden: " + (test.modellen.length ? test.modellen.length + " model(len)" : "geen modellen");
+    t.textContent = "verbonden" + (test.gekozen && test.gekozen !== "null" ? ", de AI gebruikt " + test.gekozen : ", nog geen model");
     vervang($("modellen"), test.modellen.map((m) => { const o = el("option"); o.value = m; return o; }));
   } else if (test.ok === false) t.textContent = "niet bereikbaar: " + test.fout;
   else t.textContent = "";
+  const knop = $("installeer-model");
+  knop.hidden = !(test.ok === true && test.goed === false) && !installeren;
+  knop.disabled = !!installeren;
+  knop.textContent = installeren ? "Model installeren: " + installeren : "Aanbevolen model installeren (qwen4, 37 GB)";
 }
 
 // ---------------------------------------------------------------- gebeurtenissen
@@ -206,6 +210,7 @@ $("opname-weg").addEventListener("click", () => {
   if (confirm("De laatste 5 minuten opname weggooien?")) actie({ actie: "opname_weg", minuten: 5 });
 });
 $("test-model").addEventListener("click", () => actie({ actie: "test_model" }));
+$("installeer-model").addEventListener("click", () => actie({ actie: "model_installeren" }));
 $("instellingen").addEventListener("submit", (e) => {
   e.preventDefault();
   actie({

@@ -74,6 +74,7 @@ public final class AiSpeler implements ClientModInitializer {
         litematica = FabricLoader.getInstance().isModLoaded("litematica");
         minihud = FabricLoader.getInstance().isModLoaded("minihud");
         brain = new Brain(this::tell);
+        testModel(); // meteen zien of Ollama draait en welk model de AI gebruikt
 
         var cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("aispeler", "controls"));
         recordKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.record", InputConstants.KEY_F6, cat));
@@ -357,6 +358,11 @@ public final class AiSpeler implements ClientModInitializer {
                 else tell(allowed() ? "AI is hier toegestaan." : "AI staat hier uit.");
             }
             case "web", "dashboard", "webinterface" -> openWeb(c);
+            case "model" -> {
+                if (arg.startsWith("install")) installModel();
+                else tell("Taalmodel: " + (cfg.model.isBlank() ? "kiest zelf het beste geïnstalleerde model" : cfg.model) + " op " + cfg.adres
+                    + ". \"" + prefix() + " model installeren\" downloadt " + Planner.RECOMMENDED + " in Ollama.");
+            }
             case "status" -> tell((brain.active() ? brain.status() : "Geen taak.") + " • geheugen: " + memory.places().size() + " plekken, "
                 + memory.chests().size() + " kisten, " + memory.chunkCount() + " chunks • opname " + (Recorder.recording() ? "aan" : "uit")
                 + " • taalmodel " + cfg.adres + (cfg.model.isBlank() ? "" : " (" + cfg.model + ")"));
@@ -381,7 +387,7 @@ public final class AiSpeler implements ClientModInitializer {
         catch (CompletionException | CancellationException e) {
             var cause = e.getCause() != null ? e.getCause() : e;
             LOG.warn("Taalmodel niet bereikbaar", cause);
-            tell("Het taalmodel op " + cfg.adres + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Controleer het adres in config/timon-aispeler/instellingen.json.");
+            tell("Het taalmodel op " + cfg.adres + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait Ollama? Staat het op een andere pc, vul dan het adres in op de webinterface (F12).");
             return;
         }
         Plan p;
@@ -532,15 +538,31 @@ public final class AiSpeler implements ClientModInitializer {
                 tell("Instellingen opgeslagen." + (o.has("opnameMap") ? " Een nieuwe opnamemap geldt vanaf de volgende opname." : ""));
                 scanSessions();
             }
-            case "test_model" -> {
-                modelTest = Map.of("bezig", true);
-                planner.models(cfg).whenComplete((list, err) -> modelTest = err == null
-                    ? Map.of("ok", true, "modellen", list, "adres", cfg.adres)
-                    : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause() : err), "adres", cfg.adres));
-            }
+            case "model_installeren" -> installModel();
+            case "test_model" -> testModel();
             default -> throw new IllegalArgumentException("Onbekende actie.");
         }
         return "";
+    }
+    private volatile String installing;
+    /** Laat Ollama het aanbevolen model downloaden; voortgang in de chat en op de webinterface. */
+    private void installModel() {
+        if (installing != null) { tell("Het model wordt al gedownload: " + installing + "."); return; }
+        installing = "starten";
+        tell("Ik laat Ollama " + Planner.RECOMMENDED + " downloaden (ongeveer 37 GB). Dat kan even duren; je kunt gewoon doorspelen.");
+        planner.install(cfg, Planner.RECOMMENDED, s -> installing = s).whenComplete((v, err) -> {
+            installing = null;
+            String msg = err == null ? "Het taalmodel " + Planner.RECOMMENDED + " is geïnstalleerd. Geef de AI een opdracht met " + prefix() + "."
+                : "Downloaden mislukt: " + (err.getCause() != null ? err.getCause().getMessage() : err.getMessage()) + ". Draait Ollama?";
+            Minecraft.getInstance().execute(() -> tell(msg));
+            testModel();
+        });
+    }
+    void testModel() {
+        modelTest = Map.of("bezig", true);
+        planner.models(cfg).whenComplete((list, err) -> modelTest = err == null
+            ? Map.of("ok", true, "modellen", list, "adres", cfg.adres, "goed", Planner.good(list), "gekozen", String.valueOf(cfg.model.isBlank() ? Planner.pick(list) : cfg.model))
+            : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause() : err), "adres", cfg.adres));
     }
     private void scanSessions() {
         Path base = recordingsDir();
@@ -572,7 +594,7 @@ public final class AiSpeler implements ClientModInitializer {
         var m = new LinkedHashMap<String, Object>();
         m.put("online", false); m.put("versie", VERSION);
         synchronized (log) { m.put("log", List.copyOf(log)); }
-        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest);
+        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest); m.put("installeren", installing == null ? "" : installing);
         return m;
     }
     private Map<String, Object> lastMemory = Map.of();
@@ -612,7 +634,7 @@ public final class AiSpeler implements ClientModInitializer {
             lastMemory = g;
         }
         m.put("geheugen", lastMemory);
-        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest);
+        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest); m.put("installeren", installing == null ? "" : installing);
     }
 
 

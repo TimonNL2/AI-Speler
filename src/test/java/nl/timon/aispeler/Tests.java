@@ -194,6 +194,10 @@ public class Tests {
 
     static void config() {
         var c = new Config();
+        ok(new Config().adres.equals("http://localhost:11434/v1"), "standaard Ollama op deze pc");
+        ok("qwen4:35b-a3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b", "qwen4:35b-a3b"))), "beste model kiezen");
+        ok("llama3.2:3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b"))), "geen embedding-model kiezen");
+        ok(Planner.pick(List.of()) == null, "geen modellen");
         c.adres = "ms-s1:11434/"; c.fix();
         ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");
         c.adres = "http://192.168.1.20:1234/v1"; c.fix();
@@ -214,10 +218,15 @@ public class Tests {
         srv.createContext("/v1/models", ex -> { byte[] b = "{\"data\":[{\"id\":\"qwen-test\"}]}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
         srv.createContext("/v1/chat/completions", ex -> {
             seen.set(new String(ex.getRequestBody().readAllBytes()));
-            String content = "Hier is het plan: {\"uitleg\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":64}]}";
+            String content = "<think>eerst {nadenken}</think>Hier is het plan: {\"uitleg\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":64}]}";
             var o = new com.google.gson.JsonObject(); var ch = new com.google.gson.JsonArray(); var c = new com.google.gson.JsonObject(); var m = new com.google.gson.JsonObject();
             m.addProperty("role", "assistant"); m.addProperty("content", content); c.add("message", m); ch.add(c); o.add("choices", ch);
             byte[] b = o.toString().getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+        });
+        srv.createContext("/api/pull", ex -> {
+            seen.set(new String(ex.getRequestBody().readAllBytes()));
+            byte[] b = "{\"status\":\"pulling manifest\"}\n{\"status\":\"pulling\",\"total\":4294967296,\"completed\":2147483648}\n{\"status\":\"success\"}\n".getBytes();
+            ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
         });
         srv.start();
         try {
@@ -226,6 +235,9 @@ public class Tests {
             var plan = Plan.parse(answer, ctx(false));
             ok(plan.steps().get(0) instanceof Plan.Hak h && h.aantal() == 64, "plan van het taalmodel");
             ok(seen.get().contains("\"model\":\"qwen-test\"") && seen.get().contains("hak een stack hout"), "eerste model gekozen en opdracht meegestuurd");
+            var status = new java.util.concurrent.CopyOnWriteArrayList<String>();
+            new Planner().install(cfg, Planner.RECOMMENDED, status::add).get(10, java.util.concurrent.TimeUnit.SECONDS);
+            ok(seen.get().contains(Planner.RECOMMENDED) && status.contains("downloaden 50% van 4 GB") && status.contains("success"), "model installeren via Ollama");
         } finally { srv.stop(0); }
     }
 

@@ -15,7 +15,7 @@ Een AI-speler voor Minecraft. Je zegt in gewone taal wat hij moet doen, bijvoorb
 
 ## Downloaden
 
-Download de nieuwste JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/releases/latest). Iedere versie krijgt daar automatisch een eigen release met de JAR en de SHA-256-controlesom.
+Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/releases). Bovenaan staat altijd de nieuwste versie. Een versie met het label *Pre-release* is een testversie die nog in ontwikkeling is; die wordt bij elke wijziging automatisch vervangen. Je hoeft niets te bouwen.
 
 ## Wat hij kan
 
@@ -23,7 +23,7 @@ Download de nieuwste JAR bij [**Releases**](https://github.com/TimonNL2/AI-Spele
 | --- | --- |
 | Opname (fase 1) | Start vanzelf als je een wereld opent; linksboven knippert een rood blokje. Neemt per tick je toetsen, muisbeweging per frame, kijkhoek en positie op, plus blokken breken en plaatsen, menu-klikken, inventaris, kisten, status, de blokken rond je, je instellingen, welke Meteor-modules je aanzet en hoe, en wat je met andere mods doet (hun sneltoetsen, knoppen in hun menu's en wanneer ze hun instellingen opslaan). Labelt automatisch wat je doet: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen of stil. |
 | Geheugen per server (fase 2) | Plekken die je een naam geeft, kisten en hun inhoud (bijgewerkt bij elke keer openen), verkend terrein per chunk (ondergrond, bomen, water, lava, ertsen), waar je vaak bent en nether-portalen. Blijft bewaard na herstarten. |
-| Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel op je MS-S1 Max maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
+| Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel in Ollama maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
 | Op de achtergrond | Je kunt je pc gewoon gebruiken: Minecraft hoeft niet het actieve venster te zijn terwijl de AI speelt. Zie [hoe dat werkt](#doorspelen-op-de-achtergrond). |
 | Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
@@ -33,13 +33,21 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 
 ## Installeren
 
-1. Download de JAR bij [Releases](https://github.com/TimonNL2/AI-Speler/releases/latest) of bouw hem zelf (zie hieronder).
-2. Zet hem in je `mods`-map naast Fabric API, voor Minecraft 26.3 met Fabric Loader 0.19.5 of nieuwer.
-3. Start Minecraft één keer. Pas daarna `config/timon-aispeler/instellingen.json` aan:
+1. Zet de JAR in je `mods`-map naast Fabric API (Minecraft 26.3, Fabric Loader 0.19.5 of nieuwer). Bij Prism: rechtsklik op de instance, *Map openen*, dan `mods`.
+2. Installeer [Ollama](https://ollama.com) en laat het draaien. Meer hoeft niet: de mod vindt Ollama op deze pc (`localhost:11434`) vanzelf, en anders op de MS-S1 Max (`ms-s1:11434`).
+3. Start Minecraft en typ `@ai model installeren`, of druk op F12 en dan *Aanbevolen model installeren*. Ollama downloadt dan `qwen4:35b-a3b` (37 GB). Heb je al een model, dan kiest de mod zelf het beste dat je hebt.
+
+Daarna werkt `@ai hak 3 stacks hout`.
+
+**Welk model?** Met 64 GB videogeheugen raad ik `qwen4:35b-a3b` aan: het nieuwste Qwen-model, kan tools gebruiken, en is snel omdat er per woord maar 3 miljard parameters actief zijn. Het past met ruimte over voor de context. Een kleiner alternatief is `qwen3.6:35b` (23 GB). Wil je toch iets anders, vul het dan in op de webinterface.
+
+### Instellingen (niet nodig)
+
+Alles staat goed als standaard. Wil je toch iets veranderen, doe dat op de webinterface (F12) of in `config/timon-aispeler/instellingen.json`:
 
 ```json
 {
-  "adres": "http://ms-s1:11434/v1",
+  "adres": "http://localhost:11434/v1",
   "model": "",
   "sleutel": "",
   "voorvoegsel": "@ai",
@@ -51,9 +59,9 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 }
 ```
 
-`opnameMap` is waar de opnames komen. Leeg betekent `<minecraft>/aispeler/opnames`; vul bijvoorbeeld `D:/minecraft-opnames` in om ze op een andere schijf te zetten (gebruik `/` of `\\` in het pad). Bij Prism is `<minecraft>` de map `.minecraft` van je instance. Kan de mod niet in die map schrijven, dan neemt hij op in de standaardmap en zegt dat in de chat.
-
-`adres` is het OpenAI-compatibele adres van Ollama (poort 11434) of LM Studio (poort 1234) op de MS-S1 Max. Laat `model` leeg om het eerste model te nemen dat de server aanbiedt, of vul de naam in, bijvoorbeeld je Qwen-model. Zet Ollama open op je netwerk met `OLLAMA_HOST=0.0.0.0`.
+- `adres`: Ollama (poort 11434) of LM Studio (poort 1234). Draait Ollama op een andere pc, zet daar `OLLAMA_HOST=0.0.0.0` en vul hier het adres in.
+- `model`: leeg betekent dat de mod zelf het beste geïnstalleerde model kiest.
+- `opnameMap`: waar de opnames komen. Leeg betekent `<minecraft>/aispeler/opnames`; vul bijvoorbeeld `D:/minecraft-opnames` in om ze op een andere schijf te zetten. Bij Prism is `<minecraft>` de map `.minecraft` van je instance.
 
 ## Gebruiken
 
@@ -71,7 +79,7 @@ Opdrachten in de chat:
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
 - `@ai hoek` (kijk naar een blok; twee keer voor A en B), `@ai hoek wis`
 - `@ai ja` / `@ai nee` (plan bevestigen), `@ai pauze`, `@ai verder`, `@ai overslaan`, `@ai stop`
-- `@ai opname aan|uit|weg 10`, `@ai status`, `@ai server toestaan|weigeren`
+- `@ai opname aan|uit|weg 10`, `@ai status`, `@ai server toestaan|weigeren`, `@ai web`, `@ai model installeren`
 
 Zodra je zelf een bewegingstoets of muisknop indrukt of je muis beweegt, pauzeert hij. `@ai verder` laat hem doorgaan.
 

@@ -9,9 +9,11 @@ import java.util.*;
 final class Config {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /** OpenAI-compatibel adres, bijvoorbeeld van Ollama of LM Studio op de MS-S1 Max. */
-    String adres = "http://ms-s1:11434/v1";
-    /** Leeg betekent: neem het eerste model dat de server aanbiedt. */
+    /** OpenAI-compatibel adres van Ollama, LM Studio of iets dergelijks. Standaard Ollama op deze pc; werkt dat niet,
+     * dan probeert de mod ook Ollama op de MS-S1 Max (http://ms-s1:11434). */
+    static final String OLLAMA = "http://localhost:11434/v1", MS_S1 = "http://ms-s1:11434/v1";
+    String adres = OLLAMA;
+    /** Leeg betekent: kies zelf het beste geïnstalleerde model (zie Planner.pick). */
     String model = "";
     /** Alleen nodig als de server een sleutel vraagt. Blijft lokaal. */
     String sleutel = "";
@@ -37,7 +39,7 @@ final class Config {
         return c;
     }
     void fix() {
-        if (adres == null || adres.isBlank()) adres = "http://ms-s1:11434/v1";
+        if (adres == null || adres.isBlank()) adres = OLLAMA;
         adres = adres.strip();
         while (adres.endsWith("/")) adres = adres.substring(0, adres.length() - 1);
         if (!adres.matches("https?://.+")) adres = "http://" + adres;
