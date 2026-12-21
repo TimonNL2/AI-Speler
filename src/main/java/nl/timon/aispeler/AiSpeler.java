@@ -387,7 +387,7 @@ public final class AiSpeler implements ClientModInitializer {
         catch (CompletionException | CancellationException e) {
             var cause = e.getCause() != null ? e.getCause() : e;
             LOG.warn("Taalmodel niet bereikbaar", cause);
-            tell("Het taalmodel op " + cfg.adres + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait Ollama? Staat het op een andere pc, vul dan het adres in op de webinterface (F12).");
+            tell("Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait Ollama? Staat het op een andere pc, vul dan het adres in op de webinterface (F12).");
             return;
         }
         Plan p;
@@ -561,7 +561,7 @@ public final class AiSpeler implements ClientModInitializer {
     void testModel() {
         modelTest = Map.of("bezig", true);
         planner.models(cfg).whenComplete((list, err) -> modelTest = err == null
-            ? Map.of("ok", true, "modellen", list, "adres", cfg.adres, "goed", Planner.good(list), "gekozen", String.valueOf(cfg.model.isBlank() ? Planner.pick(list) : cfg.model))
+            ? Map.of("ok", true, "modellen", list, "adres", planner.address(cfg), "goed", Planner.good(list), "gekozen", String.valueOf(cfg.model.isBlank() ? Planner.pick(list) : cfg.model))
             : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause() : err), "adres", cfg.adres));
     }
     private void scanSessions() {

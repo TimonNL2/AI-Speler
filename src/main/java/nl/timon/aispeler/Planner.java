@@ -76,7 +76,7 @@ final class Planner {
     /** Laat Ollama een model downloaden (POST /api/pull) en meldt de voortgang. Alleen voor Ollama. */
     CompletableFuture<Void> install(Config cfg, String model, java.util.function.Consumer<String> progress) {
         return models(cfg).handle((l, e) -> null).thenCompose(x -> {
-            String base = working != null && (cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1)) ? working : cfg.adres;
+            String base = address(cfg);
             String root = base.endsWith("/v1") ? base.substring(0, base.length() - 3) : base;
             var body = new JsonObject(); body.addProperty("model", model); body.addProperty("stream", true);
             var b = HttpRequest.newBuilder(URI.create(root + "/api/pull")).header("Content-Type", "application/json")
@@ -110,7 +110,49 @@ final class Planner {
         String first = working != null ? working : cfg.adres, other = first.equals(Config.OLLAMA) ? Config.MS_S1 : Config.OLLAMA;
         return models(cfg, first).thenApply(l -> { working = first; return l; })
             .exceptionallyCompose(e -> models(cfg, other).thenApply(l -> { working = other; return l; })
-                .exceptionallyCompose(e2 -> CompletableFuture.failedFuture(e)));
+                .exceptionallyCompose(e2 -> CompletableFuture.supplyAsync(Planner::findOnNetwork).thenCompose(found -> {
+                    if (found == null) return CompletableFuture.failedFuture(new IllegalStateException(
+                        "Ollama niet gevonden op deze pc, als ms-s1 of in je thuisnetwerk. Staat OLLAMA_HOST=0.0.0.0 aan op de MS-S1? Of vul het adres in op de webinterface (F12)."));
+                    return models(cfg, found).thenApply(l -> { working = found; return l; });
+                })));
+    }
+    /** Het adres dat nu gebruikt wordt (gevonden of ingesteld). */
+    String address(Config cfg) { return working != null && (cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1)) ? working : cfg.adres; }
+    /** Zoekt Ollama (poort 11434) in het eigen thuisnetwerk (/24 van elk privé-adres van deze pc). Alleen privé-adressen. */
+    static String findOnNetwork() {
+        var candidates = new LinkedHashSet<java.net.InetAddress>();
+        try {
+            for (var ni : Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) continue;
+                for (var ia : ni.getInterfaceAddresses()) {
+                    if (!(ia.getAddress() instanceof java.net.Inet4Address a) || !a.isSiteLocalAddress()) continue;
+                    byte[] b = a.getAddress();
+                    for (int i = 1; i < 255; i++) {
+                        if (i == (b[3] & 255)) continue;
+                        candidates.add(java.net.InetAddress.getByAddress(new byte[] { b[0], b[1], b[2], (byte) i }));
+                    }
+                }
+            }
+        } catch (java.io.IOException e) { return null; }
+        if (candidates.isEmpty() || candidates.size() > 2048) return null;
+        return scan(candidates, 11434);
+    }
+    /** Het eerste adres waar iets luistert op de poort, als OpenAI-adres van Ollama. */
+    static String scan(Collection<java.net.InetAddress> candidates, int port) {
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var done = new java.util.concurrent.ExecutorCompletionService<String>(pool);
+            for (var addr : candidates) done.submit(() -> {
+                try (var s = new java.net.Socket()) {
+                    s.connect(new java.net.InetSocketAddress(addr, port), 500);
+                    return "http://" + addr.getHostAddress() + ":" + port + "/v1";
+                } catch (java.io.IOException e) { return null; }
+            });
+            for (int i = 0; i < candidates.size(); i++) {
+                String r = done.take().get();
+                if (r != null) { pool.shutdownNow(); return r; }
+            }
+        } catch (InterruptedException | java.util.concurrent.ExecutionException e) { Thread.currentThread().interrupt(); }
+        return null;
     }
     private CompletableFuture<List<String>> models(Config cfg, String base) {
         var b = HttpRequest.newBuilder(URI.create(base + "/models"));
@@ -146,9 +188,7 @@ final class Planner {
     /** Het adres dat werkt. Staat het adres op de standaard en antwoordt daar niets, dan ook de MS-S1 Max proberen. */
     private volatile String working;
     private HttpRequest.Builder request(Config cfg, String path) {
-        String base = cfg.adres;
-        if (working != null && (base.equals(Config.OLLAMA) || base.equals(Config.MS_S1))) base = working;
-        var b = HttpRequest.newBuilder(URI.create(base + path));
+        var b = HttpRequest.newBuilder(URI.create(address(cfg) + path));
         if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
         return b;
     }

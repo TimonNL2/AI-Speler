@@ -9,7 +9,7 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - Webinterface: druk F12 in het spel (of typ `@ai web`) en je browser opent een pagina op je eigen pc. Daar zie je wat de AI doet, zijn plan en stappen, je levens, positie en activiteit, de opname, het geheugen (plekken en kisten) en je opnames. Je kunt er opdrachten geven, met de AI praten, plannen bevestigen, pauzeren, stoppen, de opname aan of uit zetten en de instellingen van het taalmodel en de opnamemap aanpassen. Shift + F12 kopieert de link.
 - De opname ziet nu interactie met elke mod, niet alleen Meteor: bij een toets staat welke toetsfunctie van welke mod erop zit, bij een klik in een menu welke knop (met tekst en mod) onder de muis zat, bij een scherm van welke mod het is, en als een mod zijn instellingen opslaat staat welk bestand en hoe je dat waarschijnlijk deed.
 - De webinterface toont de laatste acties met mods.
-- Werkt zonder instellen met Ollama: standaard `localhost:11434`, en als daar niets draait ook `ms-s1:11434`. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
+- Werkt zonder instellen met Ollama: standaard `localhost:11434`, als daar niets draait `ms-s1:11434`, en anders zoekt hij Ollama in je thuisnetwerk. Gids voor de MS-S1 Max in docs/OLLAMA.md. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
 - `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
 - Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.

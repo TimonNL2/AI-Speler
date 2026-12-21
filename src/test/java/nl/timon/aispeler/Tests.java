@@ -192,12 +192,16 @@ public class Tests {
         ok(diag.complete() && diag.path().size() == 2, "geen hoek afsnijden");
     }
 
-    static void config() {
+    static void config() throws Exception {
         var c = new Config();
         ok(new Config().adres.equals("http://localhost:11434/v1"), "standaard Ollama op deze pc");
         ok("qwen4:35b-a3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b", "qwen4:35b-a3b"))), "beste model kiezen");
         ok("llama3.2:3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b"))), "geen embedding-model kiezen");
         ok(Planner.pick(List.of()) == null, "geen modellen");
+        try (var listen = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
+            String found = Planner.scan(List.of(java.net.InetAddress.getByName("127.0.0.2"), java.net.InetAddress.getByName("127.0.0.1")), listen.getLocalPort());
+            ok(("http://127.0.0.1:" + listen.getLocalPort() + "/v1").equals(found), "Ollama in het netwerk vinden");
+        }
         c.adres = "ms-s1:11434/"; c.fix();
         ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");
         c.adres = "http://192.168.1.20:1234/v1"; c.fix();

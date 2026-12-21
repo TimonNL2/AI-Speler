@@ -184,7 +184,7 @@ function instellingen(i, test, installeren) {
   const t = $("modeltest");
   if (test.bezig) t.textContent = "testen…";
   else if (test.ok === true) {
-    t.textContent = "verbonden" + (test.gekozen && test.gekozen !== "null" ? ", de AI gebruikt " + test.gekozen : ", nog geen model");
+    t.textContent = "verbonden met " + String(test.adres).replace(/^https?:\/\//, "").replace(/\/v1$/, "") + (test.gekozen && test.gekozen !== "null" ? ", de AI gebruikt " + test.gekozen : ", nog geen model");
     vervang($("modellen"), test.modellen.map((m) => { const o = el("option"); o.value = m; return o; }));
   } else if (test.ok === false) t.textContent = "niet bereikbaar: " + test.fout;
   else t.textContent = "";

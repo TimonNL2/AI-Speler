@@ -34,7 +34,7 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 ## Installeren
 
 1. Zet de JAR in je `mods`-map naast Fabric API (Minecraft 26.3, Fabric Loader 0.19.5 of nieuwer). Bij Prism: rechtsklik op de instance, *Map openen*, dan `mods`.
-2. Installeer [Ollama](https://ollama.com) en laat het draaien. Meer hoeft niet: de mod vindt Ollama op deze pc (`localhost:11434`) vanzelf, en anders op de MS-S1 Max (`ms-s1:11434`).
+2. Zet Ollama op je MS-S1 Max met de korte gids in [docs/OLLAMA.md](docs/OLLAMA.md). De mod vindt Ollama zelf: op deze pc, als `ms-s1`, of ergens in je thuisnetwerk.
 3. Start Minecraft en typ `@ai model installeren`, of druk op F12 en dan *Aanbevolen model installeren*. Ollama downloadt dan `qwen4:35b-a3b` (37 GB). Heb je al een model, dan kiest de mod zelf het beste dat je hebt.
 
 Daarna werkt `@ai hak 3 stacks hout`.
@@ -122,6 +122,7 @@ Vereist JDK 25. GitHub Actions doet hetzelfde bij elke pull request, en maakt bi
 | --- | --- |
 | [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de mod in elkaar zit |
 | [docs/OPNAMEFORMAAT.md](docs/OPNAMEFORMAAT.md) | Wat er in de opnames staat |
+| [docs/OLLAMA.md](docs/OLLAMA.md) | Ollama op de MS-S1 Max zetten |
 | [docs/KOPPELING.md](docs/KOPPELING.md) | Een eigen programma koppelen |
 | [docs/TESTEN.md](docs/TESTEN.md) | Testen in het spel |
 | [CHANGELOG.md](CHANGELOG.md) | Wat er per versie veranderde |
