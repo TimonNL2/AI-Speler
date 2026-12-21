@@ -109,7 +109,13 @@ function taak(s) {
 }
 
 function speler(s) {
-  if (!s.online) { $("speler-wereld").textContent = ""; return; }
+  if (!s.online) {
+    $("speler-wereld").textContent = "";
+    for (const id of ["positie", "activiteit", "hand", "doel"]) $(id).textContent = "–";
+    $("leven").style.width = "0%"; $("honger").style.width = "0%";
+    vervang($("modules"), [el("span", "–", "muted klein")]);
+    return;
+  }
   $("speler-wereld").textContent = naam(s.dimensie);
   $("leven").style.width = Math.max(0, Math.min(100, (s.leven / 20) * 100)) + "%";
   $("honger").style.width = Math.max(0, Math.min(100, (s.honger / 20) * 100)) + "%";
@@ -120,7 +126,8 @@ function speler(s) {
   const d = s.doel;
   $("doel").textContent = !d ? "lucht" : (naam(d.blok || d.wezen) + (d.afstand > 5 ? " (" + Math.round(d.afstand) + " blokken)" : ""));
   const mods = (s.opname && s.opname.modules) || [];
-  vervang($("modules"), mods.length ? mods.map((m) => el("span", m, "chip")) : [el("span", "geen", "muted klein")]);
+  const leeg = s.meteor === "geen" ? "Meteor niet geïnstalleerd" : s.meteor === "kapot" ? "Meteor gevonden, maar deze versie is niet te lezen" : "geen";
+  vervang($("modules"), mods.length ? mods.map((m) => el("span", m, "chip")) : [el("span", leeg, "muted klein")]);
   $("server-toestaan").hidden = !(s.ai && s.ai.toegestaan === false);
 }
 
@@ -133,7 +140,7 @@ function opname(rec) {
     const li = el("li");
     li.append(el("time", new Date(a.tijd).toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" })), el("span", a.mod, "mod"), el("span", a.tekst));
     return li;
-  }) : [el("li", rec.aan ? "Nog niets met andere mods gedaan in deze sessie." : "Alleen zichtbaar tijdens een opname.", "muted")]);
+  }) : [el("li", "Nog niets met andere mods gedaan sinds Minecraft start.", "muted")]);
   if (!rec.aan) { $("opname-info").textContent = "De opname staat uit. Zet hem aan met de schakelaar of F6 in het spel."; vervang($("labels"), []); return; }
   $("opname-info").textContent = minuten(rec.ticks || 0) + " opgenomen in deze sessie • " + mb(rec.bytes || 0) + " ongecomprimeerd • " + (rec.map || "");
   const labels = Object.entries(rec.labels || {}).sort((a, b) => b[1] - a[1]);

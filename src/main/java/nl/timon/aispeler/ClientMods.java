@@ -42,6 +42,11 @@ final class ClientMods {
             return Set.of();
         }
     }
+    /** "geen" (Meteor niet geïnstalleerd), "kapot" (niet te lezen in deze Meteor-versie) of "ok". */
+    static String meteorState() {
+        if (meteor == null) meteor = FabricLoader.getInstance().isModLoaded("meteor-client");
+        return !meteor ? "geen" : broken ? "kapot" : "ok";
+    }
     /** Een vliegmodule zoals Meteor "flight" (of "elytra-fly" e.d.). */
     static boolean flying(Set<String> modules) {
         for (String n : modules) { String l = n.toLowerCase(Locale.ROOT); if (l.contains("flight") || l.contains("fly")) return true; }

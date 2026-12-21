@@ -154,6 +154,7 @@ public final class AiSpeler implements ClientModInitializer {
         brain.release();
         endExternal(Minecraft.getInstance());
         Recorder.stop(why);
+        learnStyle(false);
         saveMemory(true);
         pendingPlan = null; thinking = null;
     }
@@ -198,13 +199,14 @@ public final class AiSpeler implements ClientModInitializer {
         dim = c.level.dimension().identifier().toString();
         keys(c);
         var r = Recorder.current();
-        if (r != null) r.tick(c);
+        if (r != null) r.tick(c); else Recorder.watch(c);
         remember(c);
         if (thinking != null && thinking.isDone()) finishThinking(c);
         brain.tick(c, memory, dim);
         external(c);
         handleBridge(c, true);
         if (tick % 1200 == 0) saveMemory(false);
+        if (tick % 36000 == 18000) learnStyle(false); // elk half uur: stijl bijwerken met nieuwe opnames
     }
 
     private void keys(Minecraft c) {
@@ -229,7 +231,7 @@ public final class AiSpeler implements ClientModInitializer {
     private void toggleRecording(Minecraft c, boolean on) {
         recordWanted = on;
         if (on && !Recorder.recording()) { startRecording(c); if (Recorder.recording()) note("Opname aan. Opslag: " + Recorder.current().dir()); }
-        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); note("Opname uit."); }
+        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); note("Opname uit."); learnStyle(false); }
     }
     private void discard(int minutes) {
         var r = Recorder.current();
@@ -605,7 +607,7 @@ public final class AiSpeler implements ClientModInitializer {
                 if (!force && Files.isRegularFile(file)) {
                     long learned = Files.getLastModifiedTime(file).toMillis();
                     boolean newer;
-                    try (var f = Files.walk(dir, 4)) { newer = f.anyMatch(p -> { try { return p.toString().endsWith(".ndjson.gz") && Files.getLastModifiedTime(p).toMillis() > learned + 3_600_000; } catch (IOException e) { return false; } }); }
+                    try (var f = Files.walk(dir, 4)) { newer = f.anyMatch(p -> { try { return p.toString().endsWith(".ndjson.gz") && Files.getLastModifiedTime(p).toMillis() > learned; } catch (IOException e) { return false; } }); }
                     catch (IOException e) { newer = false; }
                     if (!newer) { styleStatus = ""; return; }
                 }
@@ -700,9 +702,13 @@ public final class AiSpeler implements ClientModInitializer {
         rec.put("aan", r != null);
         if (r != null) {
             rec.put("map", r.dir().toString()); rec.put("bytes", r.bytes()); rec.put("ticks", r.ticks());
-            rec.put("activiteit", r.label().name().toLowerCase(Locale.ROOT)); rec.put("labels", r.labelTicks()); rec.put("modules", List.copyOf(r.activeModules()));
-            rec.put("modacties", r.modActions().reversed().stream().limit(15).map(a -> Map.of("tijd", a.tijd(), "mod", a.mod(), "tekst", a.tekst())).toList());
+            rec.put("activiteit", r.label().name().toLowerCase(Locale.ROOT)); rec.put("labels", r.labelTicks());
         }
+        rec.put("modacties", Recorder.modActions().reversed().stream().limit(15).map(a -> Map.of("tijd", a.tijd(), "mod", a.mod(), "tekst", a.tekst())).toList());
+        // Meteor-modules altijd, ook zonder opname; "meteor" zegt of Meteor er is en te lezen valt.
+        var mods = ClientMods.active();
+        rec.put("modules", List.copyOf(mods));
+        m.put("meteor", ClientMods.meteorState());
         m.put("opname", rec);
         if (tick % 40 == 0 || lastMemory.isEmpty()) {
             var p = c.player;

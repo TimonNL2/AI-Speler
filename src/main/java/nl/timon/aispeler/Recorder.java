@@ -182,8 +182,18 @@ public final class Recorder {
     }
     public static void rawKey(int key, int action, int mods) {
         var r = active; var c = Minecraft.getInstance();
-        if (r == null || action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
+        if (action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
         String name = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(key).getName();
+        if (r == null) {
+            if (action == 1) {
+                var functions = keyFunctions(c, name);
+                for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
+                watchInput = new Input(0, (screenName(c).isEmpty() ? "sneltoets " : "toets ") + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT)
+                    + (functions.isEmpty() ? "" : " (" + functions.get(0).get("label") + ")"));
+                watchInputAt = System.currentTimeMillis();
+            }
+            return;
+        }
         String screen = screenName(c);
         var m = new LinkedHashMap<String, Object>();
         m.put("t", "toets"); m.put("ns", r.ns()); m.put("n", r.tick); m.put("toets", name); m.put("code", key);
@@ -194,7 +204,7 @@ public final class Recorder {
         if (action == 1) {
             String what = functions.isEmpty() ? name : name + " (" + functions.get(0).get("mod") + ": " + functions.get(0).get("label") + ")";
             r.lastInput = new Input(r.tick, screen.isEmpty() ? "sneltoets " + what : "toets " + what + " in " + screen);
-            for (var f : functions) if (!f.get("mod").equals("minecraft")) r.modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
+            for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
         }
     }
     /** Alle toetsfuncties (van Minecraft en van elke mod) die op deze toets zitten, met de mod waar ze bij horen. */
@@ -214,7 +224,13 @@ public final class Recorder {
     }
     public static void rawButton(int button, int action, int mods) {
         var r = active; var c = Minecraft.getInstance();
-        if (r == null) return;
+        if (r == null) {
+            Map<String, String> w = action == 1 ? widgetAt(c) : null;
+            if (w != null && !w.get("mod").equals("minecraft") && !w.get("mod").equals("?"))
+                modAction(w.get("mod"), "klik op " + (w.get("tekst").isEmpty() ? w.get("soort") : "\"" + w.get("tekst") + "\""));
+            if (action == 1 && !screenName(c).isEmpty()) { watchInput = new Input(0, w != null && !w.get("tekst").isEmpty() ? "klik op \"" + w.get("tekst") + "\"" : "klik in " + screenName(c)); watchInputAt = System.currentTimeMillis(); }
+            return;
+        }
         String screen = screenName(c);
         var m = new LinkedHashMap<String, Object>();
         m.put("t", "muisknop"); m.put("ns", r.ns()); m.put("n", r.tick); m.put("knop", button); m.put("actie", action == 1 ? "in" : "uit");
@@ -225,7 +241,7 @@ public final class Recorder {
         if (action == 1 && !screen.isEmpty()) r.lastInput = new Input(r.tick, widget != null && !widget.get("tekst").isEmpty()
             ? "klik op \"" + widget.get("tekst") + "\" in " + screen : "klik in " + screen);
         if (widget != null && !widget.get("mod").equals("minecraft") && !widget.get("mod").equals("?"))
-            r.modAction(widget.get("mod"), "klik op " + (widget.get("tekst").isEmpty() ? widget.get("soort") : "\"" + widget.get("tekst") + "\""));
+            modAction(widget.get("mod"), "klik op " + (widget.get("tekst").isEmpty() ? widget.get("soort") : "\"" + widget.get("tekst") + "\""));
     }
     /** Het element (knop, schuif, lijst) onder de muis in een geopend scherm, van Minecraft of van een mod. */
     private static Map<String, String> widgetAt(Minecraft c) {
@@ -253,7 +269,7 @@ public final class Recorder {
         else if (t.startsWith("/")) rec = t.split("\\s+", 2)[0];
         else return;
         r.write(Map.of("t", "commando", "ns", r.ns(), "n", r.tick, "tekst", rec));
-        if (ClientMods.clientCommand(t)) r.modAction(t.startsWith(".") ? "meteor-client" : "client", "commando " + rec);
+        if (ClientMods.clientCommand(t)) modAction(t.startsWith(".") ? "meteor-client" : "client", "commando " + rec);
         r.lastInput = new Input(r.tick, "commando " + rec);
     }
     private void modules() {
@@ -269,14 +285,39 @@ public final class Recorder {
 
     // ---- recente acties met mods, voor de webinterface ----
     record ModAction(long tijd, String mod, String tekst) {}
-    private final ArrayDeque<ModAction> modActions = new ArrayDeque<>();
-    private void modAction(String mod, String text) {
+    /** Ook zonder opname bijgehouden, zodat de webinterface altijd laat zien wat je met mods doet. */
+    private static final ArrayDeque<ModAction> modActions = new ArrayDeque<>();
+    static void modAction(String mod, String text) {
         synchronized (modActions) {
             modActions.addLast(new ModAction(System.currentTimeMillis(), mod, text));
             while (modActions.size() > 30) modActions.removeFirst();
         }
     }
-    List<ModAction> modActions() { synchronized (modActions) { return List.copyOf(modActions); } }
+    static List<ModAction> modActions() { synchronized (modActions) { return List.copyOf(modActions); } }
+
+    // ---- zonder opname: modules en schermen van mods toch bijhouden voor de webinterface ----
+    private static Input watchInput = new Input(0, "");
+    private static long watchInputAt;
+    private static Set<String> watchModules = null;
+    private static String watchScreen = "";
+    private static int watchTick;
+    static void watch(Minecraft c) {
+        if (++watchTick % 5 == 0) {
+            var now = ClientMods.active();
+            if (watchModules != null && !now.equals(watchModules)) {
+                String how = System.currentTimeMillis() - watchInputAt < 1500 ? watchInput.how() : "zelf of door de mod";
+                for (String m : now) if (!watchModules.contains(m)) modAction("meteor-client", m + " aan (" + how + ")");
+                for (String m : watchModules) if (!now.contains(m)) modAction("meteor-client", m + " uit (" + how + ")");
+            }
+            watchModules = now;
+        }
+        var s = c.gui.screen();
+        String name = s == null ? "" : s.getClass().getName();
+        if (!name.equals(watchScreen)) {
+            watchScreen = name;
+            if (s != null) { String mod = ClientMods.owner(s.getClass()); if (!mod.equals("minecraft")) modAction(mod, "scherm " + s.getClass().getSimpleName() + " geopend"); }
+        }
+    }
 
     // ---- instellingen van andere mods ----
     private Map<String, Long> configFiles;

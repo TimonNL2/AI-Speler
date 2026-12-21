@@ -18,6 +18,9 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
 - "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
 - Uitgraven bleef hangen ("4 gebroken") en liep weg van het gebied: hij zocht een plek "in de buurt" van een blok in plaats van een plek waar hij het echt kan raken, en bleef dan eindeloos hetzelfde pad lopen. Nu kiest hij een plek binnen bereik, stopt hij na een paar mislukte pogingen, en probeert hij overgeslagen blokken aan het eind nog één keer.
+- De webinterface laat Meteor-modules en de laatste acties met mods (sneltoetsen, knoppen in mod-menu's, mod-schermen, modules aan en uit) nu altijd zien, ook als de opname uitstaat. Is Meteor er wel maar niet te lezen, dan staat dat er.
+- Je stijl wordt nu ook geleerd na het stoppen van een opname, bij het verlaten van een wereld en elk half uur, niet alleen bij het opstarten.
+- Zonder geopende wereld toont "Speler" geen oude waarden meer.
 - De opname zie en bedien je alleen nog in de webinterface; in het spel staat er geen aanduiding of chatbericht meer over.
 - "Kijkt naar" werkt ook op afstand (tot 128 blokken) en tijdens vliegen, en toont ook wezens.
 - Door een portaal gaan stopt de AI niet meer: een lopende taak gaat door, de opname loopt door, en het portaal komt vanzelf in het geheugen.
