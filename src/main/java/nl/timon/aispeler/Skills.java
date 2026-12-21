@@ -124,6 +124,10 @@ final class Skills {
         private Vec3 last;
         Walk(BlockPos target, double within, String naam) { this.target = target; this.within = within; this.naam = naam; }
         public String titel() { return "Lopen naar " + (naam != null ? naam : target.toShortString()); }
+        /** Is dit een goede plek om te staan? */
+        boolean goal(Pathfinder.Node n) {
+            return Math.hypot(n.x() - target.getX(), n.z() - target.getZ()) <= within && Math.abs(n.y() - target.getY()) <= Math.max(2, within);
+        }
         public void reset() { path = null; stuck = 0; replans = 0; }
         boolean arrived(Minecraft c) {
             var p = c.player;
@@ -134,10 +138,12 @@ final class Skills {
             var p = c.player;
             if (arrived(c)) { stop(c, h); return Status.done(""); }
             if (path == null || index >= path.size()) {
+                // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
+                if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }
                 if (cooldown-- > 0) return Status.BUSY;
                 var world = new World(c.level);
                 var goal = World.node(target);
-                var r = Pathfinder.find(world, World.feet(c), n -> Math.hypot(n.x() - goal.x(), n.z() - goal.z()) <= within && Math.abs(n.y() - goal.y()) <= Math.max(2, within), goal, 30000);
+                var r = Pathfinder.find(world, World.feet(c), this::goal, goal, 30000);
                 if (r.path().isEmpty()) {
                     if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;
@@ -225,10 +231,21 @@ final class Skills {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
                         @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH); }
+                        // Staan waar je met je ogen binnen bereik van het blok bent, niet alleen ergens in de buurt.
+                        @Override boolean goal(Pathfinder.Node n) {
+                            double ex = n.x() + .5, ey = n.y() + 1.62, ez = n.z() + .5;
+                            double dx = Math.max(t.getX() - ex, Math.max(0, ex - (t.getX() + 1))), dy = Math.max(t.getY() - ey, Math.max(0, ey - (t.getY() + 1))),
+                                dz = Math.max(t.getZ() - ez, Math.max(0, ez - (t.getZ() + 1)));
+                            return Math.sqrt(dx * dx + dy * dy + dz * dz) <= REACH - .6;
+                        }
                     };
                 }
                 var s = walk.tick(c, h);
-                if (s.state() == State.MISLUKT) { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); current = null; walk = null; }
+                if (s.state() == State.MISLUKT) {
+                    // Later nog een keer: vaak zit er eerst een ander blok uit het gebied in de weg.
+                    if (!retried) later.add(current); else { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); }
+                    current = null; walk = null;
+                }
                 return Status.BUSY;
             }
             if (walk != null) { Walk.stop(c, h); walk = null; }
@@ -242,7 +259,10 @@ final class Skills {
             if (!onTarget && aimed) look(c, Vec3.atCenterOf(current), .5);
             return Status.BUSY;
         }
+        private final List<BlockPos> later = new ArrayList<>();
+        private boolean retried;
         protected BlockPos nextTarget(Minecraft c) {
+            if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
             while (!todo.isEmpty()) {
                 var p = todo.pollFirst();
                 var s = c.level.getBlockState(p);

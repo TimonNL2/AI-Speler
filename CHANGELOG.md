@@ -17,6 +17,7 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
 - De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
 - "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
+- Uitgraven bleef hangen ("4 gebroken") en liep weg van het gebied: hij zocht een plek "in de buurt" van een blok in plaats van een plek waar hij het echt kan raken, en bleef dan eindeloos hetzelfde pad lopen. Nu kiest hij een plek binnen bereik, stopt hij na een paar mislukte pogingen, en probeert hij overgeslagen blokken aan het eind nog één keer.
 - De opname zie en bedien je alleen nog in de webinterface; in het spel staat er geen aanduiding of chatbericht meer over.
 - "Kijkt naar" werkt ook op afstand (tot 128 blokken) en tijdens vliegen, en toont ook wezens.
 - Door een portaal gaan stopt de AI niet meer: een lopende taak gaat door, de opname loopt door, en het portaal komt vanzelf in het geheugen.
