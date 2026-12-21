@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.1";
+    static final String VERSION = "0.3.2";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -153,6 +153,7 @@ public final class AiSpeler implements ClientModInitializer {
             server = "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + c.getCurrentServer().ip).getBytes(StandardCharsets.UTF_8));
         } else { kind = "onbekend"; server = "onbekend"; }
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
+        { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
@@ -651,8 +652,19 @@ public final class AiSpeler implements ClientModInitializer {
     private void learnStyle(boolean force) {
         if (styleStatus.equals("bezig")) return;
         Path file = dataDir.resolve("stijl.json"), dir = recordingsDir();
+        String srv = server;
+        Path routeFile = srv.isEmpty() ? null : dataDir.resolve("geheugen").resolve(srv + "-routes.json.gz");
         styleStatus = "bezig";
         Thread.ofVirtual().name("aispeler-stijl").start(() -> {
+            // Jouw routes op deze server (voor "ga naar": de weg die jij nam).
+            if (routeFile != null) try {
+                boolean newer = true;
+                if (!force && Files.isRegularFile(routeFile)) {
+                    long learned = Files.getLastModifiedTime(routeFile).toMillis();
+                    try (var f = Files.walk(dir.resolve(srv), 3)) { newer = f.anyMatch(p -> { try { return p.toString().endsWith(".ndjson.gz") && Files.getLastModifiedTime(p).toMillis() > learned; } catch (IOException e) { return false; } }); }
+                }
+                if (newer) { var r = Routes.learn(dir.resolve(srv)); if (r.minutes > 0) { r.write(routeFile); Routes.use(r); } }
+            } catch (IOException | RuntimeException e) { LOG.warn("Routes leren mislukt", e); }
             try {
                 if (!force && Files.isRegularFile(file)) {
                     long learned = Files.getLastModifiedTime(file).toMillis();

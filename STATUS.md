@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.2 jouw routes volgen
+
+- **Door** Claude
+- **Aanleiding** Timon (22:20): het belangrijkste is dat hij leert hoe Timon obstakels neemt, bijvoorbeeld hoe hij vanuit een omgeving vaker naar de nether portal kwam.
+- **Wat veranderde** Nieuw `Routes`: uit `tik` (pos, vlaggen; niet-AI) en `status`/`dimensie` per server een graaf van cellen (blokken) met stappen en aantallen; terugstap alleen als het geen val >1 was (of vliegend); vlieg-cellen. `find` = Dijkstra (vaker gelopen goedkoper) tussen cellen binnen 8 blokken van start en doel; `thin` houdt hoogtewissels en lopen/vliegen-wissels. `Skills.Follow` volgt waypoints (springen, sprinten, vliegen aan), `Go` probeert eerst jouw route, daarna gewoon. Opslag `geheugen/<server>-routes.json.gz` (max 250.000 cellen), geladen bij join, geleerd samen met de stijl.
+- **Getest** `java Build.java`, 151 controles (trap terugvinden, terug langs dezelfde weg, geen weg terug na een val, waypoints).
+- **Nog in het spel testen** Echte opnames → route naar de portal, volgen over trappen/bruggen, prestatie van zoeken bij veel cellen (gebeurt op de spelthread).
+
 ## 2026-12-21 · KLAAR · 0.3.1 terrein verkennen, beginplek, zelf vliegen of lopen
 
 - **Door** Claude

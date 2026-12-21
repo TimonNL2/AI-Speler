@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Jouw routes volgen: de mod leert uit je opnames op deze server elk blok waar je langskwam, waar je vandaan kwam en of je daar vloog. Moet de AI ergens heen (naar de nether portal, je opslag, de xp-farm), dan zoekt hij eerst de weg die jij vanuit die omgeving nam, waarbij een weg die jij vaker nam voorgaat. Die route volgt hij zoals jij: dezelfde trap, dezelfde brug, hetzelfde gat in de muur. Hij springt waar jij omhoog ging, vliegt waar jij vloog (vliegen gaat zelf aan), en loopt niet terug omhoog waar jij naar beneden viel. Kent hij geen route, of loopt hij vast, dan kiest hij zelf tussen lopen en vliegen.
+- Routes worden geleerd met je stijl: bij het opstarten, na een opname en elk half uur, alleen als er nieuwe opnames zijn. Ze blijven op je pc, per server.
+
 ## 0.3.1
 
 Voor Minecraft 26.3 met Fabric API.

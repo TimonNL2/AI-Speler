@@ -455,6 +455,19 @@ public class Tests {
             && Terrain.preferFly(4, 0, true, true), "vliegen of lopen: ver of hoog vliegen, dichtbij lopen, zonder vliegen altijd lopen");
         var st = Terrain.bestStand(List.of(new int[] { 0, 70, 0, 0 }, new int[] { 3, 66, 0, 0 }, new int[] { 1, 66, 1, 1 }), 3, 66, 5, 65);
         ok(st != null && st[0] == 3 && st[1] == 66, "beginplek: naast het gebied op de hoogte van de bovenste laag, dichtbij");
+        var ro = new Routes();
+        // Jouw weg: van (0,64,0) oostwaarts, trap op bij x=5, verder tot x=12. Een rechte lijn kan niet (muur).
+        int[][] walk = { {0,64,0},{1,64,0},{2,64,0},{3,64,0},{4,64,0},{5,65,0},{6,66,0},{7,66,0},{8,66,0},{9,66,0},{10,66,0},{11,66,0},{12,66,0} };
+        for (int k = 1; k < walk.length; k++) ro.step("minecraft:overworld", walk[k - 1], walk[k], false);
+        var path = ro.find("minecraft:overworld", new int[] { 0, 64, 1 }, new int[] { 12, 66, 1 });
+        ok(path != null && path.get(0)[0] == 0 && path.get(path.size() - 1)[0] == 12 && path.stream().anyMatch(q -> q[0] == 5 && q[1] == 65), "routes: jouw weg met de trap terugvinden");
+        ok(ro.find("minecraft:the_nether", new int[] { 0, 64, 0 }, new int[] { 12, 66, 0 }) == null, "routes: andere dimensie heeft geen route");
+        var back = ro.find("minecraft:overworld", new int[] { 12, 66, 0 }, new int[] { 0, 64, 0 });
+        ok(back != null && back.get(back.size() - 1)[0] == 0, "routes: terug langs dezelfde weg");
+        ro.step("minecraft:overworld", new int[] { 20, 80, 0 }, new int[] { 20, 70, 0 }, false);
+        ok(ro.edges.get(Routes.key("minecraft:overworld", 20, 70, 0)).isEmpty(), "routes: na een val niet terug omhoog");
+        var th = Routes.thin(path);
+        ok(th.size() < path.size() && th.stream().anyMatch(q -> q[1] == 65), "routes: waypoints houden de trap");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

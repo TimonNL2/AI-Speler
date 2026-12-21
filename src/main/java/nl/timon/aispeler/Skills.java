@@ -692,24 +692,70 @@ final class Skills {
     /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),
      * anders lopen. Vindt hij lopend geen pad, dan vliegt hij alsnog. */
     static final class Go implements Task {
-        final BlockPos to; final String title; private Task inner; private boolean flew;
+        final BlockPos to; final String title; private Task inner; private boolean flew, triedRoute;
         Go(BlockPos to, String title) { this.to = to; this.title = title; }
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
         public void reset() { if (inner != null) inner.reset(); }
         public Status tick(Minecraft c, Hands h) {
             if (inner == null) {
                 var feet = c.player.blockPosition();
+                // Eerst: heb jij hier ooit een weg gelopen of gevlogen? Dan die volgen.
+                if (!triedRoute) {
+                    triedRoute = true;
+                    String dim = c.level.dimension().identifier().toString();
+                    var path = Routes.current().find(dim, new int[] { feet.getX(), feet.getY(), feet.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() });
+                    double straight = Math.sqrt(to.distSqr(feet));
+                    if (path != null && straight > 6 && path.size() < straight * 4 + 20) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
+                }
                 flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
                 inner = flew ? Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()))
                     : new Walk(to, 1.2, title);
             }
             var s = inner.tick(c, h);
+            // Jouw route gevolgd: het laatste stukje naar het precieze doel, of bij vastlopen op de gewone manier.
+            if (inner instanceof Follow && s.state() != State.BEZIG) { inner = null; return Status.BUSY; }
             if (s.state() == State.MISLUKT && !flew && Fly.canFly(c)) {
                 Walk.stop(c, h); flew = true;
                 inner = Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()));
                 return Status.BUSY;
             }
             return s;
+        }
+    }
+    /** Volgt jouw route langs waypoints, zoals jij liep of vloog: sturen, sprinten, springen bij een trede of muur,
+     * vliegen waar jij vloog (vliegen gaat zelf aan als dat moet). */
+    static final class Follow implements Task {
+        private final List<int[]> points; private final String title; private int i, stuck; private Vec3 last; private Fly enable;
+        Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
+        public String titel() { return "Jouw route naar " + (title != null ? title : "het doel") + " (" + Math.min(i + 1, points.size()) + "/" + points.size() + ")"; }
+        public void reset() { stuck = 0; last = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
+            int[] w = points.get(i);
+            boolean flyHere = w[3] == 1;
+            if (flyHere && !Fly.flying(c) && Fly.canFly(c)) {
+                if (enable == null) enable = new Fly(0, 0, 0, "Vliegen aan");
+                var s = enable.tick(c, h);
+                if (s.state() == State.MISLUKT) { Fly.stop(c, h); return s; }
+                if (!Fly.flying(c)) return Status.BUSY;
+                enable = null;
+            }
+            double ex = w[0] + .5 - p.getX(), ez = w[2] + .5 - p.getZ(), ey = w[1] - p.getY(), hd = Math.hypot(ex, ez);
+            boolean flying = Fly.flying(c);
+            if (hd < (i == points.size() - 1 ? .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
+            double yaw = Math.toDegrees(Math.atan2(-ex, ez));
+            turn(c, yaw, flying ? 0 : 8, 4);
+            double err = Math.abs(wrap(yaw - p.getYRot()));
+            h.hold(c, Hands.Key.VOORUIT, err < 45 && hd > .3);
+            h.hold(c, Hands.Key.SPRINT, err < 20 && (i < points.size() - 2) && !p.isInWater());
+            if (flying) {
+                h.hold(c, Hands.Key.SPRING, ey > .4 || p.horizontalCollision);
+                h.hold(c, Hands.Key.SNEAK, ey < -.4 && !p.horizontalCollision);
+            } else h.hold(c, Hands.Key.SPRING, ey > .5 && hd < 2.5 || p.horizontalCollision && p.onGround() || p.isInWater() && ey >= 0);
+            if (last == null || p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
+            else if (++stuck > 60) { Fly.stop(c, h); return Status.fail("Vast op jouw route."); }
+            return Status.BUSY;
         }
     }
     /** Taken na elkaar. */
