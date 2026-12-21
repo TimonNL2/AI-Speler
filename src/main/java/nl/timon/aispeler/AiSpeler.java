@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.4";
+    static final String VERSION = "0.3.5";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -278,6 +278,9 @@ public final class AiSpeler implements ClientModInitializer {
                     for (var slot : s.getMenu().slots) {
                         if (slot.container == p.getInventory() || slot.getItem().isEmpty()) continue;
                         items.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
+                        // Wat er in een shulker in de kist zit, ziet hij ook.
+                        var cont = slot.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
+                        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
@@ -613,6 +616,12 @@ public final class AiSpeler implements ClientModInitializer {
         sb.append("Leven ").append((int) p.getHealth()).append("/20, honger ").append(p.getFoodData().getFoodLevel()).append("/20\n");
         var items = new TreeMap<String, Integer>();
         for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) items.merge(Brain.itemId(s).replace("minecraft:", ""), s.getCount(), Integer::sum);
+        var inShulkers = new TreeMap<String, Integer>();
+        for (var s : p.getInventory().getNonEquipmentItems()) {
+            var cont = s.isEmpty() ? null : s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+            if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> inShulkers.merge(Brain.itemId(x).replace("minecraft:", ""), x.getCount(), Integer::sum));
+        }
+        if (!inShulkers.isEmpty()) sb.append("In shulkers in je inventaris: ").append(String.join(", ", inShulkers.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(20).toList())).append('\n');
         sb.append("Inventaris (").append(Skills.free(c)).append(" vrije plekken): ")
           .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
         if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');

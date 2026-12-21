@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers zien: de AI kijkt in shulkerboxen in je inventaris en in kisten. Hij weet dus ook wat er in een shulker in een kist zit, en het taalmodel kent die inhoud.
+- Uitmijnen en wegzetten in één opdracht: "mine dat gedeelte uit en zet het in de dichtstbijzijnde kist". Hij brengt alles naar de dichtstbijzijnde kist (binnen 48 blokken), zo veel mogelijk gesorteerd bij wat er al in zit.
+- Geen kist in de buurt: heeft hij een shulker met ruimte bij zich, dan zet hij die neer, stopt alles erin en hakt hem weer op. Anders zet hij zelf een nieuwe kist (of barrel) neer en stopt het daarin.
+
 ## 0.3.4
 
 Voor Minecraft 26.3 met Fabric API.

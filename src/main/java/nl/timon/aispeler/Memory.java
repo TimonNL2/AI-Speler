@@ -178,7 +178,7 @@ final class Memory {
             for (var c : near) {
                 sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z()).append(": ");
                 var top = c.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
-                    .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
+                    .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "").replace("@shulker", " (in shulker)")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }
         }

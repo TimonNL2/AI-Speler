@@ -823,6 +823,54 @@ final class Skills {
             return Status.BUSY;
         }
     }
+    // ------------------------------------------------------------------ kisten en shulkers neerzetten
+    static boolean shulker(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().endsWith("shulker_box"); }
+    /** Hoeveel plekken er nog vrij zijn in een shulker in je inventaris (27 per shulker). */
+    static int shulkerRoom(ItemStack s) {
+        var cont = s.get(DataComponents.CONTAINER);
+        return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
+    }
+    /** Een vrije plek naast je om iets neer te zetten: lucht met lucht erboven (om open te kunnen) en een vaste vloer. */
+    static BlockPos freeSpot(Minecraft c) {
+        var lvl = c.level; var f = c.player.blockPosition();
+        int[][] offs = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
+        for (int dy : new int[] { 0, 1, -1 })
+            for (int[] o : offs) {
+                var p = f.offset(o[0], dy, o[1]);
+                var s = lvl.getBlockState(p);
+                if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
+                if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;
+                if (!lvl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(p)).isEmpty()) continue;
+                return p;
+            }
+        return null;
+    }
+    /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
+    static final class PlaceAt implements Task {
+        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t; private ToHotbar fetch;
+        PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
+        public String titel() { return name + " neerzetten"; }
+        public void reset() { t = 0; fetch = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var st = c.level.getBlockState(at);
+            if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            var inv = c.player.getInventory();
+            int slot = -1;
+            for (int i = 0; i < 36; i++) if (!inv.getItem(i).isEmpty() && what.test(inv.getItem(i))) { slot = i; if (i < 9) break; }
+            if (slot < 0) return Status.fail("Geen " + name + " bij me.");
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            if (++t > 80) return Status.fail("Kon de " + name + " niet neerzetten.");
+            Vec3 aim = placeAim(c, at);
+            if (aim == null) { if (!World.reachable(c, at.below(), REACH)) return Status.fail("De plek voor de " + name + " is te ver."); return Status.BUSY; }
+            look(c, aim, 1.5);
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
+                h.tap(c, Hands.Key.GEBRUIK);
+            return Status.BUSY;
+        }
+    }
+
     /** Taken na elkaar. */
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;

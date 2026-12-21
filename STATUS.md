@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.5 shulkers, dichtstbijzijnde kist, zelf kisten zetten
+
+- **Door** Claude
+- **Aanleiding** Timon (22:27): "mine dat gedeelte uit en zet het in de dichtstbijzijnde kist, zijn de kisten te ver dan zelf nieuwe kisten", en shulkers zien en gebruiken. Alles moet ook uit zijn gewone spel geleerd worden.
+- **Wat veranderde** `Skills.shulker/shulkerRoom/freeSpot/PlaceAt`. `Brain.stashHere` (shulker neerzetten, vullen, weer ophakken; anders kist of barrel neerzetten). `storage()` en stap "alles wegzetten" zonder plek: kist binnen 48 blokken, anders zelf wegzetten. Kistfoto's slaan shulkerinhoud op als `id@shulker`, situatie noemt shulkerinhoud in de inventaris.
+- **Getest** `java Build.java`, 159 controles.
+- **Nog in het spel testen** Shulker neerzetten en weer oppakken, kist neerzetten op een vrije plek, sorteren in de dichtstbijzijnde kist na Graaf.
+
 ## 2026-12-21 · KLAAR · 0.3.4 farms vastleggen, ontdekken en gebruiken
 
 - **Door** Claude

@@ -199,8 +199,40 @@ public final class Brain {
     private void storage(Minecraft c) {
         hands.releaseAll(c);
         var back = c.player.blockPosition();
+        // Dichtstbijzijnde kisten (48 blokken). Zijn die er niet: een shulker uit je inventaris of een nieuwe kist neerzetten.
+        if (nearest(back.getX(), back.getZ(), 48, null) == null && stashHere(c, true)) return;
         if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol. Zeg \"" + AiSpeler.prefix() + " onthoud opslag\" bij je kist en open hem een keer, dan breng ik spullen daar voortaan zelf heen."); return; }
         say.accept("Inventaris vol. Ik breng alles gesorteerd naar de kisten en kom terug.");
+    }
+    /** Geen kist in de buurt: een shulker met ruimte neerzetten, vullen en weer oppakken, of een kist uit je inventaris
+     * neerzetten en vullen (die onthoudt hij dan). */
+    boolean stashHere(Minecraft c, boolean returnAfter) {
+        var p = c.player; var inv = p.getInventory();
+        var spot = Skills.freeSpot(c);
+        if (spot == null) return false;
+        var keep = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s);
+        boolean hasShulker = false, hasChest = false;
+        for (int i = 0; i < 36; i++) {
+            var s = inv.getItem(i);
+            if (s.isEmpty()) continue;
+            if (Skills.shulker(s) && Skills.shulkerRoom(s) > 0) hasShulker = true;
+            if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
+        }
+        if (!hasShulker && !hasChest) return false;
+        var back = p.blockPosition();
+        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (hasShulker) {
+            // Weer oppakken: kapotmaken en het item oprapen.
+            extra.push(Skills.area(spot, spot, s -> BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken"));
+            extra.push(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"));
+            extra.push(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"));
+            say.accept("Geen kist in de buurt: ik stop alles in een shulker en neem hem weer mee.");
+        } else {
+            extra.push(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen"));
+            extra.push(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"));
+            say.accept("Geen kist in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
+        }
+        return true;
     }
     /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
@@ -291,6 +323,13 @@ public final class Brain {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
                 if (box == null) { pause("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit."); yield null; }
                 yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
+            }
+            case Plan.Leg l when l.item() == null && l.plek() == null -> {
+                // "In de dichtstbijzijnde kist": gesorteerd in kisten binnen 48 blokken, anders een shulker of nieuwe kist hier.
+                var here = c.player.blockPosition();
+                if (nearest(here.getX(), here.getZ(), 48, null) != null && sortAway(c, here, false)) yield new Skills.Wait(0);
+                if (stashHere(c, false)) yield new Skills.Wait(0);
+                pause("Er staat geen kist in de buurt (48 blokken) en ik heb geen shulker of kist bij me om neer te zetten."); yield null;
             }
             case Plan.Leg l -> {
                 var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
