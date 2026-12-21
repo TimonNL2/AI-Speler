@@ -193,6 +193,9 @@ public final class Brain {
             }
             case Plan.Eet e -> new Skills.Eat();
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
+            case Plan.Toets t -> new Skills.Press(t.toets());
+            case Plan.Beweeg m -> m.vliegen() || Skills.Fly.flying(c) ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())
+                : new Skills.Walk(c.player.blockPosition().offset(m.oost(), m.omhoog(), m.zuid()), 1, null);
             case Plan.Onthoud o -> {
                 var p = c.player.blockPosition();
                 try { memory.remember(o.naam(), dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis()); say.accept("Onthouden: " + o.naam() + "."); }

@@ -113,3 +113,4 @@ td.mono { font-size: .8rem; }
 .modacties li { display: grid; grid-template-columns: 3rem 7rem 1fr; gap: .5rem; }
 .modacties time, .modacties .mod { color: var(--zacht); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [hidden] { display: none !important; }
+.modacties li.muted { display: block; }

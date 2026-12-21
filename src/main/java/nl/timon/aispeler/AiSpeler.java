@@ -465,6 +465,9 @@ public final class AiSpeler implements ClientModInitializer {
           .append(" in ").append(dim.replace("minecraft:", "")).append(", kijkrichting ").append(p.getDirection().getName()).append('\n');
         if (c.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK)
             sb.append("Kijkt naar blok: ").append(World.id(c.level.getBlockState(h.getBlockPos())).replace("minecraft:", "")).append(" op ").append(h.getBlockPos().toShortString().replace(",", "")).append('\n');
+        var mods = ClientMods.active();
+        sb.append("Vliegt nu: ").append(p.getAbilities().flying || ClientMods.flying(mods) ? "ja" : "nee")
+          .append(mods.isEmpty() ? "" : " • Meteor-modules aan: " + String.join(", ", mods)).append('\n');
         sb.append("Leven ").append((int) p.getHealth()).append("/20, honger ").append(p.getFoodData().getFoodLevel()).append("/20\n");
         var items = new TreeMap<String, Integer>();
         for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) items.merge(Brain.itemId(s).replace("minecraft:", ""), s.getCount(), Integer::sum);
@@ -567,7 +570,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "server_weigeren" -> command(c, "server weigeren", "web");
             case "hoeken_wissen" -> command(c, "hoek wis", "web");
             case "instellingen" -> {
-                if (o.has("adres")) cfg.adres = o.get("adres").getAsString();
+                if (o.has("adres")) { cfg.adres = o.get("adres").getAsString(); planner.forgetAddress(); }
                 if (o.has("model")) cfg.model = o.get("model").getAsString().strip();
                 if (o.has("opnameMap")) cfg.opnameMap = o.get("opnameMap").getAsString();
                 if (o.has("opnameStandaardAan")) cfg.opnameStandaardAan = o.get("opnameStandaardAan").getAsBoolean();
@@ -576,6 +579,7 @@ public final class AiSpeler implements ClientModInitializer {
                 Config.write(configDir.resolve("instellingen.json"), cfg);
                 tell("Instellingen opgeslagen." + (o.has("opnameMap") ? " Een nieuwe opnamemap geldt vanaf de volgende opname." : ""));
                 scanSessions();
+                if (o.has("adres")) testModel();
             }
             case "model_installeren" -> installModel();
             case "stijl_leren" -> learnStyle(true);
@@ -626,9 +630,16 @@ public final class AiSpeler implements ClientModInitializer {
     }
     void testModel() {
         modelTest = Map.of("bezig", true);
-        planner.models(cfg).whenComplete((list, err) -> modelTest = err == null
-            ? Map.of("ok", true, "modellen", list, "adres", planner.address(cfg), "goed", Planner.good(list), "gekozen", String.valueOf(cfg.model.isBlank() ? Planner.pick(list) : cfg.model))
-            : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause() : err), "adres", cfg.adres));
+        planner.models(cfg).whenComplete((list, err) -> {
+            modelTest = err == null
+                ? Map.of("ok", true, "modellen", list, "adres", planner.address(cfg), "goed", Planner.good(list), "gekozen", String.valueOf(cfg.model.isBlank() ? Planner.pick(list) : cfg.model))
+                : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause().getMessage() : err.getMessage()), "adres", cfg.adres);
+            // Gevonden server onthouden, zodat hij de volgende keer meteen verbindt.
+            if (err == null && !planner.address(cfg).equals(cfg.adres)) Minecraft.getInstance().execute(() -> {
+                cfg.adres = planner.address(cfg); Config.write(configDir.resolve("instellingen.json"), cfg);
+                tell("Taalmodel gevonden op " + cfg.adres + ".");
+            });
+        });
     }
     private void scanSessions() {
         Path base = recordingsDir();

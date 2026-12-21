@@ -14,6 +14,8 @@ Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
 - Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
 - Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
 - Gebied uitgraven uit een MiniHUD-box of een Litematica-selectie: `@ai mine het gebied in de minihud box uit` of `@ai graaf de litematica selectie uit`. Zo'n opdracht werkt direct, ook zonder taalmodel, en vraagt eerst om bevestiging (`@ai ja`). Het taalmodel kent de box en de selectie ook.
+- Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
+- Taalmodel-server vinden werkt beter: virtuele netwerkkaarten (WSL, Hyper-V, VPN) worden overgeslagen, 192.168-netwerken eerst, ook een zelf ingevuld adres valt terug op zoeken, en een gevonden server wordt onthouden. "Verbinding testen" blijft niet meer hangen.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
 
 ## 0.1.1

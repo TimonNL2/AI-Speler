@@ -419,6 +419,59 @@ final class Skills {
         }
     }
 
+    /** Drukt een sneltoets in (bijvoorbeeld V voor Meteor Flight): een tick in, een tick later los, en dan even wachten op de mod. */
+    static final class Press implements Task {
+        private final String key; private int t;
+        Press(String key) { this.key = key; }
+        public String titel() { return "Druk op " + key.toUpperCase(Locale.ROOT); }
+        public void reset() { t = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Status.BUSY; }
+            t++;
+            if (t == 1) { String err = Hands.pressRaw(c, key, true); if (!err.isEmpty()) return Status.fail(err); }
+            if (t == 3) Hands.pressRaw(c, key, false);
+            return t >= 12 ? Status.done("") : Status.BUSY;
+        }
+    }
+
+    /** Vliegt (met creative-vliegen, Meteor Flight of iets dergelijks) naar een punt ten opzichte van het begin:
+     * kijken waar je heen wilt, vooruit, springen om te stijgen en sneaken om te dalen. */
+    static final class Fly implements Task {
+        private final int dx, dy, dz; private final String title;
+        private Vec3 target, last; private int grounded, stuck;
+        Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
+        public String titel() { return title; }
+        public void reset() { stuck = 0; grounded = 0; last = null; }
+        static boolean flying(Minecraft c) {
+            var p = c.player;
+            return p.getAbilities().flying || ClientMods.flying(ClientMods.active());
+        }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
+            if (!flying(c)) {
+                if (++grounded > 40) { stop(c, h); return Status.fail("Ik vlieg niet. Zet eerst vliegen aan (bijvoorbeeld je Flight-toets) of laat me lopen."); }
+            } else grounded = 0;
+            double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
+            if (hd < .7 && Math.abs(ey) < .5) { stop(c, h); return Status.done(""); }
+            if (hd >= .7) {
+                double yaw = Math.toDegrees(Math.atan2(-ex, ez));
+                turn(c, yaw, 0, 3);
+                double err = Math.abs(wrap(yaw - p.getYRot()));
+                h.hold(c, Hands.Key.VOORUIT, err < 30 && hd > .7);
+                h.hold(c, Hands.Key.SPRINT, Style.current().sprints() && err < 10 && hd > 6);
+            } else { h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); }
+            h.hold(c, Hands.Key.SPRING, ey > .4);
+            h.hold(c, Hands.Key.SNEAK, ey < -.4);
+            if (last == null || p.position().distanceTo(last) > .2) { last = p.position(); stuck = 0; }
+            else if (++stuck > 80) { stop(c, h); return Status.fail("Ik kom niet verder; er zit iets in de weg."); }
+            return Status.BUSY;
+        }
+        static void stop(Minecraft c, Hands h) {
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+        }
+    }
+
     static final class Wait implements Task {
         private final int ticks; private int left;
         Wait(int seconds) { ticks = left = seconds * 20; }

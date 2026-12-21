@@ -78,6 +78,7 @@ Opdrachten in de chat:
 
 - `@ai hak bomen tot ik 3 stacks heb`, `@ai ga naar de basis`, `@ai graaf de markering uit`, `@ai haal 32 brood uit de kist`
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
+- `@ai zet met v flight aan en vlieg 20 blokken naar het noorden en 3 omhoog`
 - `@ai mine het gebied in de minihud box uit`, `@ai graaf de litematica selectie uit` (daarna `@ai ja`)
 - `@ai hoek` (kijk naar een blok; twee keer voor A en B), `@ai hoek wis`
 - `@ai ja` / `@ai nee` (plan bevestigen), `@ai pauze`, `@ai verder`, `@ai overslaan`, `@ai stop`

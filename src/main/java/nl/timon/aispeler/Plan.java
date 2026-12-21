@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets {
         String titel();
         default boolean risico() { return false; }
     }
@@ -43,6 +43,20 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Vraag(String vraag) implements Step {
         public String titel() { return "Vraag: " + vraag; }
+    }
+    /** Verplaatsen ten opzichte van waar de speler op dat moment is. oost = +x, zuid = +z (noord is -z). */
+    record Beweeg(int oost, int omhoog, int zuid, boolean vliegen) implements Step {
+        public String titel() {
+            var parts = new ArrayList<String>();
+            if (zuid != 0) parts.add(Math.abs(zuid) + (zuid < 0 ? " noord" : " zuid"));
+            if (oost != 0) parts.add(Math.abs(oost) + (oost > 0 ? " oost" : " west"));
+            if (omhoog != 0) parts.add(Math.abs(omhoog) + (omhoog > 0 ? " omhoog" : " omlaag"));
+            return (vliegen ? "Vlieg " : "Loop ") + (parts.isEmpty() ? "nergens heen" : String.join(", ", parts));
+        }
+    }
+    /** Eén toets indrukken en loslaten, zoals jij een sneltoets van een mod gebruikt (bijvoorbeeld V voor Meteor Flight). */
+    record Toets(String toets) implements Step {
+        public String titel() { return "Druk op " + toets.toUpperCase(Locale.ROOT); }
     }
     record Wacht(int seconden) implements Step {
         public String titel() { return "Wacht " + seconden + " s"; }
@@ -125,6 +139,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "ga_naar" -> {
                 if (s.has("plek")) {
                     String naam = name(string(s, "plek", 28, false));
+                    if (Set.of("hier", "here", "huidige positie").contains(naam)) throw new IllegalArgumentException("Je bent al hier. Bedoel je een richting, zeg dan bijvoorbeeld \"20 blokken naar het noorden\".");
                     Pos p = ctx.place(naam);
                     if (p == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + naam + ".");
                     yield new GaNaar(naam, p);
@@ -162,6 +177,18 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "eet" -> new Eet();
             case "onthoud_plek" -> new Onthoud(name(string(s, "naam", 28, false)));
             case "vraag_gebruiker" -> new Vraag(string(s, "vraag", 200, false));
+            case "beweeg", "vlieg" -> {
+                int noord = opt(s, "noord"), zuid = opt(s, "zuid"), oost = opt(s, "oost"), west = opt(s, "west"), op = opt(s, "omhoog"), neer = opt(s, "omlaag");
+                int dz = zuid - noord, dx = oost - west, dy = op - neer;
+                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 0) throw new IllegalArgumentException("Zeg hoeveel blokken en welke kant op.");
+                boolean fly = actie.equals("vlieg") || s.has("vliegen") && s.get("vliegen").isJsonPrimitive() && s.get("vliegen").getAsBoolean();
+                yield new Beweeg(dx, dy, dz, fly);
+            }
+            case "druk_toets", "toets" -> {
+                String t = string(s, "toets", 12, false).toLowerCase(Locale.ROOT).replace("key.keyboard.", "");
+                if (!t.matches("[a-z0-9]|f([1-9]|1[0-2])")) throw new IllegalArgumentException("Ik druk alleen letters, cijfers en F1 tot F12 in.");
+                yield new Toets(t);
+            }
             case "wacht" -> {
                 int sec = integer(s, "seconden", 1, 3600);
                 yield new Wacht(sec);
@@ -192,6 +219,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (d != Math.rint(d) || d < lo || d > hi) throw new IllegalArgumentException(k + " moet een geheel getal tussen " + lo + " en " + hi + " zijn.");
         return (int) d;
     }
+    private static int opt(JsonObject s, String k) { return s.has(k) ? integer(s, k, 0, 256) : 0; }
     private static Pos pos(JsonObject s, String k, Context ctx) {
         if (!s.has(k) || !s.get(k).isJsonArray() || s.getAsJsonArray(k).size() != 3) throw new IllegalArgumentException("Stap mist " + k + " als [x, y, z].");
         var tmp = new JsonObject();

@@ -20,6 +20,8 @@ final class Planner {
         {"actie":"hak_bomen","aantal":<stammen>,"straal":<blokken, standaard 24>}
         {"actie":"haal_uit_kist","item":"<item-id>","aantal":<n>}
         {"actie":"leg_in_kist","item":"alles"|"<item-id>","plek":"<bekende plek, optioneel>"}
+        {"actie":"beweeg","noord":<n>,"zuid":<n>,"oost":<n>,"west":<n>,"omhoog":<n>,"omlaag":<n>,"vliegen":true|false}  (ten opzichte van de speler; laat richtingen weg die 0 zijn; vliegen=true als de speler vliegt of wil vliegen)
+        {"actie":"druk_toets","toets":"<letter, cijfer of f1-f12>"}  (een sneltoets van een mod, bijvoorbeeld "v" om Meteor Flight aan te zetten als de speler dat zegt)
         {"actie":"eet"}
         {"actie":"wacht","seconden":<n>}
         {"actie":"onthoud_plek","naam":"<naam>"}  (de huidige positie van de speler)
@@ -28,6 +30,7 @@ final class Planner {
         Formaat: {"uitleg":"<één korte zin in het Nederlands>","stappen":[ ... maximaal 8 stappen ... ]}
         Is de opdracht onduidelijk of ontbreekt er iets belangrijks, antwoord dan alleen: {"vraag":"<korte vraag>"}.
         Gebruik item- en blok-id's zonder "minecraft:", bijvoorbeeld "oak_log" of "cobblestone".
+        Noord is -z, zuid +z, oost +x, west -x. Gebruik "beweeg" voor "x blokken naar ..." en nooit ga_naar met plek "hier".
         Eén stack is 64. "Hier" of "daar" betekent de positie of het blok waar de speler naar kijkt.
         De mod regelt zelf gereedschap kiezen, eten bij honger en een volle inventaris wegbrengen; plan dat niet apart.
         Verzin geen plekken of kisten die niet in de situatie staan.
@@ -106,37 +109,46 @@ final class Planner {
 
     /** Alle modellen die de server aanbiedt, om de verbinding te testen. */
     CompletableFuture<List<String>> models(Config cfg) {
-        boolean standard = cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1);
-        if (!standard) return models(cfg, cfg.adres);
-        String first = working != null ? working : cfg.adres, other = first.equals(Config.OLLAMA) ? Config.MS_S1 : Config.OLLAMA;
-        return models(cfg, first).thenApply(l -> { working = first; return l; })
-            .exceptionallyCompose(e -> models(cfg, other).thenApply(l -> { working = other; return l; })
-                .exceptionallyCompose(e2 -> CompletableFuture.supplyAsync(Planner::findOnNetwork).thenCompose(found -> {
-                    if (found == null) return CompletableFuture.failedFuture(new IllegalStateException(
-                        "Geen taalmodel-server gevonden op deze pc, als ms-s1 of in je thuisnetwerk (Ollama, llama.cpp of LM Studio). Draait hij? Of vul het adres in op de webinterface (F12)."));
-                    return models(cfg, found).thenApply(l -> { working = found; return l; });
-                })));
+        // Eerst het laatst gevonden of ingestelde adres, dan de standaarden, dan zoeken in het thuisnetwerk.
+        var tries = new LinkedHashSet<String>();
+        if (working != null) tries.add(working);
+        tries.add(cfg.adres); tries.add(Config.OLLAMA); tries.add(Config.MS_S1);
+        CompletableFuture<List<String>> f = CompletableFuture.failedFuture(new IllegalStateException("start"));
+        Throwable[] first = new Throwable[1];
+        for (String base : tries) f = f.exceptionallyCompose(e -> { if (first[0] == null && !"start".equals(e.getMessage())) first[0] = e; return models(cfg, base).thenApply(l -> { working = base; return l; }); });
+        return f.exceptionallyCompose(e -> CompletableFuture.supplyAsync(Planner::findOnNetwork).thenCompose(found -> {
+            if (found == null) return CompletableFuture.failedFuture(new IllegalStateException(
+                "Geen taalmodel-server gevonden op " + cfg.adres + ", op deze pc, als ms-s1 of in je thuisnetwerk (Ollama, llama.cpp of LM Studio). Draait hij? Vul anders het adres in op de webinterface (F12)."));
+            return models(cfg, found).thenApply(l -> { working = found; return l; });
+        })).orTimeout(90, java.util.concurrent.TimeUnit.SECONDS);
     }
+    void forgetAddress() { working = null; }
     /** Het adres dat nu gebruikt wordt (gevonden of ingesteld). */
-    String address(Config cfg) { return working != null && (cfg.adres.equals(Config.OLLAMA) || cfg.adres.equals(Config.MS_S1)) ? working : cfg.adres; }
+    String address(Config cfg) { return working != null ? working : cfg.adres; }
     /** Zoekt Ollama (poort 11434) in het eigen thuisnetwerk (/24 van elk privé-adres van deze pc). Alleen privé-adressen. */
     static String findOnNetwork() {
-        var candidates = new LinkedHashSet<java.net.InetAddress>();
+        var nets = new ArrayList<byte[]>();
         try {
             for (var ni : Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
                 if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()) continue;
-                for (var ia : ni.getInterfaceAddresses()) {
-                    if (!(ia.getAddress() instanceof java.net.Inet4Address a) || !a.isSiteLocalAddress()) continue;
-                    byte[] b = a.getAddress();
-                    for (int i = 1; i < 255; i++) {
-                        if (i == (b[3] & 255)) continue;
-                        candidates.add(java.net.InetAddress.getByAddress(new byte[] { b[0], b[1], b[2], (byte) i }));
-                    }
-                }
+                String n = (ni.getName() + " " + ni.getDisplayName()).toLowerCase(Locale.ROOT);
+                if (n.matches(".*(vethernet|virtualbox|vmware|hyper-v|wsl|docker|vpn|tailscale|zerotier|hamachi|loopback|bluetooth).*")) continue;
+                for (var ia : ni.getInterfaceAddresses())
+                    if (ia.getAddress() instanceof java.net.Inet4Address a && a.isSiteLocalAddress()) nets.add(a.getAddress());
             }
         } catch (java.io.IOException e) { return null; }
-        if (candidates.isEmpty() || candidates.size() > 2048) return null;
-        return scan(candidates, PORTS);
+        // Thuisnetwerken (192.168.x.x) eerst, dan 10.x, dan 172.16-31.x.
+        nets.sort(Comparator.comparingInt(b -> (b[0] & 255) == 192 ? 0 : (b[0] & 255) == 10 ? 1 : 2));
+        for (byte[] b : nets) {
+            var candidates = new ArrayList<java.net.InetAddress>();
+            for (int i = 1; i < 255; i++) {
+                if (i == (b[3] & 255)) continue;
+                try { candidates.add(java.net.InetAddress.getByAddress(new byte[] { b[0], b[1], b[2], (byte) i })); } catch (java.io.IOException e) { }
+            }
+            String found = scan(candidates, PORTS);
+            if (found != null) return found;
+        }
+        return null;
     }
     /** Poorten van Ollama, llama.cpp (llama-server) en LM Studio. */
     static final int[] PORTS = { 11434, 8080, 1234 };
@@ -168,7 +180,7 @@ final class Planner {
     private CompletableFuture<List<String>> models(Config cfg, String base) {
         var b = HttpRequest.newBuilder(URI.create(base + "/models"));
         if (!cfg.sleutel.isBlank()) b.header("Authorization", "Bearer " + cfg.sleutel);
-        var req = b.timeout(Duration.ofSeconds(10)).GET().build();
+        var req = b.timeout(Duration.ofSeconds(6)).GET().build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
             if (r.statusCode() / 100 != 2) throw new IllegalStateException("Server antwoordde met " + r.statusCode() + ".");
             var out = new ArrayList<String>();

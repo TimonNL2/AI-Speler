@@ -117,6 +117,17 @@ public final class Hands {
         return false;
     }
 
+    /** Drukt een gewone toets in en laat hem los, precies zoals het toetsenbord dat aan Minecraft (en mods als Meteor) doorgeeft.
+     * Geen chat-, commando- of gooitoets, en Escape nooit. */
+    static String pressRaw(Minecraft c, String name, boolean down) {
+        var key = InputConstants.getKey("key.keyboard." + name);
+        if (key == InputConstants.UNKNOWN || key.getType() != InputConstants.Type.KEYBOARD) return "Onbekende toets: " + name + ".";
+        var o = c.options;
+        for (var m : List.of(o.keyChat, o.keyCommand, o.keyDrop)) if (key(m).equals(key)) return "Die toets opent de chat of gooit iets weg; die druk ik niet in.";
+        c.keyboardHandler.keyPress(c.getWindow().handle(), down ? 1 : 0, new net.minecraft.client.input.KeyEvent(key.getValue(), 0, 0));
+        return "";
+    }
+
     /** Klikt op een slot in een geopend menu, zoals jij met de muis doet. Shift-klik verplaatst de hele stapel. */
     static boolean click(Minecraft c, Slot slot, boolean shift) {
         if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;

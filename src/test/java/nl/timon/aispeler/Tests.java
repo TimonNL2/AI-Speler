@@ -314,6 +314,13 @@ public class Tests {
     }
 
     static void mods() throws Exception {
+        var vlieg = Plan.parse("{\"uitleg\":\"vliegen\",\"stappen\":[{\"actie\":\"druk_toets\",\"toets\":\"V\"},{\"actie\":\"beweeg\",\"noord\":20,\"omhoog\":3,\"vliegen\":true}]}", ctx(false));
+        ok(vlieg.steps().get(0) instanceof Plan.Toets t && t.toets().equals("v"), "toets V indrukken");
+        ok(vlieg.steps().get(1) instanceof Plan.Beweeg m && m.zuid() == -20 && m.omhoog() == 3 && m.oost() == 0 && m.vliegen(), "20 noord en 3 omhoog vliegen");
+        ok(vlieg.steps().get(1).titel().equals("Vlieg 20 noord, 3 omhoog"), "titel van de vlucht");
+        rejects("{\"stappen\":[{\"actie\":\"druk_toets\",\"toets\":\"escape\"}]}", ctx(false), "geen escape");
+        rejects("{\"stappen\":[{\"actie\":\"beweeg\",\"noord\":5000}]}", ctx(false), "te ver");
+        rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"hier\"}]}", ctx(false), "hier is geen plek");
         ok("minihud".equals(Plan.quickArea("mine het gebied in de minihud box uit")), "minihud-opdracht herkennen");
         ok("minihud".equals(Plan.quickArea("graaf de box uit")), "box-opdracht herkennen");
         ok("litematica".equals(Plan.quickArea("graaf de litematica selectie uit")), "litematica-opdracht herkennen");
