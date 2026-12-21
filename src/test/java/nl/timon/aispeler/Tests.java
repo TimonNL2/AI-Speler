@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -255,7 +255,52 @@ public class Tests {
                 .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"muis\":[5,0]}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
             spel.join();
             ok(post.statusCode() == 200, "invoer komt aan op de spelthread");
+            // Webinterface
+            var pagina = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(pagina.statusCode() == 200 && pagina.body().contains("<html") && pagina.headers().firstValue("Content-Security-Policy").isPresent(), "webpagina zonder sleutel, met CSP");
+            var script = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/app.js")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(script.statusCode() == 200 && script.headers().firstValue("Content-Type").orElse("").startsWith("text/javascript"), "script van de webinterface");
+            var vreemd = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/")).header("Origin", "http://evil.example").build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(vreemd.statusCode() != 200 || !vreemd.body().contains("<html"), "pagina niet vanaf een andere website");
+            var eigen = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/toestand")).header("Authorization", "Bearer " + sleutel).header("Origin", adres).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(eigen.statusCode() == 200 && eigen.body().contains("\"leven\":20"), "webinterface leest toestand");
+            var apiZonder = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/toestand")).header("Origin", adres).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(apiZonder.statusCode() == 401, "webinterface heeft de sleutel nodig");
+            var actieVreemd = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel).header("Origin", "http://evil.example")
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"stop\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(actieVreemd.statusCode() == 403, "actie vanaf andere website geweigerd");
+            var actieZonderOrigin = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel)
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"stop\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(actieZonderOrigin.statusCode() == 403, "webactie alleen vanaf de eigen pagina");
+            var spel2 = Thread.ofVirtual().start(() -> {
+                for (int i = 0; i < 200; i++) {
+                    var r = b.poll();
+                    if (r != null) { r.result().complete(r.path().equals("/api/actie") ? "" : "fout"); return; }
+                    try { Thread.sleep(10); } catch (InterruptedException e) { return; }
+                }
+            });
+            var actie = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel).header("Origin", adres)
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"pauze\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            spel2.join();
+            ok(actie.statusCode() == 200, "webactie komt aan op de spelthread");
+            ok(b.link().toString().startsWith(adres + "/#") && b.link().toString().endsWith(sleutel), "link met sleutel achter #");
         } finally { b.close(); Sink.deleteTree(dir); }
+    }
+
+    static void mods() throws Exception {
+        ok(ClientMods.keyOwner("key.meteor-client.open-gui", null).equals("meteor-client"), "toets van Meteor");
+        ok(ClientMods.keyOwner("key.forward", "minecraft").equals("minecraft"), "toets van Minecraft");
+        ok(ClientMods.keyOwner("iets", "litematica").equals("litematica"), "toets via categorie");
+        ok(ClientMods.configOwner("litematica.json").equals("litematica"), "config-bestand naar mod");
+        ok(ClientMods.configOwner("meteor-client/modules.nbt").equals("meteor-client"), "config-map naar mod");
+        Path dir = Files.createTempDirectory("aispeler-config");
+        try {
+            Files.writeString(dir.resolve("minihud.json"), "{}");
+            Files.createDirectories(dir.resolve("timon-aispeler"));
+            Files.writeString(dir.resolve("timon-aispeler/koppeling.json"), "{}");
+            var scan = Recorder.scanConfig(dir);
+            ok(scan != null && scan.containsKey("minihud.json") && scan.size() == 1, "configmap scannen zonder eigen bestanden");
+        } finally { Sink.deleteTree(dir); }
     }
 
     static void sink() throws Exception {

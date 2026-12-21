@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.2.0 webinterface en alle mods in de opname
+
+- **Door** Claude
+- **Aanleiding** Timon wil processen kunnen volgen en met de AI praten via een webinterface, en de opname moet interactie met al zijn mods zien, niet alleen Meteor.
+- **Wat veranderde** `Bridge` serveert `assets/aispeler/web` (index.html, app.js, style.css) en `/api/toestand` + `/api/actie` (Origin moet het eigen adres zijn, sleutel uit de link achter `#`, CSP). `AiSpeler.web()` vult gesprek, plan, opname, geheugen, opnames en instellingen; `webAction()` voert acties uit. F12 / `@ai web` opent de pagina. Opname: `toets.functies` (alle KeyMappings op die toets met mod), `muisknop.element` (widget onder de muis met tekst en mod), `scherm.mod`/`titel`, nieuw `modinstelling` (configmap elke 5 s gescand, alleen bestandsnamen). Laatste mod-acties in de webinterface.
+- **Controle** 15 mixin-doelen, 91 controles geslaagd (nieuw: webpagina zonder sleutel met CSP, `/api` alleen met eigen Origin en sleutel, mod-toewijzing van toetsen en configbestanden, configscan zonder eigen bestanden). Pagina met nagebootste toestand in Chromium bekeken (breed en smal), geen scriptfouten. **In het spel nog te controleren**: F12 opent de browser, acties vanaf de pagina, `element` bij klikken in menu's van Meteor/Litematica/MiniHUD (eigen GUI's tonen soms alleen de klassenaam), toetsfuncties van mods die geen gewone Minecraft-toetsen gebruiken (malilib, Meteor-modulebinds verschijnen dan alleen als ruwe toets).
+
 ## 2026-12-21 · KLAAR · 0.1.1 na eerste speeltest
 
 - **Door** Claude

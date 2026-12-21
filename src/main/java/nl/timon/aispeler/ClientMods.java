@@ -4,7 +4,8 @@ import net.fabricmc.loader.api.FabricLoader;
 import java.lang.reflect.*;
 import java.util.*;
 
-/** Leest welke modules van een client-mod (nu Meteor) aanstaan. Via reflectie, zodat de AI-speler zonder Meteor
+/** Informatie over andere mods: welke modules van Meteor aanstaan, en bij welke mod een scherm, knop of toets hoort.
+ * Modules lezen gaat via reflectie, zodat de AI-speler zonder Meteor
  * gewoon start en een andere Meteor-versie hooguit deze informatie mist. */
 final class ClientMods {
     private ClientMods() {}
@@ -45,6 +46,35 @@ final class ClientMods {
     static boolean flying(Set<String> modules) {
         for (String n : modules) { String l = n.toLowerCase(Locale.ROOT); if (l.contains("flight") || l.contains("fly")) return true; }
         return false;
+    }
+    private static final Map<String, String> OWNERS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Bij welke mod hoort deze klasse (een scherm, een knop)? "minecraft" voor het spel zelf, "?" als het niet te vinden is. */
+    static String owner(Class<?> cls) {
+        String n = cls.getName();
+        if (n.startsWith("net.minecraft.") || n.startsWith("com.mojang.")) return "minecraft";
+        return OWNERS.computeIfAbsent(n, k -> {
+            String path = k.replace('.', '/') + ".class";
+            try {
+                for (var mod : FabricLoader.getInstance().getAllMods()) {
+                    String id = mod.getMetadata().getId();
+                    if (id.equals("java") || id.equals("minecraft")) continue;
+                    if (mod.findPath(path).isPresent()) return id;
+                }
+            } catch (RuntimeException | LinkageError e) { return "?"; }
+            return "?";
+        });
+    }
+    /** Mod van een toetsfunctie: de naamruimte van de categorie, anders het tweede deel van "key.mod.naam". */
+    static String keyOwner(String name, String categoryNamespace) {
+        if (categoryNamespace != null && !categoryNamespace.isEmpty() && !categoryNamespace.equals("minecraft")) return categoryNamespace;
+        String[] parts = name.split("\\.");
+        return parts.length >= 3 && parts[0].equals("key") ? parts[1] : "minecraft";
+    }
+    /** Map in de configmap naar een mod: "litematica.json" of "meteor-client/modules.nbt" wordt "litematica" of "meteor-client". */
+    static String configOwner(String relative) {
+        String first = relative.replace('\\', '/').split("/", 2)[0];
+        int dot = first.lastIndexOf('.');
+        return relative.contains("/") || dot <= 0 ? first : first.substring(0, dot);
     }
     /** Ziet de tekst eruit als een commando voor een client-mod (Meteor ".", Baritone "#")? */
     static boolean clientCommand(String text) { return text.startsWith(".") || text.startsWith("#"); }

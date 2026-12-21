@@ -12,7 +12,8 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Skills` | Vaardigheden: lopen, graven, bomen hakken, kisten, eten, wachten. |
 | `Hands` | Virtuele toetsen en muis. Het enige onderdeel dat het spel bedient. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
-| `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma. |
+| `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |
+| `ClientMods` | Informatie over andere mods: Meteor-modules (reflectie) en bij welke mod een scherm, knop, toets of configbestand hoort. |
 | `mixin/*` | `MouseMixin` meet je muis en voegt die van de AI toe, `InteractMixin` meldt slaan, gebruiken, aanvallen en klikken aan de opname, `ScreenAccess` leest de plek van een menu, `BackgroundMixin` laat de AI op de achtergrond doorspelen. |
 
 ## Afspraken

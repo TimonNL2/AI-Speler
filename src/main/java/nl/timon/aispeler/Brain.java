@@ -39,6 +39,7 @@ public final class Brain {
     }
     String info() { return info; }
     Plan plan() { return plan; }
+    int step() { return step; }
 
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());

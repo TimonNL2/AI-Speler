@@ -21,11 +21,12 @@ Download de nieuwste JAR bij [**Releases**](https://github.com/TimonNL2/AI-Spele
 
 | Onderdeel | Wat het doet |
 | --- | --- |
-| Opname (fase 1) | Start vanzelf als je een wereld opent; linksboven knippert een rood blokje. Neemt per tick je toetsen, muisbeweging per frame, kijkhoek en positie op, plus blokken breken en plaatsen, menu-klikken, inventaris, kisten, status, de blokken rond je, je instellingen, en welke Meteor-modules je aanzet en hoe. Labelt automatisch wat je doet: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen of stil. |
+| Opname (fase 1) | Start vanzelf als je een wereld opent; linksboven knippert een rood blokje. Neemt per tick je toetsen, muisbeweging per frame, kijkhoek en positie op, plus blokken breken en plaatsen, menu-klikken, inventaris, kisten, status, de blokken rond je, je instellingen, welke Meteor-modules je aanzet en hoe, en wat je met andere mods doet (hun sneltoetsen, knoppen in hun menu's en wanneer ze hun instellingen opslaan). Labelt automatisch wat je doet: hakken, graven, vliegen, bouwen, sorteren, eten, vechten, lopen of stil. |
 | Geheugen per server (fase 2) | Plekken die je een naam geeft, kisten en hun inhoud (bijgewerkt bij elke keer openen), verkend terrein per chunk (ondergrond, bomen, water, lava, ertsen), waar je vaak bent en nether-portalen. Blijft bewaard na herstarten. |
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel op je MS-S1 Max maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
 | Op de achtergrond | Je kunt je pc gewoon gebruiken: Minecraft hoeft niet het actieve venster te zijn terwijl de AI speelt. Zie [hoe dat werkt](#doorspelen-op-de-achtergrond). |
+| Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
 | Lokale koppeling | Een apart programma op je pc kan zien wat er gebeurt en toetsen en muis sturen. Zie [docs/KOPPELING.md](docs/KOPPELING.md) en [extern/aispeler.py](extern/aispeler.py). |
 
 Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen met een getraind model (fase 5) en spraak (fase 6).
@@ -61,6 +62,7 @@ Nog niet: bouwen met Litematica en MiniHUD-vormen (fase 4), jouw stijl nadoen me
 | F6 | Opname aan of uit |
 | Shift + F6 | Laatste 5 minuten opname weggooien |
 | F10 | Noodstop: de AI laat alles los en stopt |
+| F12 | Webinterface openen in je browser (Shift + F12: link kopiëren) |
 | (zelf kiezen) | Hoek A / B aanwijzen voor een gebied |
 
 Opdrachten in de chat:

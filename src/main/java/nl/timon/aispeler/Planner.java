@@ -67,6 +67,17 @@ final class Planner {
     }
     void forget() { synchronized (history) { history.clear(); } }
 
+    /** Alle modellen die de server aanbiedt, om de verbinding te testen. */
+    CompletableFuture<List<String>> models(Config cfg) {
+        var req = request(cfg, "/models").timeout(Duration.ofSeconds(10)).GET().build();
+        return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
+            if (r.statusCode() / 100 != 2) throw new IllegalStateException("Server antwoordde met " + r.statusCode() + ".");
+            var out = new ArrayList<String>();
+            var data = JsonParser.parseString(r.body()).getAsJsonObject().getAsJsonArray("data");
+            if (data != null) for (var e : data) out.add(e.getAsJsonObject().get("id").getAsString());
+            return out;
+        });
+    }
     private CompletableFuture<String> model(Config cfg) {
         if (!cfg.model.isBlank()) return CompletableFuture.completedFuture(cfg.model);
         var req = request(cfg, "/models").timeout(Duration.ofSeconds(10)).GET().build();

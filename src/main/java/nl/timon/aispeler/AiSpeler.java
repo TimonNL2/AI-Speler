@@ -30,7 +30,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.1.1";
+    static final String VERSION = "0.2.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -79,6 +79,7 @@ public final class AiSpeler implements ClientModInitializer {
         recordKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.record", InputConstants.KEY_F6, cat));
         stopKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.stop", InputConstants.KEY_F10, cat));
         cornerKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.corner", InputConstants.UNKNOWN.getValue(), cat));
+        webKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.web", InputConstants.KEY_F12, cat));
 
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
             try { bridge = new Bridge(configDir); LOG.info("Lokale koppeling op {}", bridge.address()); }
@@ -120,7 +121,19 @@ public final class AiSpeler implements ClientModInitializer {
         LOG.info("AI-speler {} geladen{}{}", VERSION, litematica ? " • Litematica gevonden" : "", minihud ? " • MiniHUD gevonden" : "");
     }
 
+    /** Gesprek met de AI voor de webinterface: jouw opdrachten en zijn antwoorden. */
+    record Line(long tijd, String wie, String tekst) {}
+    private final ArrayDeque<Line> log = new ArrayDeque<>();
+    private void addLog(String who, String text) {
+        synchronized (log) { log.addLast(new Line(System.currentTimeMillis(), who, text)); while (log.size() > 200) log.removeFirst(); }
+    }
+    private volatile List<Map<String, Object>> sessions = List.of();
+    private volatile Object modelTest = Map.of();
+    private KeyMapping webKey;
+    private long offlineTicks;
+
     void tell(String s) {
+        addLog("ai", s);
         var p = Minecraft.getInstance().player;
         if (p != null) p.sendSystemMessage(Component.literal("§b[AI]§r " + s));
         LOG.info("{}", s);
@@ -203,6 +216,13 @@ public final class AiSpeler implements ClientModInitializer {
             else toggleRecording(c, !Recorder.recording());
         }
         while (cornerKey.consumeClick()) corner(c);
+        while (webKey.consumeClick()) openWeb(c);
+    }
+    private void openWeb(Minecraft c) {
+        if (bridge == null) { tell("De webinterface kon niet starten. Zie logs/latest.log."); return; }
+        if (c.hasShiftDown()) { c.keyboardHandler.setClipboard(bridge.link().toString()); tell("Link naar de webinterface gekopieerd. Houd hem privé."); return; }
+        try { com.mojang.blaze3d.Blaze3D.openUri(bridge.link()); tell("Webinterface geopend in je browser."); }
+        catch (Exception e) { c.keyboardHandler.setClipboard(bridge.link().toString()); tell("Geen browser gevonden; de link staat op je klembord."); }
     }
     private void toggleRecording(Minecraft c, boolean on) {
         recordWanted = on;
@@ -291,6 +311,7 @@ public final class AiSpeler implements ClientModInitializer {
     // ------------------------------------------------------------------ opdrachten
     void command(Minecraft c, String text, String source) {
         Recorder.command(text, source);
+        addLog("jij", text);
         String low = text.toLowerCase(Locale.ROOT);
         String[] w = low.split("\\s+", 2);
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
@@ -335,6 +356,7 @@ public final class AiSpeler implements ClientModInitializer {
                 else if (arg.startsWith("weigeren")) { cfg.toegestaneServers.remove(server); Config.write(configDir.resolve("instellingen.json"), cfg); brain.stop("AI uitgezet voor deze server."); }
                 else tell(allowed() ? "AI is hier toegestaan." : "AI staat hier uit.");
             }
+            case "web", "dashboard", "webinterface" -> openWeb(c);
             case "status" -> tell((brain.active() ? brain.status() : "Geen taak.") + " • geheugen: " + memory.places().size() + " plekken, "
                 + memory.chests().size() + " kisten, " + memory.chunkCount() + " chunks • opname " + (Recorder.recording() ? "aan" : "uit")
                 + " • taalmodel " + cfg.adres + (cfg.model.isBlank() ? "" : " (" + cfg.model + ")"));
@@ -424,9 +446,12 @@ public final class AiSpeler implements ClientModInitializer {
             catch (RuntimeException e) { LOG.warn("Koppelingsverzoek mislukt", e); r.result().complete("Verzoek mislukt."); }
         }
         if (online && tick % 2 == 0) bridge.publish(snapshot(c));
+        if (!online && (offlineTicks++ % 10) == 0) bridge.publish(offline());
+        if ((tick + offlineTicks) % 600 == 1) scanSessions();
     }
     private String bridgeRequest(Minecraft c, String path, JsonObject o) {
         switch (path) {
+            case "/api/actie" -> { return webAction(c, o); }
             case "/stop" -> { brain.stop("Gestopt door het externe programma."); endExternal(c); return ""; }
             case "/pauze" -> { brain.pause("Gepauzeerd door het externe programma."); return ""; }
             case "/verder" -> { brain.resume(); return ""; }
@@ -479,8 +504,121 @@ public final class AiSpeler implements ClientModInitializer {
         if (!brain.active()) Recorder.botActive = false;
     }
 
+    // ------------------------------------------------------------------ webinterface
+    private String webAction(Minecraft c, JsonObject o) {
+        String a = o.has("actie") ? o.get("actie").getAsString() : "";
+        String arg = o.has("tekst") ? o.get("tekst").getAsString().strip() : "";
+        switch (a) {
+            case "opdracht" -> {
+                if (arg.isEmpty() || arg.length() > 500) throw new IllegalArgumentException("Typ een opdracht (maximaal 500 tekens).");
+                command(c, arg, "web");
+            }
+            case "ja", "nee", "pauze", "verder", "overslaan", "stop", "status" -> command(c, a, "web");
+            case "opname_aan" -> toggleRecording(c, true);
+            case "opname_uit" -> toggleRecording(c, false);
+            case "opname_weg" -> discard(Math.max(1, Math.min(60, o.has("minuten") ? o.get("minuten").getAsInt() : 5)));
+            case "vergeet" -> command(c, "vergeet " + arg, "web");
+            case "server_toestaan" -> command(c, "server toestaan", "web");
+            case "server_weigeren" -> command(c, "server weigeren", "web");
+            case "hoeken_wissen" -> command(c, "hoek wis", "web");
+            case "instellingen" -> {
+                if (o.has("adres")) cfg.adres = o.get("adres").getAsString();
+                if (o.has("model")) cfg.model = o.get("model").getAsString().strip();
+                if (o.has("opnameMap")) cfg.opnameMap = o.get("opnameMap").getAsString();
+                if (o.has("opnameStandaardAan")) cfg.opnameStandaardAan = o.get("opnameStandaardAan").getAsBoolean();
+                if (o.has("maxOpnameMbPerServer")) cfg.maxOpnameMbPerServer = o.get("maxOpnameMbPerServer").getAsInt();
+                cfg.fix();
+                Config.write(configDir.resolve("instellingen.json"), cfg);
+                tell("Instellingen opgeslagen." + (o.has("opnameMap") ? " Een nieuwe opnamemap geldt vanaf de volgende opname." : ""));
+                scanSessions();
+            }
+            case "test_model" -> {
+                modelTest = Map.of("bezig", true);
+                planner.models(cfg).whenComplete((list, err) -> modelTest = err == null
+                    ? Map.of("ok", true, "modellen", list, "adres", cfg.adres)
+                    : Map.of("ok", false, "fout", String.valueOf(err.getCause() != null ? err.getCause() : err), "adres", cfg.adres));
+            }
+            default -> throw new IllegalArgumentException("Onbekende actie.");
+        }
+        return "";
+    }
+    private void scanSessions() {
+        Path base = recordingsDir();
+        saver.execute(() -> {
+            var out = new ArrayList<Map<String, Object>>();
+            try (var servers = java.nio.file.Files.list(base)) {
+                for (Path srv : servers.filter(java.nio.file.Files::isDirectory).toList()) {
+                    try (var ss = java.nio.file.Files.list(srv)) {
+                        for (Path s : ss.filter(java.nio.file.Files::isDirectory).toList()) {
+                            long parts;
+                            try (var f = java.nio.file.Files.list(s)) { parts = f.filter(x -> x.toString().endsWith(".gz")).count(); }
+                            out.add(Map.of("server", srv.getFileName().toString(), "sessie", s.getFileName().toString(), "bytes", Sink.size(s), "minuten", parts));
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            out.sort(Comparator.comparing((Map<String, Object> x) -> (String) x.get("sessie")).reversed());
+            sessions = List.copyOf(out.subList(0, Math.min(100, out.size())));
+        });
+    }
+    private Map<String, Object> settings() {
+        var s = new LinkedHashMap<String, Object>();
+        s.put("adres", cfg.adres); s.put("model", cfg.model); s.put("voorvoegsel", cfg.voorvoegsel);
+        s.put("opnameStandaardAan", cfg.opnameStandaardAan); s.put("opnameMap", cfg.opnameMap);
+        s.put("opnameMapEcht", recordingsDir().toString()); s.put("maxOpnameMbPerServer", cfg.maxOpnameMbPerServer);
+        return s;
+    }
+    private Map<String, Object> offline() {
+        var m = new LinkedHashMap<String, Object>();
+        m.put("online", false); m.put("versie", VERSION);
+        synchronized (log) { m.put("log", List.copyOf(log)); }
+        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest);
+        return m;
+    }
+    private Map<String, Object> lastMemory = Map.of();
+    /** Extra velden voor de webinterface bovenop wat een extern programma ziet. */
+    private void web(Minecraft c, Map<String, Object> m) {
+        m.put("online", true); m.put("versie", VERSION); m.put("soort", kind);
+        synchronized (log) { m.put("log", List.copyOf(log)); }
+        m.put("denkt", thinking != null);
+        var plan = brain.plan();
+        if (plan != null) {
+            m.put("plan", Map.of("stappen", plan.steps().stream().map(Plan.Step::titel).toList(), "stap", brain.step(),
+                "gepauzeerd", brain.paused(), "uitleg", plan.uitleg(), "status", brain.status()));
+        }
+        if (pendingPlan != null) m.put("bevestigen", Map.of("stappen", pendingPlan.steps().stream().map(Plan.Step::titel).toList(), "uitleg", pendingPlan.uitleg()));
+        if (lastQuestion != null) m.put("vraag", lastQuestion);
+        if (cornerA != null) m.put("hoeken", cornerB == null ? List.of(Recorder.pos(cornerA)) : List.of(Recorder.pos(cornerA), Recorder.pos(cornerB)));
+        var r = Recorder.current();
+        var rec = new LinkedHashMap<String, Object>();
+        rec.put("aan", r != null);
+        if (r != null) {
+            rec.put("map", r.dir().toString()); rec.put("bytes", r.bytes()); rec.put("ticks", r.ticks());
+            rec.put("activiteit", r.label().name().toLowerCase(Locale.ROOT)); rec.put("labels", r.labelTicks()); rec.put("modules", List.copyOf(r.activeModules()));
+            rec.put("modacties", r.modActions().reversed().stream().limit(15).map(a -> Map.of("tijd", a.tijd(), "mod", a.mod(), "tekst", a.tekst())).toList());
+        }
+        m.put("opname", rec);
+        if (tick % 40 == 0 || lastMemory.isEmpty()) {
+            var p = c.player;
+            var g = new LinkedHashMap<String, Object>();
+            g.put("plekken", memory.places().entrySet().stream().map(e -> Map.of("naam", e.getKey(), "pos", List.of(e.getValue().x(), e.getValue().y(), e.getValue().z()),
+                "dimensie", e.getValue().dim().replace("minecraft:", ""))).toList());
+            g.put("kisten", memory.chests().stream().filter(ch -> ch.dim().equals(dim))
+                .sorted(Comparator.comparingLong(ch -> (long) (ch.x() - p.getBlockX()) * (ch.x() - p.getBlockX()) + (long) (ch.z() - p.getBlockZ()) * (ch.z() - p.getBlockZ())))
+                .limit(40).map(ch -> Map.of("pos", List.of(ch.x(), ch.y(), ch.z()), "soort", ch.type().replace("minecraft:", ""),
+                    "items", ch.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(8)
+                        .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList())).toList());
+            g.put("aantalKisten", memory.chests().size()); g.put("chunks", memory.chunkCount()); g.put("portalen", memory.portals().size());
+            lastMemory = g;
+        }
+        m.put("geheugen", lastMemory);
+        m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest);
+    }
+
+
     private Map<String, Object> snapshot(Minecraft c) {
         var p = c.player; var m = new LinkedHashMap<String, Object>();
+        web(c, m);
         m.put("tik", tick); m.put("dimensie", dim);
         m.put("pos", List.of(p.getX(), p.getY(), p.getZ()));
         var v = p.getDeltaMovement(); m.put("snelheid", List.of(v.x, v.y, v.z));

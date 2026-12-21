@@ -2,5 +2,6 @@
  "key.category.aispeler.controls": "AI Player",
  "key.aispeler.record": "Recording on/off (Shift: drop last 5 min)",
  "key.aispeler.stop": "AI emergency stop",
- "key.aispeler.corner": "Mark corner A / B"
+ "key.aispeler.corner": "Mark corner A / B",
+ "key.aispeler.web": "Open web interface (Shift: copy link)"
 }

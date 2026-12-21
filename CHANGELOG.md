@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Bij elke nieuwe versie op main maakt GitHub automatisch een release met de JAR en deze tekst.
 
+## 0.2.0
+
+Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
+
+- Webinterface: druk F12 in het spel (of typ `@ai web`) en je browser opent een pagina op je eigen pc. Daar zie je wat de AI doet, zijn plan en stappen, je levens, positie en activiteit, de opname, het geheugen (plekken en kisten) en je opnames. Je kunt er opdrachten geven, met de AI praten, plannen bevestigen, pauzeren, stoppen, de opname aan of uit zetten en de instellingen van het taalmodel en de opnamemap aanpassen. Shift + F12 kopieert de link.
+- De opname ziet nu interactie met elke mod, niet alleen Meteor: bij een toets staat welke toetsfunctie van welke mod erop zit, bij een klik in een menu welke knop (met tekst en mod) onder de muis zat, bij een scherm van welke mod het is, en als een mod zijn instellingen opslaat staat welk bestand en hoe je dat waarschijnlijk deed.
+- De webinterface toont de laatste acties met mods.
+
 ## 0.1.1
 
 Voor Minecraft 26.3 met Fabric API. Nog niet uitgebreid in het spel getest.
