@@ -43,7 +43,7 @@ public final class Brain {
 
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
-        plan = p; step = 0; task = null; paused = false; memory = m; info = "";
+        plan = p; step = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
     void pause(String why) {
@@ -53,14 +53,14 @@ public final class Brain {
     }
     void resume() {
         if (plan == null) { say.accept("Er is geen taak om te hervatten."); return; }
-        paused = false; idle = 0;
+        paused = false; idle = 0; hands.settle();
         if (task != null) task.reset();
         for (var t : extra) t.reset();
         say.accept("Ik ga verder.");
     }
     void skip() {
         if (plan == null) return;
-        extra.clear(); task = null; step++; paused = false;
+        extra.clear(); task = null; step++; paused = false; hands.settle();
         say.accept("Stap overgeslagen.");
     }
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
@@ -84,6 +84,7 @@ public final class Brain {
         if (p.isUnderWater() && p.getAirSupply() < 90) { stop("Noodstop: bijna geen lucht meer."); return; }
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
+        if (screen != null) hands.settle();
         if (screen == null && hands.humanInput(c)) { pause("Je nam het over, dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
         boolean ownScreen = screen instanceof AbstractContainerScreen<?>;
         if (screen != null && !ownScreen) {
@@ -177,7 +178,9 @@ public final class Brain {
 
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
-            case Plan.GaNaar g -> new Skills.Walk(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), 1.5, g.plek());
+            case Plan.GaNaar g -> Skills.Fly.flying(c)
+                ? Skills.Fly.to(c, g.doel().x(), g.doel().y(), g.doel().z(), "Vlieg naar " + (g.plek() != null ? g.plek() : g.doel().toString()))
+                : new Skills.Walk(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), 1.5, g.plek());
             case Plan.Graaf g -> Skills.area(new BlockPos(g.van().x(), g.van().y(), g.van().z()), new BlockPos(g.tot().x(), g.tot().y(), g.tot().z()),
                 g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
             case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());

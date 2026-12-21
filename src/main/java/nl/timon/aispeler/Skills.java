@@ -440,6 +440,11 @@ final class Skills {
         private final int dx, dy, dz; private final String title;
         private Vec3 target, last; private int grounded, stuck;
         Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
+        /** Naar een vast punt (bij "ga naar" terwijl je vliegt; de pathfinder werkt alleen op de grond). */
+        static Fly to(Minecraft c, int x, int y, int z, String title) {
+            var p = c.player;
+            return new Fly(x - (int) Math.floor(p.getX()), y - (int) Math.floor(p.getY()), z - (int) Math.floor(p.getZ()), title);
+        }
         public String titel() { return title; }
         public void reset() { stuck = 0; grounded = 0; last = null; }
         static boolean flying(Minecraft c) {

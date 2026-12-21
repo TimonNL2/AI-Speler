@@ -100,10 +100,15 @@ public final class Hands {
     }
 
     /** Heeft de speler zelf iets ingedrukt of de muis bewogen? Dan neemt hij het over. */
+    /** Ticks waarin muisbeweging niet telt: net na het sluiten van de chat of een menu springt de cursor naar het midden. */
+    private int calm = 20;
+    void settle() { calm = 20; }
     boolean humanInput(Minecraft c) {
         double moved;
         synchronized (Hands.class) { moved = humanMove; humanMove = 0; }
-        if (moved > 4) return true;
+        if (c.gui.screen() != null || !c.mouseHandler.isMouseGrabbed() && !c.isWindowActive()) calm = 20;
+        if (calm > 0) calm--;
+        else if (moved > 4) return true;
         var o = c.options;
         for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyDrop, o.keyInventory)) {
             var k = key(m);
