@@ -15,7 +15,7 @@ Een AI-speler voor Minecraft. Je zegt in gewone taal wat hij moet doen, bijvoorb
 
 ## Downloaden
 
-Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/releases). Bovenaan staat altijd de nieuwste versie. Een versie met het label *Pre-release* is een testversie die nog in ontwikkeling is; die wordt bij elke wijziging automatisch vervangen. Je hoeft niets te bouwen.
+Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/releases). Bovenaan staat altijd de nieuwste versie. Een versie met het label *Pre-release* is een testversie die nog niet in `main` staat. Elke versie heeft een eigen nummer en blijft staan, dus je kunt altijd terug naar een oudere JAR. Je hoeft niets te bouwen.
 
 ## Wat hij kan
 
@@ -132,6 +132,9 @@ Vereist JDK 25. GitHub Actions doet hetzelfde bij elke pull request, en maakt bi
 
 ## Een nieuwe versie uitbrengen
 
+Elke JAR die je uitdeelt krijgt een eigen nummer; een nummer wordt nooit hergebruikt.
+
 1. Verhoog `VERSION` in `Build.java`, `VERSION` in `AiSpeler.java` en `version` in `fabric.mod.json`.
-2. Zet bovenaan `CHANGELOG.md` een stuk `## <versie>` met de wijzigingen.
-3. Merge naar `main`. De workflow bouwt, test en maakt release `v<versie>` met de JAR.
+2. Zet bovenaan `CHANGELOG.md` een stuk `## <versie>` met de wijzigingen. De workflow faalt als dat nummer niet gelijk is aan de versie.
+3. Push naar een werkbranch: de workflow maakt testversie `v<versie>` (pre-release). Bestaat dat nummer al, dan maakt hij niets en waarschuwt hij.
+4. Merge naar `main`: de workflow maakt de echte release `v<versie>` met de JAR.

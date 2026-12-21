@@ -1,33 +1,93 @@
 # Wijzigingen
 
-Het bovenste stuk is de nieuwste versie. Bij elke nieuwe versie op main maakt GitHub automatisch een release met de JAR en deze tekst.
+Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
-## 0.2.0
+## 0.2.11
 
-Voor Minecraft 26.3 met Fabric API. Nog niet in het spel getest.
+Voor Minecraft 26.3 met Fabric API.
 
-- Webinterface: druk F12 in het spel (of typ `@ai web`) en je browser opent een pagina op je eigen pc. Daar zie je wat de AI doet, zijn plan en stappen, je levens, positie en activiteit, de opname, het geheugen (plekken en kisten) en je opnames. Je kunt er opdrachten geven, met de AI praten, plannen bevestigen, pauzeren, stoppen, de opname aan of uit zetten en de instellingen van het taalmodel en de opnamemap aanpassen. Shift + F12 kopieert de link.
-- De opname ziet nu interactie met elke mod, niet alleen Meteor: bij een toets staat welke toetsfunctie van welke mod erop zit, bij een klik in een menu welke knop (met tekst en mod) onder de muis zat, bij een scherm van welke mod het is, en als een mod zijn instellingen opslaat staat welk bestand en hoe je dat waarschijnlijk deed.
-- De webinterface toont de laatste acties met mods.
-- Werkt zonder instellen met Ollama: standaard `localhost:11434`, als daar niets draait `ms-s1:11434`, en anders zoekt hij in je thuisnetwerk naar een taalmodel-server: Ollama (11434), llama.cpp (8080) of LM Studio (1234). Modelnamen van llama.cpp (`.gguf`) worden herkend. Uitleg in docs/TAALMODEL.md. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
-- `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
-- Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
-- Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
-- Gebied uitgraven uit een MiniHUD-box of een Litematica-selectie: `@ai mine het gebied in de minihud box uit` of `@ai graaf de litematica selectie uit`. Zo'n opdracht werkt direct, ook zonder taalmodel, en vraagt eerst om bevestiging (`@ai ja`). Het taalmodel kent de box en de selectie ook.
-- Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
-- De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
-- "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
-- Uitgraven bleef hangen ("4 gebroken") en liep weg van het gebied: hij zocht een plek "in de buurt" van een blok in plaats van een plek waar hij het echt kan raken, en bleef dan eindeloos hetzelfde pad lopen. Nu kiest hij een plek binnen bereik, stopt hij na een paar mislukte pogingen, en probeert hij overgeslagen blokken aan het eind nog één keer.
+Zelfde code als de JAR van 21:06 (die nog 0.2.0 heette), nu met een eigen nummer.
+
 - De webinterface laat Meteor-modules en de laatste acties met mods (sneltoetsen, knoppen in mod-menu's, mod-schermen, modules aan en uit) nu altijd zien, ook als de opname uitstaat. Is Meteor er wel maar niet te lezen, dan staat dat er.
 - Je stijl wordt nu ook geleerd na het stoppen van een opname, bij het verlaten van een wereld en elk half uur, niet alleen bij het opstarten.
 - Zonder geopende wereld toont "Speler" geen oude waarden meer.
+- Elke versie krijgt voortaan een eigen nummer en een eigen release. Oudere versies blijven staan, zodat er een versiegeschiedenis is.
+
+## 0.2.10
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Uitgraven bleef hangen ("4 gebroken") en liep weg van het gebied: hij zocht een plek "in de buurt" van een blok in plaats van een plek waar hij het echt kan raken, en bleef dan eindeloos hetzelfde pad lopen. Nu kiest hij een plek binnen bereik, stopt hij na een paar mislukte pogingen, en probeert hij overgeslagen blokken aan het eind nog één keer.
+
+## 0.2.9
+
+Voor Minecraft 26.3 met Fabric API.
+
 - De opname zie en bedien je alleen nog in de webinterface; in het spel staat er geen aanduiding of chatbericht meer over.
 - "Kijkt naar" werkt ook op afstand (tot 128 blokken) en tijdens vliegen, en toont ook wezens.
 - Door een portaal gaan stopt de AI niet meer: een lopende taak gaat door, de opname loopt door, en het portaal komt vanzelf in het geheugen.
 - De AI snapt vrije opdrachten beter: het taalmodel krijgt voorbeelden van gewone spreektaal, en als een plan niet klopt vraagt de mod het één keer opnieuw met de reden erbij.
+
+## 0.2.8
+
+Voor Minecraft 26.3 met Fabric API.
+
 - De webinterface liet de opname altijd als "uit" zien (en geen Meteor-modules), ook als hij in het spel aanstond. Opgelost.
+
+## 0.2.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
+- "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
+
+## 0.2.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
 - Taalmodel-server vinden werkt beter: virtuele netwerkkaarten (WSL, Hyper-V, VPN) worden overgeslagen, 192.168-netwerken eerst, ook een zelf ingevuld adres valt terug op zoeken, en een gevonden server wordt onthouden. "Verbinding testen" blijft niet meer hangen.
+
+## 0.2.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Gebied uitgraven uit een MiniHUD-box of een Litematica-selectie: `@ai mine het gebied in de minihud box uit` of `@ai graaf de litematica selectie uit`. Zo'n opdracht werkt direct, ook zonder taalmodel, en vraagt eerst om bevestiging (`@ai ja`). Het taalmodel kent de box en de selectie ook.
+
+## 0.2.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vindt naast Ollama ook llama.cpp (poort 8080) en LM Studio (poort 1234) in je thuisnetwerk. Modelnamen van llama.cpp (`.gguf`) worden herkend. Uitleg in docs/TAALMODEL.md.
+
+## 0.2.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
+
+## 0.2.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Zoekt Ollama in je thuisnetwerk als hij niet op `localhost` of `ms-s1` draait, en een gids voor het opzetten op de MS-S1 Max.
+
+## 0.2.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Werkt zonder instellen met Ollama: standaard `localhost:11434`, en als daar niets draait `ms-s1:11434`. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
+- `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
+- Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
 - Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
+
+## 0.2.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Webinterface: druk F12 in het spel (of typ `@ai web`) en je browser opent een pagina op je eigen pc. Daar zie je wat de AI doet, zijn plan en stappen, je levens, positie en activiteit, de opname, het geheugen (plekken en kisten) en je opnames. Je kunt er opdrachten geven, met de AI praten, plannen bevestigen, pauzeren, stoppen, de opname aan of uit zetten en de instellingen van het taalmodel en de opnamemap aanpassen. Shift + F12 kopieert de link.
+- De opname ziet nu interactie met elke mod, niet alleen Meteor: bij een toets staat welke toetsfunctie van welke mod erop zit, bij een klik in een menu welke knop (met tekst en mod) onder de muis zat, bij een scherm van welke mod het is, en als een mod zijn instellingen opslaat staat welk bestand en hoe je dat waarschijnlijk deed.
+- De webinterface toont de laatste acties met mods.
 
 ## 0.1.1
 

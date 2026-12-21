@@ -1,9 +1,9 @@
 name: Bouwen en release
 
 # Bij elke push: bouwen en alle controles draaien.
-# Push naar een werkbranch (claude/...): een testversie (pre-release) v<versie> met de JAR, die bij elke push wordt vervangen,
-# zodat de nieuwste versie meteen te downloaden is.
-# Push naar main: de echte release v<versie> (een testversie met hetzelfde nummer wordt vervangen).
+# Elke versie krijgt een eigen nummer en een eigen release; oudere releases blijven staan (versiegeschiedenis).
+# Push naar een werkbranch (claude/...): testversie (pre-release) v<versie>, alleen als dat nummer nog niet bestaat.
+# Push naar main: de echte release v<versie> (een testversie met hetzelfde nummer wordt daardoor vervangen).
 on:
   push:
     branches: [main, 'claude/**']
@@ -31,6 +31,8 @@ jobs:
         id: versie
         run: |
           v=$(sed -n 's/.*VERSION="\([^"]*\)".*/\1/p' Build.java)
+          top=$(sed -n 's/^## \([0-9][^ ]*\).*/\1/p' CHANGELOG.md | head -1)
+          if [ "$top" != "$v" ]; then echo "::error::Bovenste stuk in CHANGELOG.md is $top, maar de versie is $v."; exit 1; fi
           echo "versie=$v" >> "$GITHUB_OUTPUT"
           (cd build && sha256sum AiSpeler-$v-mc26.3.jar > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -53,8 +55,10 @@ jobs:
             if [ "$pre" = "true" ]; then gh release delete "v$v" --yes --cleanup-tag; fi
             gh release create "v$v" $files --target "$GITHUB_SHA" --title "AI-speler $v" --notes "$notes" --latest
           else
-            if [ "$pre" = "false" ]; then echo "Versie $v is al uitgebracht; verhoog de versie voor een nieuwe testversie."; exit 0; fi
-            if [ "$pre" = "true" ]; then gh release delete "v$v" --yes --cleanup-tag; fi
+            if [ "$pre" != "geen" ]; then
+              echo "::warning::Versie $v heeft al een release. Verhoog de versie (drie plekken) en zet een stuk bovenaan CHANGELOG.md voor een nieuwe JAR."
+              exit 0
+            fi
             gh release create "v$v" $files --target "$GITHUB_SHA" --prerelease --title "AI-speler $v (testversie)" \
-              --notes "$(printf 'Testversie van %s, nog niet in main. Wordt bij elke wijziging vervangen.\n\n%s' "$GITHUB_REF_NAME" "$notes")"
+              --notes "$(printf 'Testversie van %s, nog niet in main.\n\n%s' "$GITHUB_REF_NAME" "$notes")"
           fi

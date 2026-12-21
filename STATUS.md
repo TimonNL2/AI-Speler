@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.2.11 eigen versienummer per JAR
+
+- **Door** Claude
+- **Aanleiding** Timon (21:07) wil een versiegeschiedenis op GitHub: elke JAR een eigen nummer, niet steeds v0.2.0 vervangen.
+- **Wat veranderde** Workflow vervangt een bestaande testversie niet meer (waarschuwt en maakt niets) en faalt als het bovenste stuk in CHANGELOG.md niet de versie is. CHANGELOG opgesplitst in 0.2.0 t/m 0.2.11, één nummer per commit die als testversie is uitgedeeld. Oude commits zijn achteraf gebouwd met hun nummer (alleen de versie aangepast) en als pre-release v0.2.0 t/m v0.2.10 op hun eigen commit gezet. 0.2.11 is dezelfde code als de JAR van 21:06.
+- **Getest** `java Build.java` groen; releases zichtbaar op GitHub.
+- **Nog in het spel testen** Niets nieuws; zie het stuk hieronder.
+
 ## 2026-12-21 · KLAAR · 0.2.0 webinterface en alle mods in de opname
 
 - **Door** Claude
