@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.2.14
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Dubbele sneltoetsen worden per menu geleerd: in het menu van een mod hoort een gedeelde toets bij die mod, en in een gewoon menu (inventaris, kist) bij de mods die daar werken. De webinterface zegt erbij in welk menu je de toets gebruikte, en de opname bewaart per toets het menu, zodat de AI leert welke functie een toets in welk menu heeft.
+
 ## 0.2.13
 
 Voor Minecraft 26.3 met Fabric API.

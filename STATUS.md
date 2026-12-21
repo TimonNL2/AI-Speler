@@ -2,13 +2,21 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.2.14 sneltoetsen per menu
+
+- **Door** Claude
+- **Aanleiding** Timon (21:29): toetsen die dubbel staan moet hij leren in de menu's waarvoor ze bedoeld zijn.
+- **Wat veranderde** `ClientMods.inMenu`: in een menu van mod X alleen functies van mod X als die er zijn. Mod-acties tonen "(in <scherm>)". De opname had het scherm al bij elke toets.
+- **Getest** `java Build.java`, 132 controles.
+- **Nog in het spel testen** Toetsen in menu's van verschillende mods (inventoryessentials, Meteor, Litematica) in de webinterface.
+
 ## 2026-12-21 · KLAAR · 0.2.13 zelf vliegen en sneltoetsen
 
 - **Door** Claude
 - **Aanleiding** Timon (21:22, 21:24), video 21:20 (Nether, oude JAR): "vlieg 10 oost 3 omhoog" faalde met "Ik vlieg niet" omdat hij Flight niet zelf aanzette; met Flight aan bleef hij onder het plafond hangen (y 121, doel 122). Wil vliegen als standaard voor verplaatsen, zelf kiezen bij minen, rekening houden met doorschieten. Webinterface toonde A/S/D als debugfuncties en Shift als inventoryessentials.
 - **Wat veranderde** `ClientMods.flightKey()`: Meteor `Modules.get().get("flight").keybind` (isSet/isKey/getValue) via reflectie, anders `learnedFlightKey` (toets binnen 0,7 s voor een vliegmodule aan/uit, `Recorder.flightChanged`). `Fly` zet vliegen aan (toets of dubbel springen in creative), remweg `brakeDistance` (creative x10, anders x2,5), plafond/grond = klaar, stopt na 100 ticks zonder vooruitgang. `Brain`: beweeg/ga_naar (>8 blokken) vliegend als `canFly`. `Mine` vliegt naar verre blokken. `ClientMods.reacting` filtert toetsfuncties (debug alleen met F3, modfunctie op speltoets alleen in menu). Situatie voor het taalmodel noemt de vliegtoets.
 - **Getest** `java Build.java`, 130 controles.
-- **Nog in het spel testen** Meteor-keybind uitlezen (namen via reflectie niet nagekeken in de Meteor-bron), zelf Flight aanzetten, stoppen onder plafond, remmen met Meteor Flight, vliegen naar verre blokken bij uitgraven.
+- **Nog in het spel testen** Meteor-keybind uitlezen (namen nagekeken in Meteor master: Modules.get(String), Module.keybind, Keybind.isSet/isKey/getValue), zelf Flight aanzetten, stoppen onder plafond, remmen met Meteor Flight, vliegen naar verre blokken bij uitgraven.
 
 ## 2026-12-21 · KLAAR · 0.2.12 vlotter graven en vliegen
 

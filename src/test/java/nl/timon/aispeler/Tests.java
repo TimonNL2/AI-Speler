@@ -424,6 +424,9 @@ public class Tests {
         List<String[]> v = List.<String[]>of(new String[] { "key.meteor.flight", "Flight", "meteor-client" });
         ok(ClientMods.reacting(v, false, false).size() == 1, "sneltoets: eigen modtoets blijft");
         ok(Skills.Fly.brakeDistance(1, true) > Skills.Fly.brakeDistance(1, false) && Skills.Fly.brakeDistance(0, true) == 0, "remweg: creative glijdt verder door");
+        List<String[]> two = List.of(new String[] { "key.a.x", "Zoeken", "mod-a" }, new String[] { "key.b.y", "Sorteren", "mod-b" });
+        ok(ClientMods.inMenu(two, "mod-b").size() == 1 && ClientMods.inMenu(two, "mod-b").get(0)[2].equals("mod-b"), "sneltoets: in het menu van een mod hoort de toets bij die mod");
+        ok(ClientMods.inMenu(two, "minecraft").size() == 2 && ClientMods.inMenu(two, "mod-c").size() == 2, "sneltoets: in een gewoon menu blijven alle functies");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

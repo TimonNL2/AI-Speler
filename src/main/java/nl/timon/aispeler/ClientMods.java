@@ -87,6 +87,14 @@ final class ClientMods {
         }
         return out;
     }
+    /** In het menu van een mod hoort een gedeelde toets bij die mod: hebben functies van de mod van het menu deze toets,
+     * dan alleen die. Anders (gewone inventaris, kist) blijft alles uit {@link #reacting} staan. */
+    static List<String[]> inMenu(List<String[]> functions, String screenOwner) {
+        if (screenOwner == null || screenOwner.equals("minecraft") || screenOwner.equals("?")) return functions;
+        var own = new ArrayList<String[]>();
+        for (String[] f : functions) if (f[2].equals(screenOwner)) own.add(f);
+        return own.isEmpty() ? functions : own;
+    }
     /** Minecraft-toetsen die ook in een menu iets doen. */
     private static boolean inScreen(String name) {
         return name.equals("key.inventory") || name.equals("key.drop") || name.equals("key.swapOffhand") || name.startsWith("key.hotbar.") || name.equals("key.pickItem");

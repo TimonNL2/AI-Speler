@@ -188,7 +188,7 @@ public final class Recorder {
         if (r == null) {
             if (action == 1) {
                 var functions = keyFunctions(c, name);
-                for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
+                for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label") + where(c));
                 watchInput = new Input(0, (screenName(c).isEmpty() ? "sneltoets " : "toets ") + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT)
                     + (functions.isEmpty() ? "" : " (" + functions.get(0).get("label") + ")"));
                 watchInputAt = System.currentTimeMillis();
@@ -205,8 +205,13 @@ public final class Recorder {
         if (action == 1) {
             String what = functions.isEmpty() ? name : name + " (" + functions.get(0).get("mod") + ": " + functions.get(0).get("label") + ")";
             r.lastInput = new Input(r.tick, screen.isEmpty() ? "sneltoets " + what : "toets " + what + " in " + screen);
-            for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label"));
+            for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label") + where(c));
         }
+    }
+    /** " in <scherm>" als er een menu open is, zodat je ziet in welk menu een toets die functie heeft. */
+    private static String where(Minecraft c) {
+        var s = c.gui.screen();
+        return s == null ? "" : " (in " + s.getClass().getSimpleName() + ")";
     }
     static volatile String lastKey = ""; static volatile long lastKeyAt;
     /** Een vliegmodule ging aan of uit: kwam dat vlak na een toets, dan is dat jouw vliegtoets (die gebruikt de AI ook). */
@@ -233,7 +238,9 @@ public final class Recorder {
         boolean f3 = false;
         try { f3 = com.mojang.blaze3d.platform.InputConstants.isKeyDown(292); } catch (RuntimeException | LinkageError e) { }
         var out = new ArrayList<Map<String, String>>();
-        for (String[] f : ClientMods.reacting(all, c.gui.screen() != null, f3)) out.add(Map.of("naam", f[0], "label", f[1], "mod", f[2]));
+        var s = c.gui.screen();
+        String owner = s == null ? null : ClientMods.owner(s.getClass());
+        for (String[] f : ClientMods.inMenu(ClientMods.reacting(all, s != null, f3), owner)) out.add(Map.of("naam", f[0], "label", f[1], "mod", f[2]));
         return out;
     }
     public static void rawButton(int button, int action, int mods) {
