@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.3.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Zelf verbanden leggen tussen kisten: stop je iets in kist A en haal je binnen een half uur de bewerkte versie uit kist B in de buurt (bijvoorbeeld ruw ijzer erin en ijzeren staven eruit, zand en glas, rauw en gebakken vlees), dan snapt de AI dat A de invoer en B de uitvoer van een machine is. Hij kijkt welke ovens ernaast staan (smelter, hoogoven, roker), onthoudt het per server, en meldt een nieuw verband één keer in de chat. Hoe vaker hij het ziet, hoe zekerder.
+- De machine zelf gebruiken: `@ai smelt 64 raw iron` (of in eigen woorden). Hij stopt het in de invoerkist, wacht even en haalt het resultaat uit de uitvoerkist. Het taalmodel kent de machines ook.
+
 ## 0.3.2
 
 Voor Minecraft 26.3 met Fabric API.

@@ -296,6 +296,19 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.Verwerk v -> {
+                var link = Machines.forItem(memory.machines(), dim, v.item());
+                if (link == null) { pause("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband."); yield null; }
+                String id = "minecraft:" + v.item();
+                String product = link.recepten().get(id);
+                var products = product != null ? Set.of(product) : new HashSet<>(link.recepten().values());
+                int wait = Math.max(10, Math.min(120, (int) (v.aantal() * 1.5)));
+                say.accept("Ik gebruik " + link.soort() + " (" + link.text() + ").");
+                yield new Skills.Seq(List.of(
+                    new Skills.Chest(new BlockPos(link.ix(), link.iy(), link.iz()), false, s -> itemId(s).equals(id), v.aantal(), "In de invoer: " + v.aantal() + "x " + v.item()),
+                    new Skills.Wait(wait),
+                    new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList()))));
+            }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Opruimen o -> { if (!sortAway(c, c.player.blockPosition(), false)) say.accept("Niets op te ruimen, of ik ken nog geen kisten. Open je kisten een keer zodat ik weet wat erin zit."); yield new Skills.Wait(0); }
             case Plan.Wacht w -> new Skills.Wait(w.seconden());

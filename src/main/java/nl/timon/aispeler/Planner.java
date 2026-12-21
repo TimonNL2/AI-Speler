@@ -23,6 +23,7 @@ final class Planner {
         {"actie":"beweeg","noord":<n>,"zuid":<n>,"oost":<n>,"west":<n>,"omhoog":<n>,"omlaag":<n>,"vliegen":true|false}  (ten opzichte van de speler; laat richtingen weg die 0 zijn; vliegen=true als de speler vliegt of wil vliegen. Verplaatsen gaat standaard vliegend; de AI zet vliegen zelf aan met de vliegtoets, dus gebruik druk_toets daarvoor alleen als de speler zelf om een toets vraagt)
         {"actie":"druk_toets","toets":"<letter, cijfer of f1-f12>"}  (een sneltoets van een mod, bijvoorbeeld "v" om Meteor Flight aan te zetten als de speler dat zegt)
         {"actie":"eet"}
+        {"actie":"verwerk","item":"<item-id>","aantal":<n>}  (in een machine die bij "Machines" staat, bijvoorbeeld de smelter: erin, wachten, resultaat ophalen)
         {"actie":"repareer"}  (naar de xp-farm, mobs slaan tot gereedschap met Mending weer heel is; gebeurt ook vanzelf als het bijna op is)
         {"actie":"opruimen"}  (inventaris gesorteerd in kisten: elk item naar een kist waar het al in zit, de rest naar "opslag"; gereedschap en eten blijven)
         {"actie":"wacht","seconden":<n>}

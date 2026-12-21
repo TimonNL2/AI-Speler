@@ -27,6 +27,8 @@ final class Memory {
         Map<String, Integer> cellen = new LinkedHashMap<>();
         List<Portal> portalen = new ArrayList<>();
         Set<String> voorgesteld = new TreeSet<>();
+        /** Machines (invoer- en uitvoerkist) die de AI zelf afleidde uit wat jij erin stopte en eruit haalde. */
+        List<Machines.Link> machines = new ArrayList<>();
     }
 
     private Data data = new Data();
@@ -108,6 +110,8 @@ final class Memory {
         dirty = true;
     }
     List<Portal> portals() { return Collections.unmodifiableList(data.portalen); }
+    void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
+    List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
 
     private static <V> void trim(Map<String, V> map, int max) {
         var it = map.keySet().iterator();
@@ -127,6 +131,7 @@ final class Memory {
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);
                 if (d.voorgesteld != null) m.data.voorgesteld.addAll(d.voorgesteld);
+                if (d.machines != null) m.data.machines.addAll(d.machines);
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;
@@ -164,6 +169,11 @@ final class Memory {
                     .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }
+        }
+        var ms = data.machines.stream().filter(l -> l.dim().equals(dim)).toList();
+        if (!ms.isEmpty()) {
+            sb.append("\nMachines (zelf afgeleid uit wat jij in kisten stopte en eruit haalde):");
+            for (var l : ms) sb.append("\n- ").append(l.text());
         }
         return sb.toString();
     }

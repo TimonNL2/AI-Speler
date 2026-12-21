@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk {
         String titel();
         default boolean risico() { return false; }
     }
@@ -40,6 +40,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Repareer() implements Step {
         public String titel() { return "Gereedschap repareren in de xp-farm"; }
+    }
+    record Verwerk(String item, int aantal) implements Step {
+        public String titel() { return aantal + "x " + item + " verwerken in een machine (bijvoorbeeld je smelter)"; }
     }
     record Opruimen() implements Step {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
@@ -182,6 +185,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "verwerk", "smelt", "smelten" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                int n = s.has("aantal") ? s.get("aantal").getAsInt() : 64;
+                if (n < 1 || n > 2304) throw new IllegalArgumentException("Aantal moet tussen 1 en 2304 liggen.");
+                yield new Verwerk(item, n);
+            }
             case "opruimen", "sorteer", "inventaris_opruimen" -> new Opruimen();
             case "onthoud_plek" -> new Onthoud(name(string(s, "naam", 28, false)));
             case "vraag_gebruiker" -> new Vraag(string(s, "vraag", 200, false));

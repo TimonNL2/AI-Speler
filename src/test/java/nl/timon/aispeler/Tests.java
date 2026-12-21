@@ -468,6 +468,16 @@ public class Tests {
         ok(ro.edges.get(Routes.key("minecraft:overworld", 20, 70, 0)).isEmpty(), "routes: na een val niet terug omhoog");
         var th = Routes.thin(path);
         ok(th.size() < path.size() && th.stream().anyMatch(q -> q[1] == 65), "routes: waypoints houden de trap");
+        ok(Machines.related("minecraft:raw_iron", "minecraft:iron_ingot") && Machines.related("minecraft:deepslate_gold_ore", "minecraft:gold_ingot")
+            && Machines.related("minecraft:beef", "minecraft:cooked_beef") && Machines.related("minecraft:sand", "minecraft:glass") && Machines.related("minecraft:oak_log", "minecraft:charcoal")
+            && !Machines.related("minecraft:dirt", "minecraft:diamond") && !Machines.related("minecraft:raw_iron", "minecraft:raw_iron"), "machines: wat bij elkaar hoort (ruw → staaf, rauw → gebakken)");
+        var dep = List.of(new Machines.Deposit("minecraft:overworld", 10, 64, 10, "minecraft:raw_iron", 1000));
+        var lk = Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:iron_ingot", 61_000, List.of("minecraft:furnace"));
+        ok(lk != null && lk.ix() == 10 && lk.oz() == 14 && lk.soort().equals("smelter") && lk.recepten().get("minecraft:raw_iron").equals("minecraft:iron_ingot"), "machines: invoer- en uitvoerkist van een smelter herkennen");
+        ok(Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:dirt", 61_000, List.of()) == null, "machines: geen verband zonder samenhang");
+        ok(Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:iron_ingot", 3_000_000, List.of()) == null, "machines: te lang geleden telt niet");
+        var links = new ArrayList<Machines.Link>(); Machines.merge(links, lk); Machines.merge(links, lk);
+        ok(links.size() == 1 && links.get(0).gezien() == 2 && Machines.forItem(links, "minecraft:overworld", "raw_iron") != null, "machines: vaker gezien wordt zekerder en is te gebruiken");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

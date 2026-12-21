@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.3.3 machines afleiden en gebruiken
+
+- **Door** Claude
+- **Aanleiding** Timon (22:23): zelf links leggen, bijvoorbeeld zijn auto smelter: items in de input, gesmolten items uit de output.
+- **Wat veranderde** Nieuw `Machines` (`related`, `kind`, `match`, `merge`, `forItem`). `AiSpeler.closeContainer`: verschil container/inventaris tussen openen en sluiten → `Deposit` of uitname; uitname die past bij een storting (≤30 min, ≤16 blokken, verwant item of oven in de buurt) → `Memory.machine`. Stap `verwerk` (smelt): Chest in invoer, Wait (1,5 s per item, 10-120 s), Chest uit uitvoer. Machines in de samenvatting voor het taalmodel.
+- **Getest** `java Build.java`, 156 controles.
+- **Nog in het spel testen** Herkenning bij de echte auto smelter (hoppers, meerdere ovens), wachttijd, ophalen.
+
 ## 2026-12-21 · KLAAR · 0.3.2 jouw routes volgen
 
 - **Door** Claude

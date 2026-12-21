@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.2";
+    static final String VERSION = "0.3.3";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -280,9 +280,13 @@ public final class AiSpeler implements ClientModInitializer {
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                    var mine = new TreeMap<String, Integer>();
+                    for (var st : p.getInventory().getNonEquipmentItems()) if (!st.isEmpty()) mine.merge(BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
+                    if (!lastUsed.equals(openPos)) { closeContainer(c); openPos = lastUsed.immutable(); openC0 = items; openP0 = mine; }
+                    lastC = items; lastP = mine;
                 }
             }
-        }
+        } else if (openPos != null) closeContainer(c);
         // Verkend terrein: één chunk per tick samenvatten.
         if (tick % 20 == 0) {
             int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;
@@ -293,6 +297,38 @@ public final class AiSpeler implements ClientModInitializer {
         }
         Long k = scanQueue.poll();
         if (k != null) scanChunk(c, (int) (k >> 32), (int) (long) k);
+    }
+    // ------------------------------------------------------------------ machines afleiden
+    private BlockPos openPos; private Map<String, Integer> openC0, openP0, lastC, lastP;
+    private final List<Machines.Deposit> deposits = new ArrayList<>();
+    /** Kist dicht: wat stopte je erin en wat haalde je eruit? Daaruit volgen invoer en uitvoer van een machine. */
+    private void closeContainer(Minecraft c) {
+        var at = openPos; openPos = null;
+        if (at == null || lastC == null || brain.active()) return;
+        long now = System.currentTimeMillis();
+        var keys = new TreeSet<String>(); keys.addAll(openC0.keySet()); keys.addAll(lastC.keySet());
+        for (String id : keys) {
+            int dc = lastC.getOrDefault(id, 0) - openC0.getOrDefault(id, 0), dp = lastP.getOrDefault(id, 0) - openP0.getOrDefault(id, 0);
+            if (dc > 0 && dp < 0) {
+                deposits.add(new Machines.Deposit(dim, at.getX(), at.getY(), at.getZ(), id, now));
+                while (deposits.size() > 40) deposits.removeFirst();
+            } else if (dc < 0 && dp > 0) {
+                var near = new ArrayList<String>();
+                var mp = new BlockPos.MutableBlockPos();
+                for (int y = -4; y <= 4; y++) for (int z = -6; z <= 6; z++) for (int x = -6; x <= 6; x++) {
+                    mp.set(at.getX() + x, at.getY() + y, at.getZ() + z);
+                    String b = World.id(c.level.getBlockState(mp));
+                    if (b.endsWith("furnace") || b.endsWith("smoker")) near.add(b);
+                }
+                var link = Machines.match(deposits, dim, at.getX(), at.getY(), at.getZ(), id, now, near);
+                if (link != null) {
+                    boolean known = memory.machines().stream().anyMatch(l -> l.ix() == link.ix() && l.iy() == link.iy() && l.iz() == link.iz() && l.ox() == link.ox() && l.oy() == link.oy() && l.oz() == link.oz());
+                    memory.machine(link);
+                    if (!known) tell("Verband gelegd: " + link.text() + ". Zeg \"" + prefix() + " smelt <item>\" en ik gebruik hem zelf.");
+                }
+            }
+        }
+        lastC = null;
     }
     private void scanChunk(Minecraft c, int cx, int cz) {
         var lvl = c.level;
