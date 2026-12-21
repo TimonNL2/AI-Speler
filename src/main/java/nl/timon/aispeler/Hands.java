@@ -1,0 +1,134 @@
+package nl.timon.aispeler;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.world.inventory.Slot;
+import java.util.*;
+
+/** Virtuele handen: de AI bedient Minecraft uitsluitend zoals jij, met toetsen die ingedrukt worden en een muis die
+ * beweegt. Muisbeweging is in pixels en gaat door dezelfde gevoeligheid, omkering en vloeiende camera als je echte muis.
+ * Niets zet rechtstreeks een kijkhoek of hakt een blok buiten de gewone invoer om. */
+public final class Hands {
+    public enum Key { VOORUIT, ACHTERUIT, LINKS, RECHTS, SPRING, SNEAK, SPRINT, AANVAL, GEBRUIK, GOOI, WISSEL_HAND, INVENTARIS }
+
+    private final Map<Key, Boolean> held = new EnumMap<>(Key.class);
+    private static double pendingX, pendingY;
+    private static boolean injected;
+    /** Menselijke muisbeweging in deze frame, gemeten vóór de AI iets toevoegt. */
+    private static double humanMove;
+
+    static KeyMapping mapping(Minecraft c, Key k) {
+        var o = c.options;
+        return switch (k) {
+            case VOORUIT -> o.keyUp; case ACHTERUIT -> o.keyDown; case LINKS -> o.keyLeft; case RECHTS -> o.keyRight;
+            case SPRING -> o.keyJump; case SNEAK -> o.keyShift; case SPRINT -> o.keySprint; case AANVAL -> o.keyAttack;
+            case GEBRUIK -> o.keyUse; case GOOI -> o.keyDrop; case WISSEL_HAND -> o.keySwapOffhand; case INVENTARIS -> o.keyInventory;
+        };
+    }
+    static InputConstants.Key key(KeyMapping m) { return InputConstants.getKey(m.saveString()); }
+
+    /** Houdt een toets vast of laat hem los, net als de toetsenbordafhandeling van Minecraft. */
+    void hold(Minecraft c, Key k, boolean down) {
+        boolean was = held.getOrDefault(k, false);
+        if (was == down) return;
+        var m = mapping(c, k);
+        var key = key(m);
+        if (key.equals(InputConstants.UNKNOWN)) return;
+        if (toggled(c, k)) {
+            // Bij "wisselen" in plaats van "vasthouden" schakelt één druk de stand om, net als bij jou.
+            if (m.isDown() != down) { KeyMapping.set(key, true); KeyMapping.set(key, false); }
+        } else {
+            KeyMapping.set(key, down);
+            if (down) KeyMapping.click(key);
+        }
+        held.put(k, down);
+    }
+    private static boolean toggled(Minecraft c, Key k) {
+        return k == Key.SPRINT && c.options.toggleSprint().get() || k == Key.SNEAK && c.options.toggleCrouch().get();
+    }
+    /** Eén keer kort drukken (indrukken en loslaten in dezelfde tick telt voor Minecraft als één klik). */
+    void tap(Minecraft c, Key k) {
+        var key = key(mapping(c, k));
+        if (key.equals(InputConstants.UNKNOWN)) return;
+        KeyMapping.click(key);
+    }
+    void hotbar(Minecraft c, int slot) {
+        if (slot < 0 || slot > 8) return;
+        var key = key(c.options.keyHotbarSlots[slot]);
+        if (!key.equals(InputConstants.UNKNOWN)) KeyMapping.click(key);
+    }
+    boolean holding(Key k) { return held.getOrDefault(k, false); }
+
+    /** Laat alle toetsen los die de AI vasthoudt. */
+    void releaseAll(Minecraft c) {
+        for (var k : List.copyOf(held.keySet())) hold(c, k, false);
+        held.clear();
+        synchronized (Hands.class) { pendingX = pendingY = 0; }
+    }
+
+    /** Beweegt de muis met zoveel pixels. Wordt in de volgende frame verwerkt door Minecraft zelf. */
+    static synchronized void move(double dx, double dy) {
+        if (Double.isFinite(dx) && Double.isFinite(dy)) { pendingX += dx; pendingY += dy; }
+    }
+    /** Aangeroepen door de mixin in iedere frame: geeft de AI-beweging door aan Minecraft en meet de jouwe. */
+    public static synchronized double[] drain(double humanX, double humanY) {
+        humanMove = Math.max(humanMove, Math.hypot(humanX, humanY));
+        double[] d = {pendingX, pendingY};
+        pendingX = pendingY = 0;
+        injected = true;
+        return d;
+    }
+    /** Als het venster geen muis vastheeft, draait Minecraft niet met de muis. Dan passen we dezelfde formule toe. */
+    static void fallback(Minecraft c) {
+        double dx, dy;
+        synchronized (Hands.class) {
+            if (injected) { injected = false; return; }
+            dx = pendingX; dy = pendingY; pendingX = pendingY = 0;
+        }
+        if (c.player == null || dx == 0 && dy == 0) return;
+        double s = c.options.sensitivity().get() * .6 + .2, f = s * s * s * 8;
+        c.player.turn(dx * f * (c.options.invertMouseX().get() ? -1 : 1), dy * f * (c.options.invertMouseY().get() ? -1 : 1));
+    }
+    /** Pixels nodig voor een draai van zoveel graden, met jouw gevoeligheid. */
+    static double pixels(Minecraft c, double degrees) {
+        double s = c.options.sensitivity().get() * .6 + .2, f = s * s * s * 8;
+        return degrees / (f * .15);
+    }
+
+    /** Heeft de speler zelf iets ingedrukt of de muis bewogen? Dan neemt hij het over. */
+    boolean humanInput(Minecraft c) {
+        double moved;
+        synchronized (Hands.class) { moved = humanMove; humanMove = 0; }
+        if (moved > 4) return true;
+        var o = c.options;
+        for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyDrop, o.keyInventory)) {
+            var k = key(m);
+            boolean physical = switch (k.getType()) {
+                case MOUSE -> k.getValue() == 0 ? c.mouseHandler.isLeftPressed() : k.getValue() == 1 ? c.mouseHandler.isRightPressed()
+                    : k.getValue() == 2 && c.mouseHandler.isMiddlePressed();
+                default -> k.getValue() >= 0 && InputConstants.isKeyDown(k.getValue());
+            };
+            if (physical) return true;
+        }
+        return false;
+    }
+
+    /** Klikt op een slot in een geopend menu, zoals jij met de muis doet. Shift-klik verplaatst de hele stapel. */
+    static boolean click(Minecraft c, Slot slot, boolean shift) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
+        double x = Access.left(screen) + slot.x + 8, y = Access.top(screen) + slot.y + 8;
+        var info = new MouseButtonInfo(0, shift ? 1 : 0);
+        var e = new MouseButtonEvent(x, y, info);
+        screen.mouseClicked(e, false);
+        screen.mouseReleased(e);
+        return true;
+    }
+    /** Sluit het menu zoals Escape dat doet. */
+    static void closeScreen(Minecraft c) {
+        if (c.gui.screen() != null) c.gui.screen().onClose();
+    }
+}

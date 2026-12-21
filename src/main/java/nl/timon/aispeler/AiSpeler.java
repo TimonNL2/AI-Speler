@@ -1,0 +1,489 @@
+package nl.timon.aispeler;
+
+import com.google.gson.*;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.*;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import org.slf4j.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
+public final class AiSpeler implements ClientModInitializer {
+    static final Logger LOG = LoggerFactory.getLogger("AI-speler");
+    static final String VERSION = "0.1.0";
+    static boolean litematica, minihud;
+    private static AiSpeler self;
+
+    private Config cfg;
+    private Path configDir, dataDir;
+    private Brain brain;
+    private final Planner planner = new Planner();
+    private Bridge bridge;
+    private KeyMapping recordKey, stopKey, cornerKey;
+    private final ExecutorService saver = Executors.newSingleThreadExecutor(Thread.ofPlatform().daemon().name("AiSpeler-opslaan").factory());
+
+    // per wereld
+    private Object level, player;
+    private String server = "", kind = "", dim = "";
+    private Memory memory;
+    private boolean recordWanted = true, warnedServer;
+    private long tick;
+    private Plan pendingPlan;
+    private CompletableFuture<String> thinking;
+    private String thinkingFor;
+    private static String lastQuestion;
+    private BlockPos lastUsed;
+    private int containerTicks;
+    private BlockPos cornerA, cornerB;
+    private final ArrayDeque<Long> scanQueue = new ArrayDeque<>();
+    private final Set<Long> scanned = new HashSet<>();
+    private BlockPos lastPos; private String lastDim;
+    private int externalLeft;
+    private final Map<String, Boolean> externalKeys = new HashMap<>();
+
+    static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
+    static void question(String q) { lastQuestion = q; }
+    static void usedBlock(BlockPos p) { if (self != null) { self.lastUsed = p; self.containerTicks = 0; } }
+
+    @Override public void onInitializeClient() {
+        self = this;
+        configDir = FabricLoader.getInstance().getConfigDir().resolve("timon-aispeler");
+        dataDir = FabricLoader.getInstance().getGameDir().resolve("aispeler");
+        cfg = Config.read(configDir.resolve("instellingen.json"));
+        recordWanted = cfg.opnameStandaardAan;
+        litematica = FabricLoader.getInstance().isModLoaded("litematica");
+        minihud = FabricLoader.getInstance().isModLoaded("minihud");
+        brain = new Brain(this::tell);
+
+        var cat = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("aispeler", "controls"));
+        recordKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.record", InputConstants.KEY_F6, cat));
+        stopKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.stop", InputConstants.KEY_F10, cat));
+        cornerKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.corner", InputConstants.UNKNOWN.getValue(), cat));
+
+        ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
+            try { bridge = new Bridge(configDir); LOG.info("Lokale koppeling op {}", bridge.address()); }
+            catch (Exception | LinkageError e) { LOG.error("Lokale koppeling kon niet starten", e); }
+        });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); if (bridge != null) bridge.close(); saver.shutdown(); });
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        ClientPlayerBlockBreakEvents.AFTER.register((lvl, p, pos, state) -> Recorder.broke(pos, state));
+        ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
+            String t = msg.strip();
+            String pre = cfg.voorvoegsel;
+            if (!t.regionMatches(true, 0, pre, 0, pre.length()) || t.length() > pre.length() && !Character.isWhitespace(t.charAt(pre.length()))) return true;
+            String rest = t.substring(pre.length()).strip();
+            try { command(Minecraft.getInstance(), rest, "chat"); }
+            catch (RuntimeException e) { LOG.error("Opdracht mislukt", e); tell("Dat lukte niet: " + e.getMessage()); }
+            return false; // nooit naar de server
+        });
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("aispeler", "status"), (g, dt) -> {
+            var c = Minecraft.getInstance();
+            if (c.player == null) return;
+            int y = 4;
+            if (Recorder.recording()) {
+                g.fill(4, y, 10, y + 6, 0xFFE02020);
+                var r = Recorder.current();
+                g.text(c.font, "opname • " + r.label().name().toLowerCase(Locale.ROOT), 14, y - 1, 0xFFBBBBBB, true);
+                y += 11;
+            }
+            String s = brain.status();
+            if (!s.isEmpty()) { g.text(c.font, "AI: " + s, 4, y, 0xFF7FDBFF, true); y += 11; }
+            if (externalLeft > 0) g.text(c.font, "AI: extern programma bestuurt", 4, y, 0xFF7FDBFF, true);
+            else if (thinking != null) g.text(c.font, "AI denkt na…", 4, y, 0xFF7FDBFF, true);
+        });
+        LOG.info("AI-speler {} geladen{}{}", VERSION, litematica ? " • Litematica gevonden" : "", minihud ? " • MiniHUD gevonden" : "");
+    }
+
+    void tell(String s) {
+        var p = Minecraft.getInstance().player;
+        if (p != null) p.sendSystemMessage(Component.literal("§b[AI]§r " + s));
+        LOG.info("{}", s);
+    }
+
+    // ------------------------------------------------------------------ wereld wisselen
+    private void join(Minecraft c) {
+        String sp = c.hasSingleplayerServer() ? c.getSingleplayerServer().getWorldData().getLevelName() : null;
+        if (sp != null) { kind = "singleplayer"; server = "wereld-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + sp).getBytes(StandardCharsets.UTF_8)); }
+        else if (c.getCurrentServer() != null) {
+            kind = c.getCurrentServer().isRealm() ? "realms" : "multiplayer";
+            server = "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + c.getCurrentServer().ip).getBytes(StandardCharsets.UTF_8));
+        } else { kind = "onbekend"; server = "onbekend"; }
+        memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
+        scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
+        if (recordWanted) startRecording(c);
+        if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
+    }
+    private void leave(String why) {
+        brain.stop("Gestopt: " + why + ".");
+        brain.release();
+        endExternal(Minecraft.getInstance());
+        Recorder.stop(why);
+        saveMemory(true);
+        pendingPlan = null; thinking = null;
+    }
+    private boolean allowed() { return kind.equals("singleplayer") || cfg.toegestaneServers.contains(server); }
+    private void startRecording(Minecraft c) {
+        try { Recorder.start(c, dataDir.resolve("opnames").resolve(server), server, kind, (long) cfg.maxOpnameMbPerServer << 20); }
+        catch (Exception e) { LOG.error("Opname kon niet starten", e); tell("Opname kon niet starten: " + e.getMessage()); }
+    }
+    private void saveMemory(boolean now) {
+        if (memory == null || !memory.dirty()) return;
+        String json = memory.toJson();
+        Path file = dataDir.resolve("geheugen").resolve(server + ".json");
+        if (now) Memory.write(file, json); else saver.execute(() -> Memory.write(file, json));
+    }
+
+    // ------------------------------------------------------------------ tick
+    private void tick(Minecraft c) {
+        if (c.level != level || c.player != player) {
+            if (level != null) leave("wereld verlaten");
+            level = c.level; player = c.player;
+            if (c.level != null && c.player != null) join(c);
+        }
+        if (c.player == null || c.level == null) { handleBridge(c, false); return; }
+        tick++;
+        dim = c.level.dimension().identifier().toString();
+        keys(c);
+        var r = Recorder.current();
+        if (r != null) r.tick(c);
+        remember(c);
+        if (thinking != null && thinking.isDone()) finishThinking(c);
+        brain.tick(c, memory, dim);
+        external(c);
+        handleBridge(c, true);
+        if (tick % 1200 == 0) saveMemory(false);
+    }
+
+    private void keys(Minecraft c) {
+        while (stopKey.consumeClick()) {
+            boolean any = brain.active() || externalLeft > 0 || thinking != null;
+            brain.stop("Noodstop."); endExternal(c); thinking = null; pendingPlan = null;
+            if (!any) tell("Noodstop (er liep niets).");
+        }
+        while (recordKey.consumeClick()) {
+            if (c.hasShiftDown()) discard(5);
+            else toggleRecording(c, !Recorder.recording());
+        }
+        while (cornerKey.consumeClick()) corner(c);
+    }
+    private void toggleRecording(Minecraft c, boolean on) {
+        recordWanted = on;
+        if (on && !Recorder.recording()) { startRecording(c); tell("Opname aan."); }
+        else if (!on && Recorder.recording()) { Recorder.stop("uitgezet"); tell("Opname uit."); }
+    }
+    private void discard(int minutes) {
+        var r = Recorder.current();
+        if (r == null) { tell("Er loopt geen opname."); return; }
+        r.discard(minutes).thenAccept(n -> Minecraft.getInstance().execute(() -> tell("Laatste " + minutes + " minuten opname weggegooid (" + n + " delen).")));
+    }
+    private void corner(Minecraft c) {
+        if (!(c.hitResult instanceof BlockHitResult b) || b.getType() != HitResult.Type.BLOCK) { tell("Kijk naar een blok om een hoek aan te wijzen."); return; }
+        if (cornerA == null || cornerB != null) { cornerA = b.getBlockPos(); cornerB = null; tell("Hoek A: " + cornerA.toShortString()); }
+        else { cornerB = b.getBlockPos(); tell("Hoek B: " + cornerB.toShortString() + ". Zeg nu bijvoorbeeld \"" + prefix() + " graaf de markering uit\"."); }
+    }
+
+    // ------------------------------------------------------------------ geheugen bijhouden
+    private void remember(Minecraft c) {
+        var p = c.player;
+        if (memory.visit(dim, p.getBlockX(), p.getBlockZ()) && !brain.active()) {
+            memory.suggested(dim, p.getBlockX(), p.getBlockZ());
+            tell("Je bent hier vaak. Wil je deze plek een naam geven? Zeg \"" + prefix() + " onthoud <naam>\".");
+        }
+        // Portalen tussen overworld en nether.
+        if (lastDim != null && !lastDim.equals(dim) && lastPos != null && (lastDim.endsWith("nether") || dim.endsWith("nether"))) {
+            var q = p.blockPosition();
+            memory.portal(new Memory.Portal(lastDim, lastPos.getX(), lastPos.getY(), lastPos.getZ(), dim, q.getX(), q.getY(), q.getZ(), System.currentTimeMillis()));
+            Recorder.event("portaal", Map.of("van", lastDim, "naar", dim));
+        }
+        lastDim = dim; lastPos = p.blockPosition();
+        // Kisten: inhoud bijwerken zolang het menu openstaat.
+        if (c.gui.screen() instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu) && lastUsed != null) {
+            if (++containerTicks >= 4 && containerTicks % 10 == 4) {
+                var be = c.level.getBlockEntity(lastUsed);
+                if (be instanceof Container) {
+                    var items = new TreeMap<String, Integer>();
+                    for (var slot : s.getMenu().slots) {
+                        if (slot.container == p.getInventory() || slot.getItem().isEmpty()) continue;
+                        items.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
+                    }
+                    String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
+                    memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                }
+            }
+        }
+        // Verkend terrein: één chunk per tick samenvatten.
+        if (tick % 20 == 0) {
+            int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;
+            for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+                long k = (((long) (cx + dx)) << 32) ^ ((cz + dz) & 0xffffffffL);
+                if (scanned.add(k ^ dim.hashCode())) scanQueue.add(k);
+            }
+        }
+        Long k = scanQueue.poll();
+        if (k != null) scanChunk(c, (int) (k >> 32), (int) (long) k);
+    }
+    private void scanChunk(Minecraft c, int cx, int cz) {
+        var lvl = c.level;
+        if (!lvl.hasChunk(cx, cz)) { scanned.remove(((((long) cx) << 32) ^ (cz & 0xffffffffL)) ^ dim.hashCode()); return; }
+        var ground = new HashMap<String, Integer>(); var ores = new TreeMap<String, Integer>();
+        int water = 0, lava = 0, trees = 0; long top = 0;
+        var mp = new BlockPos.MutableBlockPos();
+        int py = c.player.getBlockY();
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            int wx = (cx << 4) + x, wz = (cz << 4) + z;
+            int h = lvl.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, wx, wz) - 1;
+            top += h;
+            var s = lvl.getBlockState(mp.set(wx, h, wz));
+            String id = World.id(s);
+            if (World.log(s)) trees++;
+            if (s.getFluidState().is(net.minecraft.world.level.material.Fluids.WATER)) water++;
+            else if (World.lava(s)) lava++;
+            else ground.merge(id.replace("minecraft:", ""), 1, Integer::sum);
+            for (int y = Math.max(lvl.getMinY(), py - 12); y <= Math.min(lvl.getMaxY() - 1, py + 12); y++) {
+                var o = lvl.getBlockState(mp.set(wx, y, wz));
+                String oid = World.id(o);
+                if (oid.endsWith("_ore") || oid.equals("minecraft:ancient_debris")) ores.merge(oid.replace("minecraft:", ""), 1, Integer::sum);
+                else if (World.lava(o)) lava++;
+            }
+        }
+        String g = ground.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("");
+        memory.chunk(new Memory.Chunk(dim, cx, cz, g, water, lava, trees, ores, (int) (top / 256), System.currentTimeMillis()));
+    }
+
+    // ------------------------------------------------------------------ opdrachten
+    void command(Minecraft c, String text, String source) {
+        Recorder.command(text, source);
+        String low = text.toLowerCase(Locale.ROOT);
+        String[] w = low.split("\\s+", 2);
+        String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
+        switch (w[0]) {
+            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
+            case "stop" -> { brain.stop("Gestopt."); endExternal(c); thinking = null; pendingPlan = null; }
+            case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
+            case "verder" -> brain.resume();
+            case "overslaan" -> brain.skip();
+            case "ja" -> {
+                if (pendingPlan == null) { tell("Er wacht geen plan op bevestiging."); return; }
+                var p = pendingPlan; pendingPlan = null; brain.start(p, memory);
+            }
+            case "nee" -> { if (pendingPlan != null) { pendingPlan = null; tell("Oké, niet uitgevoerd."); } }
+            case "onthoud" -> {
+                if (arg.isBlank()) { tell("Zeg \"" + prefix() + " onthoud <naam>\"."); return; }
+                String n = Plan.name(arg.replaceFirst("(?i)^(dit|deze plek)\\s+als\\s+", ""));
+                var p = c.player.blockPosition();
+                memory.remember(n, dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis());
+                tell("Onthouden: " + n + " op " + p.toShortString() + ".");
+            }
+            case "vergeet" -> tell(memory.forget(Plan.name(arg)) ? "Vergeten: " + arg + "." : "Die plek kende ik niet.");
+            case "plekken" -> tell(memory.places().isEmpty() ? "Nog geen plekken. Zeg \"" + prefix() + " onthoud <naam>\"." :
+                String.join(", ", memory.places().entrySet().stream().map(e -> e.getKey() + " (" + e.getValue().x() + " " + e.getValue().y() + " " + e.getValue().z() + ")").toList()));
+            case "hoek" -> { if (arg.equals("wis")) { cornerA = cornerB = null; tell("Hoeken gewist."); } else corner(c); }
+            case "opname" -> {
+                if (arg.startsWith("aan")) toggleRecording(c, true);
+                else if (arg.startsWith("uit")) toggleRecording(c, false);
+                else if (arg.startsWith("weg")) {
+                    int m = 5;
+                    try { m = Math.max(1, Math.min(60, Integer.parseInt(arg.replaceAll("\\D", "")))); } catch (NumberFormatException ignored) {}
+                    discard(m);
+                } else {
+                    var r = Recorder.current();
+                    tell(r == null ? "Opname staat uit." : "Opname loopt: " + (r.bytes() >> 10) + " kB ongecomprimeerd deze sessie, nu: " + r.label().name().toLowerCase(Locale.ROOT) + ".");
+                }
+            }
+            case "server" -> {
+                if (kind.equals("singleplayer")) { tell("In singleplayer is de AI altijd toegestaan."); return; }
+                if (arg.startsWith("toestaan")) { cfg.toegestaneServers.add(server); Config.write(configDir.resolve("instellingen.json"), cfg); tell("Deze server staat nu toe dat de AI speelt. Gebruik dit alleen waar de eigenaar dat goedvindt."); }
+                else if (arg.startsWith("weigeren")) { cfg.toegestaneServers.remove(server); Config.write(configDir.resolve("instellingen.json"), cfg); brain.stop("AI uitgezet voor deze server."); }
+                else tell(allowed() ? "AI is hier toegestaan." : "AI staat hier uit.");
+            }
+            case "status" -> tell((brain.active() ? brain.status() : "Geen taak.") + " • geheugen: " + memory.places().size() + " plekken, "
+                + memory.chests().size() + " kisten, " + memory.chunkCount() + " chunks • opname " + (Recorder.recording() ? "aan" : "uit")
+                + " • taalmodel " + cfg.adres + (cfg.model.isBlank() ? "" : " (" + cfg.model + ")"));
+            default -> plan(c, text);
+        }
+    }
+
+    private void plan(Minecraft c, String text) {
+        if (!allowed()) { tell("AI-opdrachten staan uit op deze server. Zeg \"" + prefix() + " server toestaan\" als bots hier mogen."); return; }
+        if (thinking != null) { tell("Ik ben nog aan het nadenken over de vorige opdracht."); return; }
+        String situation = situation(c);
+        String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
+        lastQuestion = null;
+        thinkingFor = text;
+        tell("Even nadenken…");
+        thinking = planner.ask(cfg, situation, cmd);
+    }
+    private void finishThinking(Minecraft c) {
+        var f = thinking; thinking = null;
+        String answer;
+        try { answer = f.getNow(null); }
+        catch (CompletionException | CancellationException e) {
+            var cause = e.getCause() != null ? e.getCause() : e;
+            LOG.warn("Taalmodel niet bereikbaar", cause);
+            tell("Het taalmodel op " + cfg.adres + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Controleer het adres in config/timon-aispeler/instellingen.json.");
+            return;
+        }
+        Plan p;
+        try { p = Plan.parse(answer, context(c)); }
+        catch (IllegalArgumentException e) { tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return; }
+        start(c, p);
+    }
+    private void start(Minecraft c, Plan p) {
+        if (p.vraag() != null) { lastQuestion = p.vraag(); tell(p.vraag() + " (antwoord met \"" + prefix() + " <antwoord>\")"); return; }
+        if (p.risico()) {
+            pendingPlan = p;
+            tell("Plan" + (p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")") + ":");
+            int i = 1;
+            for (var s : p.steps()) tell(" " + (i++) + ". " + s.titel());
+            tell("Dit breekt of verplaatst dingen. Zeg \"" + prefix() + " ja\" om te beginnen of \"" + prefix() + " nee\".");
+            return;
+        }
+        brain.start(p, memory);
+    }
+
+    Plan.Context context(Minecraft c) {
+        return new Plan.Context() {
+            public Plan.Pos place(String n) { var p = memory.place(n); return p == null || !p.dim().equals(dim) ? null : new Plan.Pos(p.x(), p.y(), p.z()); }
+            public Plan.Pos[] marked() { return cornerA == null || cornerB == null ? null : new Plan.Pos[]{pos(cornerA), pos(cornerB)}; }
+            public boolean block(String id) { return BuiltInRegistries.BLOCK.containsKey(Identifier.withDefaultNamespace(id)); }
+            public boolean item(String id) { return BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)); }
+            public int minY() { return c.level.getMinY(); }
+            public int maxY() { return c.level.getMaxY(); }
+        };
+    }
+    private static Plan.Pos pos(BlockPos b) { return new Plan.Pos(b.getX(), b.getY(), b.getZ()); }
+
+    /** Korte samenvatting van de situatie voor het taalmodel. Geen namen van andere spelers, geen chat. */
+    String situation(Minecraft c) {
+        var p = c.player; var sb = new StringBuilder();
+        var b = p.blockPosition();
+        sb.append("Positie speler: ").append(b.getX()).append(' ').append(b.getY()).append(' ').append(b.getZ())
+          .append(" in ").append(dim.replace("minecraft:", "")).append(", kijkrichting ").append(p.getDirection().getName()).append('\n');
+        if (c.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK)
+            sb.append("Kijkt naar blok: ").append(World.id(c.level.getBlockState(h.getBlockPos())).replace("minecraft:", "")).append(" op ").append(h.getBlockPos().toShortString().replace(",", "")).append('\n');
+        sb.append("Leven ").append((int) p.getHealth()).append("/20, honger ").append(p.getFoodData().getFoodLevel()).append("/20\n");
+        var items = new TreeMap<String, Integer>();
+        for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) items.merge(Brain.itemId(s).replace("minecraft:", ""), s.getCount(), Integer::sum);
+        sb.append("Inventaris (").append(Skills.free(c)).append(" vrije plekken): ")
+          .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
+        if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');
+        sb.append(memory.summary(dim, b.getX(), b.getY(), b.getZ())).append('\n');
+        if (litematica) sb.append("Litematica is geïnstalleerd (bouwen met schematics komt in een volgende versie).\n");
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ extern programma
+    private void handleBridge(Minecraft c, boolean online) {
+        if (bridge == null) return;
+        for (int i = 0; i < 16; i++) {
+            var r = bridge.poll();
+            if (r == null) break;
+            if (r.result().isCancelled()) continue;
+            if (!online) { r.result().complete("Geen wereld geopend."); continue; }
+            try { r.result().complete(bridgeRequest(c, r.path(), r.body())); }
+            catch (IllegalArgumentException | IllegalStateException e) { r.result().complete(e.getMessage()); }
+            catch (RuntimeException e) { LOG.warn("Koppelingsverzoek mislukt", e); r.result().complete("Verzoek mislukt."); }
+        }
+        if (online && tick % 2 == 0) bridge.publish(snapshot(c));
+    }
+    private String bridgeRequest(Minecraft c, String path, JsonObject o) {
+        switch (path) {
+            case "/stop" -> { brain.stop("Gestopt door het externe programma."); endExternal(c); return ""; }
+            case "/pauze" -> { brain.pause("Gepauzeerd door het externe programma."); return ""; }
+            case "/verder" -> { brain.resume(); return ""; }
+            case "/opdracht" -> {
+                if (!o.has("tekst")) throw new IllegalArgumentException("tekst ontbreekt.");
+                command(c, o.get("tekst").getAsString(), "extern"); return "";
+            }
+            case "/plan" -> {
+                if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");
+                var p = Plan.parse(o.toString(), context(c));
+                start(c, p); return "";
+            }
+            case "/invoer" -> {
+                if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");
+                if (brain.active() && !brain.paused()) throw new IllegalStateException("De AI voert zelf een plan uit. Stop of pauzeer dat eerst.");
+                if (c.player.getHealth() <= 6 || c.player.isInLava()) throw new IllegalStateException("Te gevaarlijk; neem het zelf over.");
+                int hold = o.has("duur") ? Math.max(1, Math.min(100, o.get("duur").getAsInt())) : 40;
+                externalLeft = hold;
+                if (o.has("toetsen")) for (var e : o.getAsJsonObject("toetsen").entrySet()) {
+                    var k = Hands.Key.valueOf(e.getKey().toUpperCase(Locale.ROOT));
+                    boolean down = e.getValue().getAsBoolean();
+                    brain.hands.hold(c, k, down); externalKeys.put(k.name(), down);
+                }
+                if (o.has("tik")) for (var e : o.getAsJsonArray("tik")) brain.hands.tap(c, Hands.Key.valueOf(e.getAsString().toUpperCase(Locale.ROOT)));
+                if (o.has("muis")) { var m = o.getAsJsonArray("muis"); Hands.move(m.get(0).getAsDouble(), m.get(1).getAsDouble()); }
+                if (o.has("hotbar")) brain.hands.hotbar(c, o.get("hotbar").getAsInt());
+                if (o.has("sluit_menu") && o.get("sluit_menu").getAsBoolean()) Hands.closeScreen(c);
+                if (o.has("klik_slot") && c.gui.screen() instanceof AbstractContainerScreen<?> s) {
+                    int idx = o.get("klik_slot").getAsInt();
+                    if (idx < 0 || idx >= s.getMenu().slots.size()) throw new IllegalArgumentException("Slot bestaat niet.");
+                    Hands.click(c, s.getMenu().slots.get(idx), o.has("shift") && o.get("shift").getAsBoolean());
+                }
+                return "";
+            }
+            default -> throw new IllegalArgumentException("Onbekend verzoek.");
+        }
+    }
+    private static boolean externalPlaying;
+    static boolean external() { return externalPlaying; }
+    private void external(Minecraft c) {
+        if (externalLeft <= 0) return;
+        if (c.gui.screen() == null && brain.hands.humanInput(c) || c.player.getHealth() <= 6 || c.player.isInLava()) { endExternal(c); tell("Extern programma gestopt: jij nam het over of er was gevaar."); return; }
+        externalPlaying = true; Recorder.botActive = true;
+        Hands.fallback(c);
+        if (--externalLeft == 0) endExternal(c);
+    }
+    private void endExternal(Minecraft c) {
+        if (externalLeft > 0 || externalPlaying) { brain.hands.releaseAll(c); }
+        externalLeft = 0; externalPlaying = false; externalKeys.clear();
+        if (!brain.active()) Recorder.botActive = false;
+    }
+
+    private Map<String, Object> snapshot(Minecraft c) {
+        var p = c.player; var m = new LinkedHashMap<String, Object>();
+        m.put("tik", tick); m.put("dimensie", dim);
+        m.put("pos", List.of(p.getX(), p.getY(), p.getZ()));
+        var v = p.getDeltaMovement(); m.put("snelheid", List.of(v.x, v.y, v.z));
+        m.put("yaw", p.getYRot()); m.put("pitch", p.getXRot());
+        m.put("opGrond", p.onGround()); m.put("elytra", p.isFallFlying()); m.put("vliegt", p.getAbilities().flying);
+        m.put("leven", p.getHealth()); m.put("honger", p.getFoodData().getFoodLevel()); m.put("lucht", p.getAirSupply());
+        m.put("slot", p.getInventory().getSelectedSlot());
+        var inv = new ArrayList<List<Object>>();
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) { var s = p.getInventory().getItem(i); if (!s.isEmpty()) inv.add(List.of(i, Brain.itemId(s), s.getCount(), s.getDamageValue())); }
+        m.put("inventaris", inv);
+        if (c.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK)
+            m.put("doel", Map.of("pos", Recorder.pos(h.getBlockPos()), "blok", World.id(c.level.getBlockState(h.getBlockPos())), "kant", h.getDirection().getName()));
+        var screen = c.gui.screen();
+        m.put("scherm", screen == null ? "" : screen.getClass().getSimpleName());
+        if (screen instanceof AbstractContainerScreen<?> s) {
+            var slots = new ArrayList<List<Object>>();
+            for (var slot : s.getMenu().slots) if (!slot.getItem().isEmpty()) slots.add(List.of(slot.index, Brain.itemId(slot.getItem()), slot.getItem().getCount(), slot.container == p.getInventory()));
+            m.put("menu", slots);
+        }
+        m.put("ai", Map.of("actief", brain.active(), "status", brain.status(), "extern", externalLeft > 0, "toegestaan", allowed()));
+        m.put("opname", Recorder.recording()); if (Recorder.current() != null) m.put("activiteit", Recorder.current().label().name().toLowerCase(Locale.ROOT));
+        m.put("toetsen", Map.copyOf(externalKeys));
+        return m;
+    }
+}

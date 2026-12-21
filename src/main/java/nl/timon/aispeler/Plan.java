@@ -1,0 +1,182 @@
+package nl.timon.aispeler;
+
+import com.google.gson.*;
+import java.util.*;
+
+/** Een plan uit vaste bouwstenen. Het taalmodel mag alleen deze stappen kiezen; alles wordt hier gecontroleerd
+ * voordat de mod iets uitvoert. Zuiver Java, zodat het zonder Minecraft te testen is. */
+record Plan(List<Step> steps, String uitleg, String vraag) {
+    static final int MAX_STEPS = 8;
+    static final Set<String> LATER = Set.of("bouw_schematic");
+
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht {
+        String titel();
+        default boolean risico() { return false; }
+    }
+    record Pos(int x, int y, int z) {
+        @Override public String toString() { return x + " " + y + " " + z; }
+    }
+    record GaNaar(String plek, Pos doel) implements Step {
+        public String titel() { return "Ga naar " + (plek != null ? plek + " (" + doel + ")" : doel); }
+    }
+    record Graaf(Pos van, Pos tot, String blok) implements Step {
+        public String titel() { return "Graaf " + blok + " van " + van + " tot " + tot + " (" + volume() + " blokken)"; }
+        long volume() { return (1L + Math.abs(van.x - tot.x)) * (1L + Math.abs(van.y - tot.y)) * (1L + Math.abs(van.z - tot.z)); }
+        @Override public boolean risico() { return true; }
+    }
+    record Hak(int aantal, int straal) implements Step {
+        public String titel() { return "Hak bomen tot " + aantal + " stammen (binnen " + straal + " blokken)"; }
+    }
+    record Pak(String item, int aantal) implements Step {
+        public String titel() { return "Haal " + aantal + "x " + item + " uit een kist"; }
+        @Override public boolean risico() { return aantal > 256; }
+    }
+    /** item null betekent alles behalve gereedschap en eten. */
+    record Leg(String item, String plek) implements Step {
+        public String titel() { return "Leg " + (item == null ? "alles behalve gereedschap en eten" : item) + " in een kist" + (plek != null ? " bij " + plek : ""); }
+    }
+    record Eet() implements Step {
+        public String titel() { return "Eten"; }
+    }
+    record Onthoud(String naam) implements Step {
+        public String titel() { return "Onthoud deze plek als " + naam; }
+    }
+    record Vraag(String vraag) implements Step {
+        public String titel() { return "Vraag: " + vraag; }
+    }
+    record Wacht(int seconden) implements Step {
+        public String titel() { return "Wacht " + seconden + " s"; }
+    }
+
+    /** Wat de controle over de wereld moet weten. */
+    interface Context {
+        Pos place(String name);
+        /** Hoek A en B die je met "@ai hoek" hebt aangewezen, of null. */
+        Pos[] marked();
+        boolean block(String id);
+        boolean item(String id);
+        int minY();
+        int maxY();
+    }
+
+    boolean risico() { return steps.stream().anyMatch(Step::risico); }
+
+    /** Haalt het eerste JSON-object uit een antwoord, ook als het model er tekst of codeblokken omheen zet. */
+    static JsonObject extract(String text) {
+        if (text == null) throw new IllegalArgumentException("Leeg antwoord van het taalmodel.");
+        int start = text.indexOf('{');
+        if (start < 0) throw new IllegalArgumentException("Het taalmodel gaf geen plan terug.");
+        int depth = 0; boolean str = false, esc = false;
+        for (int i = start; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            if (str) {
+                if (esc) esc = false;
+                else if (ch == '\\') esc = true;
+                else if (ch == '"') str = false;
+            } else if (ch == '"') str = true;
+            else if (ch == '{') depth++;
+            else if (ch == '}' && --depth == 0) {
+                try { return JsonParser.parseString(text.substring(start, i + 1)).getAsJsonObject(); }
+                catch (RuntimeException e) { throw new IllegalArgumentException("Het plan is geen geldige JSON."); }
+            }
+        }
+        throw new IllegalArgumentException("Het plan is onvolledig.");
+    }
+
+    static Plan parse(String text, Context ctx) {
+        JsonObject o = extract(text);
+        String uitleg = string(o, "uitleg", 200, true);
+        if (o.has("vraag") && !o.has("stappen")) return new Plan(List.of(), uitleg, string(o, "vraag", 200, false));
+        if (!o.has("stappen") || !o.get("stappen").isJsonArray()) throw new IllegalArgumentException("Het plan mist stappen.");
+        JsonArray arr = o.getAsJsonArray("stappen");
+        if (arr.isEmpty()) throw new IllegalArgumentException("Het plan is leeg.");
+        if (arr.size() > MAX_STEPS) throw new IllegalArgumentException("Maximaal " + MAX_STEPS + " stappen per plan.");
+        List<Step> steps = new ArrayList<>();
+        for (JsonElement e : arr) {
+            if (!e.isJsonObject()) throw new IllegalArgumentException("Ongeldige stap.");
+            steps.add(step(e.getAsJsonObject(), ctx));
+        }
+        return new Plan(List.copyOf(steps), uitleg, null);
+    }
+
+    private static Step step(JsonObject s, Plan.Context ctx) {
+        String actie = string(s, "actie", 32, false);
+        if (LATER.contains(actie)) throw new IllegalArgumentException(actie + " komt in een volgende versie. Dit kan nu nog niet.");
+        return switch (actie) {
+            case "ga_naar" -> {
+                if (s.has("plek")) {
+                    String naam = name(string(s, "plek", 28, false));
+                    Pos p = ctx.place(naam);
+                    if (p == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + naam + ".");
+                    yield new GaNaar(naam, p);
+                }
+                yield new GaNaar(null, pos(s, "doel", ctx));
+            }
+            case "graaf_gebied" -> {
+                Pos a, b;
+                if (s.has("selectie")) {
+                    Pos[] m = ctx.marked();
+                    if (m == null) throw new IllegalArgumentException("Wijs eerst twee hoeken aan met " + "\"@ai hoek\".");
+                    a = m[0]; b = m[1];
+                } else { a = pos(s, "van", ctx); b = pos(s, "tot", ctx); }
+                String blok = s.has("blok") ? string(s, "blok", 40, false).replace("minecraft:", "") : "alles";
+                if (blok.equals("terrain") || blok.equals("terrein")) blok = "alles";
+                if (!blok.equals("alles") && !ctx.block(blok)) throw new IllegalArgumentException("Onbekend blok: " + blok + ".");
+                long w = 1L + Math.abs(a.x - b.x), h = 1L + Math.abs(a.y - b.y), d = 1L + Math.abs(a.z - b.z);
+                if (Math.max(w, Math.max(h, d)) > 64 || w * h * d > 32768) throw new IllegalArgumentException("Maximaal 32.768 blokken en 64 per as.");
+                yield new Graaf(a, b, blok);
+            }
+            case "hak_bomen" -> new Hak(integer(s, "aantal", 1, 2304), s.has("straal") ? integer(s, "straal", 4, 48) : 24);
+            case "haal_uit_kist" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                yield new Pak(item, integer(s, "aantal", 1, 2304));
+            }
+            case "leg_in_kist" -> {
+                String item = s.has("item") ? string(s, "item", 48, false).replace("minecraft:", "") : "alles";
+                if (!item.equals("alles") && !ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                String plek = s.has("plek") ? name(string(s, "plek", 28, false)) : null;
+                if (plek != null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
+                yield new Leg(item.equals("alles") ? null : item, plek);
+            }
+            case "eet" -> new Eet();
+            case "onthoud_plek" -> new Onthoud(name(string(s, "naam", 28, false)));
+            case "vraag_gebruiker" -> new Vraag(string(s, "vraag", 200, false));
+            case "wacht" -> {
+                int sec = integer(s, "seconden", 1, 3600);
+                yield new Wacht(sec);
+            }
+            default -> throw new IllegalArgumentException("Onbekende stap: " + actie + ".");
+        };
+    }
+
+    static String name(String raw) {
+        String n = raw.trim().toLowerCase(Locale.ROOT);
+        if (!n.matches("[\\p{L}0-9 _.-]{1,28}")) throw new IllegalArgumentException("Gebruik een korte naam zonder speciale tekens.");
+        return n;
+    }
+    private static String string(JsonObject o, String k, int max, boolean optional) {
+        if (!o.has(k) || o.get(k).isJsonNull()) {
+            if (optional) return "";
+            throw new IllegalArgumentException("Stap mist " + k + ".");
+        }
+        if (!o.get(k).isJsonPrimitive()) throw new IllegalArgumentException("Ongeldige waarde voor " + k + ".");
+        String v = o.get(k).getAsString().strip();
+        if (v.isEmpty() && !optional) throw new IllegalArgumentException("Stap mist " + k + ".");
+        return v.length() > max ? v.substring(0, max) : v;
+    }
+    private static int integer(JsonObject o, String k, int lo, int hi) {
+        if (!o.has(k) || !o.get(k).isJsonPrimitive()) throw new IllegalArgumentException("Stap mist " + k + ".");
+        double d;
+        try { d = o.get(k).getAsDouble(); } catch (RuntimeException e) { throw new IllegalArgumentException("Ongeldig getal voor " + k + "."); }
+        if (d != Math.rint(d) || d < lo || d > hi) throw new IllegalArgumentException(k + " moet een geheel getal tussen " + lo + " en " + hi + " zijn.");
+        return (int) d;
+    }
+    private static Pos pos(JsonObject s, String k, Context ctx) {
+        if (!s.has(k) || !s.get(k).isJsonArray() || s.getAsJsonArray(k).size() != 3) throw new IllegalArgumentException("Stap mist " + k + " als [x, y, z].");
+        var tmp = new JsonObject();
+        var a = s.getAsJsonArray(k);
+        tmp.add("x", a.get(0)); tmp.add("y", a.get(1)); tmp.add("z", a.get(2));
+        return new Pos(integer(tmp, "x", -29999984, 29999984), integer(tmp, "y", ctx.minY(), ctx.maxY()), integer(tmp, "z", -29999984, 29999984));
+    }
+}
