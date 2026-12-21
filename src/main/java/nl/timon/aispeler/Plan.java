@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen {
         String titel();
         default boolean risico() { return false; }
     }
@@ -37,6 +37,12 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Eet() implements Step {
         public String titel() { return "Eten"; }
+    }
+    record Repareer() implements Step {
+        public String titel() { return "Gereedschap repareren in de xp-farm"; }
+    }
+    record Opruimen() implements Step {
+        public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
     }
     record Onthoud(String naam) implements Step {
         public String titel() { return "Onthoud deze plek als " + naam; }
@@ -175,6 +181,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 yield new Leg(item.equals("alles") ? null : item, plek);
             }
             case "eet" -> new Eet();
+            case "repareer", "repareren" -> new Repareer();
+            case "opruimen", "sorteer", "inventaris_opruimen" -> new Opruimen();
             case "onthoud_plek" -> new Onthoud(name(string(s, "naam", 28, false)));
             case "vraag_gebruiker" -> new Vraag(string(s, "vraag", 200, false));
             case "beweeg", "vlieg" -> {

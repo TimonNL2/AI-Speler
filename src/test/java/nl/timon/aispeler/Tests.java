@@ -427,6 +427,14 @@ public class Tests {
         List<String[]> two = List.of(new String[] { "key.a.x", "Zoeken", "mod-a" }, new String[] { "key.b.y", "Sorteren", "mod-b" });
         ok(ClientMods.inMenu(two, "mod-b").size() == 1 && ClientMods.inMenu(two, "mod-b").get(0)[2].equals("mod-b"), "sneltoets: in het menu van een mod hoort de toets bij die mod");
         ok(ClientMods.inMenu(two, "minecraft").size() == 2 && ClientMods.inMenu(two, "mod-c").size() == 2, "sneltoets: in een gewoon menu blijven alle functies");
+        ok(Skills.worn(1561, 1561 - 200) && !Skills.worn(1561, 100) && Skills.worn(250, 215) && !Skills.worn(0, 0), "versleten: 15% of 40 keer over");
+        ok(Skills.repaired(1561, 50) && !Skills.repaired(1561, 200), "gerepareerd: 95% heel");
+        ok(Skills.xpFarm("xp farm") && Skills.xpFarm("XPfarm") && Skills.xpFarm("ervaring") && !Skills.xpFarm("opslag"), "xp-farm herkennen aan de naam");
+        var sp = Brain.sortPlan(List.of("minecraft:cobblestone", "minecraft:dirt", "minecraft:diamond"), id -> id.equals("minecraft:dirt") ? "kist-a" : id.equals("minecraft:diamond") ? "kist-b" : null, "opslag");
+        ok(sp.get("kist-a").equals(Set.of("minecraft:dirt")) && sp.get("kist-b").equals(Set.of("minecraft:diamond")) && sp.get("opslag").equals(Set.of("minecraft:cobblestone")), "opruimen: elk item naar zijn kist, rest naar opslag");
+        ok(Brain.sortPlan(List.of("minecraft:dirt"), id -> null, null).isEmpty(), "opruimen: zonder kist niets");
+        ok(!Hands.takeover(List.of(0.0, 80.0, 0.0, 0.0)), "overnemen: één muissprong telt niet");
+        ok(Hands.takeover(List.of(6.0, 9.0, 12.0, 8.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
         var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6

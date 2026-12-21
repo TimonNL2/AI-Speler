@@ -103,6 +103,9 @@ public final class Brain {
         if (extra.isEmpty() && (food <= 6 || food <= 14 && p.getHealth() < 14) && Skills.count(c, Skills::food) > 0 && !(task instanceof Skills.Eat))
             extra.push(new Skills.Eat());
 
+        // Bijzaken: gereedschap bijna op en er is een xp-farm bekend: eerst repareren, daarna terug en verder.
+        if (extra.isEmpty() && repairWait-- <= 0) { repairWait = 100; repair(c, false); }
+
         Skills.Task run = !extra.isEmpty() ? extra.peek() : current(c);
         if (run == null) return;
         Skills.Status s;
@@ -125,15 +128,80 @@ public final class Brain {
         }
     }
 
-    /** Inventaris vol: wegbrengen naar de kist bij "opslag" (of de dichtstbijzijnde bekende kist) en terugkeren. */
+    private int repairWait;
+    private final Set<String> warnedWorn = new HashSet<>();
+    /** Versleten gereedschap met Mending en een bekende xp-farm: erheen, mobs slaan tot het weer heel is, terug.
+     * Met asked=true (opdracht "repareer") ook zonder dat het bijna op is, en met uitleg als het niet kan. */
+    boolean repair(Minecraft c, boolean asked) {
+        if (memory == null) return false;
+        var inv = c.player.getInventory();
+        net.minecraft.world.item.ItemStack worst = null;
+        for (int i = 0; i < 36; i++) {
+            var s = inv.getItem(i);
+            if (s.isEmpty() || !s.isDamageableItem() || s.getDamageValue() == 0) continue;
+            boolean need = asked ? !Skills.repaired(s.getMaxDamage(), s.getDamageValue()) : Skills.worn(s.getMaxDamage(), s.getDamageValue());
+            if (!need) continue;
+            if (!Skills.mending(s)) {
+                if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren.");
+                continue;
+            }
+            if (worst == null || (double) s.getDamageValue() / s.getMaxDamage() > (double) worst.getDamageValue() / worst.getMaxDamage()) worst = s;
+        }
+        if (worst == null) { if (asked) say.accept("Niets te repareren: geen beschadigd gereedschap met Mending."); return false; }
+        Memory.Place farm = null; String farmName = null;
+        for (var e : memory.places().entrySet())
+            if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
+        if (farm == null) {
+            if (asked || warnedWorn.add("farm")) say.accept(worst.getHoverName().getString() + " is bijna op. Ga in je xp-farm staan en zeg \"" + AiSpeler.prefix() + " onthoud xp farm\", dan ga ik daar voortaan zelf repareren.");
+            return false;
+        }
+        hands.releaseAll(c);
+        var back = c.player.blockPosition();
+        if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        extra.push(new Skills.Repair(worst.getItem()));
+        extra.push(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
+        say.accept(worst.getHoverName().getString() + " is bijna op. Ik ga naar " + farmName + " om te repareren" + (asked ? "." : " en kom daarna terug."));
+        return true;
+    }
+
+    /** Inventaris vol: alles gesorteerd wegbrengen (elk item naar een kist waar het al in zit, de rest naar "opslag")
+     * en terugkeren. */
     private void storage(Minecraft c) {
         hands.releaseAll(c);
-        BlockPos box = chestNear(c, "opslag");
-        if (box == null) { pause("Mijn inventaris is vol. Zeg \"" + AiSpeler.prefix() + " onthoud opslag\" bij je kist en open hem een keer, dan breng ik spullen daar voortaan zelf heen."); return; }
         var back = c.player.blockPosition();
-        extra.push(new Skills.Walk(back, 1, "terug naar het werk"));
-        extra.push(new Skills.Chest(box, false, s -> true, Integer.MAX_VALUE, "Spullen wegbrengen"));
-        say.accept("Inventaris vol. Ik breng spullen weg en kom terug.");
+        if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol. Zeg \"" + AiSpeler.prefix() + " onthoud opslag\" bij je kist en open hem een keer, dan breng ik spullen daar voortaan zelf heen."); return; }
+        say.accept("Inventaris vol. Ik breng alles gesorteerd naar de kisten en kom terug.");
+    }
+    /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
+    boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
+        var p = c.player;
+        var items = new ArrayList<String>();
+        for (var s : p.getInventory().getNonEquipmentItems())
+            if (!s.isEmpty() && !Skills.tool(s) && !Skills.food(s) && !items.contains(itemId(s))) items.add(itemId(s));
+        if (items.isEmpty()) return false;
+        BlockPos fallback = chestNear(c, "opslag");
+        var plan = sortPlan(items, id -> nearest(p.getBlockX(), p.getBlockZ(), 256, id), fallback);
+        if (plan.isEmpty()) return false;
+        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        var boxes = new ArrayList<>(plan.keySet());
+        // Dichtstbijzijnde kist eerst (laatst op de stapel).
+        boxes.sort(Comparator.comparingDouble((BlockPos b) -> b.distSqr(back)).reversed());
+        for (var box : boxes) {
+            var ids = plan.get(box);
+            extra.push(new Skills.Chest(box, false, s -> ids.contains(itemId(s)), Integer.MAX_VALUE,
+                "Wegleggen bij " + box.getX() + " " + box.getY() + " " + box.getZ() + ": " + String.join(", ", ids.stream().map(i -> i.replace("minecraft:", "")).limit(4).toList()) + (ids.size() > 4 ? ", ..." : "")));
+        }
+        return true;
+    }
+    /** Per kist welke items erin gaan: naar een kist waar dat item al in zit, anders naar de opslagkist (als die er is). */
+    static <K> Map<K, Set<String>> sortPlan(List<String> items, java.util.function.Function<String, K> chestWith, K fallback) {
+        var out = new LinkedHashMap<K, Set<String>>();
+        for (String id : items) {
+            K box = chestWith.apply(id);
+            if (box == null) box = fallback;
+            if (box != null) out.computeIfAbsent(box, k -> new LinkedHashSet<>()).add(id);
+        }
+        return out;
     }
 
     BlockPos chestNear(Minecraft c, String placeName) {
@@ -196,6 +264,8 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
+            case Plan.Opruimen o -> { if (!sortAway(c, c.player.blockPosition(), false)) say.accept("Niets op te ruimen, of ik ken nog geen kisten. Open je kisten een keer zodat ik weet wat erin zit."); yield new Skills.Wait(0); }
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() || Skills.Fly.canFly(c) ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())

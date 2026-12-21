@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.2.15 xp-farm, gesorteerd opruimen, minder vaak overnemen
+
+- **Door** Claude
+- **Aanleiding** Timon (21:34-21:36): xp-farm leren en zelf repareren (Mending), inventaris gesorteerd in kisten, goed reizen; gesprekslog 21:21-21:28: "Je nam het over" vijf keer op rij onderweg naar de portal.
+- **Wat veranderde** `Brain.repair` (elke 5 s als er geen bijtaak is; plek met "xp"/"ervaring" in de naam, `Skills.worn` 15%/40, Mending via `EnchantmentEffectComponents.REPAIR_WITH_XP`), `Skills.Repair` (dichtstbijzijnde `Enemy` binnen 3,2, slaan bij volle aanval, klaar bij 95%, max 6 min, mislukt na 60 s zonder mobs), `Skills.travel`. `Brain.sortAway`/`sortPlan`: per item de dichtstbijzijnde bekende kist met dat item (256 blokken), anders "opslag". Nieuwe stappen `repareer`, `opruimen`. `Hands.humanInput`: alleen met muis vast en venster actief, `takeover()` = 3 ticks bewegen en samen >30 px. `Fly` klimt over muren. Mine telt lege blokken.
+- **Getest** `java Build.java`, 139 controles.
+- **Nog in het spel testen** Repareren in de echte farm (staat hij goed, raakt hij de mobs), gesorteerd opruimen met meerdere kisten, of overnemen met de echte muis nog werkt, reizen naar de portal.
+
 ## 2026-12-21 · KLAAR · 0.2.14 sneltoetsen per menu
 
 - **Door** Claude

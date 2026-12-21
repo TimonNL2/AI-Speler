@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.2.15
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Repareren in de xp-farm: zeg één keer in je farm `@ai onthoud xp farm`. Raakt gereedschap met Mending bijna op (15% of minder), dan onderbreekt de AI zijn taak, gaat (vliegend) naar de farm, slaat de mobs met dat gereedschap in de hand tot het weer heel is, en gaat terug om verder te werken. Kan ook als opdracht: `@ai repareer`. Gereedschap zonder Mending meldt hij één keer.
+- Volle inventaris: alles gaat gesorteerd naar de kisten. Elk item naar een kist waar het al in zit (de mod onthoudt wat er in je kisten zit als je ze opent), de rest naar de kist bij "opslag". Gereedschap en eten houdt hij bij zich. Daarna gaat hij terug. Kan ook als opdracht: `@ai ruim je inventaris op`.
+- "Je nam het over" kwam veel te vaak, ook meteen na "verder" en onderweg. Nu telt alleen echte muisbeweging terwijl Minecraft de muis vastheeft en het venster actief is (minstens drie ticks bewegen, samen meer dan 30 pixels). Werk je in je browser of een ander venster, dan gaat hij gewoon door.
+- Vliegen: tegen een muur of heuvel vliegt hij eroverheen in plaats van te blijven hangen.
+- Uitgraven zegt erbij hoeveel blokken in het gebied al lucht waren, zodat "11 blokken gebroken" bij een box van 128 duidelijk is.
+
 ## 0.2.14
 
 Voor Minecraft 26.3 met Fabric API.

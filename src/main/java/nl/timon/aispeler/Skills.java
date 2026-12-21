@@ -10,7 +10,9 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import java.util.*;
@@ -178,7 +180,7 @@ final class Skills {
         private final Predicate<BlockState> wanted;
         private final String titel;
         private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch;
-        private int ticks, skipped, broken, unreachable;
+        private int ticks, skipped, broken, unreachable, empty;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
         private int pickup = -1;
@@ -297,7 +299,8 @@ final class Skills {
             todo.removeIf(p -> {
                 if (!c.level.hasChunkAt(p)) { skipped++; return true; }
                 var s = c.level.getBlockState(p);
-                return s.isAir() || !wanted.test(s);
+                if (s.isAir()) { empty++; return true; }
+                return !wanted.test(s);
             });
             if (todo.isEmpty()) return null;
             var p = c.player; Vec3 eye = p.getEyePosition();
@@ -348,7 +351,7 @@ final class Skills {
             return Status.BUSY;
         }
         String summary() {
-            return broken + " blokken gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
+            return broken + " blokken gebroken" + (empty > 0 ? " (" + empty + " waren al lucht)" : "") + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
         }
         static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.SNEAK, false); }
     }
@@ -582,12 +585,71 @@ final class Skills {
             h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
             h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
             double vb = Math.abs(v.y) * (creative ? 2.5 : 1.5);
-            h.hold(c, Hands.Key.SPRING, !yOk && ey > Math.max(.3, v.y > 0 ? vb : 0));
-            h.hold(c, Hands.Key.SNEAK, !yOk && ey < -Math.max(.3, v.y < 0 ? vb : 0));
+            // Tegen een muur of heuvel: omhoog terwijl je doorvliegt, zoals jij eroverheen vliegt.
+            boolean wall = go && p.horizontalCollision;
+            h.hold(c, Hands.Key.SPRING, wall || !yOk && ey > Math.max(.3, v.y > 0 ? vb : 0));
+            h.hold(c, Hands.Key.SNEAK, !wall && !yOk && ey < -Math.max(.3, v.y < 0 ? vb : 0));
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
             for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+        }
+    }
+
+    /** Gaat naar een punt: vliegend als dat kan en het verder is dan een paar blokken, anders lopend. */
+    static Task travel(Minecraft c, BlockPos to, String title) {
+        if (Fly.flying(c) || Fly.canFly(c) && c.player.blockPosition().distManhattan(to) > 8) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+        return new Walk(to, 1.5, title);
+    }
+
+    // ------------------------------------------------------------------ repareren in de xp-farm
+    /** Is dit gereedschap bijna op? (15% of minder over, of hooguit 40 keer gebruiken) */
+    static boolean worn(int max, int damage) { return max > 0 && (max - damage <= Math.max(40, max * .15)); }
+    /** Weer goed genoeg om verder te werken. */
+    static boolean repaired(int max, int damage) { return max > 0 && max - damage >= max * .95; }
+    static boolean mending(ItemStack s) {
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.has(s, net.minecraft.world.item.enchantment.EnchantmentEffectComponents.REPAIR_WITH_XP);
+    }
+    /** Is deze plek een xp-farm? ("xp farm", "xpfarm", "ervaring", "mob farm") */
+    static boolean xpFarm(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("xp") || n.contains("ervaring") || n.contains("exp") || n.contains("mob farm") || n.contains("mobfarm");
+    }
+    /** Staat in de xp-farm met het versleten gereedschap in de hand en slaat de mobs, zoals jij: richten, wachten tot de
+     * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
+    static final class Repair implements Task {
+        private final Item item; private int ticks, idle; private ToHotbar fetch;
+        Repair(Item item) { this.item = item; }
+        public String titel() { return "Repareren in de xp-farm (" + BuiltInRegistries.ITEM.getKey(item).getPath() + ")"; }
+        public void reset() { fetch = null; idle = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            var inv = p.getInventory();
+            int slot = -1;
+            for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (s.is(item) && s.isDamageableItem() && (slot < 0 || s.getDamageValue() > inv.getItem(slot).getDamageValue())) slot = i; }
+            if (slot < 0) return Status.fail("Het gereedschap is weg.");
+            var stack = inv.getItem(slot);
+            if (repaired(stack.getMaxDamage(), stack.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Gereedschap gerepareerd in de xp-farm."); }
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            if (++ticks > 20 * 60 * 6) return Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
+            // Dichtstbijzijnde vijandige mob binnen slagbereik.
+            LivingEntity best = null; double bd = 3.2 * 3.2;
+            for (var e : c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(4), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive())) {
+                double d = e.distanceToSqr(p.getEyePosition());
+                if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; }
+            }
+            if (best == null) {
+                h.hold(c, Hands.Key.AANVAL, false);
+                if (++idle > 20 * 60) return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
+                return Status.BUSY;
+            }
+            idle = 0;
+            look(c, best.getBoundingBox().getCenter(), 4);
+            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
+            if (onMob && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+            return Status.BUSY;
         }
     }
 
