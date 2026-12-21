@@ -159,7 +159,7 @@ final class Skills {
             double err = Math.abs(wrap(yaw - p.getYRot()));
             h.hold(c, Hands.Key.VOORUIT, err < 40);
             int ahead = path.size() - index;
-            h.hold(c, Hands.Key.SPRINT, Style.current().sprints() && err < 15 && ahead > 4 && !p.isInWater());
+            h.hold(c, Hands.Key.SPRINT, err < 20 && ahead > 2 && !p.isInWater());
             boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() >= p.getY();
             h.hold(c, Hands.Key.SPRING, up);
             if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
@@ -174,7 +174,7 @@ final class Skills {
     // ------------------------------------------------------------------ graven
     /** Breekt een reeks blokken. Het blok wordt eerst echt in het vizier genomen; daarna houdt hij de aanvaltoets vast. */
     static class Mine implements Task {
-        private final Deque<BlockPos> todo;
+        private final List<BlockPos> todo;
         private final Predicate<BlockState> wanted;
         private final String titel;
         private BlockPos current; private Walk walk; private ToHotbar fetch;
@@ -183,7 +183,7 @@ final class Skills {
         private AABB area;
         private int pickup = -1;
         Mine(List<BlockPos> targets, Predicate<BlockState> wanted, String titel, AABB area) {
-            this.todo = new ArrayDeque<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
+            this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
         public String titel() { return titel + " (" + broken + " gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" : "") + ")"; }
         public void reset() { walk = null; fetch = null; ticks = 0; }
@@ -225,8 +225,9 @@ final class Skills {
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
             if (++ticks > 20 * 40) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
 
-            if (!World.reachable(c, current, REACH)) {
-                h.hold(c, Hands.Key.AANVAL, false);
+            Vec3 aim = World.aim(c, current, REACH);
+            if (aim == null) {
+                release(c, h);
                 if (walk == null) {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
@@ -253,23 +254,70 @@ final class Skills {
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
             if (tool >= 0 && c.player.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Status.BUSY; }
-            boolean aimed = look(c, World.aimPoint(c.player.getEyePosition(), current), 2.5);
+            // Draaien en meteen slaan zodra het blok in het vizier zit, zoals jij: niet eerst stilstaan tot je precies mikt.
             boolean onTarget = c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(current);
+            if (!onTarget && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK) {
+                // Zit er onderweg al een ander blok uit de lijst in je vizier, sla dat dan eerst.
+                var other = b.getBlockPos();
+                int i = todo.indexOf(other);
+                if (i >= 0 && wanted.test(lvl.getBlockState(other)) && safe(c, other)) {
+                    todo.set(i, current); current = other; ticks = 0; onTarget = true;
+                    state = lvl.getBlockState(current);
+                    int t2 = bestTool(c, state);
+                    if (t2 >= 0 && t2 < 9 && c.player.getInventory().getSelectedSlot() != t2) { h.hotbar(c, t2); return Status.BUSY; }
+                }
+            }
+            if (!onTarget) look(c, aim, 1);
             h.hold(c, Hands.Key.AANVAL, onTarget);
-            if (!onTarget && aimed) look(c, Vec3.atCenterOf(current), .5);
+            // In de lucht hak je vijf keer zo traag. Vlieg je vlak boven de grond, zak dan even (sneaken) zodat je staat.
+            var pl = c.player;
+            boolean low = !pl.onGround() && Fly.flying(c) && !lvl.getBlockState(pl.blockPosition().below()).getCollisionShape(lvl, pl.blockPosition().below()).isEmpty()
+                && !pl.blockPosition().below().equals(current);
+            h.hold(c, Hands.Key.SNEAK, low);
             return Status.BUSY;
         }
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
         protected BlockPos nextTarget(Minecraft c) {
             if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
-            while (!todo.isEmpty()) {
-                var p = todo.pollFirst();
+            todo.removeIf(p -> {
+                if (!c.level.hasChunkAt(p)) { skipped++; return true; }
                 var s = c.level.getBlockState(p);
-                if (!c.level.hasChunkAt(p)) { skipped++; continue; }
-                if (!s.isAir() && wanted.test(s)) return p;
+                return s.isAir() || !wanted.test(s);
+            });
+            if (todo.isEmpty()) return null;
+            var p = c.player; Vec3 eye = p.getEyePosition();
+            int i = choose(todo, BlockPos::getY, b -> eye.distanceToSqr(Vec3.atCenterOf(b)),
+                b -> eye.distanceToSqr(Vec3.atCenterOf(b)) <= (REACH + 1) * (REACH + 1) && World.reachable(c, b, REACH),
+                b -> turnCost(eye.x, eye.y, eye.z, p.getYRot(), p.getXRot(), b.getX() + .5, b.getY() + .5, b.getZ() + .5));
+            return todo.remove(i);
+        }
+        /** Kiest het volgende blok: eerst wat je van hier kunt raken (hoogste laag eerst, dan wat het minst draaien kost),
+         * anders het dichtstbijzijnde blok van de hoogste laag, zodat hij niet heen en weer loopt. */
+        static <T> int choose(List<T> todo, java.util.function.ToIntFunction<T> y, java.util.function.ToDoubleFunction<T> dist2,
+                Predicate<T> reachable, java.util.function.ToDoubleFunction<T> turn) {
+            int top = Integer.MIN_VALUE;
+            for (var b : todo) top = Math.max(top, y.applyAsInt(b));
+            int best = -1; double score = Double.MAX_VALUE;
+            for (int i = 0; i < todo.size(); i++) {
+                var b = todo.get(i);
+                if (!reachable.test(b)) continue;
+                double s = turn.applyAsDouble(b) + 40 * (top - y.applyAsInt(b));
+                if (s < score) { score = s; best = i; }
             }
-            return null;
+            if (best >= 0) return best;
+            for (int i = 0; i < todo.size(); i++) {
+                var b = todo.get(i);
+                double s = dist2.applyAsDouble(b) + 100 * (top - y.applyAsInt(b));
+                if (s < score) { score = s; best = i; }
+            }
+            return best;
+        }
+        /** Hoeveel graden je moet draaien om naar een punt te kijken. */
+        static double turnCost(double ex, double ey, double ez, float yRot, float xRot, double px, double py, double pz) {
+            double dx = px - ex, dy = py - ey, dz = pz - ez;
+            double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
+            return Math.hypot(wrap(yaw - yRot), pitch - xRot);
         }
         private Status pickup(Minecraft c, Hands h) {
             release(c, h);
@@ -288,7 +336,7 @@ final class Skills {
         String summary() {
             return broken + " blokken gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
         }
-        static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); }
+        static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.SNEAK, false); }
     }
 
     /** Graaft een gebied laag voor laag van boven naar beneden, binnen een laag rij voor rij heen en terug. */
@@ -478,22 +526,33 @@ final class Skills {
                 if (++grounded > 40) { stop(c, h); return Status.fail("Ik vlieg niet. Zet eerst vliegen aan (bijvoorbeeld je Flight-toets) of laat me lopen."); }
             } else grounded = 0;
             double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
-            if (hd < .7 && Math.abs(ey) < .5) { stop(c, h); return Status.done(""); }
-            if (hd >= .7) {
+            if (hd < .6 && Math.abs(ey) < .4) { stop(c, h); return Status.done(""); }
+            // Remweg: met Meteor Flight ga je hard; laat de toetsen los als je met deze snelheid het doel bereikt.
+            Vec3 v = p.getDeltaMovement();
+            double hv = Math.hypot(v.x, v.z), brake = hv * 4;
+            if (hd > 4) {
+                // Ver weg: kijk ernaartoe en vlieg vooruit met sprint, zoals jij.
                 double yaw = Math.toDegrees(Math.atan2(-ex, ez));
                 turn(c, yaw, 0, 3);
-                double err = Math.abs(wrap(yaw - p.getYRot()));
-                h.hold(c, Hands.Key.VOORUIT, err < 30 && hd > .7);
-                h.hold(c, Hands.Key.SPRINT, Style.current().sprints() && err < 10 && hd > 6);
-            } else { h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); }
-            h.hold(c, Hands.Key.SPRING, ey > .4);
-            h.hold(c, Hands.Key.SNEAK, ey < -.4);
+            }
+            // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
+            double yr = Math.toRadians(p.getYRot());
+            double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
+            boolean go = hd > Math.max(.35, brake);
+            h.hold(c, Hands.Key.VOORUIT, go && fwd > .3 * hd && fwd > .25);
+            h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -.3 * hd && fwd < -.25);
+            h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
+            h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
+            h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
+            double vbrake = Math.abs(v.y) * 3;
+            h.hold(c, Hands.Key.SPRING, ey > Math.max(.3, v.y > 0 ? vbrake : 0));
+            h.hold(c, Hands.Key.SNEAK, ey < -Math.max(.3, v.y < 0 ? vbrake : 0));
             if (last == null || p.position().distanceTo(last) > .2) { last = p.position(); stuck = 0; }
             else if (++stuck > 80) { stop(c, h); return Status.fail("Ik kom niet verder; er zit iets in de weg."); }
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
-            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
         }
     }
 

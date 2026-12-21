@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -402,5 +402,20 @@ public class Tests {
             Sink.prune(dir.resolve("server-x"), 10);
             try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
         } finally { Sink.deleteTree(dir); }
+    }
+
+    static void mining() {
+        List<int[]> todo = List.of(new int[] { 5, 68, 0 }, new int[] { 1, 66, 0 }, new int[] { 1, 68, 0 }, new int[] { 9, 68, 9 });
+        java.util.function.ToDoubleFunction<int[]> d2 = b -> Math.pow(b[0] - .5, 2) + Math.pow(b[1] + .5 - 69.62, 2) + Math.pow(b[2], 2);
+        int i = Skills.Mine.choose(todo, b -> b[1], d2, b -> d2.applyAsDouble(b) < 30, b -> b[0] * 10.0);
+        ok(i == 2, "graven: bereikbaar blok uit de hoogste laag eerst");
+        i = Skills.Mine.choose(todo, b -> b[1], d2, b -> false, b -> 0);
+        ok(i == 2, "graven: niets bereikbaar, dan dichtstbijzijnde van de hoogste laag");
+        i = Skills.Mine.choose(todo, b -> b[1], d2, b -> b[1] == 66, b -> 0);
+        ok(i == 1, "graven: lager blok als dat het enige bereikbare is (niet eerst lopen)");
+        var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
+        ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
+        ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6
+            && Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, 5.5, 69.62, .5) - 90) < 1e-6, "draaikosten in graden");
     }
 }

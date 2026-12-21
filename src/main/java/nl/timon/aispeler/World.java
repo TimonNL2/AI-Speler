@@ -1,5 +1,7 @@
 package nl.timon.aispeler;
 
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -42,13 +44,39 @@ final class World implements Pathfinder.Grid {
     static String id(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(); }
 
     /** Kan de speler dit blok nu raken: binnen bereik en zonder iets ertussen? */
-    static boolean reachable(Minecraft c, BlockPos pos, double reach) {
+    static boolean reachable(Minecraft c, BlockPos pos, double reach) { return aim(c, pos, reach) != null; }
+    /** Een punt op het blok dat je vanaf je oog binnen bereik echt raakt, of null. Eerst het dichtstbijzijnde punt,
+     * dan het midden van elke zijkant die naar je toe staat (vaak zit een buurblok voor het dichtstbijzijnde punt). */
+    static Vec3 aim(Minecraft c, BlockPos pos, double reach) {
         var p = c.player;
         Vec3 eye = p.getEyePosition();
-        Vec3 aim = aimPoint(eye, pos);
-        if (eye.distanceTo(aim) > reach) return false;
-        var hit = c.level.clip(new ClipContext(eye, aim.add(aim.subtract(eye).normalize().scale(.05)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos);
+        for (Vec3 v : candidates(eye, pos)) {
+            if (eye.distanceTo(v) > reach) continue;
+            var hit = c.level.clip(new ClipContext(eye, v.add(v.subtract(eye).normalize().scale(.05)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)) return v;
+        }
+        return null;
+    }
+    /** Kandidaat-mikpunten: dichtstbijzijnde punt, dan zijkanten die naar het oog staan, dichtstbij eerst. */
+    static List<Vec3> candidates(Vec3 eye, BlockPos pos) {
+        var out = new ArrayList<Vec3>();
+        out.add(aimPoint(eye, pos));
+        for (double[] f : faces(eye.x, eye.y, eye.z, pos.getX(), pos.getY(), pos.getZ())) out.add(new Vec3(f[0], f[1], f[2]));
+        return out;
+    }
+    /** Middens van de zijkanten van blok (bx,by,bz) die naar het oog staan, dichtstbij eerst, en als laatste het midden. */
+    static List<double[]> faces(double ex, double ey, double ez, int bx, int by, int bz) {
+        double cx = bx + .5, cy = by + .5, cz = bz + .5;
+        var f = new ArrayList<double[]>();
+        if (ex < bx) f.add(new double[] { bx + .02, cy, cz });
+        if (ex > bx + 1) f.add(new double[] { bx + .98, cy, cz });
+        if (ey < by) f.add(new double[] { cx, by + .02, cz });
+        if (ey > by + 1) f.add(new double[] { cx, by + .98, cz });
+        if (ez < bz) f.add(new double[] { cx, cy, bz + .02 });
+        if (ez > bz + 1) f.add(new double[] { cx, cy, bz + .98 });
+        f.sort(java.util.Comparator.comparingDouble(a -> Math.hypot(Math.hypot(a[0] - ex, a[1] - ey), a[2] - ez)));
+        f.add(new double[] { cx, cy, cz });
+        return f;
     }
     /** Het punt van het blok dat het dichtst bij het oog ligt, iets naar binnen, zodat de blik het blok echt raakt. */
     static Vec3 aimPoint(Vec3 eye, BlockPos pos) {

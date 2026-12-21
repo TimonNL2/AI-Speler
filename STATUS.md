@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-21 · KLAAR · 0.2.12 vlotter graven en vliegen
+
+- **Door** Claude
+- **Aanleiding** Timon (21:16), video 21:11: graven in de MiniHUD-box traag met lange pauzes, vliegen gaat nog moeizaam. In de video: 25 van 36 blokken in ~25 s, daarna staren naar de lucht en lopen, en aan het eind "1 overgeslagen (onbereikbaar)" terwijl het blok voor zijn neus lag.
+- **Wat veranderde** `Mine.nextTarget` kiest via `Mine.choose` het bereikbare blok met het minste draaien (hoogste laag eerst), anders het dichtstbijzijnde van de hoogste laag. Ander gewild blok in het vizier wordt meteen genomen. Slaan zodra het blok in het vizier is (geen stilstaan om te mikken). `World.aim` probeert naast het dichtstbijzijnde punt ook de zijkanten en het midden. Vliegend net boven de grond: sneaken om te landen (in de lucht 5x trager hakken). `Fly`: dichtbij bewegen met vooruit/achteruit/opzij zonder omdraaien, remweg uit de snelheid, sprint bij rechtdoor. `Walk` sprint altijd bij rechtdoor (niet meer afhankelijk van de geleerde stijl).
+- **Getest** `java Build.java`, 124 controles (nieuw: keuze volgend blok, mikpunten, draaikosten).
+- **Nog in het spel testen** Tempo graven MiniHUD-box; landen met Meteor Flight tijdens graven; Fly-stop zonder heen en weer; "Je nam het over" tijdens graven kwam in de video nog een paar keer voor (oorzaak onduidelijk: mogelijk eigen muis of V-toets).
+
 ## 2026-12-21 · KLAAR · 0.2.11 eigen versienummer per JAR
 
 - **Door** Claude

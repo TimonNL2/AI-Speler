@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.2.12
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Uitgraven gaat veel vlotter. De AI kiest steeds het blok dat hij van waar hij staat kan raken en waarvoor hij het minst hoeft te draaien (hoogste laag eerst), in plaats van een vaste volgorde waarvoor hij steeds moest lopen. Zit er onderweg een ander blok uit het gebied in zijn vizier, dan slaat hij dat meteen. Hij begint te slaan zodra het blok in beeld is, zonder eerst stil te staan om precies te mikken.
+- Een blok dat hij wel kon zien maar via het dichtstbijzijnde punt niet raakte, telde als onbereikbaar ("1 overgeslagen"). Nu probeert hij ook de andere kanten van het blok.
+- Vliegend vlak boven de grond zakt hij even om te staan, want in de lucht hak je vijf keer zo traag.
+- Vliegen: dichtbij het doel draait hij niet meer om maar beweegt hij opzij of achteruit, en hij remt op tijd, zodat hij met de snelheid van Meteor Flight niet voorbij het doel schiet en heen en weer gaat.
+- Lopen en vliegen gebeurt met sprint zodra hij rechtdoor gaat, zoals jij.
+
 ## 0.2.11
 
 Voor Minecraft 26.3 met Fabric API.
