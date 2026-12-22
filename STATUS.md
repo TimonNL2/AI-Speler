@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.4 doelshulker terugleggen
+
+- **Door** Claude
+- **Wat veranderde** `Gather` onthoudt uit welke kist een doelshulker kwam (`returnTo`). Is hij vol (Deposit) of is de lijst klaar, dan wordt hij opgepakt (`Skills.area`) en teruggelegd (`Chest`, op ID). Geeft de bekende inhoud geen vrij vak (`freeSlots`, 27/54), dan blijft hij staan en zegt de AI waar.
+- **Getest** `java Build.java`, 315 controles. Er is geen eigen test, want dit hangt aan het spel.
+- **Nog in het spel testen** Verzamelen in "shulker 5 tot 11" terwijl die in een kist zitten: neerzetten, vullen en terug in de kist. Probeer ook een volle kist.
+
 ## 2026-12-22 · KLAAR · 0.9.3 materialenlijst in de webui, shulkernummers, kistendatabase
 
 - **Door** Claude

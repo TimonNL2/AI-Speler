@@ -27,6 +27,10 @@ final class Gather implements Skills.Task {
     private int deliveredBefore, invBefore, makeFails;
     private final Map<String, Integer> obtainTries = new HashMap<>();
     private Stations.Machine machine; private boolean machineLooked;
+    /** Doelshulkers die uit een kist kwamen: neergezette plek → die kist. Vol of klaar: terugleggen. */
+    private final Map<BlockPos, BlockPos> returnTo = new LinkedHashMap<>();
+    private final Deque<BlockPos> toReturn = new ArrayDeque<>();
+    private BlockPos pendingOrigin; private boolean returning;
 
     private final boolean shulkers; private final String label;
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
@@ -180,7 +184,15 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         if (!told) { told = true; overview(c); }
+        // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
+        if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
+        if (idx >= items.size() && !returning) {
+            // Klaar: alle doelshulkers die uit een kist kwamen terug in die kist.
+            returning = true;
+            for (var at : returnTo.keySet()) if (!toReturn.contains(at)) toReturn.add(at);
+            if (!toReturn.isEmpty()) return Skills.Status.BUSY;
+        }
         if (idx >= items.size()) { finished = true; return Skills.Status.done(summary()); }
         var e = items.get(idx);
         String item = e.getKey();
@@ -262,6 +274,7 @@ final class Gather implements Skills.Task {
             if (from == null) return stop(label.isEmpty() ? "geen lege shulkerbox meer (niet bij me en niet in een kist die ik ken)"
                 : "geen shulker \"" + label + "\" met ruimte (niet neergezet, niet bij me en niet in een kist die ik ken)");
             tasks.add(new Skills.Chest(new BlockPos(from.x(), from.y(), from.z()), true, this::usable, 1, label.isEmpty() ? "Lege shulkerbox ophalen" : "Shulker \"" + label + "\" ophalen"));
+            pendingOrigin = new BlockPos(from.x(), from.y(), from.z()); // na het vullen terug in deze kist
         }
         if (!tasks.isEmpty()) {
             batch = new Skills.Seq(tasks); batchItem = item; fetching = true; invBefore = invTotal(c);
@@ -274,6 +287,7 @@ final class Gather implements Skills.Task {
             out = spot(c);
             if (out == null) return stop("geen plek meer voor een nieuwe " + (shulkers ? "shulkerbox" : "kist") + " bij " + base.toShortString());
             outChest.put(key, out); ours.add(out); final BlockPos fout = out;
+            if (shulkers && pendingOrigin != null) { returnTo.put(out.immutable(), pendingOrigin); pendingOrigin = null; }
             tasks.add(new Skills.Go(out.offset(0, 0, -2), "het beginpunt"));
             tasks.add(shulkers ? new Skills.Later("shulkerbox neerzetten", () -> hasUsableShulker(Minecraft.getInstance()) ? new Skills.PlaceAt(fout, this::usable, label.isEmpty() ? "shulkerbox voor de materialen" : "shulker " + label)
                     : new Skills.Fail("Ik stop: ik vond geen " + (label.isEmpty() ? "lege shulkerbox" : "shulker \"" + label + "\" met ruimte") + "."))
@@ -295,6 +309,39 @@ final class Gather implements Skills.Task {
         }
         p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null) out.put(k, v); });
         return out;
+    }
+    /** Neergezette doelshulker oppakken en terugleggen in de kist waar hij uit kwam. Is daar geen plek (volgens wat ik
+     * van die kist weet), dan laat ik hem staan en zeg ik waar. */
+    private Skills.Task putBack(Minecraft c, BlockPos at) {
+        var origin = returnTo.remove(at);
+        var rec = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ());
+        String id = rec == null ? "" : rec.id();
+        if (origin == null || !c.level.getBlockState(at).getBlock().getClass().getSimpleName().contains("ShulkerBox")) return new Skills.Wait(0);
+        var ch = memory.chestAt(dim, origin.getX(), origin.getY(), origin.getZ());
+        if (ch != null && freeSlots(c, origin, ch) <= 0) {
+            say.accept("Shulker " + (id.isEmpty() ? "" : id + " ") + "laat ik staan op " + at.toShortString() + ": in de kist waar hij uit kwam (" + origin.toShortString() + ") is geen plek meer.");
+            Log.d("GATHER", "shulker " + id + " niet teruggelegd, kist " + origin.toShortString() + " vol");
+            return new Skills.Wait(0);
+        }
+        Log.d("GATHER", "shulker " + id + " terug van " + at.toShortString() + " naar kist " + origin.toShortString());
+        ours.remove(at);
+        return new Skills.Seq(List.of(
+            Skills.area(at, at, st -> World.id(st).endsWith("shulker_box"), "Shulker " + id + " oppakken"),
+            new Skills.Later("Shulker terug in de kist", () -> new Skills.Chest(origin, false,
+                st -> Skills.shulker(st) && (id.isEmpty() || id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " terug in de kist"))));
+    }
+    /** Vrije vakken in een kist, uit wat ik ervan weet (enkele kist 27, dubbele 54). */
+    private static int freeSlots(Minecraft c, BlockPos pos, Memory.Chest ch) {
+        var st = c.level.getBlockState(pos);
+        boolean dbl = st.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE) && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
+        int used = 0;
+        for (var e : ch.items().entrySet()) {
+            String k = e.getKey();
+            if (k.contains("@") || k.contains("#") || k.contains(":leeg")) continue;
+            int stack = k.endsWith("shulker_box") ? 1 : stackSize(k);
+            used += (e.getValue() + stack - 1) / stack;
+        }
+        return (dbl ? 54 : 27) - used;
     }
     /** Plekken die bij je basis horen (kisten en labels die ik ken, en waar je de opdracht gaf): daar graaf ik niet. */
     private List<BlockPos> baseSpots() {
@@ -531,7 +578,7 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.BEZIG) return s;
             int after = Skills.count(c, Skills.item(item));
             delivered.merge(item, before - after, Integer::sum);
-            if (after > 0) { outChest.remove(fill() ? "*" : item); full.add(at); }
+            if (after > 0) { outChest.remove(fill() ? "*" : item); full.add(at); if (returnTo.containsKey(at)) toReturn.add(at); }
             return s.state() == Skills.State.MISLUKT ? s : Skills.Status.done("");
         }
     }

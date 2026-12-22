@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Doelshulker terug in de kist.** Haalt hij een doelshulker (bijvoorbeeld shulker 5) uit een kist om te vullen, dan pakt hij hem na het vullen weer op en legt hij hem terug in die kist. Dat doet hij als de shulker vol is, en anders aan het eind. Is er in die kist geen plek meer, dan laat hij de shulker staan en zegt hij waar die staat.
+
 ## 0.9.3
 
 Voor Minecraft 26.3 met Fabric API.
