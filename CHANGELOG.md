@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Je eigen label typ je nu in een tekstvak boven het kistmenu, naast de labelknop. Klik erin, typ bijvoorbeeld "iron storage" en druk op Enter. Een leeg vak betekent opslag. Tijdens het typen sluit "E" het menu niet en wisselen cijfers je hotbar niet.
+- Kistlabels in de wereld: boven elke kist met een label staat een klein naambordje, tot 16 blokken ver, met een gekleurd lijntje (blauw = eigen label, oranje = invoer, groen = uitvoer, rood = niet aanraken). Gewone opslagkisten krijgen geen bordje. Ver weg vervaagt het, en als een menu open is verdwijnt het.
+- Aan/uit: "@ai kistlabels aan" / "@ai kistlabels uit", of een sneltoets die je bij Besturing instelt ("Kistlabels tonen aan/uit"). De keuze blijft bewaard.
+
 ## 0.8.1
 
 Voor Minecraft 26.3 met Fabric API.

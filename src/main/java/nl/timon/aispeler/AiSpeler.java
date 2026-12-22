@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.1";
+    static final String VERSION = "0.8.2";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -206,19 +206,32 @@ public final class AiSpeler implements ClientModInitializer {
             String now = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
             String next = list.get((list.indexOf(now) + 1) % list.size()); // een eigen label → terug naar opslag (index -1 + 1)
             memory.label(d, pos.getX(), pos.getY(), pos.getZ(), next);
+            if (labelBoxNow != null) labelBoxNow.setValue("");
             btn.setMessage(labelText(next));
             btn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(next) + ". Klik om te wisselen.")));
         }).bounds(x, y, 110, 20).build();
         b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(memory.label(d, pos.getX(), pos.getY(), pos.getZ())) + ". Klik om te wisselen.")));
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(b);
-        // Eigen label typen ("iron storage"): de chat gaat open met "@ai label " erin; het geldt voor deze kist.
-        var own = net.minecraft.client.gui.components.Button.builder(Component.literal("✎"), btn -> {
-            labelFor = pos; labelDim = d;
-            c.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen(prefix() + " label ", false));
-        }).bounds(x - 22, y, 20, 20).build();
-        own.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Eigen label typen, bv. \"iron storage\". De AI legt daar dan alleen spullen in die erbij horen.")));
-        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(own);
+        // Eigen label typen ("iron storage") in een tekstvak links van de knop; Enter of erbuiten klikken bewaart.
+        LabelBox[] box = new LabelBox[1];
+        box[0] = new LabelBox(net.fabricmc.fabric.api.client.screen.v1.Screens.getFont(screen), x - 124, y + 1, 120, 18, () -> {
+            String v = box[0].getValue().strip().toLowerCase(Locale.ROOT);
+            if (v.isEmpty()) v = "opslag";
+            if (v.equals(memory.label(d, pos.getX(), pos.getY(), pos.getZ()))) return;
+            memory.label(d, pos.getX(), pos.getY(), pos.getZ(), v);
+            b.setMessage(labelText(v));
+            b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(v) + ". Klik om te wisselen.")));
+            tell("Kist gelabeld als \"" + v + "\"." + (Memory.preset(v) || Memory.labelWords(v).isEmpty() ? "" : " Hier horen spullen met " + String.join(", ", Memory.labelWords(v)) + " in de naam."));
+        });
+        box[0].setMaxLength(40);
+        box[0].setHint(Component.literal("eigen label, bv. iron storage"));
+        String cur = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
+        if (!Memory.preset(cur)) box[0].setValue(cur);
+        box[0].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Typ waarvoor deze kist is (bv. iron storage) en druk Enter. Leeg = opslag.")));
+        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);
+        labelBoxNow = box[0];
     }
+    private LabelBox labelBoxNow;
     private BlockPos labelFor; private String labelDim;
     /** "@ai label iron storage": eigen label voor de kist die je net open had. */
     private boolean labelCommand(Minecraft c, String text) {
@@ -268,6 +281,9 @@ public final class AiSpeler implements ClientModInitializer {
         stopKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.stop", InputConstants.KEY_F10, cat));
         cornerKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.corner", InputConstants.UNKNOWN.getValue(), cat));
         webKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.web", InputConstants.KEY_F12, cat));
+        labelsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.aispeler.labels", InputConstants.UNKNOWN.getValue(), cat));
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("aispeler", "kistlabels"),
+            (g, dt) -> ChestLabels.draw(g, dt, memory, cfg.kistlabelsTonen));
 
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
             try { bridge = new Bridge(configDir); LOG.info("Lokale koppeling op {}", bridge.address()); }
@@ -306,7 +322,12 @@ public final class AiSpeler implements ClientModInitializer {
     }
     private volatile List<Map<String, Object>> sessions = List.of();
     private volatile Object modelTest = Map.of();
-    private KeyMapping webKey;
+    private KeyMapping webKey, labelsKey;
+    private void toggleLabels(Boolean on) {
+        cfg.kistlabelsTonen = on != null ? on : !cfg.kistlabelsTonen;
+        Config.write(configDir.resolve("instellingen.json"), cfg);
+        tell("Kistlabels in de wereld staan " + (cfg.kistlabelsTonen ? "aan" : "uit") + ".");
+    }
     private long offlineTicks;
 
     /** Alleen in de webinterface (en het logboek), niet in de chat van het spel. */
@@ -421,6 +442,7 @@ public final class AiSpeler implements ClientModInitializer {
     }
     private void keys(Minecraft c) {
         while (stopKey.consumeClick()) stopAll(c, "Noodstop.");
+        while (labelsKey.consumeClick()) toggleLabels(null);
         while (recordKey.consumeClick()) {
             if (c.hasShiftDown()) discard(5);
             else toggleRecording(c, !Recorder.recording());
@@ -677,6 +699,7 @@ public final class AiSpeler implements ClientModInitializer {
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
             return;
         }
+        if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }
         if (low.strip().startsWith("label") && labelCommand(c, text)) return;
         // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
         // Uitleg zonder taalmodel: "onthoud dat ...", "weet dat ...", "uitleg: ...". Hij doet er niets mee behalve onthouden.

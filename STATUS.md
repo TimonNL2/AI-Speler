@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.2 labeltekstvak en kistlabels in de wereld
+
+- **Door** Claude
+- **Aanleiding** Timon (16:04-16:05): labels in het spel op de kist zelf zetten; ook zichtbaar in de wereld, maar netjes en aan/uit te zetten.
+- **Wat veranderde** `LabelBox` (EditBox, Enter/focus kwijt bewaart) boven het kistmenu; `LabelBoxMixin` op `AbstractContainerScreen.keyPressed` zodat E en cijfers naar het vak gaan. `ChestLabels` als Fabric HUD-element: projectie met `GameRenderer.projectPointToScreen`, alleen achter-de-camera wegfilteren, 16 blokken, vervagen, max 24. `Config.kistlabelsTonen`, chat "kistlabels aan/uit", sneltoets `key.aispeler.labels` (standaard geen toets).
+- **Getest** `java Build.java`, 255 controles, 17 mixin-doelen.
+- **Nog in het spel testen** Typen in het vak (E, cijfers, Enter, Escape); positie en scherpte van de bordjes; of ze kloppen bij een andere FOV of tijdens vliegen.
+
 ## 2026-12-22 · KLAAR · 0.8.1 shulkers in kisten, eigen kistlabels
 
 - **Door** Claude

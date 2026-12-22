@@ -23,6 +23,8 @@ final class Config {
     /** Aan: elke opdracht stap voor stap door het taalmodel (trager). Uit (standaard): opdrachten gaan direct naar de
      * ingebouwde vaardigheden; stap voor stap alleen met "@ai zelf ...". */
     boolean stapVoorStap = false;
+    /** Naambordjes boven kisten met een label tonen in de wereld. */
+    boolean kistlabelsTonen = true;
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;
