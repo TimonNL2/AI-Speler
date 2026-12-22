@@ -30,8 +30,11 @@ final class Approach {
         + "(?:[,.;!]?\\s*(?:kijk(?:t)?\\s+(?:je|jij|u)?\\s*(?:even\\s+)?mee|let\\s+(?:je\\s+|even\\s+)*op|onthoud\\s+(?:hoe|het|dat).*|leer\\s+(?:ervan|hoe).*))?[?.!\\s]*$");
 
     /** "ik ga al het water weghalen in die minihud box" → soort "water weghalen", selectie "minihud". Geen "naar" (dat is meekijken naar een plek). */
+    /** "kijk je mee hoe ik deze minihud box uitmijn", "let op hoe ik ...": eerst het meekijken, dan de klus. */
+    private static final Pattern LEAD = Pattern.compile("(?i)^(?:kan je |wil je |kun je )?(?:kijk(?:t)?\\s+(?:je\\s+|jij\\s+|u\\s+)?(?:even\\s+|nu\\s+)*mee|let\\s+(?:je\\s+|even\\s+)*op|leer|onthoud)[,:]?\\s+(?:hoe|terwijl|als|wanneer|want|dan|wat)?\\s*ik\\s+(?:nu\\s+|even\\s+|zo\\s+)*(.+?)[?.!\\s]*$");
     static Intent parse(String text) {
-        var m = GO.matcher(text.strip());
+        var lead = LEAD.matcher(text.strip());
+        var m = lead.matches() ? lead : GO.matcher(text.strip());
         if (!m.matches()) return null;
         String klus = m.group(1).strip().toLowerCase(Locale.ROOT).replaceAll("[,.;!?]+$", "");
         if (klus.startsWith("naar ") || klus.isEmpty() || klus.length() > 120) return null;

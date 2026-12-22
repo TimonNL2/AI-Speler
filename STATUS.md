@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.8 overnemen via fysieke muis, "kijk je mee hoe ik ..."
+
+- **Door** Claude
+- **Aanleiding** Timon (10:19-10:24, met 0.6.5): tijdens het hakken van een MiniHUD-box in de nether kwam twee keer "Je nam het over (je drukte Left Button in)". "kijk je mee hoe ik deze minihud box uit mijn" werd een graafopdracht.
+- **Wat veranderde** `Hands.humanInput`: muisknoppen via `glfwGetMouseButton` (reflectie), pas na 5 ticks vasthouden; de onButton-route uit 0.6.5 is weg. `Approach.LEAD`: "kijk (je) mee / let op / leer / onthoud (hoe|terwijl|als) ik <klus>".
+- **Getest** `java Build.java`, 225 controles.
+- **Nog in het spel testen** Of "Je nam het over" nog onterecht komt tijdens minen; meekijken met de nieuwe zin.
+- **Open vraag** Welke mod de nep-klik geeft is onbekend (vermoedelijk een mod die MouseHandler.onButton aanroept, of een echte klik).
+
 ## 2026-12-22 · KLAAR · 0.6.7 zelf schakelen tussen vliegen en staan bij minen
 
 - **Door** Claude

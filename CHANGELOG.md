@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: "Je nam het over (je drukte Left Button in)" kwam in 0.6.5 nog steeds tijdens het hakken. Hij leest de muisknoppen nu rechtstreeks van je fysieke muis (GLFW), en pas als je een knop een kwart seconde vasthoudt telt het als overnemen. Een losse klik, of een klik die een andere mod doorgeeft, pauzeert hem niet meer.
+- "kijk je mee hoe ik deze minihud box uitmijn" en "let op hoe ik ..." worden nu herkend als meekijken. Eerder ging hij dan zelf graven.
+
 ## 0.6.7
 
 Voor Minecraft 26.3 met Fabric API.

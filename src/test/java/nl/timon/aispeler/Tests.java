@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -665,5 +665,13 @@ public class Tests {
         all.removeIf(b -> b[1] >= 67);
         var s2 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
         ok(s2.stream().allMatch(b -> b[1] >= 64 && b[1] <= 66 && b[2] >= 10), "volgende laag begint aan de andere kant (heen en terug)");
+    }
+
+    static void leads() {
+        var a = Approach.parse("kijk je mee hoe ik deze minihud box uit mijn");
+        ok(a != null && a.soort().equals("minen") && a.selectie().equals("minihud"), "kijk je mee hoe ik ... is meekijken");
+        var b = Approach.parse("let even op hoe ik het water weghaal in de box");
+        ok(b != null && b.soort().equals("water weghalen"), "let op hoe ik ...");
+        ok(Approach.parse("kijk je mee") == null && Approach.parse("mine de minihud box uit") == null, "geen klus zonder 'ik'");
     }
 }
