@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.4.1 jouw paden ook gedeeltelijk volgen
+
+- **Door** Claude
+- **Aanleiding** Timon (08:42): belangrijkst is dat de AI met zijn omgeving omgaat zoals hij, zijn paden volgt waar het kan, en zelf plannen maakt en problemen oplost.
+- **Wat veranderde** `Routes.find`: zonder routecel bij het doel volgt hij de weg naar de cel die het dichtst bij het doel komt, als die minstens 30% en 8 blokken wint. `Go` gaat daarna zelf verder.
+- **Getest** `java Build.java`, controles voor de goede en de verkeerde richting.
+- **Nog in het spel testen** Een route die halverwege ophoudt.
+
 ## 2026-12-22 · KLAAR · 0.4.0 meekijken bij plekken en klussen, water weghalen
 
 - **Door** Claude

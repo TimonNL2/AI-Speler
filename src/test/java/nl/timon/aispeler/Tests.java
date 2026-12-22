@@ -423,6 +423,9 @@ public class Tests {
         ok(res.trail().size() == 1 && res.trail().values().iterator().next().size() == 20, "meekijken: de weg erheen");
         var r2 = new Routes(); r2.addTrail("minecraft:overworld", res.trail().values().iterator().next());
         ok(r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { 19, 64, 0 }) != null, "meekijken: weg wordt route");
+        var part = r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { 40, 64, 0 });
+        ok(part != null && part.get(part.size() - 1)[0] == 19, "routes: jouw weg volgen zo ver hij de goede kant op gaat");
+        ok(r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { -40, 64, 0 }) == null, "routes: niet je weg volgen als die de verkeerde kant op gaat");
         // Meekijken bij een klus.
         var a = Approach.parse("ik ga al het water weghalen in die minihud box");
         ok(a != null && a.soort().equals("water weghalen") && a.selectie().equals("minihud"), "klus: water weghalen in minihud box");

@@ -43,15 +43,22 @@ final class Routes {
     /** Jouw weg van hier naar daar, als je ooit vanuit deze omgeving (8 blokken) in de buurt van het doel (8 blokken) kwam. */
     List<int[]> find(String dim, int[] from, int[] to) {
         String s = nearest(dim, from, 8), g = nearest(dim, to, 8);
-        if (s == null || g == null) return null;
+        if (s == null) return null;
+        boolean toward = g == null; // jouw wegen komen niet bij het doel: volg ze dan zo ver ze in de goede richting gaan
         var dist = new HashMap<String, Double>(); var prev = new HashMap<String, String>();
         var q = new PriorityQueue<Map.Entry<String, Double>>(Map.Entry.comparingByValue());
+        double bestD = Double.MAX_VALUE; String g2 = null;
         dist.put(s, 0.0); q.add(Map.entry(s, 0.0));
         int visited = 0;
         while (!q.isEmpty() && visited++ < 400_000) {
             var e = q.poll(); String k = e.getKey();
             if (e.getValue() > dist.getOrDefault(k, Double.MAX_VALUE)) continue;
             if (k.equals(g)) break;
+            if (toward) {
+                int[] p = xyz(k);
+                double d = Math.pow(p[0] - to[0], 2) + Math.pow(p[1] - to[1], 2) + Math.pow(p[2] - to[2], 2);
+                if (d < bestD) { bestD = d; g2 = k; }
+            }
             int[] a = xyz(k);
             for (var n : edges.getOrDefault(k, Map.of()).entrySet()) {
                 int[] b = xyz(n.getKey());
@@ -60,6 +67,12 @@ final class Routes {
                 double nd = e.getValue() + c;
                 if (nd < dist.getOrDefault(n.getKey(), Double.MAX_VALUE)) { dist.put(n.getKey(), nd); prev.put(n.getKey(), k); q.add(Map.entry(n.getKey(), nd)); }
             }
+        }
+        if (toward) {
+            // Alleen als jouw weg duidelijk dichterbij brengt (minstens 30% en 8 blokken).
+            double straight = Math.sqrt(Math.pow(from[0] - to[0], 2) + Math.pow(from[1] - to[1], 2) + Math.pow(from[2] - to[2], 2));
+            if (g2 == null || Math.sqrt(bestD) > straight * .7 || straight - Math.sqrt(bestD) < 8) return null;
+            g = g2;
         }
         if (!dist.containsKey(g)) return null;
         var path = new ArrayList<int[]>();

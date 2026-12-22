@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.4.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Jouw paden volgen waar het kan: komt geen van jouw wegen helemaal bij het doel, dan volgt de AI je weg zo ver die de goede kant op gaat (minstens 30% en 8 blokken dichterbij) en gaat hij pas daarna zelf verder. Een weg die de verkeerde kant op gaat, laat hij liggen.
+
 ## 0.4.0
 
 Voor Minecraft 26.3 met Fabric API.
