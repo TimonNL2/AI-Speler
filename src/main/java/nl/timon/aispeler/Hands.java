@@ -109,7 +109,8 @@ public final class Hands {
     static boolean takeover(java.util.Collection<Double> lastTicks) {
         int ticks = 0; double sum = 0;
         for (double m : lastTicks) { if (m > 2) ticks++; sum += m; }
-        return ticks >= 4 && sum > 60;
+        // Bewust overnemen is een flinke, aanhoudende beweging; een hand op de muis of een tikje telt niet.
+        return ticks >= 6 && sum > 200;
     }
     void settle() { calm = 20; }
     /** Waarom het als overnemen telde (voor de melding, zodat je ziet wat er gebeurde). */

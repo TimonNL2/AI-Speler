@@ -256,7 +256,7 @@ final class Skills {
                 chain = 0; return Status.BUSY;
             }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
-            if (++ticks > 20 * 40) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
+            if (++ticks > 20 * 12) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
 
             Vec3 aim = World.aim(c, current, REACH);
             // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
@@ -294,6 +294,12 @@ final class Skills {
                     };
                 }
                 var s = walk.tick(c, h);
+                // Wel dichtbij, maar het blok zit achter een ander blok (geen kant te zien): niet blijven staan, eerst iets anders.
+                if (s.state() == State.KLAAR && aim == null && !under) {
+                    walk = null; Walk.stop(c, h);
+                    if (!retried) later.add(current); else { skipped++; note("niet te zien " + current.toShortString()); }
+                    current = null; return Status.BUSY;
+                }
                 if (s.state() == State.MISLUKT) {
                     walk = null;
                     // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
@@ -1091,7 +1097,7 @@ final class Skills {
                     String dim = c.level.dimension().identifier().toString();
                     var path = Routes.current().find(dim, new int[] { feet.getX(), feet.getY(), feet.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() });
                     double straight = Math.sqrt(to.distSqr(feet));
-                    if (path != null && straight > 6 && path.size() < straight * 4 + 20) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
+                    if (path != null && useRoute(straight, path.size(), Fly.canFly(c))) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
                 }
                 flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
                 inner = flew ? Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()))
@@ -1110,6 +1116,28 @@ final class Skills {
     }
     /** Volgt jouw route langs waypoints, zoals jij liep of vloog: sturen, sprinten, springen bij een trede of muur,
      * vliegen waar jij vloog (vliegen gaat zelf aan als dat moet). */
+    /** Jouw route volgen of rechtstreeks? Kan hij vliegen, dan alleen voor verre doelen en als je route niet veel omweg is
+     * (anders vliegt hij al jouw heen-en-weer-bewegingen na). Lopend mag de route langer zijn: die gaat om obstakels heen. */
+    static boolean useRoute(double straight, int pathLen, boolean canFly) {
+        if (straight <= 6) return false;
+        if (canFly) return straight > 48 && pathLen <= straight * 1.6 + 16;
+        return pathLen < straight * 4 + 20;
+    }
+    /** Welk punt van de route nu het doel is: vanaf i het dichtstbijzijnde van de volgende 10 (nooit terug), en daarna
+     * door naar het volgende punt zolang je al dichtbij bent. Zo vliegt hij niet heen en weer om elk punt precies te raken. */
+    static int pursue(List<int[]> pts, int i, double x, double y, double z, double near) {
+        int best = i; double bd = Double.MAX_VALUE;
+        for (int j = i; j < Math.min(pts.size(), i + 10); j++) {
+            var w = pts.get(j); double d = Math.hypot(Math.hypot(w[0] + .5 - x, w[2] + .5 - z), w[1] - y);
+            if (d <= bd) { bd = d; best = j; }
+        }
+        while (best < pts.size() - 1) {
+            var w = pts.get(best);
+            if (Math.hypot(Math.hypot(w[0] + .5 - x, w[2] + .5 - z), w[1] - y) >= near) break;
+            best++;
+        }
+        return best;
+    }
     static final class Follow implements Task {
         private final List<int[]> points; private final String title; private int i, stuck; private Vec3 last; private Fly enable;
         Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
@@ -1118,6 +1146,7 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
+            i = pursue(points, i, p.getX(), p.getY(), p.getZ(), Fly.flying(c) ? 3.5 : 1.2);
             int[] w = points.get(i);
             boolean flyHere = w[3] == 1;
             if (flyHere && !Fly.flying(c) && Fly.canFly(c)) {

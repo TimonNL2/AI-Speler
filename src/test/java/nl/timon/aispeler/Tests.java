@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes(); store();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes(); store(); route();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -561,7 +561,8 @@ public class Tests {
         ok(sp.get("kist-a").equals(Set.of("minecraft:dirt")) && sp.get("kist-b").equals(Set.of("minecraft:diamond")) && sp.get("opslag").equals(Set.of("minecraft:cobblestone")), "opruimen: elk item naar zijn kist, rest naar opslag");
         ok(Brain.sortPlan(List.of("minecraft:dirt"), id -> null, null).isEmpty(), "opruimen: zonder kist niets");
         ok(!Hands.takeover(List.of(0.0, 80.0, 0.0, 0.0)), "overnemen: één muissprong telt niet");
-        ok(Hands.takeover(List.of(16.0, 19.0, 22.0, 18.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
+        ok(Hands.takeover(List.of(40.0, 45.0, 38.0, 42.0, 40.0, 44.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
+        ok(!Hands.takeover(List.of(16.0, 19.0, 22.0, 18.0)), "overnemen: een hand op de muis (60 pixels) telt niet");
         var sl = new Solutions.Learner();
         for (String line : List.of(
             "{\"t\":\"kubus\",\"n\":1,\"lava\":0,\"water\":0}",
@@ -701,5 +702,15 @@ public class Tests {
         double other = Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 1);
         ok(has < empty && empty < unknown, "kist met het item eerst, dan leeg, dan onbekend");
         ok(Double.isNaN(other) && Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 2) > unknown, "kist met andere spullen alleen als het niet anders kan");
+    }
+
+    static void route() {
+        ok(!Skills.useRoute(45, 160, true) && Skills.useRoute(200, 260, true), "vliegend: kort doel of grote omweg rechtstreeks");
+        ok(Skills.useRoute(45, 160, false), "lopend: jouw route ook met omweg");
+        var pts = new ArrayList<int[]>();
+        for (int k = 0; k < 40; k++) pts.add(new int[]{k, 64, 0, 1});
+        int i = Skills.pursue(pts, 0, 8.4, 64, 0.5, 3.5);
+        ok(i > 8 && i <= 12, "route: vooruit naar het punt na het dichtstbijzijnde, niet terug naar het begin (" + i + ")");
+        ok(Skills.pursue(pts, 20, 3.5, 64, 0.5, 3.5) >= 20, "route: nooit terug");
     }
 }

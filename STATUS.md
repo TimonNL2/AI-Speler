@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.3 vliegen naar dichtbij, overnemen, vastlopen bij hakken
+
+- **Door** Claude
+- **Aanleiding** Timon (11:02, video 10:58): "hij snapt het vliegen weer voor geen meter"; (video 11:02) vastlopen bij het hakken.
+- **Gezien in de video's** 10:58: doel -990 120 -1587 (40 blokken, 40 hoger). Over 30 s zwalkte x tussen -969 en -989 en steeg y maar van 80 naar 89: hij volgde zijn eigen opgenomen route (Go → Follow, toegestaan tot 4x de rechte afstand), en Follow wilde elk punt tot op 1,1 blok raken. Daarvoor drie keer "Je nam het over (je muis bewoog 60 pixels)". 11:02: 30 s op dezelfde plek (-1016 117 -1615), weinig blokken: een doel binnen bereik maar achter een ander blok (aim null, Walk meteen "aangekomen") gaf een lus tot de time-out van 40 s.
+- **Wat veranderde** `Skills.useRoute` (vliegend: alleen > 48 blokken en ≤ 1,6x + 16), `Skills.pursue` in Follow (vooruit, nooit terug, 3,5 blok marge vliegend). `Hands.takeover`: ≥ 6 ticks en > 200 px. Mine: verborgen blok naar later, time-out 12 s.
+- **Getest** `java Build.java`, 239 controles (route-keuze, pursue, overnemen).
+- **Nog in het spel testen** Vliegen naar het startpunt van een gebied, hakken in ruw netherrack.
+
 ## 2026-12-22 · KLAAR · 0.7.2 wegleggen in kisten binnen 200 blokken
 
 - **Door** Claude

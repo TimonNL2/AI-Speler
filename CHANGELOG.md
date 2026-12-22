@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix vliegen: voor een doel dichterbij dan 48 blokken vloog hij jouw opgenomen route na, met al je heen-en-weer-bewegingen, en zigzagde hij tientallen seconden rond in plaats van erheen te vliegen. Kan hij vliegen, dan volgt hij jouw route nu alleen bij verre doelen en als die niet veel omweg is. Op een route mikt hij op het volgende punt dat voor hem ligt, en hij gaat nooit terug om een punt precies te raken.
+- Fix "Je nam het over (je muis bewoog 60 pixels)": een hand op de muis telde al als overnemen. Nu moet je de muis echt een tijdje bewegen (meer dan 200 pixels in een halve seconde).
+- Fix vastlopen bij het hakken: stond hij dichtbij een blok dat achter een ander blok zat, dan bleef hij tot 40 seconden staan. Nu doet hij eerst de andere blokken en komt hij later terug. Na 12 seconden zonder resultaat gaat hij door naar het volgende blok.
+
 ## 0.7.2
 
 Voor Minecraft 26.3 met Fabric API.
