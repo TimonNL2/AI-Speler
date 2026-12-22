@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.4";
+    static final String VERSION = "0.6.5";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -47,6 +47,9 @@ public final class AiSpeler implements ClientModInitializer {
     // per wereld
     private Object level, player, connection;
     private String server = "", kind = "", dim = "";
+    /** Waypoints uit Xaero's Minimap, en voor welke server of wereld ze gelezen worden. */
+    private volatile List<Xaero.Waypoint> waypoints = List.of();
+    private String xaeroHint;
     private Memory memory;
     private boolean recordWanted = true, warnedServer;
     private long tick;
@@ -271,6 +274,8 @@ public final class AiSpeler implements ClientModInitializer {
             kind = c.getCurrentServer().isRealm() ? "realms" : "multiplayer";
             server = "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + c.getCurrentServer().ip).getBytes(StandardCharsets.UTF_8));
         } else { kind = "onbekend"; server = "onbekend"; }
+        xaeroHint = sp != null ? sp : c.getCurrentServer() != null ? c.getCurrentServer().ip : null;
+        loadWaypoints();
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         recordWanted = cfg.opnameStandaardAan;
@@ -344,15 +349,25 @@ public final class AiSpeler implements ClientModInitializer {
         if (tick % 20 == 7 && c.player != null && memory != null) { if (escort != null) watchEscort(c); else watchEffects(c); }
         if (!uses.isEmpty()) placements(c);
         if (tick % 20 == 11 && memory != null) watchJobs(c);
+        if (tick % 1200 == 600) loadWaypoints();
         if (tick % 36000 == 18000) learnStyle(false); // elk half uur: stijl bijwerken met nieuwe opnames
     }
 
+    private void loadWaypoints() {
+        String hint = xaeroHint;
+        Thread.ofVirtual().start(() -> {
+            try { waypoints = List.copyOf(Xaero.read(FabricLoader.getInstance().getGameDir(), hint)); }
+            catch (RuntimeException e) { LOG.warn("Xaero-waypoints lezen mislukt", e); }
+        });
+    }
+    /** Alles stoppen: de taak, het nadenken, de AI die zelf speelt, en meekijken. Eén knop (F10), "@ai stop" of de webinterface. */
+    void stopAll(Minecraft c, String why) {
+        boolean any = brain.active() || externalLeft > 0 || thinking != null || agent != null || pendingPlan != null;
+        brain.stop(why); endExternal(c); thinking = null; pendingPlan = null; agent = null; agentThinking = false; lastQuestion = null;
+        if (!any) tell(why + " (er liep niets).");
+    }
     private void keys(Minecraft c) {
-        while (stopKey.consumeClick()) {
-            boolean any = brain.active() || externalLeft > 0 || thinking != null;
-            brain.stop("Noodstop."); endExternal(c); thinking = null; pendingPlan = null;
-            if (!any) tell("Noodstop (er liep niets).");
-        }
+        while (stopKey.consumeClick()) stopAll(c, "Noodstop.");
         while (recordKey.consumeClick()) {
             if (c.hasShiftDown()) discard(5);
             else toggleRecording(c, !Recorder.recording());
@@ -617,7 +632,7 @@ public final class AiSpeler implements ClientModInitializer {
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
             case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
-            case "stop" -> { brain.stop("Gestopt."); endExternal(c); thinking = null; pendingPlan = null; agent = null; agentThinking = false; }
+            case "stop" -> stopAll(c, "Gestopt.");
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> brain.resume();
             case "overslaan" -> brain.skip();
@@ -697,6 +712,18 @@ public final class AiSpeler implements ClientModInitializer {
         if (lastQuestion == null && gm.matches() && memory.spot(Plan.name(gm.group(1))) != null) {
             start(c, new Plan(List.of(new Plan.GebruikFarm(Plan.name(gm.group(1)), gm.group(2) == null ? 5 : Math.max(1, Math.min(120, Integer.parseInt(gm.group(2)))))), "", null));
             return;
+        }
+        // "ga naar <plek of waypoint>" en "maak een iron pickaxe": direct, zonder taalmodel (snel en voorspelbaar).
+        if (lastQuestion == null && (agent == null || !agent.waiting)) {
+            String go = Plan.quickGo(text);
+            if (go != null) {
+                var at = Plan.coords(go);
+                if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return; }
+                var pos = context(c).place(go);
+                if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
+            }
+            var mk = Plan.quickCraft(text, context(c));
+            if (mk != null) { start(c, new Plan(List.of(mk), "", null)); return; }
         }
         // Antwoord op een vraag van de AI die zelf speelt.
         if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
@@ -838,6 +865,9 @@ public final class AiSpeler implements ClientModInitializer {
             public Plan.Pos place(String n) {
                 var p = memory.place(n);
                 if (p != null && p.dim().equals(dim)) return new Plan.Pos(p.x(), p.y(), p.z());
+                // Een waypoint uit Xaero's Minimap met die naam.
+                var wp = Xaero.find(waypoints, n, dim);
+                if (wp != null) return new Plan.Pos(wp.x(), wp.y() != null ? wp.y() : c.player.getBlockY(), wp.z());
                 // "de nether portal": het dichtstbijzijnde portaal dat ik zag in deze dimensie.
                 if (n.contains("portal") || n.contains("portaal")) {
                     var me = c.player.blockPosition(); Memory.Portal best = null; long bd = Long.MAX_VALUE;
@@ -950,6 +980,9 @@ public final class AiSpeler implements ClientModInitializer {
           .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
         if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');
         sb.append(memory.summary(dim, b.getX(), b.getY(), b.getZ())).append('\n');
+        var wps = waypoints.stream().filter(w -> w.dim().equals(dim)).limit(30).toList();
+        if (!wps.isEmpty()) sb.append("Xaero-waypoints (ga erheen met ga_naar plek \"<naam>\"): ")
+          .append(String.join(", ", wps.stream().map(w -> w.name() + " " + w.x() + " " + (w.y() == null ? "~" : w.y()) + " " + w.z()).toList())).append('\n');
         for (var box : ClientMods.minihudBoxes()) {
             sb.append("MiniHUD-box \"").append(box.name()).append("\": ").append(box.text()).append(" (gebruik selectie \"minihud\")\n");
             try { sb.append("  ").append(Terrain.survey(c, new BlockPos(box.x1(), box.y1(), box.z1()), new BlockPos(box.x2(), box.y2(), box.z2())).text()).append('\n'); } catch (RuntimeException e) { }
@@ -980,7 +1013,7 @@ public final class AiSpeler implements ClientModInitializer {
     private String bridgeRequest(Minecraft c, String path, JsonObject o) {
         switch (path) {
             case "/api/actie" -> { return webAction(c, o); }
-            case "/stop" -> { brain.stop("Gestopt door het externe programma."); endExternal(c); return ""; }
+            case "/stop" -> { stopAll(c, "Gestopt door het externe programma."); return ""; }
             case "/pauze" -> { brain.pause("Gepauzeerd door het externe programma."); return ""; }
             case "/verder" -> { brain.resume(); return ""; }
             case "/opdracht" -> {

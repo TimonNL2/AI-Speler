@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.5 één stopknop, geen valse "Je nam het over", Xaero-waypoints
+
+- **Door** Claude
+- **Aanleiding** Timon (10:10, twee video's): de AI heeft nog moeite; hij wil met één knop de AI stoppen en ook via de webinterface. Daarna: Xaero-kaart en waypoints overnemen. In de video's: na "ga naar nether portal" in de overworld ging hij naar de netherkant-coördinaten (-225 66 -358), en craften van een iron pickaxe pauzeerde steeds met "Je nam het over (je drukte Left Button in)".
+- **Wat veranderde** `AiSpeler.stopAll` (F10, `@ai stop`, web, /stop) wist ook agent, nadenken, wachtend plan en vraag. Web: rode knop "Stop AI" in de kop. `Hands.humanInput`: muisknoppen alleen via echte klik uit `InputMixin.Buttons` (`Hands.physicalClick`). `Memory.summary` toont van portalen geen bestemmings-coördinaten meer. `Plan.quickGo/coords/quickCraft` + snelle route in `plan()`. Brain Maak haalt ontbrekende grondstoffen uit bekende kisten (`Skills.missing`, `Skills.Later`). Nieuw `Xaero.java`: leest `xaero/minimap/<wereld>/dim%*/mw*.txt` (en oud `XaeroWaypoints`), kiest de map die bij het serveradres of de wereldnaam past, anders de laatst gewijzigde; elke minuut opnieuw.
+- **Getest** `java Build.java`, 217 controles (snelle commando's, Xaero-parser met tijdelijke mappen).
+- **Nog in het spel testen** F10 en de webknop tijdens een taak; of "Je nam het over" nog vanzelf komt; "ga naar de nether portal" in de overworld; "maak een iron pickaxe" met ijzer in een kist; of zijn Xaero-map gevonden wordt (`@ai ga naar <waypoint>`). Het precieze mapformaat van Xaero voor zijn versie is niet gecontroleerd.
+
 ## 2026-12-22 · KLAAR · 0.6.4 fout 500 van llama.cpp opgelost
 
 - **Door** Claude

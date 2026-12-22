@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -621,5 +621,33 @@ public class Tests {
         ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
         ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6
             && Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, 5.5, 69.62, .5) - 90) < 1e-6, "draaikosten in graden");
+    }
+
+    static void quick() {
+        var c = ctx(false);
+        ok("xp farm".equals(Plan.quickGo("ga naar de xp farm")) && "nether portal".equals(Plan.quickGo("vlieg naar de nether portal")), "ga naar herkennen");
+        ok("basis".equals(Plan.quickGo("kan je naar mijn basis gaan?")) && Plan.quickGo("mine het gebied uit") == null, "ga naar met kan je, en niet bij minen");
+        ok(new Plan.Pos(100, 64, -20).equals(Plan.coords(Plan.quickGo("ga naar 100 64 -20"))) && Plan.coords("basis") == null, "ga naar coordinaten");
+        var mk = Plan.quickCraft("kan je een diamond pickaxe maken", c);
+        ok(mk != null && mk.item().equals("diamond_pickaxe") && mk.aantal() == 1, "craft-opdracht herkennen");
+        var mk2 = Plan.quickCraft("craft 16 breads", c);
+        ok(mk2 != null && mk2.item().equals("bread") && mk2.aantal() == 16, "craft met aantal en meervoud");
+        ok(Plan.quickCraft("maak alle items van de schematic", c) == null && Plan.quickCraft("ga naar de basis", c) == null, "geen craft-opdracht");
+    }
+
+    static void xaero() throws Exception {
+        var w = Xaero.parse("waypoint:XP farm:X:120:64:-300:6:false:0:gui.xaero_default:false:0:0:false", "minecraft:overworld");
+        ok(w != null && w.name().equals("XP farm") && w.x() == 120 && w.y() == 64 && w.z() == -300, "xaero-waypoint lezen");
+        ok(Xaero.parse("waypoint:gui.xaero_deathpoint:D:1:2:3:0:false:1:gui.xaero_default:false:0:0:false", "x") == null, "sterfplek overslaan");
+        var h = Xaero.parse("waypoint:Basis§§1:B:5:~:6:0:false:0:gui.xaero_default:false:0:0:false", "minecraft:overworld");
+        ok(h != null && h.name().equals("Basis:1") && h.y() == null, "dubbele punt en onbekende hoogte");
+        ok("minecraft:the_nether".equals(Xaero.dim("dim%-1")) && Xaero.dim("cache") == null, "xaero-dimensie");
+        Path dir = Files.createTempDirectory("aispeler-xaero");
+        Path d = dir.resolve("xaero/minimap/Multiplayer_play.voorbeeld.nl/dim%0");
+        Files.createDirectories(d);
+        Files.writeString(d.resolve("mw$default_1.txt"), "#\nsets:gui.xaero_default\nwaypoint:Iron farm:I:10:70:20:1:false:0:gui.xaero_default:false:0:0:false\n");
+        Files.createDirectories(dir.resolve("xaero/minimap/Multiplayer_ander.nl/dim%0"));
+        var all = Xaero.read(dir, "play.voorbeeld.nl:25565");
+        ok(all.size() == 1 && Xaero.find(all, "de iron farm", "minecraft:overworld") != null && Xaero.find(all, "iron farm", "minecraft:the_nether") == null, "xaero-waypoints per server en dimensie");
     }
 }

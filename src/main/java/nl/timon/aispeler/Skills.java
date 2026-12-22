@@ -1020,6 +1020,22 @@ final class Skills {
         return new Seq(tasks);
     }
 
+    /** Wat er voor n x item nog aan grondstoffen ontbreekt in de inventaris (leeg als alles er is). */
+    static Map<String, Integer> missing(Minecraft c, String item, int n) {
+        var have = new HashMap<String, Integer>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        return Crafting.plan(Map.of(item, n), have, Workbench.recipes(c)).missing();
+    }
+
+    /** Maakt de taak pas als hij aan de beurt is (bijvoorbeeld craften nadat de grondstoffen uit kisten zijn gehaald). */
+    static final class Later implements Task {
+        private final java.util.function.Supplier<Task> make; private final String titel; private Task t;
+        Later(String titel, java.util.function.Supplier<Task> make) { this.titel = titel; this.make = make; }
+        public String titel() { return t == null ? titel : t.titel(); }
+        public void reset() { if (t != null) t.reset(); }
+        public Status tick(Minecraft c, Hands h) { if (t == null) t = make.get(); return t.tick(c, h); }
+    }
+
     /** Taken na elkaar. */
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;

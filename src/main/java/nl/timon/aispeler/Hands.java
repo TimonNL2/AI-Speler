@@ -113,13 +113,18 @@ public final class Hands {
     void settle() { calm = 20; }
     /** Waarom het als overnemen telde (voor de melding, zodat je ziet wat er gebeurde). */
     String reason = "";
+    private static volatile Integer clicked;
+    /** Vanuit de muis-mixin: jij drukte een muisknop in (echte klik, niet van de AI). */
+    public static void physicalClick(int button) { clicked = button; }
     boolean humanInput(Minecraft c) {
         double moved;
         synchronized (Hands.class) { moved = humanMove; humanMove = 0; }
+        Integer click = clicked; clicked = null;
         // Alleen als Minecraft echt de muis vastheeft en het venster actief is draait jouw muis de speler. Anders
         // (ander venster, browser, muis los, net een menu dicht) telt het niet: dan gebruik je je pc gewoon.
         boolean live = c.gui.screen() == null && c.mouseHandler.isMouseGrabbed() && c.isWindowActive();
         if (!live) { calm = 20; recent.clear(); return false; }
+        if (calm > 0) click = null;
         if (calm > 0) { calm--; recent.clear(); }
         else {
             recent.addLast(moved);
@@ -130,8 +135,9 @@ public final class Hands {
         for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyDrop, o.keyInventory)) {
             var k = key(m);
             boolean physical = switch (k.getType()) {
-                case MOUSE -> k.getValue() == 0 ? c.mouseHandler.isLeftPressed() : k.getValue() == 1 ? c.mouseHandler.isRightPressed()
-                    : k.getValue() == 2 && c.mouseHandler.isMiddlePressed();
+                // Muisknoppen: alleen een echte klik sinds de vorige controle (de "ingedrukt"-stand kan blijven hangen als
+                // je het venster wisselt terwijl je klikt, en dan pauzeerde hij steeds onterecht).
+                case MOUSE -> click != null && click == k.getValue();
                 default -> k.getValue() >= 0 && InputConstants.isKeyDown(k.getValue());
             };
             if (physical) { reason = "je drukte " + m.getTranslatedKeyMessage().getString() + " in"; return true; }

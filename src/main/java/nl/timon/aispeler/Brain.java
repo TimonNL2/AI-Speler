@@ -374,7 +374,23 @@ public final class Brain {
                 var place = new Skills.PlaceAt(at, Skills.item(pl.item()), pl.item().replace('_', ' '));
                 yield c.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(at)) < Skills.REACH - .5 ? place : new Skills.Seq(List.of(new Skills.Walk(at, 3.0, null), place));
             }
-            case Plan.Maak mk -> Skills.craft(c, "minecraft:" + mk.item(), mk.aantal());
+            case Plan.Maak mk -> {
+                // Eerst wat ontbreekt uit de kisten halen die ik ken, dan craften (met de werkbank in de buurt of in je inventaris).
+                String id = "minecraft:" + mk.item();
+                var tasks = new ArrayList<Skills.Task>(); var lacking = new ArrayList<String>();
+                for (var e : Skills.missing(c, id, mk.aantal()).entrySet()) {
+                    String it = e.getKey().replace("minecraft:", "");
+                    var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, e.getKey());
+                    if (box == null) lacking.add(e.getValue() + "x " + it);
+                    else tasks.add(new Skills.Chest(box, true, Skills.item(it), e.getValue(), "Haal " + e.getValue() + "x " + it + " uit een kist"));
+                }
+                if (!lacking.isEmpty()) {
+                    pause("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit. Open je kisten een keer, dan onthoud ik wat erin zit.");
+                    yield null;
+                }
+                tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
+                yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
+            }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Materialen m -> {
                 var list = ClientMods.litematicaMaterials();

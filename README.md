@@ -72,7 +72,7 @@ Alles staat goed als standaard. Wil je toch iets veranderen, doe dat op de webin
 | --- | --- |
 | F6 | Opname aan of uit |
 | Shift + F6 | Laatste 5 minuten opname weggooien |
-| F10 | Noodstop: de AI laat alles los en stopt |
+| F10 | Noodstop: de AI stopt alles (taak, nadenken, zelf spelen). Ook de rode knop "Stop AI" in de webinterface |
 | F12 | Webinterface openen in je browser (Shift + F12: link kopiëren) |
 | (zelf kiezen) | Hoek A / B aanwijzen voor een gebied |
 

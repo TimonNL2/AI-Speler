@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eén knop stopt alles: F10 (in te stellen onder Opties → Besturing → AI-speler) stopt nu ook het nadenken, een plan dat op "ja" wacht en de AI die zelf speelt. In de webinterface staat bovenaan altijd een rode knop "Stop AI" die hetzelfde doet.
+- Fix: de AI pauzeerde steeds met "Je nam het over (je drukte Left Button in)" terwijl je niets deed. Muisknoppen tellen nu alleen bij een echte klik in het spel, niet meer als de knop als "ingedrukt" bleef hangen.
+- Fix: "ga naar de nether portal" in de overworld ging naar de coördinaten aan de netherkant. Het geheugen geeft de taalmodel-situatie nu alleen de portalen aan jouw kant.
+- "ga naar <plek>", "vlieg naar <waypoint>" en "ga naar 100 64 -20" gaan direct, zonder taalmodel.
+- "maak een iron pickaxe" of "craft 16 torches" gaat direct, zonder taalmodel. Wat ontbreekt haalt hij eerst uit de kisten die hij kent, daarna craft hij.
+- Xaero's Minimap: de AI leest jouw waypoints (per server en dimensie) en kent ze bij naam. Ze staan ook in de situatie voor het taalmodel. De verkende wereldkaart zelf leest hij niet.
+
 ## 0.6.4
 
 Voor Minecraft 26.3 met Fabric API.

@@ -25,6 +25,7 @@ abstract class InputMixin {
         @Inject(method = "onButton", at = @At("HEAD"))
         private void aispeler$button(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
             Recorder.rawButton(info.button(), action, info.modifiers());
+            if (action == 1) nl.timon.aispeler.Hands.physicalClick(info.button());
         }
     }
 }

@@ -52,6 +52,8 @@ button:hover { background: #2a3240; }
 button.primair { background: var(--accent); color: #05131c; border-color: transparent; font-weight: 600; }
 button.primair:hover { filter: brightness(1.08); }
 button.gevaar { color: var(--rood); }
+button.noodstop { background: #c62f2f; color: #fff; border-color: #c62f2f; font-weight: 700; padding: .45rem 1rem; }
+button.noodstop:hover { filter: brightness(1.1); }
 button:disabled { opacity: .45; cursor: default; }
 .knoppen { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .7rem; }
 

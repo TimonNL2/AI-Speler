@@ -121,6 +121,34 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (t.contains("markering") || t.contains("hoeken")) return "markering";
         return null;
     }
+    /** "ga naar de xp farm", "vlieg naar de nether portal", "ga naar 100 64 -20": de plek (naam of "x y z"), of null. */
+    static String quickGo(String text) {
+        var m = java.util.regex.Pattern.compile("(?i)^(?:@?ai\\s+)?(?:kan je |wil je |kun je )?(?:(?:ga|vlieg|loop|reis|breng me)\\s+)?(?:eens |even |nu |terug )*naar\\s+(.+?)(?:\\s+(?:gaan|vliegen|lopen|toe|reizen))?\\s*[.!?]*$").matcher(text.strip());
+        if (!m.matches()) return null;
+        String p = m.group(1).toLowerCase(Locale.ROOT).replaceAll("^(de|het|mijn|een)\\s+", "").strip();
+        return p.isEmpty() || p.split("\\s+").length > 5 ? null : p;
+    }
+    /** "ga naar 100 64 -20": een positie, of null. */
+    static Pos coords(String p) {
+        var m = java.util.regex.Pattern.compile("^(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(p.strip());
+        return m.matches() ? new Pos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))) : null;
+    }
+    /** "maak een iron pickaxe", "craft 16 torches", "kan je een stone axe maken": direct craften, of null. */
+    static Maak quickCraft(String text, Context ctx) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(craft\\w*|maak|maken|maakt)\\b.*") || quickMaterials(text)) return null;
+        String[] w = t.replaceAll("[^a-z0-9_ ]", " ").strip().split("\\s+");
+        int n = 1;
+        for (var x : w) if (x.matches("\\d{1,4}x?")) { n = Integer.parseInt(x.replace("x", "")); break; }
+        for (int len = 4; len >= 1; len--)
+            for (int i = 0; i + len <= w.length; i++) {
+                String id = String.join("_", java.util.Arrays.copyOfRange(w, i, i + len));
+                if (id.matches(".*\\d.*")) continue;
+                for (var cand : new String[] { id, id.replaceAll("es$", ""), id.replaceAll("s$", "") })
+                    if (cand.length() > 2 && ctx.item(cand)) return new Maak(cand, Math.max(1, Math.min(n, 64 * 36)));
+            }
+        return null;
+    }
     /** "haal het water weg in de minihud box": "water", "lava" of null. */
     static String fluidIn(String text) {
         String t = text.toLowerCase(Locale.ROOT);
