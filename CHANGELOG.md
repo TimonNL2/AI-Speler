@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Materialenlijst in de webinterface.** Zodra hij materialen voor een schematic verzamelt, zie je de hele lijst: per item hoeveel er nodig is, hoeveel er al verzameld is, en hoeveel er in de wereld ligt (los in kisten, in shulkers, bij jou). Je kunt het aantal aanpassen en items op "overslaan" zetten. Dat geldt meteen, ook terwijl hij bezig is.
+- **Elke shulker een eigen nummer.** Shulkers krijgen vanzelf een nummer (1, 2, 3, …), ook shulkers die in een kist zitten zodra je die kist opent. Een nummer komt nooit terug, ook niet als een shulker verdwijnt. De mod houdt bij waar elke shulker is: in welke kist, neergezet of in je inventaris. Zijn er twee precies gelijke (zelfde kleur, zelfde inhoud), dan staat er "onzeker" bij in plaats van een gok.
+- **Het nummer zelf aanpassen**, in het shulkermenu (het vak links) en in de webinterface (lijst Shulkers). Elk nummer of elke naam is uniek. Het nummer vervangt het shulkerlabel: oude labels zoals sh1 worden het ID. "Niet aanraken" blijft een knop per shulker. In de tooltip zie je het ID.
+- **"Doe het in shulker 5 tot 11"** werkt (met 11 erbij).
+- **Kistendatabase:** hij onthoudt nu tot 20.000 kisten per server (was 2048), met inhoud, shulkers erin en wanneer hij ze zag.
+- **Stilstaan voor een kist opgelost.** Volgens het padzoeken stond hij al goed (gemeten vanaf het midden van zijn blok), maar vanaf waar hij echt stond zag hij de kist niet. Dan stond hij tot 20 seconden stil. Nu stapt hij naar het midden van het blok.
+
 ## 0.9.2
 
 Voor Minecraft 26.3 met Fabric API.

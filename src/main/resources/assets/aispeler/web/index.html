@@ -18,6 +18,13 @@
 </header>
 
 <main>
+    <div class="kaart breed" id="materialen-kaart" hidden>
+      <div class="kop"><h2>Materialenlijst</h2><span id="mat-kop" class="muted"></span></div>
+      <p class="hint muted">Per item: hoeveel nodig, hoeveel al verzameld, en wat er in de wereld ligt (in kisten, in shulkers, in je inventaris), zoals de AI het van je kisten kent. Pas het aantal aan of vink <em>overslaan</em> aan; dat geldt meteen, ook terwijl hij bezig is.</p>
+      <input id="mat-zoek" class="zoek" placeholder="Zoek een item…" autocomplete="off">
+      <div class="tabelrol"><table class="mat"><thead><tr><th>Item</th><th title="Hoeveel er nodig is">Nodig</th><th title="Al verzameld (in je doelshulkers/-kisten of al bij je)">Klaar</th><th title="Los in kisten en vaten">Kisten</th><th title="In shulkers (in kisten of neergezet)">Shulkers</th><th title="In je inventaris (ook in shulkers daarin)">Bij je</th><th>Status</th><th title="Niet halen">Overslaan</th></tr></thead><tbody id="mat-rijen"></tbody></table></div>
+    </div>
+
   <section class="kolom chatkolom">
     <div class="kaart chat">
       <div class="kop"><h2>Gesprek</h2><span id="denkt" class="muted" hidden>AI denkt na…</span></div>
@@ -94,6 +101,13 @@
       <h3>Plekken</h3>
       <ul id="plekken" class="lijst"></ul>
       <details><summary>Kisten in de buurt</summary><ul id="kisten" class="lijst klein"></ul></details>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Shulkers</h2><span id="sh-kop" class="muted"></span></div>
+      <p class="hint muted">Elke shulker heeft een eigen nummer (of een naam die je hem gaf). Klik op het nummer om het te veranderen; het moet uniek zijn. Daarna kun je zeggen: "doe het in shulker 5 tot 11". <em>onzeker</em> = er is een gelijke shulker (zelfde kleur en inhoud), dus de AI weet niet zeker welke het is.</p>
+      <input id="sh-zoek" class="zoek" placeholder="Zoek op nummer, kleur, inhoud of plek…" autocomplete="off">
+      <ul id="shulkers" class="lijst klein shulkerlijst"></ul>
     </div>
 
     <div class="kaart">

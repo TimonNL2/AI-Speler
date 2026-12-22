@@ -33,6 +33,70 @@ final class Gather implements Skills.Task {
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label) {
         this.label = label == null ? "" : label;
         this.shulkers = shulkers; this.name = name; this.items = new ArrayList<>(want.entrySet()); this.memory = memory; this.dim = dim; this.say = say;
+        this.orig.putAll(want);
+        current = this;
+    }
+    /** De materialenlijst die nu loopt (of het laatst liep), voor de webinterface. */
+    static volatile Gather current;
+    private final Map<String, Integer> orig = new LinkedHashMap<>();
+    private final Set<String> skip = new HashSet<>();
+    private final Deque<String> revisit = new ArrayDeque<>();
+    private volatile boolean finished;
+
+    // --- aanpassen vanuit de webinterface (op de client-thread) ---
+    /** Hoeveel er in totaal nodig is aanpassen. */
+    void setWant(String item, int total) {
+        total = Math.max(0, Math.min(1_000_000, total));
+        orig.put(item, total);
+        int rest = Math.max(0, total - already.getOrDefault(item, 0));
+        int i = indexOf(item);
+        if (i < 0) { if (rest > 0) { items.add(Map.entry(item, rest)); } }
+        else items.set(i, Map.entry(item, rest));
+        missing.remove(item);
+        if (i >= 0 && i < idx && rest > delivered.getOrDefault(item, 0) && !revisit.contains(item)) revisit.add(item);
+        Log.d("GATHER", "jij paste aan: " + item + " nu " + total + " nodig");
+    }
+    /** Overslaan aan/uit: hij haalt dit item niet (meer). */
+    void setSkip(String item, boolean on) {
+        if (on) skip.add(item); else { skip.remove(item); missing.remove(item); int i = indexOf(item); if (i >= 0 && i < idx && !revisit.contains(item)) revisit.add(item); }
+        Log.d("GATHER", "jij zette " + item + (on ? " op overslaan" : " weer aan"));
+    }
+    private int indexOf(String item) { for (int i = 0; i < items.size(); i++) if (items.get(i).getKey().equals(item)) return i; return -1; }
+    /** De hele lijst: per item nodig, al gedaan, wat er in de wereld ligt (kisten, shulkers, inventaris) en de status. */
+    Map<String, Object> table(Minecraft c) {
+        var world = new HashMap<String, int[]>(); // [in kisten, in shulkers]
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim)) continue;
+            boolean sh = ch.type().endsWith("shulker_box");
+            ch.items().forEach((k, v) -> {
+                if (k.contains("#") || k.contains(":leeg")) return;
+                if (k.endsWith("@shulker")) world.computeIfAbsent(k.substring(0, k.length() - 8), x -> new int[2])[1] += v;
+                else world.computeIfAbsent(k, x -> new int[2])[sh ? 1 : 0] += v;
+            });
+        }
+        var inv = new HashMap<String, Integer>();
+        if (c.player != null) for (var st : c.player.getInventory().getNonEquipmentItems()) {
+            if (st.isEmpty()) continue;
+            inv.merge(Workbench.id(st), st.getCount(), Integer::sum);
+            var cont = Skills.shulker(st) ? st.get(net.minecraft.core.component.DataComponents.CONTAINER) : null;
+            if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> inv.merge(Workbench.id(x), x.getCount(), Integer::sum));
+        }
+        String now = !finished && idx < items.size() ? items.get(idx).getKey() : "";
+        var rows = new ArrayList<Map<String, Object>>();
+        for (var e : orig.entrySet()) {
+            String id = e.getKey();
+            int al = already.getOrDefault(id, 0), done = delivered.getOrDefault(id, 0), need = e.getValue();
+            int[] w = world.getOrDefault(id, new int[2]);
+            String st = skip.contains(id) ? "overslaan" : al + done >= need ? "klaar" : id.equals(now) ? "bezig" : missing.containsKey(id) ? "mist " + missing.get(id) : "wacht";
+            var r = new LinkedHashMap<String, Object>();
+            r.put("id", id.replace("minecraft:", "")); r.put("nodig", need); r.put("verzameld", al + done);
+            r.put("kisten", w[0]); r.put("shulkers", w[1]); r.put("inventaris", inv.getOrDefault(id, 0)); r.put("status", st); r.put("overslaan", skip.contains(id));
+            rows.add(r);
+        }
+        var m = new LinkedHashMap<String, Object>();
+        m.put("naam", name); m.put("bezig", !finished); m.put("waar", label.isEmpty() ? (shulkers ? "shulkerboxen" : "nieuwe kisten") : "\"" + label + "\"");
+        m.put("items", rows);
+        return m;
     }
     /** Alles achter elkaar in dezelfde bak tot hij vol is (shulkers of gelabelde kisten), of per item een eigen kist. */
     private boolean fill() { return shulkers || !label.isEmpty(); }
@@ -77,7 +141,7 @@ final class Gather implements Skills.Task {
             batch = null;
             if (s.state() == Skills.State.MISLUKT && s.info() != null && s.info().startsWith("Ik stop:")) {
                 problems.add(s.info().substring(8).strip());
-                if (total() <= 0) return Skills.Status.fail(s.info());
+                if (total() <= 0) { finished = true; return Skills.Status.fail(s.info()); }
                 say.accept(s.info()); return Skills.Status.done(summary());
             }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
@@ -116,9 +180,11 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         if (!told) { told = true; overview(c); }
-        if (idx >= items.size()) return Skills.Status.done(summary());
+        if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
+        if (idx >= items.size()) { finished = true; return Skills.Status.done(summary()); }
         var e = items.get(idx);
         String item = e.getKey();
+        if (skip.contains(item)) { Log.d("GATHER", "item " + item + " overgeslagen (door jou)"); idx++; return Skills.Status.BUSY; }
         int rest = e.getValue() - delivered.getOrDefault(item, 0);
         if (rest <= 0 || noProgress >= 3) {
             if (rest > 0) { missing.merge(item, rest, Integer::sum); say.accept("Van " + item.replace("minecraft:", "") + " kwam er 3 keer niets bij (" + delivered.getOrDefault(item, 0) + " van " + e.getValue() + "). Ik ga door met het volgende item."); }
@@ -241,7 +307,7 @@ final class Gather implements Skills.Task {
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private Skills.Status stop(String why) {
         problems.add(why);
-        if (total() <= 0) return Skills.Status.fail("Ik stop: " + why + ".");
+        if (total() <= 0) { finished = true; return Skills.Status.fail("Ik stop: " + why + "."); }
         say.accept("Ik stop: " + why + "."); return Skills.Status.done(summary());
     }
 
@@ -364,6 +430,8 @@ final class Gather implements Skills.Task {
             var q = new BlockPos(xyz[0], xyz[1], xyz[2]);
             if (full.contains(q) || q.distSqr(me) > 160 * 160) continue;
             if (!Memory.labelIn(memory.label(dim, xyz[0], xyz[1], xyz[2]), label)) continue;
+            var shr = memory.shulkerAt(dim, xyz[0], xyz[1], xyz[2]);
+            if (shr != null && memory.shulkerOff(shr.id())) continue; // jij zette deze op niet aanraken
             String type = c.level.isLoaded(q) ? World.id(c.level.getBlockState(q)) : Optional.ofNullable(memory.chestAt(dim, xyz[0], xyz[1], xyz[2])).map(Memory.Chest::type).orElse("");
             if (c.level.isLoaded(q) && !(c.level.getBlockEntity(q) instanceof Container)) continue; // weg: geen doel meer
             // Gevraagd om shulkers: die eerst; een kist met precies dat label mag ook (het label is wat je noemde).
@@ -471,6 +539,8 @@ final class Gather implements Skills.Task {
      * of zonder label een lege. */
     boolean usable(ItemStack s) {
         if (!Skills.shulker(s)) return false;
+        String sl = Skills.shulkerLabel(s, memory);
+        if (!sl.isBlank() && memory.shulkerOff(sl)) return false;
         if (label.isEmpty()) return empty(s);
         return Skills.shulkerRoom(s) > 0 && Memory.labelIn(Skills.shulkerLabel(s, memory), label);
     }
@@ -508,6 +578,7 @@ final class Gather implements Skills.Task {
         return null;
     }
     private String summary() {
+        finished = true;
         int types = 0, total = 0;
         for (var v : delivered.values()) if (v > 0) { types++; total += v; }
         String where = !label.isEmpty() ? (shulkers ? " shulkers" : " bakken") + " met label \"" + label + "\"" : shulkers ? " shulkerboxen bij " + base.toShortString() : " nieuwe kisten bij " + base.toShortString();

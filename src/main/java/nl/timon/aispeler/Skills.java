@@ -160,6 +160,12 @@ final class Skills {
                 var goal = World.node(target);
                 var r = Pathfinder.find(world, World.feet(c), this::goal, goal, 30000);
                 Log.d("LOPEN", "pad naar " + target.toShortString() + " vanaf " + p.blockPosition().toShortString() + ": " + (r.path().isEmpty() ? "geen pad" : r.path().size() + " stappen") + " (poging " + (replans + 1) + ")");
+                // Al op een goede plek volgens het padzoeken (vanaf het midden van dit blok), maar vanaf waar ik precies sta
+                // niet: naar het midden van het blok stappen. Anders stond hij hier eindeloos stil ("geen pad").
+                if (r.path().isEmpty() && r.complete() && Math.hypot(p.getX() - (Math.floor(p.getX()) + .5), p.getZ() - (Math.floor(p.getZ()) + .5)) > .2) {
+                    path = List.of(World.feet(c)); index = 0; last = p.position(); stuck = 0;
+                    return Status.BUSY;
+                }
                 if (r.path().isEmpty()) {
                     if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;

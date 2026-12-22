@@ -70,6 +70,8 @@ function teken(s) {
   opname(rec);
   stijl(s.stijl || {});
   geheugen(s.geheugen || {});
+  materialen(s.materialen);
+  shulkers(s.shulkers || [], s.aantalKisten);
   opnames(s.opnames || []);
   instellingen(s.instellingen || {}, s.modeltest || {}, s.installeren || "");
 }
@@ -182,6 +184,58 @@ function geheugen(g) {
     li.append(el("span", k.pos.join(" ") + "  " + naam(k.soort), "mono klein"), el("div", k.items.length ? k.items.join(", ") : "leeg", "muted klein"));
     return li;
   }) : [el("li", "Open een kist in het spel, dan onthoudt de AI wat erin zit.", "muted")]);
+}
+
+const STATUS_VOLGORDE = { bezig: 0, wacht: 1, mist: 2, klaar: 3, overslaan: 4 };
+function bewerkt(id) { const a = document.activeElement; return a && $(id).contains(a) && a.tagName === "INPUT"; }
+
+function materialen(m) {
+  const kaart = $("materialen-kaart");
+  if (!m) { kaart.hidden = true; return; }
+  kaart.hidden = false;
+  const items = m.items || [];
+  const klaar = items.filter((i) => i.status === "klaar").length;
+  $("mat-kop").textContent = m.naam + " • " + klaar + " van " + items.length + " klaar" + (m.bezig ? "" : " • gestopt") + " • naar " + m.waar;
+  if (bewerkt("mat-rijen")) return; // niet overschrijven terwijl je typt
+  const zoek = $("mat-zoek").value.trim().toLowerCase().replace(/ /g, "_");
+  const lijst = items.filter((i) => !zoek || i.id.includes(zoek))
+    .sort((a, b) => (STATUS_VOLGORDE[a.status.split(" ")[0]] ?? 9) - (STATUS_VOLGORDE[b.status.split(" ")[0]] ?? 9));
+  vervang($("mat-rijen"), lijst.map((i) => {
+    const tr = el("tr", null, "st-" + i.status.split(" ")[0]);
+    const nodig = el("input"); nodig.type = "number"; nodig.min = "0"; nodig.value = i.nodig; nodig.className = "getal";
+    const stuur = () => { const n = parseInt(nodig.value, 10); if (!isNaN(n) && n !== i.nodig) actie({ actie: "materiaal", item: i.id, aantal: n }); };
+    nodig.addEventListener("change", stuur);
+    nodig.addEventListener("keydown", (e) => { if (e.key === "Enter") nodig.blur(); });
+    const td = (x) => { const c = el("td"); c.append(x); return c; };
+    const vink = el("input"); vink.type = "checkbox"; vink.checked = i.overslaan;
+    vink.addEventListener("change", () => actie({ actie: "materiaal", item: i.id, overslaan: vink.checked }));
+    const genoeg = i.kisten + i.shulkers + i.inventaris + i.verzameld >= i.nodig;
+    tr.append(el("td", naam(i.id)), td(nodig), el("td", String(i.verzameld), "mono"), el("td", String(i.kisten), "mono"),
+      el("td", String(i.shulkers), "mono"), el("td", String(i.inventaris), "mono"), el("td", i.status, genoeg ? "" : "let"), td(vink));
+    return tr;
+  }));
+}
+
+function shulkers(lijst, aantalKisten) {
+  $("sh-kop").textContent = lijst.length + " shulkers • " + (aantalKisten || 0) + " kisten bekend";
+  if (bewerkt("shulkers")) return;
+  const zoek = $("sh-zoek").value.trim().toLowerCase();
+  const rijen = lijst.filter((r) => !zoek || (r.id + " " + r.kleur + " " + r.inhoud + " " + r.waar).toLowerCase().includes(zoek)).slice(0, 300);
+  vervang($("shulkers"), rijen.length ? rijen.map((r) => {
+    const li = el("li");
+    const id = el("input"); id.value = r.id; id.className = "shid mono"; id.maxLength = 40; id.title = "Nummer of naam (uniek). Enter = opslaan.";
+    id.addEventListener("keydown", (e) => { if (e.key === "Enter") id.blur(); if (e.key === "Escape") { id.value = r.id; id.blur(); } });
+    id.addEventListener("change", () => { const n = id.value.trim(); if (n && n !== r.id) actie({ actie: "shulker_naam", id: r.id, naam: n }); else id.value = r.id; });
+    const info = el("div");
+    info.append(el("span", r.kleur + " • " + r.waar + (r.afstand ? " (" + r.afstand + " blokken)" : ""), "muted"),
+      el("div", r.inhoud, "klein"));
+    if (!r.zeker) info.append(el("span", "onzeker", "pill let"));
+    const uit = el("button", r.uit ? "niet aanraken" : "gebruiken"); uit.title = "Mag de AI deze shulker gebruiken? Klik om te wisselen.";
+    if (r.uit) uit.className = "gevaar";
+    uit.addEventListener("click", () => actie({ actie: "shulker_uit", id: r.id, uit: !r.uit }));
+    li.append(id, info, uit);
+    return li;
+  }) : [el("li", "Nog geen shulkers gezien. Open een kist met shulkers, of een neergezette shulker; shulkers in je inventaris telt hij vanzelf.", "muted")]);
 }
 
 function opnames(lijst) {

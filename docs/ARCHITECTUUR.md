@@ -15,6 +15,7 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Workbench`, `Stations` | Craften in werkbank of inventaris, smelten in een oven (met brandstof) en zagen met de steenzaag, allemaal met muisklikken via `Hands`. |
 | `Stations.MachineSmelt` | Smelten met jouw eigen smelter: invoer (met marge) in de kist met een invoerlabel ("smelter invoer"), resultaat uit de bijbehorende uitvoerkist halen en echt tellen, bijvullen als er te weinig uitkomt. |
 | `Resources` | Wat niet in kisten ligt en niet te maken is zelf halen: hout bij een echte boom van die soort (natuurlijke bladeren), steensoorten, zand en grind vrijliggend en niet binnen 20 blokken van je kisten. |
+| `Shulkers` | Elke shulker een eigen nummer (1, 2, 3, … nooit hergebruikt) of naam, en waar hij is (kist, neergezet, inventaris, onbekend). Gevolgd via kleur + inhoud bij elk openen; gelijke shulkers staan als "onzeker". Het ID is ook zijn label ("doe het in shulker 5 tot 11"). |
 | `Log` | Uitgebreid logboek `aispeler/logboek.log` (stappen, kisten met aantallen voor en na, plannen per item, bewegingen 2x per seconde). Hooguit 2x 16 MB. |
 | `Gather` | Materialen van een schematic verzamelen: onbekende kisten bekijken, ophalen uit kisten en shulkers in kisten, maken wat ontbreekt, wegleggen in gelabelde kisten/shulkers of nieuwe kisten. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |

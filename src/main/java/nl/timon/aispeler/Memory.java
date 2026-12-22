@@ -8,7 +8,7 @@ import java.util.*;
 /** Blijvend geheugen per server of singleplayerwereld. Alles is een aanwijzing: wat hier staat wordt ter plekke
  * opnieuw gecontroleerd, omdat andere spelers dingen kunnen veranderen. Zuiver Java, zodat het zonder Minecraft te testen is. */
 final class Memory {
-    static final int MAX_PLACES = 64, MAX_CHESTS = 2048, MAX_CHUNKS = 40000, MAX_CELLS = 40000, MAX_PORTALS = 64;
+    static final int MAX_PLACES = 64, MAX_CHESTS = 20000, MAX_CHUNKS = 40000, MAX_CELLS = 40000, MAX_PORTALS = 64;
     /** Na zoveel ticks (30 minuten) in één cel stelt de AI voor om de plek een naam te geven. */
     static final int FREQUENT = 36000;
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().create();
@@ -45,6 +45,12 @@ final class Memory {
         Map<String, String> labels = new TreeMap<>();
         /** Labels van shulkers die je in het shulkermenu gaf, op kleur + inhoud, zodat het label meegaat als je hem oppakt. */
         Map<String, String> shulkerLabels = new LinkedHashMap<>();
+        /** Elke shulker met een eigen ID en waar hij nu is (zie Shulkers). */
+        Map<String, Shulkers.Rec> shulkers = new LinkedHashMap<>();
+        /** Shulkers (ID) waar de AI niet aan mag komen. */
+        Set<String> shulkerNiet = new TreeSet<>();
+        /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
+        int shulkerTeller;
     }
     /** Herkenning van een shulker: kleur + wat erin zit. Twee lege shulkers van dezelfde kleur zijn niet uit elkaar te houden. */
     static String shulkerPrint(String color, Map<String, Integer> contents) {
@@ -130,7 +136,9 @@ final class Memory {
         return contents != null && contents.getOrDefault(itemId, 0) > 0;
     }
     static boolean sameLabel(String a, String b) {
-        String x = a.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""), y = b.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        // "shulker 5", "nr 5" en "5" zijn hetzelfde (shulkers hebben een nummer als ID).
+        String x = a.toLowerCase(Locale.ROOT).replaceAll("^\\s*(shulkers?|nr\\.?|nummer)\\s*(?=\\d)", "").replaceAll("[^a-z0-9]", ""),
+               y = b.toLowerCase(Locale.ROOT).replaceAll("^\\s*(shulkers?|nr\\.?|nummer)\\s*(?=\\d)", "").replaceAll("[^a-z0-9]", "");
         return !x.isEmpty() && (x.equals(y) || x.equals(y + "shulker") || x.equals(y + "shulkers") || y.equals(x + "shulker") || y.equals(x + "shulkers"));
     }
     /** Eén of meer labels uit wat je zei: "sh 1 tot sh 5", "sh1 t/m sh5", "sh1-sh5", "sh1, sh2 en sh3" of gewoon "pumpkin". */
@@ -261,13 +269,20 @@ final class Memory {
         dirty = true;
     }
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
-    boolean mayTake(Chest ch) { var r = role(label(ch.dim(), ch.x(), ch.y(), ch.z())); return !r.equals("invoer") && !r.equals("niet aanraken"); }
+    boolean mayTake(Chest ch) {
+        var r = role(label(ch.dim(), ch.x(), ch.y(), ch.z()));
+        var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
+        return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()));
+    }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
     /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte
      * shulker zit in shulkerLabels en gaat dus mee. */
     void forgetAt(String dim, int x, int y, int z) {
         String k = key(dim, x, y, z);
         boolean a = data.kisten.remove(k) != null, b = data.labels != null && data.labels.remove(k) != null;
+        // Shulkers die daar lagen of stonden: waar ze nu zijn weet ik niet (tot ik ze weer zie).
+        for (var r : new ArrayList<>(data.shulkers.values()))
+            if (!r.plek().equals("inventaris") && !r.plek().equals("onbekend") && r.dim().equals(dim) && r.x() == x && r.y() == y && r.z() == z) { data.shulkers.put(r.id(), r.at("onbekend", dim, x, y, z, false, r.gezien())); a = true; }
         if (a || b) dirty = true;
     }
     Chest chestAt(String dim, int x, int y, int z) { return data.kisten.get(key(dim, x, y, z)); }
@@ -351,6 +366,51 @@ final class Memory {
         for (var e : data.spots.entrySet()) if (e.getValue().dim().equals(dim) && e.getValue().effect().equals(effect)) return e.getKey();
         return null;
     }
+    // --- shulkers met ID ---
+    Map<String, Shulkers.Rec> shulkers() { return data.shulkers; }
+    List<Shulkers.Rec> observeShulkers(String plek, String dim, int x, int y, int z, List<String> prints) {
+        var before = new HashMap<>(data.shulkers);
+        Shulkers.counter = data.shulkerTeller;
+        var r = new ArrayList<>(Shulkers.observe(data.shulkers, plek, dim, x, y, z, prints, System.currentTimeMillis()));
+        if (Shulkers.counter != data.shulkerTeller) { data.shulkerTeller = Shulkers.counter; dirty = true; }
+        for (int i = 0; i < r.size(); i++) {
+            var rec = r.get(i);
+            // Een nieuwe shulker met een label dat je hem eerder gaf (sh1, pumpkin): dat label wordt zijn ID, uniek gemaakt.
+            if (Shulkers.auto(rec.id())) {
+                String l = shulkerLabel(rec.print());
+                if ((l == null || l.isBlank() || Shulkers.auto(l)) && rec.plek().equals("neergezet")) { String pl = label(dim, x, y, z); if (!preset(pl) && !Shulkers.auto(pl)) l = pl; }
+                if (l != null && !l.isBlank() && !Shulkers.auto(l) && !preset(l)) rec = Shulkers.rename(data.shulkers, rec.id(), Shulkers.unique(data.shulkers, l));
+            }
+            r.set(i, rec);
+            syncShulker(rec);
+        }
+        if (!before.keySet().equals(data.shulkers.keySet()) || before.values().stream().anyMatch(o -> { var n = data.shulkers.get(o.id()); return n == null || !n.plek().equals(o.plek()) || n.x() != o.x() || n.y() != o.y() || n.z() != o.z() || !n.print().equals(o.print()); })) dirty = true;
+        return r;
+    }
+    /** Het ID is het label van de shulker: in de shulker (gaat mee als je hem oppakt) en op de plek waar hij staat. */
+    private void syncShulker(Shulkers.Rec rec) {
+        if (data.shulkerLabels == null) data.shulkerLabels = new LinkedHashMap<>();
+        data.shulkerLabels.entrySet().removeIf(e -> e.getValue().equals(rec.id()) && !e.getKey().equals(rec.print()));
+        if (!rec.id().equals(data.shulkerLabels.get(rec.print()))) { data.shulkerLabels.put(rec.print(), rec.id()); dirty = true; }
+        if (rec.plek().equals("neergezet") && !rec.id().equals(label(rec.dim(), rec.x(), rec.y(), rec.z()))) label(rec.dim(), rec.x(), rec.y(), rec.z(), rec.id());
+    }
+    /** De shulker die hier neergezet staat (of null). */
+    Shulkers.Rec shulkerAt(String dim, int x, int y, int z) {
+        for (var r : data.shulkers.values()) if (r.here("neergezet", dim, x, y, z)) return r;
+        return null;
+    }
+    /** Ander ID voor een shulker (uniek). Het ID werkt ook als label: "doe het in de shulkers sh1 tot sh5". */
+    void renameShulker(String id, String naam) {
+        if (preset(naam.strip().toLowerCase(Locale.ROOT)) || !role(naam).equals("eigen") && !role(naam).equals("opslag")) throw new IllegalArgumentException("\"" + naam.strip() + "\" kan geen ID zijn (dat is een instelling).");
+        boolean off = data.shulkerNiet.remove(id);
+        var u = Shulkers.rename(data.shulkers, id, naam);
+        if (off) data.shulkerNiet.add(u.id());
+        syncShulker(u);
+        dirty = true;
+    }
+    /** "Niet aanraken" voor één shulker: een instelling, geen naam. */
+    boolean shulkerOff(String id) { return data.shulkerNiet.contains(id); }
+    void shulkerOff(String id, boolean off) { if (off ? data.shulkerNiet.add(id) : data.shulkerNiet.remove(id)) dirty = true; }
     void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
     List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
 
@@ -370,6 +430,9 @@ final class Memory {
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
                 if (d.labels != null) m.data.labels.putAll(d.labels);
                 if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);
+                if (d.shulkers != null) m.data.shulkers.putAll(d.shulkers);
+                if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
+                m.data.shulkerTeller = d.shulkerTeller;
                 if (d.chunks != null) m.data.chunks.putAll(d.chunks);
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);

@@ -857,6 +857,29 @@ public class Tests {
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(p.missing().containsKey("minecraft:birch_log") && Resources.log("minecraft:birch_log"), "berken spullen zonder berkenhout: hij mist berkenstammen (die gaat hij hakken): " + p.missing());
         p = Crafting.plan(Map.of("minecraft:polished_andesite", 8), Map.of(), all);
+        // 0.9.3: shulkers met een eigen nummer.
+        var all2 = new LinkedHashMap<String, Shulkers.Rec>(); Shulkers.counter = 0;
+        String red = "red_shulker_box", redDirt = "red_shulker_box|dirt=5", blue = "blue_shulker_box";
+        var k1 = Shulkers.observe(all2, "kist", ow, 1, 2, 3, List.of(red, red, blue), 1);
+        ok(k1.size() == 3 && all2.keySet().equals(Set.of("1", "2", "3")), "shulkers in een kist krijgen nummers 1, 2, 3: " + all2.keySet());
+        var k2 = Shulkers.observe(all2, "kist", ow, 1, 2, 3, List.of(red, blue), 2);
+        var inv = Shulkers.observe(all2, "inventaris", ow, 0, 0, 0, List.of(red), 3);
+        ok(inv.size() == 1 && all2.values().stream().filter(r -> r.plek().equals("inventaris")).count() == 1 && all2.size() == 3, "uit de kist gepakt: dezelfde shulker in je inventaris, geen nieuwe");
+        var placed = Shulkers.observe(all2, "neergezet", ow, 5, 64, 5, List.of(red), 4);
+        Shulkers.observe(all2, "inventaris", ow, 0, 0, 0, List.of(), 5);
+        var filled = Shulkers.observe(all2, "neergezet", ow, 5, 64, 5, List.of(redDirt), 6);
+        ok(placed.getFirst().id().equals(inv.getFirst().id()) && filled.getFirst().id().equals(placed.getFirst().id()) && all2.size() == 3, "neergezet en gevuld: nog steeds hetzelfde nummer");
+        ok(!inv.getFirst().zeker() || all2.values().stream().anyMatch(r -> !r.zeker()), "twee gelijke rode: onzeker");
+        Shulkers.rename(all2, "3", "pumpkin");
+        var k3 = Shulkers.observe(all2, "kist", ow, 9, 9, 9, List.of("green_shulker_box"), 7);
+        ok(k3.getFirst().id().equals("4"), "nummer 3 komt niet terug na hernoemen: " + k3.getFirst().id());
+        boolean dup = false; try { Shulkers.rename(all2, "4", "pumpkin"); } catch (IllegalArgumentException e) { dup = true; }
+        ok(dup, "een ID kan niet dubbel");
+        ok(Memory.labelIn("7", "shulker 5 tot 11") && Memory.labelIn("11", "shulker 5 tot 11") && !Memory.labelIn("12", "shulker 5 tot 11") && Memory.labelIn("5", "5 tot 11"), "shulker 5 tot 11 (met 11)");
+        ok(Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen").equals("5 tot 11") && Plan.materials("verzamel de materialen van de pumpkin schematic en doe ze in shulker 5 tot 11").shulkers(), "zin: in shulker 5 tot 11: " + Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen"));
+        var sm2 = new Memory(); sm2.shulkerLabel(red + "|stone=3", "sh1", null);
+        var got = sm2.observeShulkers("kist", ow, 1, 1, 1, List.of(red + "|stone=3"));
+        ok(got.getFirst().id().equals("sh1") && "sh1".equals(sm2.shulkerLabel(red + "|stone=3")), "oud label sh1 wordt het ID");
         ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());

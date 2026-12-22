@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.3 materialenlijst in de webui, shulkernummers, kistendatabase
+
+- **Door** Claude
+- **Aanleiding** Timon (21:00-21:05): materialenlijst in de webui met aanpassen en overslaan, alle kisten onthouden met wat erin zit, elke shulker een eigen ID (automatisch vanaf 1, in het spel en in de webui aan te passen) in plaats van shulkerlabels, en "in shulker 5 tot 11".
+- **Laatste test (0.9.1, 20:18-20:27)** Er was nog geen logboek, want hij speelde nog met 0.9.1. Uit de opname: twee keer ~10 s stil bij "Ophalen" zonder een kist te openen. Oorzaak: het padzoeken vond de startknoop al goed (gemeten vanaf het midden van het blok), dus het pad was leeg, `Walk` zag dat als "geen pad", en `Open` probeerde het 4x. Nu stapt hij naar het midden van het blok. Pakken, craften en wegleggen werkten in die test wel.
+- **Wat veranderde** `Shulkers` (observe/rename/unique, nummers via `shulkerTeller`, nooit hergebruikt). `Memory.observeShulkers` gebeurt bij elk kistmenu, elke neergezette shulker en elke seconde voor de inventaris. Het ID wordt gesynchroniseerd naar `shulkerLabels` en het plaatslabel, en `shulkerNiet` is "niet aanraken". Het shulkermenu heeft een ID-vak en een knop gebruiken/niet aanraken. `Gather.table/setWant/setSkip` en revisit zijn nieuw. Er zijn webacties materiaal, shulker_naam en shulker_uit, en webkaarten Materialenlijst (volle breedte) en Shulkers. `sameLabel` ziet "shulker 5" en "5" als hetzelfde. MAX_CHESTS is 20000.
+- **Getest** `java Build.java`, 315 controles (nummering, verplaatsen kist → inventaris → neergezet en gevuld met hetzelfde ID, onzeker bij gelijke, geen hergebruik, uniek, "shulker 5 tot 11", oud label wordt ID). De webinterface is getest met nepdata in Chromium: tabel, aanpassen en hernoemen sturen de juiste acties, zonder JS-fouten.
+- **Nog in het spel testen** Nummers bij het openen van een kist met shulkers, het ID-vak in het shulkermenu, de webui tijdens verzamelen (aanpassen en overslaan), en "doe het in shulker 5 tot 11". Doelshulkers in een kist worden eruit gehaald en neergezet, maar niet teruggelegd.
+
 ## 2026-12-22 · KLAAR · 0.9.2 deuren, eigen smelter, zelf hakken/graven, logboek
 
 - **Door** Claude

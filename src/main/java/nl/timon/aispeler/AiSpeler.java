@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.2";
+    static final String VERSION = "0.9.3";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -201,6 +201,7 @@ public final class AiSpeler implements ClientModInitializer {
         var pos = lastUsed.immutable();
         String d = c.level.dimension().identifier().toString();
         int x = screen.width / 2 + 88 - 110, y = Math.max(2, Access.top(s) - 22);
+        if (World.id(c.level.getBlockState(pos)).endsWith("shulker_box")) { shulkerButton(c, screen, pos, d, x, y); return; }
         var b = net.minecraft.client.gui.components.Button.builder(labelText(memory.label(d, pos.getX(), pos.getY(), pos.getZ())), btn -> {
             var list = Memory.LABELS;
             String now = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
@@ -229,6 +230,37 @@ public final class AiSpeler implements ClientModInitializer {
         String cur = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
         if (!Memory.preset(cur)) box[0].setValue(cur);
         box[0].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Typ waarvoor deze kist is (bv. iron storage) en druk Enter. Leeg = opslag.")));
+        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);
+        labelBoxNow = box[0];
+    }
+    /** Shulkermenu: links het ID van deze ene shulker (uniek, zelf te veranderen), rechts een knop "gebruiken" / "niet
+     * aanraken". Een label voor een groep is er bij shulkers niet meer: het ID is zijn naam. */
+    private void shulkerButton(Minecraft c, net.minecraft.client.gui.screens.Screen screen, BlockPos pos, String d, int x, int y) {
+        java.util.function.Supplier<Shulkers.Rec> rec = () -> memory.shulkerAt(d, pos.getX(), pos.getY(), pos.getZ());
+        java.util.function.Function<Boolean, Component> txt = off -> Component.literal(off ? "AI: niet aanraken" : "AI: gebruiken");
+        var r0 = rec.get();
+        var b = net.minecraft.client.gui.components.Button.builder(txt.apply(r0 != null && memory.shulkerOff(r0.id())), btn -> {
+            var r = rec.get();
+            if (r == null) { tell("Even wachten: ik ken deze shulker nog niet (de inhoud komt nog binnen)."); return; }
+            boolean off = !memory.shulkerOff(r.id());
+            memory.shulkerOff(r.id(), off);
+            btn.setMessage(txt.apply(off));
+        }).bounds(x, y, 110, 20).build();
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Gebruiken: de AI mag hier spullen in doen en uit halen. Niet aanraken: hij blijft eraf. Klik om te wisselen.")));
+        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(b);
+        LabelBox[] box = new LabelBox[1];
+        box[0] = new LabelBox(net.fabricmc.fabric.api.client.screen.v1.Screens.getFont(screen), x - 134, y, 130, 20, () -> {
+            var r = rec.get();
+            String v = box[0].getValue().strip();
+            if (r == null) { tell("Even wachten: ik ken deze shulker nog niet (de inhoud komt nog binnen)."); return; }
+            if (v.isEmpty() || v.equals(r.id())) { box[0].setValue(r.id()); return; }
+            try { memory.renameShulker(r.id(), v); tell("Deze shulker heet nu \"" + v + "\" (was " + r.id() + "). Zeg bijvoorbeeld \"doe het in de shulkers " + v + "\"."); }
+            catch (IllegalArgumentException e) { tell(e.getMessage() + " Ik laat hem " + r.id() + " heten."); box[0].setValue(r.id()); }
+        });
+        box[0].setMaxLength(40);
+        box[0].setHint(Component.literal("ID van deze shulker..."));
+        if (r0 != null) box[0].setValue(r0.id());
+        box[0].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Het ID van deze ene shulker (uniek). Typ een andere naam en druk Enter. Kisten hebben labels voor een groep; een shulker heeft een eigen ID.")));
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);
         labelBoxNow = box[0];
     }
@@ -296,8 +328,12 @@ public final class AiSpeler implements ClientModInitializer {
         // Bij een shulker met een AI-label staat dat label in de tooltip (ook als hij in je inventaris zit).
         net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, flag, lines) -> {
             if (memory == null || !Skills.shulker(stack) || !Skills.customName(stack).isBlank()) return;
-            String l = memory.shulkerLabel(Skills.shulkerPrint(stack));
-            if (l != null) lines.add(1, Component.literal("AI-label: " + l).withStyle(net.minecraft.ChatFormatting.AQUA));
+            String print = Skills.shulkerPrint(stack), l = memory.shulkerLabel(print);
+            if (l == null) return;
+            var r = memory.shulkers().get(l);
+            long same = memory.shulkers().values().stream().filter(x -> x.print().equals(print)).count();
+            lines.add(1, Component.literal("ID: " + l + (r != null && !r.zeker() || same > 1 ? " (onzeker: er is een gelijke shulker)" : "") + (r != null && memory.shulkerOff(r.id()) ? " · niet aanraken" : ""))
+                .withStyle(net.minecraft.ChatFormatting.AQUA));
         });
         ClientPlayerBlockBreakEvents.AFTER.register((lvl, p, pos, state) -> Recorder.broke(pos, state));
         ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
@@ -523,17 +559,17 @@ public final class AiSpeler implements ClientModInitializer {
                         if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
-                    // Een neergezette shulker: label koppelen aan kleur + inhoud, zodat het meegaat als je hem oppakt;
-                    // en een shulker die je ergens anders neerzette krijgt zijn label hier terug.
-                    if (type.endsWith("shulker_box")) {
-                        String print = Memory.shulkerPrint(type, items), here = memory.label(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
-                        if (!Memory.preset(here)) { memory.shulkerLabel(print, here, lastPrint); lastPrint = print; }
-                        else if (here.equals("opslag")) {
-                            var known = memory.shulkerLabel(print);
-                            if (known != null) { memory.label(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), known); lastPrint = print; if (labelBoxNow != null && labelBoxNow.getValue().isEmpty()) labelBoxNow.setValue(known); }
-                        }
-                    }
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                    // Shulkers met ID: welke liggen hier (of: welke shulker staat hier neergezet).
+                    if (type.endsWith("shulker_box")) {
+                        var here = memory.observeShulkers("neergezet", dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), List.of(Memory.shulkerPrint(type, items)));
+                        // Het ID in het vak van het shulkermenu (als je er niet net in typt).
+                        if (!here.isEmpty() && labelBoxNow != null && !labelBoxNow.isFocused() && !labelBoxNow.getValue().equals(here.getFirst().id())) labelBoxNow.setValue(here.getFirst().id());
+                    } else {
+                        var prints = new ArrayList<String>();
+                        for (var slot : s.getMenu().slots) if (slot.container != p.getInventory() && Skills.shulker(slot.getItem())) prints.add(Skills.shulkerPrint(slot.getItem()));
+                        memory.observeShulkers("kist", dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), prints);
+                    }
                     var mine = new TreeMap<String, Integer>();
                     for (var st : p.getInventory().getNonEquipmentItems()) if (!st.isEmpty()) mine.merge(BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
                     if (!lastUsed.equals(openPos)) { closeContainer(c); openPos = lastUsed.immutable(); openC0 = items; openP0 = mine; }
@@ -541,6 +577,12 @@ public final class AiSpeler implements ClientModInitializer {
                 }
             }
         } else { lastPrint = null; if (openPos != null) closeContainer(c); }
+        // Shulkers in je inventaris (alleen zonder open menu: daarin schuif je ze heen en weer).
+        if (c.gui.screen() == null && tick % 20 == 7) {
+            var prints = new ArrayList<String>();
+            for (var st : p.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) prints.add(Skills.shulkerPrint(st));
+            memory.observeShulkers("inventaris", dim, 0, 0, 0, prints);
+        }
         // Een kist of shulker die weg is (kapotgeslagen of opgepakt): inhoud en plaatslabel vergeten, dan blijft er geen
         // los bordje hangen en loopt de AI er niet meer heen. Het label van een opgepakte shulker gaat mee (shulkerLabels).
         if (++goneTicks % 40 == 0) {
@@ -1261,6 +1303,20 @@ public final class AiSpeler implements ClientModInitializer {
                 scanSessions();
                 if (o.has("adres")) testModel();
             }
+            case "materiaal" -> {
+                var g = Gather.current;
+                if (g == null) throw new IllegalArgumentException("Er is geen materialenlijst.");
+                String id = o.has("item") ? o.get("item").getAsString() : "";
+                if (!id.contains(":")) id = "minecraft:" + id;
+                if (o.has("aantal")) g.setWant(id, o.get("aantal").getAsInt());
+                if (o.has("overslaan")) g.setSkip(id, o.get("overslaan").getAsBoolean());
+                lastLists = Map.of();
+            }
+            case "shulker_naam" -> {
+                memory.renameShulker(o.get("id").getAsString(), o.get("naam").getAsString());
+                lastLists = Map.of();
+            }
+            case "shulker_uit" -> { memory.shulkerOff(o.get("id").getAsString(), o.get("uit").getAsBoolean()); lastLists = Map.of(); }
             case "model_installeren" -> installModel();
             case "stijl_leren" -> learnStyle(true);
             case "test_model" -> testModel();
@@ -1366,7 +1422,7 @@ public final class AiSpeler implements ClientModInitializer {
         var st = new LinkedHashMap<String, Object>(Style.current().summary()); st.put("bezig", styleStatus.equals("bezig")); m.put("stijl", st);
         return m;
     }
-    private Map<String, Object> lastMemory = Map.of();
+    private Map<String, Object> lastMemory = Map.of(), lastLists = Map.of();
     /** Extra velden voor de webinterface bovenop wat een extern programma ziet. */
     private void web(Minecraft c, Map<String, Object> m) {
         m.put("online", true); m.put("versie", VERSION); m.put("soort", kind);
@@ -1408,6 +1464,25 @@ public final class AiSpeler implements ClientModInitializer {
             lastMemory = g;
         }
         m.put("geheugen", lastMemory);
+        // Materialenlijst die loopt (of het laatst liep) en alle shulkers met hun nummer.
+        if (tick % 20 == 0 || lastLists.isEmpty()) {
+            var l = new LinkedHashMap<String, Object>();
+            var g = Gather.current;
+            if (g != null) try { l.put("materialen", g.table(c)); } catch (RuntimeException e) { LOG.warn("Materialenlijst", e); }
+            var me = c.player.blockPosition();
+            l.put("shulkers", memory.shulkers().values().stream()
+                .sorted(Comparator.comparing((Shulkers.Rec r) -> !Shulkers.auto(r.id())).thenComparingInt(r -> Shulkers.auto(r.id()) ? Integer.parseInt(r.id()) : 0).thenComparing(Shulkers.Rec::id))
+                .map(r -> {
+                    var x = new LinkedHashMap<String, Object>();
+                    x.put("id", r.id()); x.put("kleur", Shulkers.color(r.print())); x.put("waar", r.waar()); x.put("zeker", r.zeker()); x.put("uit", memory.shulkerOff(r.id()));
+                    x.put("inhoud", r.print().contains("|") ? r.print().substring(r.print().indexOf('|') + 1).replace("|", ", ").replace("=", " x") : "leeg");
+                    x.put("afstand", r.plek().equals("inventaris") || !r.dim().equals(dim) ? 0 : (int) Math.sqrt(me.distSqr(new BlockPos(r.x(), r.y(), r.z()))));
+                    return x;
+                }).toList());
+            l.put("aantalKisten", memory.chests().stream().filter(ch -> ch.dim().equals(dim)).count());
+            lastLists = l;
+        }
+        m.putAll(lastLists);
         m.put("instellingen", settings()); m.put("opnames", sessions); m.put("modeltest", modelTest); m.put("installeren", installing == null ? "" : installing);
         var st = new LinkedHashMap<String, Object>(Style.current().summary()); st.put("bezig", styleStatus.equals("bezig")); m.put("stijl", st);
     }

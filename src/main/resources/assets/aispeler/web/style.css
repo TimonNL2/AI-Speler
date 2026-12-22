@@ -118,3 +118,19 @@ td.mono { font-size: .8rem; }
 .modacties li.muted { display: block; }
 
 #pauzelog { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; padding: .5rem; resize: vertical; }
+
+/* materialenlijst en shulkers */
+.zoek { width: 100%; margin: 4px 0 8px; }
+.tabelrol { max-height: 420px; overflow: auto; }
+table.mat { width: 100%; font-size: 13px; }
+table.mat td, table.mat th { padding: 3px 6px; white-space: nowrap; }
+table.mat input.getal { width: 72px; }
+table.mat tr.st-klaar td { opacity: .55; }
+table.mat tr.st-overslaan td { opacity: .4; text-decoration: line-through; }
+table.mat tr.st-bezig td { font-weight: 600; }
+td.let { color: #e0a040; }
+.shulkerlijst { max-height: 420px; overflow: auto; }
+.lijst.shulkerlijst li { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
+input.shid { width: 86px; }
+.kaart.breed { grid-column: 1 / -1; }
+.kaart.breed .tabelrol { max-height: 50vh; }
