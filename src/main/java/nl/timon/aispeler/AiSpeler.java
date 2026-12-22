@@ -1471,12 +1471,12 @@ public final class AiSpeler implements ClientModInitializer {
             if (g != null) try { l.put("materialen", g.table(c)); } catch (RuntimeException e) { LOG.warn("Materialenlijst", e); }
             var me = c.player.blockPosition();
             l.put("shulkers", memory.shulkers().values().stream()
-                .sorted(Comparator.comparing((Shulkers.Rec r) -> !Shulkers.auto(r.id())).thenComparingInt(r -> Shulkers.auto(r.id()) ? Integer.parseInt(r.id()) : 0).thenComparing(Shulkers.Rec::id))
-                .map(r -> {
+                .sorted(Comparator.comparing((Shulkers.Rec q) -> !Shulkers.auto(q.id())).thenComparingInt(q -> Shulkers.auto(q.id()) ? Integer.parseInt(q.id()) : 0).thenComparing(Shulkers.Rec::id))
+                .map(q -> {
                     var x = new LinkedHashMap<String, Object>();
-                    x.put("id", r.id()); x.put("kleur", Shulkers.color(r.print())); x.put("waar", r.waar()); x.put("zeker", r.zeker()); x.put("uit", memory.shulkerOff(r.id()));
-                    x.put("inhoud", r.print().contains("|") ? r.print().substring(r.print().indexOf('|') + 1).replace("|", ", ").replace("=", " x") : "leeg");
-                    x.put("afstand", r.plek().equals("inventaris") || !r.dim().equals(dim) ? 0 : (int) Math.sqrt(me.distSqr(new BlockPos(r.x(), r.y(), r.z()))));
+                    x.put("id", q.id()); x.put("kleur", Shulkers.color(q.print())); x.put("waar", q.waar()); x.put("zeker", q.zeker()); x.put("uit", memory.shulkerOff(q.id()));
+                    x.put("inhoud", q.print().contains("|") ? q.print().substring(q.print().indexOf('|') + 1).replace("|", ", ").replace("=", " x") : "leeg");
+                    x.put("afstand", q.plek().equals("inventaris") || !q.dim().equals(dim) ? 0 : (int) Math.sqrt(me.distSqr(new BlockPos(q.x(), q.y(), q.z()))));
                     return x;
                 }).toList());
             l.put("aantalKisten", memory.chests().stream().filter(ch -> ch.dim().equals(dim)).count());
