@@ -16,6 +16,12 @@ public final class Hands {
     public enum Key { VOORUIT, ACHTERUIT, LINKS, RECHTS, SPRING, SNEAK, SPRINT, AANVAL, GEBRUIK, GOOI, WISSEL_HAND, INVENTARIS }
 
     private final Map<Key, Boolean> held = new EnumMap<>(Key.class);
+    /** Welke toetsen de AI nu vasthoudt (voor het logboek). */
+    String heldKeys() {
+        var sb = new StringBuilder();
+        for (var e : held.entrySet()) if (e.getValue()) sb.append(sb.isEmpty() ? "" : "+").append(e.getKey().name().toLowerCase(java.util.Locale.ROOT));
+        return sb.isEmpty() ? "-" : sb.toString();
+    }
     private static double pendingX, pendingY;
     private static boolean injected;
     /** Menselijke muisbeweging in deze frame, gemeten vóór de AI iets toevoegt. */

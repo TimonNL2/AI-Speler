@@ -51,7 +51,7 @@ final class ChestLabels {
         }
     }
     static int color(String label) {
-        return switch (label) {
+        return switch (Memory.role(label)) {
             case "invoer" -> 0xFFAA33;
             case "uitvoer" -> 0x55DD55;
             case "niet aanraken" -> 0xFF5555;

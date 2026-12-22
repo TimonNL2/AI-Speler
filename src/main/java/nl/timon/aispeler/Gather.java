@@ -24,7 +24,9 @@ final class Gather implements Skills.Task {
     private final Deque<BlockPos> toPeek = new ArrayDeque<>();
     private Map<String, List<Crafting.Recipe>> recipes;
     private BlockPos base; private int idx, noProgress, fetchFails; private Skills.Task batch; private String batchItem; private boolean fetching, told;
-    private int deliveredBefore, invBefore;
+    private int deliveredBefore, invBefore, makeFails;
+    private final Map<String, Integer> obtainTries = new HashMap<>();
+    private Stations.Machine machine; private boolean machineLooked;
 
     private final boolean shulkers; private final String label;
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
@@ -54,7 +56,7 @@ final class Gather implements Skills.Task {
     /** Een bak waar het heen moet (of die we zelf neerzetten) is geen bron. */
     private boolean source(Memory.Chest ch) {
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
-        if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch)) return false;
+        if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
     }
     private Map<String, Integer> available(Minecraft c) {
@@ -87,16 +89,24 @@ final class Gather implements Skills.Task {
                 if (fetchFails >= 2) {
                     missing.merge(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)), Integer::sum);
                     say.accept("Ik kon de spullen voor " + batchItem.replace("minecraft:", "") + " niet uit de kisten halen. Ik ga door met het volgende item.");
+                    Log.d("GATHER", "item " + batchItem + " overgeslagen: ophalen lukte 2x niet");
                     idx++; fetchFails = 0; noProgress = 0;
                 }
                 return Skills.Status.BUSY;
             }
             if (s.state() == Skills.State.MISLUKT) {
+                Hands.closeScreen(c);
+                Log.d("GATHER", "item " + batchItem + ": maken/wegleggen mislukt (" + (makeFails + 1) + "x): " + s.info());
+                // Eén keer opnieuw (met wat er nu is); de tweede keer door naar het volgende item.
+                if (++makeFails < 2) { say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging iets mis (" + s.info() + "). Ik probeer het nog een keer."); return Skills.Status.BUSY; }
                 problems.add(batchItem.replace("minecraft:", "") + ": " + s.info());
-                say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging iets mis (" + s.info() + "). Ik ga door met het volgende item.");
-                Hands.closeScreen(c); idx++; noProgress = 0; return Skills.Status.BUSY;
+                missing.merge(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)), Integer::sum);
+                say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging het twee keer mis (" + s.info() + "). " + delivered.getOrDefault(batchItem, 0) + " van " + want(batchItem) + " weggelegd. Ik ga door met het volgende item.");
+                idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
             }
+            makeFails = 0;
             noProgress = delivered.getOrDefault(batchItem, 0) > deliveredBefore ? 0 : noProgress + 1;
+            Log.d("GATHER", "item " + batchItem + ": " + delivered.getOrDefault(batchItem, 0) + " van " + want(batchItem) + " weggelegd" + (noProgress > 0 ? " (geen voortgang " + noProgress + "x)" : ""));
             return Skills.Status.BUSY;
         }
         // Eerst: kisten in de buurt die ik nog niet ken, één keer openen om te zien wat erin ligt.
@@ -110,7 +120,10 @@ final class Gather implements Skills.Task {
         var e = items.get(idx);
         String item = e.getKey();
         int rest = e.getValue() - delivered.getOrDefault(item, 0);
-        if (rest <= 0 || noProgress >= 3) { if (rest > 0) missing.merge(item, rest, Integer::sum); idx++; noProgress = 0; fetchFails = 0; return Skills.Status.BUSY; }
+        if (rest <= 0 || noProgress >= 3) {
+            if (rest > 0) { missing.merge(item, rest, Integer::sum); say.accept("Van " + item.replace("minecraft:", "") + " kwam er 3 keer niets bij (" + delivered.getOrDefault(item, 0) + " van " + e.getValue() + "). Ik ga door met het volgende item."); }
+            Log.d("GATHER", "item " + item + " " + (rest <= 0 ? "compleet: " + delivered.getOrDefault(item, 0) : "gestopt, mist " + rest));
+            idx++; makeFails = 0; noProgress = 0; fetchFails = 0; return Skills.Status.BUSY; }
         var have = available(c);
         String key = fill() ? "*" : item;
         // Waar het heen gaat: een bak met jouw label, een shulker die ik neerzet, of een nieuwe kist.
@@ -132,15 +145,47 @@ final class Gather implements Skills.Task {
         }
         if (n <= 0 || plan == null) {
             var p = Crafting.plan(Map.of(item, rest), have, recipes);
+            // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
+            var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
+            int room = Math.max(1, free - 2) * 64;
+            for (var m : toObtain(p).entrySet()) {
+                int tries = obtainTries.getOrDefault(m.getKey(), 0);
+                if (tries >= 3 || room <= 0) continue;
+                int amount = Math.min(m.getValue(), room);
+                var t = Resources.obtain(m.getKey(), amount, bases);
+                if (t == null) continue;
+                obtainTries.merge(m.getKey(), 1, Integer::sum);
+                room -= amount; get.add(t);
+                Log.d("GATHER", "zelf halen voor " + item + ": " + amount + "x " + m.getKey() + " (poging " + (tries + 1) + ")");
+            }
+            if (!get.isEmpty()) {
+                say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
+                batch = new Skills.Seq(get); batchItem = null; fetching = false;
+                return Skills.Status.BUSY;
+            }
             String why = p.missing().isEmpty() ? "past niet in mijn inventaris" : "ik mis " + String.join(", ", p.missing().entrySet().stream().map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList());
             missing.merge(item, rest, Integer::sum);
             problems.add(item.replace("minecraft:", "") + ": " + why);
+            Log.d("GATHER", "item " + item + " overgeslagen, nog " + rest + " nodig: " + why);
+            say.accept("Van " + item.replace("minecraft:", "") + " heb ik er " + delivered.getOrDefault(item, 0) + " van " + want(item) + " weggelegd. De rest lukt niet: " + why + ". Ik ga door met het volgende item.");
             idx++; return Skills.Status.BUSY;
         }
         // 1. Ophalen wat nog niet in de inventaris zit (kisten, shulkers in kisten, een shulker om te vullen).
         var inv = inventory(c);
         var tasks = new ArrayList<Skills.Task>();
-        for (var r : plan.raw().entrySet()) {
+        var raw = new LinkedHashMap<>(plan.raw());
+        var mach = machine(c);
+        if (mach != null) for (var st : plan.steps())
+            if (st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst())) {
+                String i = st.chosen().getFirst();
+                // Marge voor de smelter, alleen als die er is (uit de kisten).
+                int extra = Math.min(Stations.margin(st.crafts()), Math.max(0, have.getOrDefault(i, 0) - raw.getOrDefault(i, 0)));
+                if (extra > 0) raw.merge(i, extra, Integer::sum);
+            }
+        Log.d("GATHER", "item " + item + ": nog " + rest + ", portie " + n + " → grondstoffen " + Log.items(raw) + " | stappen "
+            + String.join(", ", plan.steps().stream().map(st -> st.crafts() + "x " + st.recipe().kind() + " " + st.recipe().result().replace("minecraft:", "")).toList())
+            + " | in inventaris " + Log.items(inv.entrySet().stream().filter(x -> raw.containsKey(x.getKey())).collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue))));
+        for (var r : raw.entrySet()) {
             int need = r.getValue() - inv.getOrDefault(r.getKey(), 0);
             if (need > 0) fetch(c, r.getKey(), need, tasks);
         }
@@ -157,7 +202,8 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         // 2. Alles is er: craften / smelten / zagen, dan wegleggen.
-        for (var st : plan.steps()) tasks.add(Stations.step(st));
+        for (var st : plan.steps())
+            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) ? new Stations.MachineSmelt(st, mach) : Stations.step(st));
         if (out == null) {
             out = spot(c);
             if (out == null) return stop("geen plek meer voor een nieuwe " + (shulkers ? "shulkerbox" : "kist") + " bij " + base.toShortString());
@@ -171,6 +217,26 @@ final class Gather implements Skills.Task {
         batch = new Skills.Seq(tasks); batchItem = item; fetching = false; deliveredBefore = delivered.getOrDefault(item, 0);
         return Skills.Status.BUSY;
     }
+    /** Wat ik zelf ga halen als er iets ontbreekt: kan een tussenproduct zelf afgegraven worden (andesiet in plaats van
+     * keien plus kwarts om het te craften), dan dat; anders de ontbrekende grondstoffen die te halen zijn. */
+    static Map<String, Integer> toObtain(Crafting.Result p) {
+        var out = new LinkedHashMap<String, Integer>();
+        if (p.missing().isEmpty()) return out;
+        var steps = p.steps();
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            var st = steps.get(i); String r = st.recipe().result();
+            if (Resources.blockFor(r) != null && !Resources.log(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
+        }
+        p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null) out.put(k, v); });
+        return out;
+    }
+    /** Plekken die bij je basis horen (kisten en labels die ik ken, en waar je de opdracht gaf): daar graaf ik niet. */
+    private List<BlockPos> baseSpots() {
+        var out = new ArrayList<BlockPos>(); out.add(base);
+        for (var ch : memory.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        for (var xyz : memory.labelledSpots(dim)) out.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
+        return out;
+    }
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private Skills.Status stop(String why) {
@@ -182,13 +248,63 @@ final class Gather implements Skills.Task {
     /** Het craftplan voor n stuks, met brandstof en een oven of steenzaag erbij als die nodig zijn en er geen is. */
     private Crafting.Result planFor(Minecraft c, String item, int n, boolean needChest, Map<String, Integer> have) {
         boolean tableNear = Workbench.Craft.findTable(c, 24) != null || Skills.count(c, Skills.item("crafting_table")) > 0;
-        boolean furnaceNear = Stations.find(c, "minecraft:furnace", 24) != null || Skills.count(c, Skills.item("furnace")) > 0;
+        boolean furnaceNear = Stations.find(c, "minecraft:furnace", 24) != null || Skills.count(c, Skills.item("furnace")) > 0 || machine(c) != null;
         boolean cutterNear = Stations.find(c, "minecraft:stonecutter", 24) != null || Skills.count(c, Skills.item("stonecutter")) > 0;
-        return planWith(item, n, needChest, have, recipes, tableNear, furnaceNear, cutterNear);
+        return planWith(item, n, needChest, have, recipes, tableNear, furnaceNear, cutterNear, machine(c) != null);
+    }
+    /** Jouw smeltmachine: kisten met labels als "smelter invoer" en "smelter uitvoer", anders een die ik zag dat jij
+     * gebruikte. De dichtstbijzijnde binnen 256 blokken. */
+    private Stations.Machine machine(Minecraft c) {
+        if (machineLooked) return machine;
+        machineLooked = true;
+        var me = c.player.blockPosition(); double bd = 256.0 * 256;
+        for (var m : memory.labelledMachines(dim)) {
+            var in = new BlockPos(m[0], m[1], m[2]); var out = new BlockPos(m[3], m[4], m[5]);
+            String name = Memory.machineName(memory.label(dim, m[0], m[1], m[2]));
+            String kind = kindNear(c, in, out, name);
+            if (kind == null || in.distSqr(me) >= bd) continue;
+            bd = in.distSqr(me); machine = new Stations.Machine(in, out, kind, name);
+        }
+        if (machine == null) for (var l : memory.machines()) {
+            if (!l.dim().equals(dim) || l.soort().equals("machine")) continue;
+            var in = new BlockPos(l.ix(), l.iy(), l.iz());
+            if (in.distSqr(me) >= bd) continue;
+            bd = in.distSqr(me); machine = new Stations.Machine(in, new BlockPos(l.ox(), l.oy(), l.oz()), l.soort(), "");
+        }
+        Log.d("SMELTER", machine == null ? "geen smeltmachine bekend" : "smeltmachine " + machine);
+        if (machine != null) say.accept("Smelten doe ik met jouw " + (machine.naam().isEmpty() ? machine.soort() : machine.naam()) + ": invoer in de invoerkist (met een beetje extra), resultaat uit de uitvoerkist.");
+        return machine;
+    }
+    /** Wat voor machine staat er tussen de invoer- en uitvoerkist? Ovens in de buurt: smelter. Niet geladen: aan de naam. */
+    private static String kindNear(Minecraft c, BlockPos in, BlockPos out, String name) {
+        if (c.level.isLoaded(in) && c.level.isLoaded(out)) {
+            var blocks = new ArrayList<String>();
+            int x0 = Math.min(in.getX(), out.getX()) - 8, x1 = Math.max(in.getX(), out.getX()) + 8, y0 = Math.min(in.getY(), out.getY()) - 4, y1 = Math.max(in.getY(), out.getY()) + 4,
+                z0 = Math.min(in.getZ(), out.getZ()) - 8, z1 = Math.max(in.getZ(), out.getZ()) + 8;
+            var mp = new BlockPos.MutableBlockPos();
+            for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) {
+                String id = World.id(c.level.getBlockState(mp.set(x, y, z)));
+                if (id.endsWith("furnace") || id.endsWith("smoker")) blocks.add(id);
+            }
+            String k = Machines.kind(blocks);
+            if (!k.equals("machine")) {
+                // Ovens én hoogovens: dan smelt hij alles (de ovens).
+                if (blocks.stream().anyMatch(b -> b.equals("minecraft:furnace"))) return "smelter";
+                return k;
+            }
+            return null;
+        }
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("smelt") || n.contains("oven") || n.contains("furnace") ? "smelter" : null;
     }
     /** Het rekenwerk van planFor, zonder Minecraft (te testen). */
     static Crafting.Result planWith(String item, int n, boolean needChest, Map<String, Integer> have, Map<String, List<Crafting.Recipe>> recipes,
                                     boolean tableNear, boolean furnaceNear, boolean cutterNear) {
+        return planWith(item, n, needChest, have, recipes, tableNear, furnaceNear, cutterNear, false);
+    }
+    /** smelter = jouw smeltmachine doet het smelten (die stookt zelf): dan geen brandstof erbij. */
+    static Crafting.Result planWith(String item, int n, boolean needChest, Map<String, Integer> have, Map<String, List<Crafting.Recipe>> recipes,
+                                    boolean tableNear, boolean furnaceNear, boolean cutterNear, boolean smelter) {
         var stations = new LinkedHashMap<String, Integer>(); Map.Entry<String, Integer> fuel = null;
         Crafting.Result plan = null;
         // Twee rondes: een oven of steenzaag die ik moet maken, heeft zelf ook een werkbank nodig.
@@ -209,7 +325,7 @@ final class Gather implements Skills.Task {
             if (smelts > 0 && !furnaceNear && !item.equals("minecraft:furnace")) next.put("minecraft:furnace", 1);
             if (cut && !cutterNear && !item.equals("minecraft:stonecutter")) next.put("minecraft:stonecutter", 1);
             Map.Entry<String, Integer> nextFuel = null;
-            if (smelts > 0) {
+            if (smelts > 0 && !smelter) {
                 // Brandstof uit wat er over is na het plan (niet de planken die ik zelf nodig heb).
                 var left = new HashMap<>(have); plan.raw().forEach((k, v) -> left.merge(k, -v, Integer::sum));
                 if (fuel != null) left.merge(fuel.getKey(), fuel.getValue(), Integer::sum);
@@ -270,7 +386,7 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); base = c.player.blockPosition();
+        recipes = Recipes.all(c); base = c.player.blockPosition(); Skills.Open.UNREACHABLE.clear();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) {
@@ -296,7 +412,7 @@ final class Gather implements Skills.Task {
                 if (!(id.endsWith("chest") || id.endsWith("barrel") || id.endsWith("shulker_box")) || id.endsWith("ender_chest")) continue;
                 if (p.distSqr(base) > 32 * 32 || memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) != null) continue;
                 String l = memory.label(dim, p.getX(), p.getY(), p.getZ());
-                if (l.equals("niet aanraken") || l.equals("invoer") || !label.isEmpty() && Memory.labelIn(l, label)) continue;
+                if (Memory.role(l).equals("niet aanraken") || Memory.role(l).equals("invoer") || !label.isEmpty() && Memory.labelIn(l, label)) continue;
                 // Dubbele kist: één helft is genoeg.
                 var st = be.getBlockState();
                 if (st.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE) && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {

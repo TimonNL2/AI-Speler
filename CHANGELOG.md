@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Vastlopen bij een kist in een huis.** De kist stond in een dorpshuis met een dichte deur, en hij kon geen deuren open doen. Hij duwde daarom tegen de muur. Nu doet hij deuren en hekken open (en achter zich weer dicht). Lukt het bij een kist dichtbij na 30 seconden nog niet, dan slaat hij die kist de rest van de klus over.
+- **Jouw smelter.** Kisten met een eigen label waarin "invoer" en "uitvoer" staat ("smelter invoer", "smelter uitvoer") zijn de in- en uitvoer van een machine. Daar ruimt hij nooit spullen in op, en uit de invoer pakt hij niets. Moet er iets gesmolten worden, dan doet hij het in de invoerkist met wat extra (jouw smelter houdt soms items vast). Daarna haalt hij het resultaat uit de uitvoerkist en telt hij echt wat eruit kwam. Komt er te weinig uit, dan vult hij bij. Brandstof neemt hij daarvoor niet mee.
+- **Zelf hout hakken en steen afgraven.** Mist er hout van een soort (bijvoorbeeld berken), dan hakt hij het bij de dichtstbijzijnde echte boom van die soort. Een echte boom herkent hij aan bladeren die vanzelf groeiden, dus hij hakt geen stammen uit je gebouwen. Steensoorten zoals andesiet, dioriet, graniet en tuf, en zand en grind, graaft hij af waar ze vrij liggen, nooit binnen 20 blokken van je kisten. Kan hij een steensoort niet craften, dan graaft hij hem af.
+- **Per item doorgaan tot het aantal klopt.** Lukt een item niet helemaal, dan zegt hij hoeveel hij heeft weggelegd en wat er mist. Gaat maken of wegleggen een keer mis, dan probeert hij het nog een keer.
+- **De juiste aantallen pakken.** Heeft hij er maar een paar nodig, dan pakt hij niet meer een hele stapel uit de kist, maar precies wat nodig is.
+- **Sneller craften in bulk.** Hij legt het juiste aantal in één keer in elk vakje, in plaats van één item per tik.
+- **Logboek.** In `aispeler/logboek.log` schrijft hij per stap wat hij wilde en deed, de aantallen voor en na bij elke kist, zijn plan per item, waarom iets mislukte, en twee keer per seconde zijn beweging en toetsen. Samen is het hooguit 32 MB.
+
 ## 0.9.1
 
 Voor Minecraft 26.3 met Fabric API.

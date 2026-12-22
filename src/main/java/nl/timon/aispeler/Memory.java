@@ -63,6 +63,42 @@ final class Memory {
     /** De labels die je met de knop in het kistmenu kiest, in deze volgorde. */
     static final List<String> LABELS = List.of("opslag", "invoer", "uitvoer", "niet aanraken");
     static boolean preset(String l) { return LABELS.contains(l); }
+    /** Wat een label betekent, ook bij een eigen naam: "smelter invoer" is de invoer van een machine en "smelter uitvoer"
+     * de uitvoer, net als de standaardlabels. Anders "opslag", "niet aanraken" of "eigen". */
+    static String role(String l) {
+        if (l == null || l.isBlank() || l.equals("opslag")) return "opslag";
+        String t = " " + l.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").strip() + " ";
+        if (l.equals("niet aanraken") || t.contains(" niet aanraken ") || t.contains(" do not touch ")) return "niet aanraken";
+        if (t.matches(".* (invoer|input|in) .*")) return "invoer";
+        if (t.matches(".* (uitvoer|output|uit|out) .*")) return "uitvoer";
+        return "eigen";
+    }
+    /** De naam van de machine bij een invoer- of uitvoerlabel: "smelter invoer" → "smelter", "invoer" → "". */
+    static String machineName(String l) {
+        return l.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").replaceAll("\\b(invoer|input|in|uitvoer|output|uit|out)\\b", " ").replaceAll("\\s+", " ").strip();
+    }
+    /** Machines die je zelf labelde: een invoer- en een uitvoerkist met dezelfde naam ("smelter invoer" en "smelter uitvoer"),
+     * of zonder naam de dichtstbijzijnde uitvoer bij een invoer (hooguit 24 blokken). Elk paar: {ix,iy,iz,ox,oy,oz}. */
+    List<int[]> labelledMachines(String dim) {
+        var ins = new ArrayList<int[]>(); var outs = new ArrayList<int[]>();
+        for (var xyz : labelledSpots(dim)) {
+            String r = role(label(dim, xyz[0], xyz[1], xyz[2]));
+            if (r.equals("invoer")) ins.add(xyz); else if (r.equals("uitvoer")) outs.add(xyz);
+        }
+        var res = new ArrayList<int[]>();
+        for (var i : ins) {
+            String n = machineName(label(dim, i[0], i[1], i[2]));
+            int[] best = null; long bd = 24L * 24 * 3;
+            for (var o : outs) {
+                long d = (long) (o[0] - i[0]) * (o[0] - i[0]) + (long) (o[1] - i[1]) * (o[1] - i[1]) + (long) (o[2] - i[2]) * (o[2] - i[2]);
+                boolean same = machineName(label(dim, o[0], o[1], o[2])).equals(n);
+                if (!same && !n.isEmpty()) continue;
+                if (d < bd) { bd = d; best = o; }
+            }
+            if (best != null) res.add(new int[] { i[0], i[1], i[2], best[0], best[1], best[2] });
+        }
+        return res;
+    }
     private static final Set<String> STOP = Set.of("storage", "opslag", "kist", "kisten", "chest", "chests", "box", "boxes", "barrel", "vat", "vaten",
         "de", "het", "en", "voor", "van", "spullen", "items", "stuff", "dingen", "alles", "all", "my", "mijn", "and", "of", "voorraad");
     private static final Map<String, List<String>> NL = Map.ofEntries(
@@ -88,7 +124,7 @@ final class Memory {
      * eigen label: items waarvan de naam bij het label past, of die er al in liggen. */
     static boolean accepts(String label, String itemId, Map<String, Integer> contents) {
         if (label.equals("opslag")) return true;
-        if (preset(label)) return false;
+        if (preset(label) || !role(label).equals("eigen")) return false; // ook "smelter invoer": daar ruimt hij niets in op
         String path = itemId.substring(itemId.indexOf(':') + 1);
         for (var w : labelWords(label)) if (path.contains(w)) return true;
         return contents != null && contents.getOrDefault(itemId, 0) > 0;
@@ -161,7 +197,10 @@ final class Memory {
             case "uitvoer" -> "uitvoer van een machine: hij mag eruit halen, maar ruimt hier niets in op";
             case "niet aanraken" -> "hij komt niet aan deze kist";
             case "opslag" -> "opslag: hij mag hier spullen in leggen en uit halen";
-            default -> "eigen label \"" + l + "\": hij legt hier alleen spullen in die daarbij horen" + (labelWords(l).isEmpty() ? "" : " (" + String.join(", ", labelWords(l)) + ")") + " en mag er uit halen";
+            default -> role(l).equals("invoer") ? "invoer van machine \"" + machineName(l) + "\": hier doet hij spullen in om ze te laten bewerken, nooit bij opruimen"
+                : role(l).equals("uitvoer") ? "uitvoer van machine \"" + machineName(l) + "\": hier haalt hij het resultaat uit, opruimen doet hij hier niet"
+                : role(l).equals("niet aanraken") ? "hij komt niet aan deze kist"
+                : "eigen label \"" + l + "\": hij legt hier alleen spullen in die daarbij horen" + (labelWords(l).isEmpty() ? "" : " (" + String.join(", ", labelWords(l)) + ")") + " en mag er uit halen";
         };
     }
     record Skill(String doel, String stappen, int gelukt, int mislukt, long laatst) {}
@@ -222,7 +261,7 @@ final class Memory {
         dirty = true;
     }
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
-    boolean mayTake(Chest ch) { var l = label(ch.dim(), ch.x(), ch.y(), ch.z()); return !l.equals("invoer") && !l.equals("niet aanraken"); }
+    boolean mayTake(Chest ch) { var r = role(label(ch.dim(), ch.x(), ch.y(), ch.z())); return !r.equals("invoer") && !r.equals("niet aanraken"); }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
     /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte
      * shulker zit in shulkerLabels en gaat dus mee. */

@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.2 deuren, eigen smelter, zelf hakken/graven, logboek
+
+- **Door** Claude
+- **Aanleiding** Timons test met 0.9.1 (video): hij liep vast en moest losgemaakt worden. Daarnaast vroeg Timon om bulk craften met de juiste aantallen, zijn smelter ("smelter invoer" en "smelter uitvoer", die soms items vasthoudt), ontbrekend hout en steen zelf halen, per item doorgaan tot het aantal klopt, en een uitgebreid logboek.
+- **Oorzaak vastlopen** Op de video stond hij ~16 s met zijn gezicht tegen de muur van een dorpshuis, bij "Ophalen: 4x activator rail". De kist stond binnen, achter een dichte deur. Het padzoeken zag deuren als muur, dus kon hij niet binnenkomen (zelfde kist als in de test van 0.9.0).
+- **Wat veranderde** Deuren en hekken zijn begaanbaar voor `Walk` (`World.door`): open en daarna weer dicht. `Open` stopt na 30 s dichtbij, en `Open.UNREACHABLE` laat Gather die kist overslaan. `Memory.role`/`labelledMachines` geven eigen labels met invoer/uitvoer de juiste rol. Nieuw zijn `Stations.MachineSmelt` (marge, echt tellen, bijvullen), `Resources` (Chop per soort met een natuurlijke-bladeren-check, Dig) en `Gather.toObtain`. `Crafting.pick` kiest bij niets op voorraad een stam en geen hout. `Chest` pakt precies het aantal. `Workbench` legt in één keer. Het logboek staat in `Log`.
+- **Getest** `java Build.java`, 306 controles (rollen, paren, marge, plan zonder brandstof met smelter, berkenstammen, andesiet afgraven in plaats van craften).
+- **Nog in het spel testen** Deur van het dorpshuis, de smelter (marge en bijvullen; of brandstof vanzelf gaat weet ik niet), hout hakken bij een berk, andesiet afgraven buiten de basis, en het logboek uitlezen na de test.
+
 ## 2026-12-22 · KLAAR · 0.9.1 bewegen: landen voor lopen, remweg, mikken door gras
 
 - **Door** Claude

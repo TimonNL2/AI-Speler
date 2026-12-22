@@ -836,5 +836,29 @@ public class Tests {
         ok(Memory.labelIn("A3", "a1 t/m a5") && Memory.labelIn("kist 10", "kist 8 tot 12"), "hoofdletters en reeks tot 12");
         p = Crafting.plan(Map.of("minecraft:hopper", 2), Map.of("minecraft:iron_block", 2, "minecraft:oak_log", 4), all);
         ok(p.missing().isEmpty(), "hopper: ijzerblok → staven, stam → planken → kist: " + p.missing());
+        // 0.9.2: jouw smelter (labels), marge, zelf hout hakken en steen afgraven.
+        ok(Memory.role("smelter invoer").equals("invoer") && Memory.role("smelter uitvoer").equals("uitvoer") && Memory.role("Iron Storage").equals("eigen")
+            && Memory.role("invoer").equals("invoer") && Memory.role("opslag").equals("opslag") && Memory.role("input furnace").equals("invoer"), "eigen labels met invoer/uitvoer zijn machinekisten");
+        ok(Memory.machineName("smelter invoer").equals("smelter") && Memory.machineName("Smelter Uitvoer").equals("smelter") && Memory.machineName("invoer").isEmpty(), "machinenaam uit het label");
+        ok(!Memory.accepts("smelter invoer", "minecraft:raw_iron", Map.of("minecraft:raw_iron", 5)) && !Memory.accepts("smelter uitvoer", "minecraft:iron_ingot", Map.of("minecraft:iron_ingot", 5)), "opruimen niet in de smelterkisten");
+        var mm = new Memory(); String ow = "minecraft:overworld";
+        mm.label(ow, 0, 70, 0, "smelter invoer"); mm.label(ow, 0, 60, 0, "smelter uitvoer"); mm.label(ow, 100, 64, 0, "kelp invoer"); mm.label(ow, 3, 60, 0, "kelp uitvoer");
+        var pairs = mm.labelledMachines(ow);
+        ok(pairs.size() == 1 && pairs.getFirst()[4] == 60 && pairs.getFirst()[3] == 0, "smelter invoer hoort bij smelter uitvoer, niet bij kelp: " + pairs.size());
+        ok(!mm.mayTake(new Memory.Chest(ow, 0, 70, 0, "", Map.of(), 0)) && mm.mayTake(new Memory.Chest(ow, 0, 60, 0, "", Map.of(), 0)), "uit de smelterinvoer pakt hij niets, uit de uitvoer wel");
+        ok(Stations.margin(64) == 7 && Stations.margin(5) == 2 && Stations.margin(0) == 0, "marge voor de smelter");
+        var sm1 = new Stations.Machine(null, null, "smelter", "smelter");
+        ok(sm1.smelts("minecraft:cobblestone") && new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:raw_iron") && !new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:cobblestone"), "wat de machine kan smelten");
+        pw = Gather.planWith("minecraft:stone", 64, false, Map.of("minecraft:cobblestone", 64), all, true, true, true, true);
+        ok(pw.missing().isEmpty() && !pw.raw().containsKey("minecraft:coal") && pw.raw().size() == 1, "met jouw smelter geen brandstof nodig: " + pw.raw());
+        ok("minecraft:birch_log".equals(Resources.blockFor("minecraft:birch_log")) && "minecraft:stone".equals(Resources.blockFor("minecraft:cobblestone"))
+            && "minecraft:andesite".equals(Resources.blockFor("minecraft:andesite")) && Resources.blockFor("minecraft:iron_ingot") == null && Resources.blockFor("minecraft:stripped_oak_log") == null
+            && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
+        p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
+        ok(p.missing().containsKey("minecraft:birch_log") && Resources.log("minecraft:birch_log"), "berken spullen zonder berkenhout: hij mist berkenstammen (die gaat hij hakken): " + p.missing());
+        p = Crafting.plan(Map.of("minecraft:polished_andesite", 8), Map.of(), all);
+        ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
+        p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
+        ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
     }
 }

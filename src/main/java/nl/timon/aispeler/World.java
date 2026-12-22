@@ -24,8 +24,14 @@ final class World implements Pathfinder.Grid {
     @Override public boolean loaded(int x, int y, int z) { return y >= level.getMinY() && y < level.getMaxY() && level.hasChunkAt(mp.set(x, y, z)); }
     @Override public boolean passable(int x, int y, int z) {
         var s = at(x, y, z);
-        return s.getCollisionShape(level, mp).isEmpty() && !s.getFluidState().is(Fluids.LAVA) && !s.getFluidState().is(Fluids.FLOWING_LAVA);
+        return (s.getCollisionShape(level, mp).isEmpty() || door(s)) && !s.getFluidState().is(Fluids.LAVA) && !s.getFluidState().is(Fluids.FLOWING_LAVA);
     }
+    /** Een deur of hek die je met de hand opendoet (geen ijzeren deur): daar kun je doorheen, je doet hem open zoals jij. */
+    static boolean door(BlockState s) {
+        return (s.is(BlockTags.DOORS) || s.is(BlockTags.FENCE_GATES)) && !s.is(Blocks.IRON_DOOR)
+            && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
+    }
+    static boolean closedDoor(BlockState s) { return door(s) && !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN); }
     @Override public boolean solid(int x, int y, int z) {
         var s = at(x, y, z);
         return s.isFaceSturdy(level, mp, Direction.UP) || !s.getCollisionShape(level, mp).isEmpty() && s.getCollisionShape(level, mp).max(Direction.Axis.Y) >= .5;

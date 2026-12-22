@@ -28,7 +28,7 @@ public final class Brain {
     private String dim = "";
     private int idle;
 
-    Brain(Consumer<String> say) { this.say = say; }
+    Brain(Consumer<String> say) { this.say = s -> { Log.d("ZEGT", s); say.accept(s); }; }
 
     /** Laat het taalmodel meedenken als een stap mislukt: krijgt de stap en de reden, true als het gaat nadenken. */
     java.util.function.BiPredicate<String, String> helper;
@@ -133,6 +133,7 @@ public final class Brain {
         String line = java.time.LocalTime.now().withNano(0) + "  MELDING  " + text;
         synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
         AiSpeler.LOG.info("Melding: {}", text);
+        Log.d("MELDING", text);
         writeLog(line);
     }
     private static void writeLog(String line) {
@@ -150,6 +151,7 @@ public final class Brain {
             + "  " + stillTitle + (stillDoing.isEmpty() ? "" : "  — " + stillDoing);
         synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
         AiSpeler.LOG.info("Pauze: {}", line);
+        Log.d("PAUZE", line);
         // Ook in een vast bestand: <instance>/minecraft/aispeler/pauzes.log (nieuwste onderaan).
         try {
             var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("pauzes.log");
@@ -198,6 +200,13 @@ public final class Brain {
 
         Skills.Task run = !extra.isEmpty() ? extra.peek() : current(c);
         if (run == null) return;
+        if (++logTick % 10 == 0) {
+            var v = p.getDeltaMovement();
+            Log.d("BEWEGING", String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f  v %.2f %.2f %.2f  kijk %.0f/%.0f  toetsen %s%s%s%s  | %s | %s",
+                p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.getYRot(), p.getXRot(), hands.heldKeys(),
+                p.onGround() ? " grond" : "", Skills.Fly.flying(c) ? " vliegt" : "", p.horizontalCollision ? " muur" : "",
+                run.titel(), run.doing()));
+        }
         Skills.Status s;
         try { s = run.tick(c, hands); }
         catch (RuntimeException e) { AiSpeler.LOG.error("Vaardigheid mislukt", e); stop("Er ging iets mis: " + e.getClass().getSimpleName() + ". Zie logs/latest.log."); return; }
@@ -211,6 +220,7 @@ public final class Brain {
                 s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
             }
         }
+        if (s.state() != Skills.State.BEZIG) Log.d("TAAK", s.state() + " " + run.titel() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()));
         switch (s.state()) {
             case BEZIG -> {}
             case KLAAR -> {
@@ -235,7 +245,7 @@ public final class Brain {
         }
     }
 
-    private int repairWait;
+    private int repairWait, logTick;
     private final Set<String> warnedWorn = new HashSet<>();
     /** Versleten gereedschap met Mending en een bekende xp-farm: erheen, mobs slaan tot het weer heel is, terug.
      * Met asked=true (opdracht "repareer") ook zonder dat het bijna op is, en met uitleg als het niet kan. */

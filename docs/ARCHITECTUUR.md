@@ -13,6 +13,9 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Hands` | Virtuele toetsen en muis. Het enige onderdeel dat het spel bedient. |
 | `Recipes`, `Crafting` | Alle vanilla-recepten (werkbank, oven, steenzaag) uit de gegevens in het spel zelf, plus je receptenboek; `Crafting` rekent uit wat er in welke volgorde gemaakt moet worden en kiest per keuzevakje (bv. `#planks`) wat er is of te maken is. |
 | `Workbench`, `Stations` | Craften in werkbank of inventaris, smelten in een oven (met brandstof) en zagen met de steenzaag, allemaal met muisklikken via `Hands`. |
+| `Stations.MachineSmelt` | Smelten met jouw eigen smelter: invoer (met marge) in de kist met een invoerlabel ("smelter invoer"), resultaat uit de bijbehorende uitvoerkist halen en echt tellen, bijvullen als er te weinig uitkomt. |
+| `Resources` | Wat niet in kisten ligt en niet te maken is zelf halen: hout bij een echte boom van die soort (natuurlijke bladeren), steensoorten, zand en grind vrijliggend en niet binnen 20 blokken van je kisten. |
+| `Log` | Uitgebreid logboek `aispeler/logboek.log` (stappen, kisten met aantallen voor en na, plannen per item, bewegingen 2x per seconde). Hooguit 2x 16 MB. |
 | `Gather` | Materialen van een schematic verzamelen: onbekende kisten bekijken, ophalen uit kisten en shulkers in kisten, maken wat ontbreekt, wegleggen in gelabelde kisten/shulkers of nieuwe kisten. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
 | `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |

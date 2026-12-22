@@ -118,7 +118,7 @@ final class Workbench {
                 batch = b;
             }
             var carried = m.getCarried();
-            for (int clicks = 0; clicks < 4; clicks++) {
+            for (int clicks = 0; clicks < 12; clicks++) {
                 carried = m.getCarried();
                 // Vakje met het verkeerde item: eerst leeg maken.
                 for (int i = 0; i < grid.size(); i++) {
@@ -145,7 +145,9 @@ final class Workbench {
                     continue;
                 }
                 int need = batch - slot.getItem().getCount();
-                Hands.click(c, slot, carried.getCount() <= need ? 0 : 1, false);
+                // Alles erin als het past; anders precies het aantal met rechtsklikken (in één keer, niet één per tik).
+                if (carried.getCount() <= need) Hands.click(c, slot, 0, false);
+                else for (int k = 0; k < need; k++) Hands.click(c, slot, 1, false);
             }
             carried = m.getCarried();
             boolean filled = true;

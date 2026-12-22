@@ -108,6 +108,9 @@ final class Crafting {
             }
         }
         if (best != null) return best;
+        // Niets er en niets helemaal te maken: liefst iets wat ik zelf kan halen (berkenstam hakken), niet berkenhout
+        // craften uit vier stammen die er ook niet zijn.
+        for (var i : cell) if (Resources.blockFor(i) != null) return i;
         for (var i : cell) if (!stack.contains(i) && recipes.containsKey(i)) return i;
         return cell.getFirst();
     }
