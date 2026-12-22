@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.8";
+    static final String VERSION = "0.8.9";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -507,7 +507,8 @@ public final class AiSpeler implements ClientModInitializer {
         lastDim = dim; lastPos = p.blockPosition();
         // Kisten: inhoud bijwerken zolang het menu openstaat.
         if (c.gui.screen() instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu) && lastUsed != null) {
-            if (++containerTicks >= 4 && containerTicks % 10 == 4) {
+            // Pas onthouden als de server de inhoud stuurde (stateId > 0); anders zou een volle kist als leeg worden onthouden.
+            if (++containerTicks >= 4 && containerTicks % 10 == 4 && s.getMenu().getStateId() != 0) {
                 var be = c.level.getBlockEntity(lastUsed);
                 if (be instanceof Container) {
                     var items = new TreeMap<String, Integer>();

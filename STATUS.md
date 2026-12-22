@@ -2,7 +2,7 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-22 · KLAAR · 0.8.8 schematic-materialen in shulkers: hele keten nagelopen
+## 2026-12-22 · KLAAR · 0.8.8–0.8.9 schematic-materialen in shulkers: hele keten nagelopen
 
 - **Door** Claude
 - **Aanleiding** Timons test met 0.8.7 (19:30, console + video + screenshot): plan zei "in shulkerboxen" zonder label; stop "geen lege shulkerbox" (klopte: de 2 paarse in zijn inventaris zitten vol wither roses); taalmodel-herkansing legde "shulker_box in sh2" (kan niet), meldde "Weggelegd: 26 items" terwijl sh2 leeg bleef, en daarna "Klaar".
@@ -10,6 +10,8 @@ Het bovenste bericht is het meest recente.
   - `Plan.shulkerLabel` kende "in de shulkers <naam>" niet → extra patroon; test met Timons letterlijke zin → label "sh1 tot sh5" → 5 gelabelde posities gevonden.
   - `Skills.Chest` telde klikken → telt nu het verschil in de inventaris; slaat shulkers over in een ShulkerBoxMenu; MELDING in pauzes.log als klikken niets verplaatsten.
   - `Brain.helped` sloeg de mislukte stap over → doet hem na de nieuwe aanpak opnieuw (`recovering` voorkomt eindeloos herkansen). Gather-stops beginnen met "Ik stop:" en gaan niet naar het taalmodel.
+  - Kist openen op een server: `Skills.Chest` en de kistscan wachten tot `menu.getStateId() != 0` (inhoud ontvangen). Vermoedelijke oorzaak van "pakt niets uit kisten" op Timons server (niet bewezen: pauzes.log nog niet gelezen, pc offline).
+  - Gather meldt vooraf al-bij-je / in bekende kisten / nog te doen; doel-shulkers (type shulker_box + label in reeks) zijn geen bron.
   - Gather: inhoud van shulkers in de inventaris telt als al binnen; lege shulkers in kisten als `shulker:leeg` in het kistgeheugen.
 - **Getest** `java Build.java`, 270 controles. Geen echte spelrun mogelijk in de cloud.
 - **Nog in het spel testen** Zelfde zin met sh1..sh5 neergezet: loopt hij naar sh1, vult hij hem, gaat hij door naar sh2.

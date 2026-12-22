@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Op een server wacht hij na het openen van een kist tot de inhoud binnen is (tot 5 s). Eerder kon een kist die nog leeg leek dicht gaan zonder dat hij iets pakte, en kon een volle kist als leeg onthouden worden.
+- Bij het begin zegt hij hoeveel er al bij je is (ook in de shulkers in je inventaris), hoeveel in kisten die hij kent en hoeveel nog gecraft of gevonden moet worden. Ontbreekt er iets, dan zegt hij hoeveel kisten hij kent.
+- Een gelabelde shulker en een gelabelde kist zijn verschillend: alleen neergezette shulkers met het label zijn het doel, en uit die doel-shulkers haalt hij niets.
+
 ## 0.8.8
 
 Voor Minecraft 26.3 met Fabric API.

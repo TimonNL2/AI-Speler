@@ -41,10 +41,14 @@ final class Gather implements Skills.Task {
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) m.merge(Workbench.id(s), s.getCount(), Integer::sum);
         return m;
     }
+    /** Een neergezette shulker met het doellabel is waar het heen moet, niet waar ik het vandaan haal. */
+    private boolean target(Memory.Chest ch) {
+        return !shulkerLabel.isEmpty() && ch.type().endsWith("shulker_box") && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), shulkerLabel);
+    }
     private Map<String, Integer> available(Minecraft c) {
         var m = inventory(c);
         for (var ch : memory.chests()) {
-            if (!ch.dim().equals(dim) || ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())) || !memory.mayTake(ch)) continue;
+            if (!ch.dim().equals(dim) || ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())) || !memory.mayTake(ch) || target(ch)) continue;
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie fromShulker).
             ch.items().forEach((k, v) -> m.merge(k.endsWith("@shulker") ? k.substring(0, k.length() - 8) : k, v, Integer::sum));
         }
@@ -67,6 +71,12 @@ final class Gather implements Skills.Task {
                 items.set(i, Map.entry(e.getKey(), e.getValue() - got));
             }
             items.removeIf(e -> e.getValue() <= 0);
+            // Vooraf zeggen wat hij al weet: zo zie je meteen of hij je kisten kent.
+            var avail = available(c); int inv = 0, chests = 0, todo = 0;
+            var mine = inventory(c);
+            for (var e : items) { int a = Math.min(e.getValue(), mine.getOrDefault(e.getKey(), 0)); inv += a; int b = Math.min(e.getValue() - a, avail.getOrDefault(e.getKey(), 0) - mine.getOrDefault(e.getKey(), 0)); chests += Math.max(0, b); todo += e.getValue() - a - Math.max(0, b); }
+            int sh = already.values().stream().mapToInt(Integer::intValue).sum();
+            say.accept("Al bij je: " + (inv + sh) + " items" + (sh > 0 ? " (" + sh + " in shulkers, die laat ik met rust)" : "") + ". In kisten die ik ken: " + chests + ". Te craften of nog niet gevonden: " + todo + ".");
         }
         if (batch != null) {
             var s = batch.tick(c, h);
@@ -118,7 +128,7 @@ final class Gather implements Skills.Task {
         for (var r : plan.raw().entrySet()) {
             int need = r.getValue() - inv.getOrDefault(r.getKey(), 0);
             if (need <= 0) continue;
-            var chests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && ch.items().getOrDefault(r.getKey(), 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
+            var chests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && !target(ch) && ch.items().getOrDefault(r.getKey(), 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
                 .sorted(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
             for (var ch : chests) {
                 if (need <= 0) break;
@@ -127,7 +137,7 @@ final class Gather implements Skills.Task {
                 need -= take;
             }
             if (need > 0) {
-                var shulkerChests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && ch.items().getOrDefault(r.getKey() + "@shulker", 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
+                var shulkerChests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && !target(ch) && ch.items().getOrDefault(r.getKey() + "@shulker", 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
                     .sorted(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
                 for (var ch : shulkerChests) {
                     if (need <= 0) break;
@@ -143,7 +153,9 @@ final class Gather implements Skills.Task {
         if (out == null && !shulkerLabel.isEmpty()) {
             // Shulkers met jouw label die al ergens neerstaan: daar direct in, de dichtstbijzijnde eerst.
             var me = c.player.blockPosition();
-            var placed = memory.labelledAny(dim, shulkerLabel).stream().map(ch -> new BlockPos(ch.x(), ch.y(), ch.z()))
+            // Alleen shulkers: een kist met hetzelfde label is een gewone kist en geen doel.
+            var placed = memory.labelledAny(dim, shulkerLabel).stream().filter(ch -> c.level.isLoaded(new BlockPos(ch.x(), ch.y(), ch.z())) || ch.type().endsWith("shulker_box"))
+                .map(ch -> new BlockPos(ch.x(), ch.y(), ch.z()))
                 .filter(q -> !full.contains(q) && q.distSqr(me) < 160 * 160 && (!c.level.isLoaded(q) || World.id(c.level.getBlockState(q)).endsWith("shulker_box")))
                 .min(Comparator.comparingDouble(q -> q.distSqr(me))).orElse(null);
             if (placed != null) { out = placed; outChest.put(key, out); ours.add(out); }
@@ -233,6 +245,10 @@ final class Gather implements Skills.Task {
         var sb = new StringBuilder("Materialen voor " + name + ": " + total + " items van " + types + " soorten in " + ours.size() + (shulkers ? " shulkerboxen bij " : " nieuwe kisten bij ") + base.toShortString() + ".");
         if (!already.isEmpty()) sb.append(" Zat al in shulkers in je inventaris: ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!missing.isEmpty()) sb.append(" Niet gelukt: ").append(String.join(", ", missing.entrySet().stream().limit(12).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
+        if (!missing.isEmpty()) {
+            long known = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && !ch.items().isEmpty()).count();
+            sb.append(" Ik ken de inhoud van ").append(known).append(known == 1 ? " kist" : " kisten").append(" in deze wereld; open een kist één keer zodat ik zie wat erin ligt.");
+        }
         if (!problems.isEmpty()) sb.append(" (").append(String.join("; ", problems.stream().limit(5).toList())).append(')');
         return sb.toString();
     }

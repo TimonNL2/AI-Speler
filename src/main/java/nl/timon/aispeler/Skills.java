@@ -822,6 +822,8 @@ final class Skills {
                 if (opened < 0) opened = 0;
                 if (++opened < 6 || opened % 3 != 0) return Status.BUSY; // menu laten vullen en menselijk tempo
                 var menu = s.getMenu();
+                // Op een server komt de inhoud los na het openen: tot die er is (stateId > 0) lijkt de kist leeg. Max 5 s wachten.
+                if (menu.getStateId() == 0 && opened < 100) return Status.BUSY;
                 if (base < 0) base = count(c, what); // echt verplaatst = verschil in je inventaris, niet het aantal klikken
                 for (Slot slot : menu.slots) {
                     boolean mine = slot.container == c.player.getInventory();
