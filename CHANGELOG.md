@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **"craft 64 chests en doe ze in shulker sh1" doet nu ook het tweede deel.** Een bestemming in je opdracht ("in shulker sh1", "in shulker 5 tot 11", "in een shulker", "in kist ijzer") wordt een eigen stap achter het craften of halen. Hij zoekt die shulker op (ook in een kist), zet hem neer, legt de items erin en zet hem terug. Dit geldt voor de snelle craft-opdracht en voor plannen van het taalmodel.
+- **Werkbank openen:** hij klikt pas als hij echt op de werkbank richt. Gaat er toch een ander menu open (zoals een kist ernaast), dan sluit hij het en probeert opnieuw.
+- **Craften wordt nagekeken:** hij telt een craft pas mee als de items echt in zijn inventaris zitten, en na het craften kijkt hij of het aantal klopt. Zo niet, dan craft hij de rest nog een keer en zegt hij hoeveel hij heeft.
+
 ## 0.9.5
 
 Voor Minecraft 26.3 met Fabric API.

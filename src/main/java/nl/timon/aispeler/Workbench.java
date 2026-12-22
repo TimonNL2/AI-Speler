@@ -44,10 +44,10 @@ final class Workbench {
 
     /** Een recept een aantal keer craften. Opent zelf de werkbank (of je inventaris als 2x2 genoeg is). */
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle; private Skills.Task sub;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT; private Skills.Task sub;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
-        public void reset() { sub = null; batch = 0; wait = 0; }
+        public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
             if (sub != null) {
@@ -61,7 +61,12 @@ final class Workbench {
                 wait = 0;
                 return work(c, m);
             }
-            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (screen != null) {
+                // Een verkeerd menu (bijvoorbeeld een kist naast de werkbank): sluiten en opnieuw richten.
+                if (screen instanceof AbstractContainerScreen<?> && ++wrong % 20 == 1) Log.d("CRAFT", "verkeerd menu open (" + screen.getClass().getSimpleName() + "), ik sluit het");
+                if (wrong > 200) return Skills.Status.fail("Er ging steeds een ander menu open in plaats van de werkbank.");
+                Hands.closeScreen(c); idle = 0; return Skills.Status.BUSY;
+            }
             if (r.small()) {
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.INVENTARIS);
                 return wait > 80 ? Skills.Status.fail("Inventaris ging niet open.") : Skills.Status.BUSY;
@@ -78,7 +83,9 @@ final class Workbench {
             Vec3 aim = World.aim(c, table, Skills.REACH);
             if (aim == null) { sub = new Skills.Go(table, "de werkbank"); if (++wait > 3) return Skills.Status.fail("Ik kan de werkbank niet bereiken."); return Skills.Status.BUSY; }
             Skills.look(c, aim, 2);
-            if (++idle % 10 == 0) h.tap(c, Hands.Key.GEBRUIK);
+            // Alleen klikken als ik echt op de werkbank richt, anders gaat er een kist ernaast open.
+            boolean onTable = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(table);
+            if (++idle % 10 == 0 && onTable) h.tap(c, Hands.Key.GEBRUIK);
             if (idle > 200) return Skills.Status.fail("De werkbank ging niet open.");
             return Skills.Status.BUSY;
         }
@@ -102,6 +109,14 @@ final class Workbench {
         private Skills.Status work(Minecraft c, AbstractCraftingMenu m) {
             var grid = m.getInputGridSlots(); int gw = m.getGridWidth();
             var inv = c.player.getInventory();
+            // Na het pakken van het resultaat: pas doortellen als de items echt in mijn inventaris zitten.
+            if (check >= 0) {
+                int now = Skills.count(c, Skills.item(r.result()));
+                if (now > check) { left -= Math.max(1, (now - check + Math.max(1, r.count()) - 1) / Math.max(1, r.count())); check = -1; batch = 0; idle = 0; }
+                else if (++checkT > 30) { Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw"); check = -1; batch = 0; }
+                else return Skills.Status.BUSY;
+                if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            }
             if (batch == 0) {
                 // Hoeveel keer nu: beperkt door de stapelgrootte en wat ik bij me heb.
                 var uses = new HashMap<String, Integer>();
@@ -157,8 +172,8 @@ final class Workbench {
             var result = m.getResultSlot();
             if (result.getItem().isEmpty()) { if (++idle > 40) return Skills.Status.fail("Het recept gaf niets (" + r.result().replace("minecraft:", "") + ")."); return Skills.Status.BUSY; }
             if (Skills.free(c) == 0 && Skills.count(c, Skills.item(r.result())) == 0) return Skills.Status.fail("Mijn inventaris is te vol om te craften.");
+            check = Skills.count(c, Skills.item(r.result())); checkT = 0;
             Hands.click(c, result, true);
-            left -= batch; batch = 0; idle = 0;
             return Skills.Status.BUSY;
         }
         private String wantAt(int gridIndex, int gw) {

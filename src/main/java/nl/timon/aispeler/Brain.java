@@ -468,6 +468,14 @@ public final class Brain {
                 var here = c.player.blockPosition();
                 yield storeTask(c);
             }
+            case Plan.Leg l when l.item() != null && l.plek() != null && memory.shulkers().values().stream().anyMatch(r -> Memory.labelIn(r.id(), l.plek())) -> {
+                // "leg de chests in shulker sh1": de shulker met dat ID (ook als hij in een kist zit).
+                String id = l.item().contains(":") ? l.item() : "minecraft:" + l.item();
+                int n = 0;
+                for (var q : c.player.getInventory().getNonEquipmentItems()) if (!q.isEmpty() && Workbench.id(q).equals(id)) n += q.getCount();
+                if (n == 0) { pause("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen."); yield null; }
+                yield new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek());
+            }
             case Plan.Leg l -> {
                 var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
                 if (box == null) { pause("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken."); yield null; }
@@ -497,6 +505,17 @@ public final class Brain {
                     yield null;
                 }
                 tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
+                // Na het craften nakijken of ze er echt zijn; zo niet, één keer opnieuw craften.
+                tasks.add(new Skills.Later("Nakijken: " + mk.aantal() + "x " + mk.item(), () -> {
+                    int have = Skills.count(c, Skills.item(mk.item()));
+                    Log.d("MAAK", mk.item() + ": " + have + " van " + mk.aantal());
+                    if (have >= mk.aantal()) return new Skills.Wait(0);
+                    say.accept("Ik heb pas " + have + " van de " + mk.aantal() + " " + mk.item() + "; ik craft de rest nog een keer.");
+                    return new Skills.Seq(List.of(Skills.craft(c, id, mk.aantal()), new Skills.Later("Nakijken", () -> {
+                        int h2 = Skills.count(c, Skills.item(mk.item()));
+                        return h2 >= mk.aantal() ? new Skills.Wait(0) : Skills.failing("Na craften heb ik " + h2 + " van de " + mk.aantal() + " " + mk.item() + ".");
+                    })));
+                }));
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
@@ -510,6 +529,13 @@ public final class Brain {
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
                        : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
                 yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel());
+            }
+            case Plan.Wegleggen w -> {
+                var want = new LinkedHashMap<String, Integer>();
+                w.items().forEach((k, v) -> want.merge(k.contains(":") ? k : "minecraft:" + k, v, Integer::sum));
+                say.accept("Nu leg ik " + String.join(", ", w.items().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList()) + " in "
+                    + (w.label().isEmpty() ? "shulkerboxen hier in de buurt" : (w.shulkers() ? "shulker " : "kist ") + w.label()) + ".");
+                yield new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label());
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());

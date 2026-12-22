@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen {
         String titel();
         default boolean risico() { return false; }
     }
@@ -80,6 +80,37 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
         return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker"), shulkerLabel(t));
+    }
+    /** Na de opdracht: de items in de shulkers (of kisten) die jij noemde leggen. Lege map = niets bekend om weg te leggen. */
+    record Wegleggen(Map<String, Integer> items, boolean shulkers, String label) implements Step {
+        public String titel() {
+            String wat = items.isEmpty() ? "alles wat ik net haalde" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList());
+            return "Leg " + wat + " in " + (label.isEmpty() ? (shulkers ? "shulkerboxen hier" : "een kist") : (shulkers ? "shulker " : "kist ") + label);
+        }
+    }
+    /** De bestemming in een opdracht: "doe ze in shulker sh1", "in shulker 5 tot 11", "in een shulker", "in kist ijzer". Of null. */
+    static Wegleggen destination(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (quickMaterials(text)) return null;
+        String label = shulkerLabel(t);
+        boolean sh = t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:lege\\s+|nieuwe\\s+)?shulker\\w*\\b.*");
+        boolean chest = !sh && t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?)\\b.*");
+        if (!sh && !(chest && !label.isEmpty())) return null;
+        return new Wegleggen(Map.of(), sh, label);
+    }
+    /** Hangt de bestemming uit de opdracht achter het plan, met de items die het plan maakt of haalt. */
+    static Plan withDestination(Plan p, String text) {
+        var d = destination(text);
+        if (d == null || p.vraag() != null || p.steps().stream().anyMatch(x -> x instanceof Wegleggen || x instanceof Materialen || x instanceof Leg)) return p;
+        var items = new LinkedHashMap<String, Integer>();
+        for (var x : p.steps()) {
+            if (x instanceof Maak m) items.merge(m.item(), m.aantal(), Integer::sum);
+            else if (x instanceof Pak m) items.merge(m.item(), m.aantal(), Integer::sum);
+            else if (x instanceof Verwerk m) items.merge(m.item(), m.aantal(), Integer::sum);
+        }
+        if (items.isEmpty()) return p;
+        var steps = new ArrayList<>(p.steps()); steps.add(new Wegleggen(items, d.shulkers(), d.label()));
+        return new Plan(steps, p.uitleg(), null);
     }
     // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
     record Breek(Pos pos) implements Step {

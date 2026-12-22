@@ -1582,6 +1582,10 @@ final class Skills {
             return used && t >= 98 ? Status.done("") : Status.BUSY;
         }
     }
+    /** Een taak die meteen mislukt met deze reden. */
+    static Task failing(String why) {
+        return new Task() { public String titel() { return why; } public Status tick(Minecraft c, Hands h) { return Status.fail(why); } };
+    }
     /** Craft een item uit wat ik bij me heb (met tussenproducten). Mist er iets, dan zegt hij wat. */
     static Task craft(Minecraft c, String item, int n) {
         var have = new HashMap<String, Integer>();

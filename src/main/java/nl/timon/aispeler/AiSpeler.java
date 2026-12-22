@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.5";
+    static final String VERSION = "0.9.6";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -923,7 +923,7 @@ public final class AiSpeler implements ClientModInitializer {
                 if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
             }
             var mk = Plan.quickCraft(text, context(c));
-            if (mk != null) { start(c, new Plan(List.of(mk), "", null)); return; }
+            if (mk != null) { start(c, Plan.withDestination(new Plan(List.of(mk), "", null), text)); return; }
         }
         // Antwoord op een vraag van de AI die zelf speelt.
         if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
@@ -1042,6 +1042,7 @@ public final class AiSpeler implements ClientModInitializer {
             }
             tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return;
         }
+        if (thinkingFor != null) p = Plan.withDestination(p, thinkingFor);
         start(c, p);
     }
     /** Antwoord van het taalmodel op een mislukte stap. */

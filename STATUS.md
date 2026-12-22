@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.6 bestemming na craften, werkbank en nakijken
+
+- **Door** Claude
+- **Aanleiding** Timon testte "craft 64 chests en doe ze in shulker sh1": pakken ging goed, maar er ging een kist open in plaats van de werkbank, er werd niets gecraft en niets in sh1 gedaan.
+- **Oorzaken** (1) `Plan.quickCraft` maakte alleen een `Maak`-stap; het deel "doe ze in shulker sh1" viel weg. (2) `Workbench.Craft` drukte elke 10 tikken op gebruiken, ook als het vizier nog op een kist naast de werkbank stond. (3) Na het klikken op het resultaat telde hij de craft mee zonder te kijken of de items er waren.
+- **Wat veranderde** Nieuwe stap `Plan.Wegleggen` (items, shulkers, label) met `Plan.destination` en `Plan.withDestination`; Brain voert hem uit met `Gather` (die al shulkers op ID vindt, ook in kisten, en terugzet). `Leg` met een shulker-ID gaat ook via Gather. Werkbank: alleen klikken met de werkbank in het vizier, verkeerd menu sluiten en loggen. Craft telt pas na echte toename; Maak kijkt na en craft de rest nog één keer.
+- **Getest** `java Build.java`, 325 controles (bestemming herkennen, plan krijgt wegleggen-stap). Logboek van zijn test niet gelezen: zijn pc was niet verbonden.
+- **Nog in het spel testen** "craft 64 chests en doe ze in shulker sh1" met een kist naast de werkbank.
+
 ## 2026-12-22 · KLAAR · 0.9.5 lege shulkers zonder ID
 
 - **Door** Claude

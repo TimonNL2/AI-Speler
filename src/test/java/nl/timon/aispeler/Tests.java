@@ -885,6 +885,15 @@ public class Tests {
         ok(gotx.size() == 1 && Shulkers.auto(gotx.getFirst().id()), "en met items erin een nummer, niet sh1: " + gotx);
         var mig = Memory.fromJson("{\"versie\":1,\"shulkers\":{\"sh1\":{\"id\":\"sh1\",\"kleur\":\"red\",\"print\":\"red_shulker_box\",\"plek\":\"inventaris\",\"dim\":\"\",\"x\":0,\"y\":0,\"z\":0,\"zeker\":true,\"gezien\":1},\"7\":{\"id\":\"7\",\"kleur\":\"red\",\"print\":\"red_shulker_box|dirt\u003d5\",\"plek\":\"inventaris\",\"dim\":\"\",\"x\":0,\"y\":0,\"z\":0,\"zeker\":true,\"gezien\":1}},\"shulkerLabels\":{\"red_shulker_box\":\"sh1\"},\"shulkerTeller\":7}");
         ok(mig.shulkers().keySet().equals(Set.of("7")) && mig.shulkerLabel(redEmpty) == null, "opruimen: lege sh1 weg, shulker 7 met inhoud blijft: " + mig.shulkers().keySet());
+        var dst = Plan.destination("craft 64 chests en doe ze in shulker sh1");
+        ok(dst != null && dst.shulkers() && dst.label().equals("sh1"), "bestemming: in shulker sh1 " + dst);
+        var dst2 = Plan.destination("haal 32 iron ingots en stop ze in een shulker");
+        ok(dst2 != null && dst2.shulkers() && dst2.label().isEmpty(), "bestemming: in een shulker " + dst2);
+        ok(Plan.destination("craft 64 chests") == null && Plan.destination("verzamel alles voor de pumpkin schematic en doe ze in shulker sh1") == null, "geen bestemming zonder 'in shulker', en schematic doet het zelf");
+        var wd = Plan.withDestination(new Plan(List.of(new Plan.Maak("chest", 64)), "", null), "craft 64 chests en doe ze in shulker sh1");
+        ok(wd.steps().size() == 2 && wd.steps().get(1) instanceof Plan.Wegleggen w && w.items().equals(Map.of("chest", 64)) && w.label().equals("sh1"), "craft + wegleggen in sh1: " + wd.steps());
+        var wd2 = Plan.withDestination(new Plan(List.of(new Plan.Pak("oak_log", 10), new Plan.Maak("stick", 8)), "", null), "haal hout, maak sticks en doe ze in shulker 5 tot 7");
+        ok(wd2.steps().getLast() instanceof Plan.Wegleggen w2 && w2.label().equals("5 tot 7") && w2.items().size() == 2, "ook na halen: " + wd2.steps());
         ok(Memory.labelIn("7", "shulker 5 tot 11") && Memory.labelIn("11", "shulker 5 tot 11") && !Memory.labelIn("12", "shulker 5 tot 11") && Memory.labelIn("5", "5 tot 11"), "shulker 5 tot 11 (met 11)");
         ok(Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen").equals("5 tot 11") && Plan.materials("verzamel de materialen van de pumpkin schematic en doe ze in shulker 5 tot 11").shulkers(), "zin: in shulker 5 tot 11: " + Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen"));
         var sm2 = new Memory(); sm2.shulkerLabel(red + "|stone=3", "sh1", null);
