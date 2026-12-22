@@ -117,6 +117,21 @@ public final class Brain {
         stillTicks++;
         return true;
     }
+    /** Een losse melding in het pauzelogboek (webinterface en aispeler/pauzes.log), voor dingen die stil mislukken. */
+    static void note(String text) {
+        String line = java.time.LocalTime.now().withNano(0) + "  MELDING  " + text;
+        synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
+        AiSpeler.LOG.info("Melding: {}", text);
+        writeLog(line);
+    }
+    private static void writeLog(String line) {
+        try {
+            var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("pauzes.log");
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, java.time.LocalDate.now() + " " + line + System.lineSeparator(), java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException | RuntimeException e) { }
+    }
     private void logPause(Minecraft c, int ticks) {
         var b = c.player.blockPosition();
         String line = java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(stillStart), java.time.ZoneId.systemDefault()).withNano(0)

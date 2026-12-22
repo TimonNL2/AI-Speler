@@ -807,7 +807,7 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Open open; private int opened = -1, moved, clicks;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead; private boolean direct;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
@@ -825,9 +825,15 @@ final class Skills {
                     if (!take && tool(slot.getItem()) && amount == Integer.MAX_VALUE) continue; // "alles" laat gereedschap zitten
                     if (!take && food(slot.getItem()) && amount == Integer.MAX_VALUE) continue;
                     if (moved >= amount) break;
-                    moved += slot.getItem().getCount();
-                    Hands.click(c, slot, true);
-                    if (++clicks > 64) break;
+                    // Lag hetzelfde vak er na de vorige klik nog precies zo? Dan kwam de muisklik niet aan: zelfde actie direct.
+                    if (slot.index == lastSlot && slot.getItem().getCount() == lastCount) {
+                        if (++dead == 2 && !direct) { Brain.note("Shift-klik in de kist deed niets: " + Hands.clickInfo(c, slot) + ". Ik verplaats nu direct."); direct = true; }
+                        if (dead > 6) { dead = 0; lastSlot = -1; continue; }
+                    } else dead = 0;
+                    lastSlot = slot.index; lastCount = slot.getItem().getCount();
+                    if (dead == 0 || !direct) moved += slot.getItem().getCount();
+                    if (direct) Hands.quickMove(c, slot); else Hands.click(c, slot, true);
+                    if (++clicks > 96) break;
                     return Status.BUSY;
                 }
                 Hands.closeScreen(c);
@@ -908,7 +914,7 @@ final class Skills {
         /** Het label van een kist (knop in het kistmenu): opslag, invoer, uitvoer, niet aanraken, of een eigen label. */
         java.util.function.Function<BlockPos, String> labelOf = p -> "opslag";
         private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
-        private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
+        private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips; private boolean direct;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
             this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
         }
@@ -1019,11 +1025,15 @@ final class Skills {
                     boolean room = empty > 0;
                     if (!room) for (Slot cs : menu.slots) if (cs.container != c.player.getInventory() && ItemStack.isSameItemSameComponents(cs.getItem(), st) && cs.getItem().getCount() < cs.getItem().getMaxStackSize()) { room = true; break; }
                     if (!room) continue;
-                    // Bewoog er na een klik niets? Dan is hij toch vol voor dit item.
-                    if (slot.index == lastSlot && st.getCount() == lastCount) { if (++sameClicks >= 2) continue; } else sameClicks = 0;
+                    // Bewoog er na een klik niets? Eerst de klik direct proberen (misschien kwam de muisklik niet aan);
+                    // gebeurt er dan nog niets, dan is de kist vol voor dit item.
+                    if (slot.index == lastSlot && st.getCount() == lastCount) {
+                        if (++sameClicks == 2 && !direct) { Brain.note("Shift-klik bij wegleggen deed niets: " + Hands.clickInfo(c, slot) + ". Ik verplaats nu direct."); direct = true; sameClicks = 0; }
+                        else if (sameClicks >= 2) continue;
+                    } else sameClicks = 0;
                     lastSlot = slot.index; lastCount = st.getCount();
                     stored += st.getCount();
-                    Hands.click(c, slot, true);
+                    if (direct) Hands.quickMove(c, slot); else Hands.click(c, slot, true);
                     return Status.BUSY;
                 }
                 // Niets meer dat hier past: kist dicht. Nog spullen over en geen lege plek meer: deze kist is vol.

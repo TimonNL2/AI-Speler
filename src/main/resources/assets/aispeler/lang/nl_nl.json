@@ -1,7 +1,7 @@
 {
  "key.category.aispeler.controls": "AI-speler",
  "key.aispeler.record": "Opname aan/uit (Shift: laatste 5 min weg)",
- "key.aispeler.stop": "Noodstop AI",
+ "key.aispeler.stop": "AI starten/pauzeren (Shift: stoppen)",
  "key.aispeler.corner": "Hoek A / B aanwijzen",
  "key.aispeler.web": "Webinterface openen (Shift: link kopiëren)",
  "key.aispeler.labels": "Kistlabels tonen aan/uit"

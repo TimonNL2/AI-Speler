@@ -139,18 +139,13 @@ public final class Hands {
         long win = c.getWindow().handle();
         for (int b = 0; b < 3; b++) mouseHeld[b] = physicalButton(c, win, b) && calm == 0 ? mouseHeld[b] + 1 : 0;
         if (calm > 0) { calm--; recent.clear(); }
-        else {
-            recent.addLast(moved);
-            if (recent.size() > 10) recent.removeFirst();
-            if (takeover(recent)) { reason = "je muis bewoog " + Math.round(recent.stream().mapToDouble(Double::doubleValue).sum()) + " pixels"; recent.clear(); return true; }
-        }
+        // Timon (22-12): de muis (bewegen en knoppen) neemt hem niet meer over; "Left Button" pauzeerde hem steeds
+        // ten onrechte. Pauzeren en verdergaan doe je met F10; alleen bewegingstoetsen op het toetsenbord tellen nog.
         var o = c.options;
         for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyDrop, o.keyInventory)) {
             var k = key(m);
             boolean physical = switch (k.getType()) {
-                // Muisknoppen: alleen als je de fysieke knop een kwart seconde vasthoudt. Eén losse klik (of een klik die
-                // een andere mod doorgeeft) pauzeert hem niet meer.
-                case MOUSE -> k.getValue() >= 0 && k.getValue() < 3 && mouseHeld[k.getValue()] >= 5;
+                case MOUSE -> false;
                 default -> k.getValue() >= 0 && InputConstants.isKeyDown(k.getValue());
             };
             if (physical) { reason = "je drukte " + m.getTranslatedKeyMessage().getString() + " in"; return true; }
@@ -180,6 +175,18 @@ public final class Hands {
         screen.mouseClicked(e, false);
         screen.mouseReleased(e);
         return true;
+    }
+    /** Shift-klik die het spel niet oppakte (de muisklik kwam niet aan): dezelfde actie die de shift-klik zelf doet. */
+    static void quickMove(Minecraft c, Slot slot) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen) || c.gameMode == null) return;
+        c.gameMode.handleContainerInput(screen.getMenu().containerId, slot.index, 0, net.minecraft.world.inventory.ContainerInput.QUICK_MOVE, c.player);
+    }
+    /** Waarom een klik niets deed, voor het logboek. */
+    static String clickInfo(Minecraft c, Slot slot) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return "geen menu";
+        return screen.getClass().getSimpleName() + " / " + screen.getMenu().getClass().getSimpleName() + ", vak " + slot.index + " (" + slot.getItem().getCount() + "x "
+            + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).getPath() + "), cursor " + (screen.getMenu().getCarried().isEmpty() ? "leeg" : screen.getMenu().getCarried().getCount() + "x " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(screen.getMenu().getCarried().getItem()).getPath())
+            + ", klik op " + (Access.left(screen) + slot.x + 8) + "," + (Access.top(screen) + slot.y + 8);
     }
     /** Sluit het menu zoals Escape dat doet. */
     static void closeScreen(Minecraft c) {

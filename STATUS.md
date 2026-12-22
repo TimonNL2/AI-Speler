@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.3 F10 start/pauze, geen muis-overname, labelvak, kistklik
+
+- **Door** Claude
+- **Aanleiding** Timon (17:27): pakt nog steeds geen items uit kisten; pauzeert steeds op "Left Button" (console: 1-2 s na elke start/verder); wil met F10 starten en stoppen; labelvak: na typen kom je er niet meer uit.
+- **Wat veranderde** `Hands.humanInput`: muis (bewegen en knoppen) telt niet meer, alleen toetsenbord. `AiSpeler.f10`: ja / pauze / verder, Shift+F10 = stopAll. `LabelBoxMixin` ook op `mouseClicked` (buiten het vak klikken = eruit) en Escape haalt focus weg. `Chest`/`Store`: als een shift-klik twee keer niets verplaatst → `Brain.note` met `Hands.clickInfo` en daarna `Hands.quickMove` (zelfde ContainerInput.QUICK_MOVE die de shift-klik zelf geeft). Oorzaak van de niet-aankomende klik nog onbekend; de melding in pauzes.log moet het laten zien.
+- **Getest** `java Build.java`, 255 controles, 18 mixin-doelen.
+- **Nog in het spel testen** F10-cyclus; geen valse pauzes meer; items pakken uit kisten (en de MELDING-regels in pauzes.log); uit het labelvak komen.
+
 ## 2026-12-22 · KLAAR · 0.8.2 labeltekstvak en kistlabels in de wereld
 
 - **Door** Claude

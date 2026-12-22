@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.2";
+    static final String VERSION = "0.8.3";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -440,8 +440,20 @@ public final class AiSpeler implements ClientModInitializer {
         brain.stop(why); endExternal(c); thinking = null; pendingPlan = null; agent = null; agentThinking = false; lastQuestion = null;
         if (!any) tell(why + " (er liep niets).");
     }
+    /** F10: bezig → pauzeren; gepauzeerd → verder; wacht een plan op "ja" → beginnen. Shift+F10 stopt alles helemaal. */
+    private void f10(Minecraft c) {
+        if (c.hasShiftDown()) { stopAll(c, "Alles gestopt (Shift+F10)."); return; }
+        if (pendingPlan != null && !watchOnly()) { command(c, "ja", "toets"); return; }
+        if (brain.active()) {
+            if (brain.paused()) brain.resume();
+            else brain.pause("Gepauzeerd met F10. Druk nog eens op F10 om verder te gaan (Shift+F10 stopt helemaal).");
+            return;
+        }
+        if (thinking != null || agent != null) { stopAll(c, "Gestopt."); return; }
+        tell("Er loopt geen taak. Geef een opdracht met \"" + prefix() + " ...\"; daarna start en pauzeer je hem met F10.");
+    }
     private void keys(Minecraft c) {
-        while (stopKey.consumeClick()) stopAll(c, "Noodstop.");
+        while (stopKey.consumeClick()) f10(c);
         while (labelsKey.consumeClick()) toggleLabels(null);
         while (recordKey.consumeClick()) {
             if (c.hasShiftDown()) discard(5);

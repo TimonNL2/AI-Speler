@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- F10 start en pauzeert de AI. Wacht een plan op "ja", dan begint hij. Is hij bezig, dan pauzeert hij. Is hij gepauzeerd, dan gaat hij verder. Shift+F10 (of de rode knop in de webinterface) stopt alles helemaal.
+- De muis pauzeert hem niet meer. "Je nam het over (Left Button)" kwam steeds ten onrechte, vlak na de start. Alleen bewegingstoetsen op je toetsenbord nemen hem nog over.
+- Labelvak: met Escape, Enter of ergens anders in het menu klikken kom je weer uit het vak. Het label wordt dan bewaard. Escape sluit het menu pas als je niet in het vak zit.
+- Kisten: doet een shift-klik in een kist niets, dan verplaatst hij het item direct. Dat zet hij ook als melding in het pauzelogboek, zodat we kunnen zien waarom de klik niet aankwam. Eerder dacht hij in dat geval bij wegleggen dat de kist vol was.
+
 ## 0.8.2
 
 Voor Minecraft 26.3 met Fabric API.

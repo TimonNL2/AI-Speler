@@ -12,7 +12,7 @@ import java.lang.classfile.instruction.InvokeInstruction;
 
 /** Losse build met JDK 25. Minecraft 26.3 is niet geobfusceerd, dus geen remap of buildsysteem nodig. */
 class Build {
-    static final String VERSION="0.8.2";
+    static final String VERSION="0.8.3";
     static final Path cache=Path.of(".cache"), build=Path.of("build");
     static final List<String> jars=new ArrayList<>();
     static String sha(Path p) throws Exception {
@@ -89,6 +89,7 @@ class Build {
             {"net/minecraft/client/gui/screens/ChatScreen", "m", "handleChatInput", "(Ljava/lang/String;Z)V"},
             {"net/minecraft/client/Minecraft", "call", "handleKeybinds", "net/minecraft/client/MouseHandler.isMouseGrabbed()Z"},
             {"net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "m", "keyPressed", "(Lnet/minecraft/client/input/KeyEvent;)Z"},
+            {"net/minecraft/client/gui/screens/inventory/AbstractContainerScreen", "m", "mouseClicked", "(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z"},
         };
         int n = 0;
         try (var mc = new JarFile(cache.resolve("minecraft.jar").toFile())) {

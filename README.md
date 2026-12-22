@@ -26,7 +26,7 @@ Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/release
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel in Ollama maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
 | Jouw stijl (fase 5, eerste stap) | Leert uit je opnames hoe snel en precies jij met de muis draait en hoe vaak je sprint. De AI doet dat daarna net zo. Gaat vanzelf; `@ai stijl` laat zien wat hij geleerd heeft. |
-| Zelf spelen (`@ai zelf <doel>`) | Voor doelen waar geen vaardigheid voor is. Het taalmodel kiest steeds een paar kleine stappen, ziet wat er gebeurde en past zich aan tot het doel bereikt is. Wat lukt, onthoudt hij als eigen vaardigheid voor de volgende keer. Breken vraagt één keer "ja" per doel; F10 stopt alles. |
+| Zelf spelen (`@ai zelf <doel>`) | Voor doelen waar geen vaardigheid voor is. Het taalmodel kiest steeds een paar kleine stappen, ziet wat er gebeurde en past zich aan tot het doel bereikt is. Wat lukt, onthoudt hij als eigen vaardigheid voor de volgende keer. Breken vraagt één keer "ja" per doel; Shift+F10 stopt alles. |
 | Meekijken | Hij kijkt altijd mee terwijl je speelt en herkent zelf klussen (minen, water weghalen, bouwen, hout hakken), farms en machines. Zeg je erbij wat je gaat doen, dan weet hij het preciezer: `@ai ik ga naar de xp farm voor mijn tools, kijk je mee` onthoudt de plek, je weg erheen, je houding en waarvoor je er komt; `@ai ik ga het water in die minihud box weghalen` leert hoe jij die klus aanpakt. |
 | Op de achtergrond | Je kunt je pc gewoon gebruiken: Minecraft hoeft niet het actieve venster te zijn terwijl de AI speelt. Zie [hoe dat werkt](#doorspelen-op-de-achtergrond). |
 | Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
@@ -72,7 +72,7 @@ Alles staat goed als standaard. Wil je toch iets veranderen, doe dat op de webin
 | --- | --- |
 | F6 | Opname aan of uit |
 | Shift + F6 | Laatste 5 minuten opname weggooien |
-| F10 | Noodstop: de AI stopt alles (taak, nadenken, zelf spelen). Ook de rode knop "Stop AI" in de webinterface |
+| F10 | Starten en pauzeren: wacht een plan op "ja", dan begint hij; is hij bezig, dan pauzeert hij; gepauzeerd, dan gaat hij verder. Shift+F10 stopt alles (ook de rode knop "Stop AI" in de webinterface). De muis pauzeert hem niet meer |
 | F12 | Webinterface openen in je browser (Shift + F12: link kopiëren) |
 | (zelf kiezen) | Hoek A / B aanwijzen voor een gebied |
 
