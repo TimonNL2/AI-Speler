@@ -31,7 +31,14 @@ final class Memory {
         List<Machines.Link> machines = new ArrayList<>();
         /** Precieze plekken (farms): positie, houding, kijkrichting, wat je daar doet en wat het oplevert. */
         Map<String, Spot> spots = new TreeMap<>();
+        /** Wegen die je liep terwijl de AI meekeek ("ik ga naar de xp farm, kijk je mee"), per bestemming de laatste. */
+        Map<String, Trail> paden = new TreeMap<>();
+        /** Waarvoor een plek dient, in jouw woorden ("mijn tools repareren", "ijzer halen"). */
+        Map<String, String> doelen = new TreeMap<>();
+        /** Hoe jij een soort klus aanpakt (minen, water weghalen, bouwen...), geleerd door mee te kijken. */
+        Map<String, Approach.Aanpak> aanpak = new TreeMap<>();
     }
+    record Trail(String dim, List<int[]> stappen) {}
     record Spot(String dim, double x, double y, double z, float yaw, float pitch, String houding, String actie, String effect, int gezien, long laatst) {
         String text() {
             return String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f, kijkrichting %.0f/%.0f, %s%s%s", x, y, z, yaw, pitch, houding,
@@ -51,7 +58,11 @@ final class Memory {
         data.plekken.put(name, new Place(dim, x, y, z, now));
         dirty = true;
     }
-    boolean forget(String name) { dirty = true; return data.plekken.remove(name) != null; }
+    boolean forget(String name) {
+        dirty = true;
+        boolean any = data.spots.remove(name) != null | data.paden.remove(name) != null | data.doelen.remove(name) != null;
+        return data.plekken.remove(name) != null || any;
+    }
     Place place(String name) { return data.plekken.get(name); }
     Map<String, Place> places() { return Collections.unmodifiableMap(data.plekken); }
     String nearestPlace(String dim, int x, int z, int within) {
@@ -121,6 +132,18 @@ final class Memory {
     void spot(String name, Spot s) { data.spots.put(name, s); while (data.spots.size() > 64) data.spots.remove(data.spots.keySet().iterator().next()); dirty = true; }
     Spot spot(String name) { return data.spots.get(name); }
     Map<String, Spot> spots() { return Collections.unmodifiableMap(data.spots); }
+    void approach(String soort, Approach.Aanpak a) { if (a == null) return; data.aanpak.put(soort, a); while (data.aanpak.size() > 32) data.aanpak.remove(data.aanpak.keySet().iterator().next()); dirty = true; }
+    Approach.Aanpak approach(String soort) { return data.aanpak.get(soort); }
+    Map<String, Approach.Aanpak> approaches() { return Collections.unmodifiableMap(data.aanpak); }
+    void trail(String name, Trail t) { data.paden.put(name, t); while (data.paden.size() > 32) data.paden.remove(data.paden.keySet().iterator().next()); dirty = true; }
+    Map<String, Trail> trails() { return Collections.unmodifiableMap(data.paden); }
+    void purpose(String name, String doel) { if (doel == null || doel.isBlank()) return; data.doelen.put(name, doel); while (data.doelen.size() > 64) data.doelen.remove(data.doelen.keySet().iterator().next()); dirty = true; }
+    String purpose(String name) { return data.doelen.get(name); }
+    /** Een farm die dit oplevert ("xp" of "item:minecraft:iron_ingot") in deze dimensie. */
+    String spotFor(String effect, String dim) {
+        for (var e : data.spots.entrySet()) if (e.getValue().dim().equals(dim) && e.getValue().effect().equals(effect)) return e.getKey();
+        return null;
+    }
     void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
     List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
 
@@ -144,6 +167,9 @@ final class Memory {
                 if (d.voorgesteld != null) m.data.voorgesteld.addAll(d.voorgesteld);
                 if (d.machines != null) m.data.machines.addAll(d.machines);
                 if (d.spots != null) m.data.spots.putAll(d.spots);
+                if (d.paden != null) m.data.paden.putAll(d.paden);
+                if (d.doelen != null) m.data.doelen.putAll(d.doelen);
+                if (d.aanpak != null) m.data.aanpak.putAll(d.aanpak);
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;
@@ -185,7 +211,15 @@ final class Memory {
         var sp = data.spots.entrySet().stream().filter(e -> e.getValue().dim().equals(dim)).toList();
         if (!sp.isEmpty()) {
             sb.append("\nFarms en precieze plekken (gebruik_farm met de naam):");
-            for (var e : sp) sb.append("\n- ").append(e.getKey()).append(": ").append(e.getValue().text());
+            for (var e : sp) {
+                sb.append("\n- ").append(e.getKey()).append(": ").append(e.getValue().text());
+                String doel = data.doelen.get(e.getKey());
+                if (doel != null) sb.append(" (jij gaat hierheen voor: ").append(doel).append(')');
+            }
+        }
+        if (!data.aanpak.isEmpty()) {
+            sb.append("\nHoe jij klussen aanpakt (geleerd door mee te kijken; doe het net zo):");
+            for (var a : data.aanpak.values()) sb.append("\n- ").append(a.text());
         }
         var ms = data.machines.stream().filter(l -> l.dim().equals(dim)).toList();
         if (!ms.isEmpty()) {

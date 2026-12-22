@@ -95,11 +95,19 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (t.contains("markering") || t.contains("hoeken")) return "markering";
         return null;
     }
-    static Plan area(String source, Context ctx) {
+    /** "haal het water weg in de minihud box": "water", "lava" of null. */
+    static String fluidIn(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(water|lava)\\b.*") || !t.matches(".*\\b(weg\\w*|leeg\\w*|droog\\w*|dicht\\w*|eruit)\\b.*")) return null;
+        return t.matches(".*\\blava\\b.*") && !t.matches(".*\\bwater\\b.*") ? "lava" : "water";
+    }
+    static Plan area(String source, Context ctx) { return area(source, "alles", ctx); }
+    static Plan area(String source, String blok, Context ctx) {
         var o = new JsonObject();
-        o.addProperty("uitleg", "Het gebied uit " + (source.equals("minihud") ? "de MiniHUD-box" : source.equals("litematica") ? "de Litematica-selectie" : "de markering") + " uitgraven.");
+        String where = source.equals("minihud") ? "de MiniHUD-box" : source.equals("litematica") ? "de Litematica-selectie" : "de markering";
+        o.addProperty("uitleg", blok.equals("alles") ? "Het gebied uit " + where + " uitgraven." : "Het " + blok + " uit " + where + " weghalen.");
         var st = new JsonArray(); var g = new JsonObject();
-        g.addProperty("actie", "graaf_gebied"); g.addProperty("selectie", source); g.addProperty("blok", "alles"); st.add(g);
+        g.addProperty("actie", "graaf_gebied"); g.addProperty("selectie", source); g.addProperty("blok", blok); st.add(g);
         o.add("stappen", st);
         return parse(o.toString(), ctx);
     }

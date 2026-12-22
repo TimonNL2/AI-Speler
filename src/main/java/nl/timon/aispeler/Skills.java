@@ -403,9 +403,13 @@ final class Skills {
     static final List<String> FILLERS = List.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:netherrack", "minecraft:dirt",
         "minecraft:stone", "minecraft:deepslate", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff", "minecraft:blackstone",
         "minecraft:basalt", "minecraft:end_stone", "minecraft:sandstone");
-    static int filler(Minecraft c) {
+    static int filler(Minecraft c) { return filler(c, null); }
+    /** Met een voorkeur (bijvoorbeeld het blok dat jij gebruikt bij water weghalen) vooraan. */
+    static int filler(Minecraft c, String prefer) {
         var inv = c.player.getInventory();
-        var order = new ArrayList<>(Style.current().solutions().fillerOrder());
+        var order = new ArrayList<String>();
+        if (prefer != null) order.add(prefer);
+        order.addAll(Style.current().solutions().fillerOrder());
         for (var f : FILLERS) if (!order.contains(f)) order.add(f);
         for (String id : order)
             for (int i = 0; i < 36; i++) {
@@ -426,14 +430,15 @@ final class Skills {
     }
     /** Zet een blok in een plek met lava of water, zoals jij een lek dichtmaakt. */
     static final class Plug implements Task {
-        final BlockPos at; private int t; private ToHotbar fetch;
-        Plug(BlockPos at) { this.at = at; }
+        final BlockPos at; private final String prefer; private int t; private ToHotbar fetch;
+        Plug(BlockPos at) { this(at, null); }
+        Plug(BlockPos at, String prefer) { this.at = at; this.prefer = prefer; }
         public String titel() { return "Dichtmaken bij " + at.toShortString(); }
         public void reset() { t = 0; fetch = null; }
         public Status tick(Minecraft c, Hands h) {
             if (c.level.getBlockState(at).getFluidState().isEmpty()) return Status.done("");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
-            int slot = filler(c);
+            int slot = filler(c, prefer);
             if (slot < 0) return Status.fail("geen blokken om " + at.toShortString() + " dicht te maken");
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (c.player.getInventory().getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
@@ -443,6 +448,63 @@ final class Skills {
             look(c, aim, 1.5);
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
                 h.tap(c, Hands.Key.GEBRUIK);
+            return Status.BUSY;
+        }
+    }
+
+    /** Water (of lava) uit een gebied halen zoals je dat met de hand doet: laag voor laag van boven naar beneden elk
+     * waterblok dichtzetten met een blok (jouw blok als je dat vaak gebruikt), en die laag daarna weer weghakken. Wat
+     * eronder ligt komt zo vrij, zonder dat het water terugstroomt. */
+    static final class Drain implements Task {
+        private final int x0, y0, z0, x1, y1, z1; private final boolean lava; private final String prefer;
+        private int y; private Task sub; private BlockPos subAt; private final List<BlockPos> layer = new ArrayList<>();
+        private final Set<BlockPos> skip = new HashSet<>(); private final Map<BlockPos, Integer> tries = new HashMap<>();
+        private Mine clean; private int filled, cleared;
+        Drain(BlockPos a, BlockPos b, boolean lava, String prefer) {
+            x0 = Math.min(a.getX(), b.getX()); x1 = Math.max(a.getX(), b.getX()); y0 = Math.min(a.getY(), b.getY()); y1 = Math.max(a.getY(), b.getY());
+            z0 = Math.min(a.getZ(), b.getZ()); z1 = Math.max(a.getZ(), b.getZ()); this.lava = lava; this.prefer = prefer; y = y1;
+        }
+        public String titel() { return (lava ? "Lava" : "Water") + " weghalen, laag " + y + " (" + filled + " dichtgezet, " + cleared + " weer weggehakt)"; }
+        public void reset() { if (sub != null) sub.reset(); if (clean != null) clean.reset(); }
+        private boolean fluid(BlockState st) { var f = st.getFluidState(); return !f.isEmpty() && (lava ? World.lava(st) : !World.lava(st)); }
+        public Status tick(Minecraft c, Hands h) {
+            if (clean != null) {
+                var s = clean.tick(c, h);
+                if (s.state() == State.BEZIG || s.state() == State.OPSLAG_NODIG) return s;
+                cleared += clean.broken(); clean = null; layer.clear(); y--;
+                return Status.BUSY;
+            }
+            if (y < y0) return Status.done((lava ? "Lava" : "Water") + " weggehaald: " + filled + " blokken dichtgezet en " + cleared + " weer weggehakt.");
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                var done = sub; sub = null;
+                if (done instanceof Plug) {
+                    if (!fluid(c.level.getBlockState(subAt))) { layer.add(subAt); filled++; skip.clear(); tries.clear(); } // nieuwe rand: overgeslagen blokken kunnen nu wel
+                    else if (tries.merge(subAt, 1, Integer::sum) >= 3) skip.add(subAt);
+                    if (s.state() == State.MISLUKT && s.info().startsWith("geen blokken")) return Status.fail("Ik heb geen blokken meer om het " + (lava ? "lava" : "water") + " dicht te zetten.");
+                } else if (tries.merge(subAt, 1, Integer::sum) >= 3) skip.add(subAt); // er heen gegaan maar nog steeds niet te raken
+                return Status.BUSY;
+            }
+            // Het dichtstbijzijnde waterblok in deze laag.
+            var p = c.player; Vec3 eye = p.getEyePosition();
+            BlockPos best = null; double bd = Double.MAX_VALUE;
+            var m = new BlockPos.MutableBlockPos();
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                if (!fluid(c.level.getBlockState(m.set(x, y, z))) || skip.contains(m)) continue;
+                double d = eye.distanceToSqr(x + .5, y + .5, z + .5);
+                if (d < bd) { bd = d; best = m.immutable(); }
+            }
+            if (best == null) {
+                // Laag droog: de blokken die ik neerzette weer weghakken, dan de volgende laag.
+                if (layer.isEmpty()) { y--; return Status.BUSY; }
+                clean = new Mine(new ArrayList<>(layer), st -> !st.isAir() && st.getFluidState().isEmpty(), "Opvulblokken weghakken",
+                    new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+                return Status.BUSY;
+            }
+            subAt = best;
+            if (Math.sqrt(bd) <= REACH && placeAim(c, best) != null) { sub = new Plug(best, prefer); return Status.BUSY; }
+            sub = new Go(best.above(2), "het " + (lava ? "lava" : "water") + " bij " + best.toShortString());
             return Status.BUSY;
         }
     }

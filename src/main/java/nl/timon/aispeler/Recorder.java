@@ -115,6 +115,7 @@ public final class Recorder {
     }
     static void broke(BlockPos pos, BlockState state) {
         var r = active; var c = Minecraft.getInstance();
+        if (c.player != null) AiSpeler.observeBreak(pos, block(state), item(c.player.getMainHandItem()));
         if (r == null || c.player == null) return;
         String id = block(state);
         r.labeler.broke(Labeler.isLog(id));
@@ -124,6 +125,7 @@ public final class Recorder {
     public static void usedOn(InteractionHand hand, BlockHitResult hit, boolean ok) {
         AiSpeler.usedBlock(hit.getBlockPos());
         var r = active; var c = Minecraft.getInstance();
+        if (c.level != null && c.player != null) AiSpeler.observeUse(c, hit.getBlockPos(), hit.getBlockPos().relative(hit.getDirection()), item(c.player.getItemInHand(hand)));
         if (r == null || c.level == null || c.player == null) return;
         BlockPos p = hit.getBlockPos(), q = p.relative(hit.getDirection());
         String held = item(c.player.getItemInHand(hand));

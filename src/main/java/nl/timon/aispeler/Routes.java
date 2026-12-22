@@ -35,6 +35,11 @@ final class Routes {
         if (fly) { flown.add(ka); flown.add(kb); }
     }
 
+    /** Een weg die je liep terwijl de AI meekeek (blok voor blok, [x, y, z, vloog]). */
+    void addTrail(String dim, List<int[]> trail) {
+        for (int i = 1; i < trail.size(); i++) { int[] a = trail.get(i - 1), b = trail.get(i); step(dim, a, b, a.length > 3 && a[3] == 1 || b.length > 3 && b[3] == 1); }
+    }
+
     /** Jouw weg van hier naar daar, als je ooit vanuit deze omgeving (8 blokken) in de buurt van het doel (8 blokken) kwam. */
     List<int[]> find(String dim, int[] from, int[] to) {
         String s = nearest(dim, from, 8), g = nearest(dim, to, 8);

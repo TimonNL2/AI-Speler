@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.3.5";
+    static final String VERSION = "0.4.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -66,6 +66,84 @@ public final class AiSpeler implements ClientModInitializer {
 
     static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
     static void question(String q) { lastQuestion = q; }
+    /** Meekijken bij klussen: elk blok dat jij breekt of neerzet (ook zonder opname). */
+    static void observeBreak(BlockPos p, String block, String tool) {
+        var s = self;
+        if (s == null || s.brain.active()) return;
+        long now = System.currentTimeMillis();
+        if (s.job != null) s.job.broke(p.getX(), p.getY(), p.getZ(), block, tool, now);
+        if (s.autoJob != null) s.autoJob.broke(p.getX(), p.getY(), p.getZ(), block, tool, now);
+    }
+    private record Use(BlockPos a, String beforeA, BlockPos b, String beforeB, boolean fluidB, long due) {}
+    private final List<Use> uses = new ArrayList<>();
+    static void observeUse(Minecraft c, BlockPos a, BlockPos b, String held) {
+        var s = self;
+        if (s == null || s.brain.active() || s.uses.size() > 32 || held.isEmpty()) return;
+        var sb = c.level.getBlockState(b);
+        s.uses.add(new Use(a, Recorder.block(c.level.getBlockState(a)), b, Recorder.block(sb), !sb.getFluidState().isEmpty(), s.tick + 3));
+    }
+    private void placements(Minecraft c) {
+        for (var it = uses.iterator(); it.hasNext(); ) {
+            var u = it.next();
+            if (u.due() > tick) continue;
+            it.remove();
+            String a = Recorder.block(c.level.getBlockState(u.a())), b = Recorder.block(c.level.getBlockState(u.b()));
+            BlockPos at = null; String now = null; boolean fluid = false;
+            if (!b.equals(u.beforeB())) { at = u.b(); now = b; fluid = u.fluidB(); }
+            else if (!a.equals(u.beforeA())) { at = u.a(); now = a; }
+            if (at == null || now.equals("minecraft:air") || !c.level.getBlockState(at).getFluidState().isEmpty()) continue;
+            long t = System.currentTimeMillis();
+            if (job != null) job.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
+            if (autoJob != null) autoJob.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
+        }
+    }
+    // Klus met aankondiging ("ik ga ... kijk je mee") en altijd meekijken zonder aankondiging.
+    private Approach job, autoJob;
+    private void startJob(Minecraft c, Approach.Intent in) {
+        int[] box = null;
+        if (!in.selectie().isEmpty()) try { var m = context(c).area(in.selectie()); box = new int[] { Math.min(m[0].x(), m[1].x()), Math.min(m[0].y(), m[1].y()), Math.min(m[0].z(), m[1].z()),
+            Math.max(m[0].x(), m[1].x()), Math.max(m[0].y(), m[1].y()), Math.max(m[0].z(), m[1].z()) }; } catch (IllegalArgumentException e) { }
+        if (job != null) finishJob(false);
+        job = new Approach(in, box, System.currentTimeMillis());
+        autoJob = null;
+        var old = memory.approach(in.soort());
+        tell("Ik kijk mee hoe je " + in.klus() + (box != null ? " (in " + (in.selectie().equals("minihud") ? "de MiniHUD-box" : in.selectie().equals("litematica") ? "de Litematica-selectie" : "de markering") + ")" : "")
+            + ". Ik let op waar je begint, in welke volgorde je werkt, of je vliegt en welke blokken en welk gereedschap je gebruikt"
+            + (old != null ? " (dit is keer " + (old.keer() + 1) + " voor " + in.soort() + ")" : "") + ". Zeg \"" + prefix() + " klaar\" als je klaar bent.");
+    }
+    private void finishJob(boolean say) {
+        var j = job; job = null;
+        if (j == null) return;
+        String soort = j.classify();
+        if (soort == null) { if (say) tell("Klaar met meekijken, maar ik kon niet zien wat voor klus het was. Niets opgeslagen."); return; }
+        var a = j.finish(memory.approach(soort), System.currentTimeMillis());
+        if (a == null || j.actions() < 3) { if (say) tell("Klaar met meekijken, maar ik zag je bijna niets doen. Niets opgeslagen."); return; }
+        memory.approach(soort, a);
+        saveMemory(false);
+        if (say) tell("Geleerd hoe jij " + soort + " doet: " + a.text() + "." + switch (soort) {
+            case "water weghalen", "lava weghalen" -> " Zeg \"" + prefix() + " haal het " + soort.split(" ")[0] + " weg in de minihud box\" en ik doe het zo.";
+            case "minen" -> " Bij \"" + prefix() + " mine de minihud box uit\" houd ik hier rekening mee.";
+            case "bouwen" -> " Zelf bouwen kan ik nog niet, maar ik weet nu hoe jij het aanpakt.";
+            default -> "";
+        });
+    }
+    private void watchJobs(Minecraft c) {
+        long now = System.currentTimeMillis();
+        boolean fly = c.player.getAbilities().flying || ClientMods.flying(ClientMods.active());
+        if (job != null) { job.sample(fly); if (job.idle(now)) { tell("Je deed een paar minuten niets meer, dus ik rond het meekijken af."); finishJob(true); } return; }
+        if (brain.active()) { autoJob = null; return; }
+        if (autoJob == null) { autoJob = new Approach(null, null, now); return; }
+        autoJob.sample(fly);
+        if (autoJob.idle(now) || now - autoJob.started > 30 * 60_000L) {
+            var j = autoJob; autoJob = null;
+            String soort = j.classify();
+            if (soort == null) return;
+            var old = memory.approach(soort);
+            memory.approach(soort, j.finish(old, now));
+            if (old == null) tell("Ik keek mee terwijl je aan het " + soort + " was en weet nu hoe jij dat aanpakt: " + memory.approach(soort).text() + ".");
+        }
+    }
+
     static void usedBlock(BlockPos p) { if (self != null) { self.lastUsed = p; self.containerTicks = 0; } }
 
     @Override public void onInitializeClient() {
@@ -202,7 +280,7 @@ public final class AiSpeler implements ClientModInitializer {
                 level = c.level; player = c.player;
                 if (c.level != null && c.player != null) join(c);
             } else { level = c.level; player = c.player; }
-            if (c.level == null) { level = null; player = null; connection = null; }
+            if (c.level == null) { level = null; player = null; connection = null; escort = null; job = null; autoJob = null; uses.clear(); }
         }
         if (c.player == null || c.level == null) { handleBridge(c, false); return; }
         tick++;
@@ -216,7 +294,11 @@ public final class AiSpeler implements ClientModInitializer {
         external(c);
         handleBridge(c, true);
         if (tick % 1200 == 0) saveMemory(false);
-        if (tick % 20 == 7 && c.player != null && memory != null) watchEffects(c);
+        if (escort != null) escort.step(dim, c.player.getBlockX(), c.player.getBlockY(), c.player.getBlockZ(), c.player.getAbilities().flying);
+        if (memory != null && Routes.current() != trailsIn) { trailsIn = Routes.current(); for (var t : memory.trails().values()) trailsIn.addTrail(t.dim(), t.stappen()); }
+        if (tick % 20 == 7 && c.player != null && memory != null) { if (escort != null) watchEscort(c); else watchEffects(c); }
+        if (!uses.isEmpty()) placements(c);
+        if (tick % 20 == 11 && memory != null) watchJobs(c);
         if (tick % 36000 == 18000) learnStyle(false); // elk half uur: stijl bijwerken met nieuwe opnames
     }
 
@@ -316,13 +398,16 @@ public final class AiSpeler implements ClientModInitializer {
         if (p.isVisuallyCrawling()) return "kruipen";
         return "staan";
     }
-    private void watchEffects(Minecraft c) {
+    private Effects.Sample sample(Minecraft c) {
         var p = c.player;
-        if (brain.active()) { effects.clear(); return; }
         var items = new HashMap<String, Integer>();
         for (var s : p.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && !s.isDamageableItem()) items.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
-        var f = effects.add(new Effects.Sample(dim, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), pose(p), p.totalExperience, items,
-            Recorder.attacks, Recorder.uses, c.gui.screen() != null), System.currentTimeMillis());
+        return new Effects.Sample(dim, p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), pose(p), p.totalExperience, items,
+            Recorder.attacks, Recorder.uses, c.gui.screen() != null);
+    }
+    private void watchEffects(Minecraft c) {
+        if (brain.active()) { effects.clear(); return; }
+        var f = effects.add(sample(c), System.currentTimeMillis());
         if (f == null) return;
         // Al bekend (zelfde plek)? Dan sterker maken; anders een nieuwe farm onder een vrije naam.
         String name = null;
@@ -340,6 +425,53 @@ public final class AiSpeler implements ClientModInitializer {
             tell("Ik zie dat je hier " + what + " krijgt " + how + ". Onthouden als \"" + name + "\" met je plek, houding (" + f.pose() + ") en kijkrichting. Zeg \""
                 + prefix() + " gebruik " + name + "\" en ik doe het net zo.");
         }
+    }
+
+    // ------------------------------------------------------------------ meekijken ("ik ga naar de xp farm, kijk je mee?")
+    private Escort escort;
+    private Routes trailsIn;
+    private void startEscort(Minecraft c, Escort.Intent in) {
+        escort = new Escort(in, dim, c.player.getX(), c.player.getZ(), System.currentTimeMillis());
+        effects.clear();
+        var known = memory.place(in.name());
+        tell("Ik kijk mee" + (known != null ? " (ik kende " + in.name() + " al, ik werk het bij)" : "") + ". Ik onthoud de weg die je neemt"
+            + (in.doel().isEmpty() ? "" : " en dat je er heen gaat voor " + in.doel()) + ". Blijf er even staan als je er bent, dan zie ik dat vanzelf (of zeg \"" + prefix() + " hier\").");
+    }
+    private void watchEscort(Minecraft c) {
+        long now = System.currentTimeMillis();
+        if (escort.expired(now)) { tell("Ik keek 20 minuten mee maar zag je nergens blijven staan. Zeg het nog eens als je gaat."); escort = null; return; }
+        var before = escort.phase();
+        var r = escort.add(sample(c), now);
+        if (before == Escort.Phase.ONDERWEG && escort.phase() == Escort.Phase.ER)
+            tell("Je bent er, zie ik. Ik kijk nog even wat je hier doet (zeg \"" + prefix() + " klaar\" als je klaar bent).");
+        if (r != null) saveEscort(r);
+    }
+    private void saveEscort(Escort.Result r) {
+        escort = null;
+        String n = r.name();
+        try { memory.remember(n, r.dim(), (int) Math.floor(r.x()), (int) Math.floor(r.y()), (int) Math.floor(r.z()), System.currentTimeMillis()); }
+        catch (IllegalArgumentException e) { tell(e.getMessage()); return; }
+        var old = memory.spot(n);
+        memory.spot(n, new Memory.Spot(r.dim(), r.x(), r.y(), r.z(), r.yaw(), r.pitch(), r.pose(), r.actie(),
+            r.effect().isEmpty() && old != null ? old.effect() : r.effect(), old == null ? 1 : old.gezien() + 1, System.currentTimeMillis()));
+        memory.purpose(n, r.doel());
+        // De weg erheen: per stuk in één dimensie bewaren en meteen aan je routes toevoegen.
+        int steps = 0;
+        for (var e : r.trail().entrySet()) {
+            if (e.getValue().size() < 2) continue;
+            String d = e.getKey().substring(0, e.getKey().indexOf('#'));
+            memory.trail(n + "|" + e.getKey(), new Memory.Trail(d, e.getValue()));
+            Routes.current().addTrail(d, e.getValue());
+            steps += e.getValue().size();
+        }
+        saveMemory(false);
+        String what = r.effect().equals("xp") ? "je krijgt hier xp" + (r.doel().isEmpty() ? "" : " (" + r.doel() + ")")
+            : r.effect().startsWith("item:") ? "je krijgt hier " + r.effect().substring(5).replace("minecraft:", "").replace('_', ' ')
+            : r.doel().isEmpty() ? "" : "je komt hier voor " + r.doel();
+        String how = switch (r.actie()) { case "aanvallen" -> ", je slaat"; case "gebruiken" -> ", je rechtsklikt"; default -> ""; };
+        tell("Onthouden: " + n + " op " + Math.round(r.x()) + " " + Math.round(r.y()) + " " + Math.round(r.z()) + " (" + r.pose() + ", kijkrichting " + Math.round(r.yaw()) + "/" + Math.round(r.pitch())
+            + how + ")" + (what.isEmpty() ? "" : ", " + what) + (steps > 1 ? ", met jouw weg erheen (" + steps + " blokken)" : "") + ". Als ik het nodig heb, ga ik er zelf heen."
+            + (r.effect().equals("xp") ? " Raakt je gereedschap op, dan ga ik hier repareren." : ""));
     }
 
     // ------------------------------------------------------------------ machines afleiden
@@ -407,10 +539,23 @@ public final class AiSpeler implements ClientModInitializer {
         Recorder.command(text, source);
         addLog("jij", text);
         String low = text.toLowerCase(Locale.ROOT);
+        if (escort != null && low.strip().matches("(hier|hier is het|hier ben ik|ik ben er|ik ben er nu|ik ben hier|ik ben er al|ben er)[.!]*")) {
+            escort.arrive(); tell("Oké, dit is de plek. Ik kijk nog even wat je hier doet (zeg \"" + prefix() + " klaar\" als je klaar bent)."); return;
+        }
+        if (job != null && escort == null && low.strip().matches("(klaar|ik ben klaar|dat was het|kijk maar niet meer mee|stop met meekijken)[.!]*")) { finishJob(true); return; }
+        if (escort != null && low.strip().matches("(klaar|ik ben klaar|dat was het|kijk maar niet meer mee|stop met meekijken)[.!]*")) {
+            var r = escort.finish();
+            if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
+            return;
+        }
+        var go = Escort.parse(text);
+        if (go != null) { startEscort(c, go); return; }
+        var klus = Approach.parse(text);
+        if (klus != null) { startJob(c, klus); return; }
         String[] w = low.split("\\s+", 2);
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
-            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
+            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
             case "stop" -> { brain.stop("Gestopt."); endExternal(c); thinking = null; pendingPlan = null; }
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> brain.resume();
@@ -478,7 +623,7 @@ public final class AiSpeler implements ClientModInitializer {
         // "Mine het gebied in de minihud box uit" en dergelijke: direct, zonder taalmodel.
         String quick = lastQuestion == null ? Plan.quickArea(text) : null;
         if (quick != null) {
-            try { start(c, Plan.area(quick, context(c))); }
+            try { String fl = Plan.fluidIn(text); start(c, fl == null ? Plan.area(quick, context(c)) : Plan.area(quick, fl, context(c))); }
             catch (IllegalArgumentException e) { tell(e.getMessage()); }
             return;
         }

@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -402,6 +402,55 @@ public class Tests {
             Sink.prune(dir.resolve("server-x"), 10);
             try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
         } finally { Sink.deleteTree(dir); }
+    }
+
+    static void watching() {
+        // Meekijken naar een plek.
+        var e = Escort.parse("ik ga nu naar de xp farm voor mijn tools kijk je mee");
+        ok(e != null && e.name().equals("xp farm") && e.doel().equals("mijn tools") && e.effect().equals("xp"), "meekijken: xp farm voor tools");
+        var e2 = Escort.parse("Ik ga naar die iron farm om ijzer te halen, kijk je mee?");
+        ok(e2 != null && e2.name().equals("iron farm") && e2.doel().equals("ijzer te halen") && e2.effect().isEmpty(), "meekijken: iron farm om ijzer");
+        ok(Escort.goods("om ijzer te halen").equals("ijzer"), "meekijken: wat je gaat halen");
+        ok(Escort.parse("hak 64 stammen") == null && Escort.parse("ik ga al het water weghalen") == null, "meekijken: geen plek");
+        var es = new Escort(e, "minecraft:overworld", 0, 0, 0);
+        Escort.Result res = null;
+        for (int k = 0; k < 20; k++) { es.step("minecraft:overworld", k, 64, 0, k > 10); es.add(new Effects.Sample("minecraft:overworld", k, 64, 0, 0, 0, "staan", 0, Map.of(), 0, 0, false), 1000L * k); }
+        ok(es.phase() == Escort.Phase.ONDERWEG, "meekijken: onderweg");
+        for (int k = 20; k < 40; k++) { var r = es.add(new Effects.Sample("minecraft:overworld", 20.2, 64, 0.1, 90, 10, "sneaken", (k - 20) * 3, Map.of(), k - 20, 0, false), 1000L * k); if (r != null) res = r; }
+        ok(es.phase() == Escort.Phase.ER, "meekijken: aangekomen na stilstaan");
+        res = es.add(new Effects.Sample("minecraft:overworld", 40, 64, 0, 0, 0, "staan", 60, Map.of(), 25, 0, false), 41_000L);
+        ok(res != null && res.effect().equals("xp") && res.actie().equals("aanvallen") && res.pose().equals("sneaken") && Math.abs(res.x() - 20.2) < .5, "meekijken: plek, houding, actie en xp");
+        ok(res.trail().size() == 1 && res.trail().values().iterator().next().size() == 20, "meekijken: de weg erheen");
+        var r2 = new Routes(); r2.addTrail("minecraft:overworld", res.trail().values().iterator().next());
+        ok(r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { 19, 64, 0 }) != null, "meekijken: weg wordt route");
+        // Meekijken bij een klus.
+        var a = Approach.parse("ik ga al het water weghalen in die minihud box");
+        ok(a != null && a.soort().equals("water weghalen") && a.selectie().equals("minihud"), "klus: water weghalen in minihud box");
+        var b = Approach.parse("ik ga die schematic bouwen kijk je mee");
+        ok(b != null && b.soort().equals("bouwen") && b.selectie().equals("litematica"), "klus: schematic bouwen");
+        ok(Approach.parse("ik ga dat minen").soort().equals("minen"), "klus: dat minen");
+        ok(Approach.parse("ik wil dat je 64 stammen hakt") == null && Approach.parse("ik ga naar de xp farm") == null, "klus: geen opdracht aan de AI of plek");
+        ok(Plan.fluidIn("haal het water weg in de minihud box").equals("water") && Plan.fluidIn("mine de box uit") == null, "klus: water weghalen als opdracht");
+        var down = new ArrayList<int[]>(); for (int y = 70; y >= 60; y--) for (int x = 0; x < 3; x++) down.add(new int[] { x, y, 0 });
+        ok(Approach.direction(down, false).equals("van boven naar beneden"), "klus: van boven naar beneden");
+        var up = new ArrayList<>(down); Collections.reverse(up);
+        ok(Approach.direction(up, true).equals("van onder naar boven"), "klus: van onder naar boven");
+        ok(Approach.start(down, new int[] { 0, 60, 0, 10, 70, 10 }).equals("bovenaan aan de noordwestkant"), "klus: waar je begint");
+        var job = new Approach(a, new int[] { 0, 60, 0, 10, 70, 10 }, 0);
+        for (int k = 0; k < 40; k++) { job.placed(k % 10, 70 - k / 10, 0, "minecraft:sand", true, 1000L * k); job.sample(true); }
+        for (int k = 0; k < 40; k++) job.broke(k % 10, 70 - k / 10, 0, "minecraft:sand", "minecraft:diamond_shovel", 50_000L + 1000L * k);
+        job.placed(50, 64, 50, "minecraft:dirt", false, 1); // buiten het gebied
+        var aa = job.finish(null, 100_000L);
+        ok(aa.soort().equals("water weghalen") && Approach.mostPlaced(aa).equals("minecraft:sand") && aa.vliegen() == 100 && aa.richting().equals("van boven naar beneden"), "klus: aanpak geleerd");
+        var aa2 = job.finish(aa, 100_000L);
+        ok(aa2.keer() == 2 && aa2.geplaatst() == 80, "klus: aanpak samengevoegd");
+        var auto = new Approach(null, null, 0);
+        for (int k = 0; k < 40; k++) auto.placed(k, 64, 0, "minecraft:cobblestone", true, 1000L * k);
+        ok("water weghalen".equals(auto.classify()), "altijd meekijken: water weghalen herkend");
+        var auto2 = new Approach(null, null, 0);
+        for (int k = 0; k < 40; k++) auto2.broke(k, 64, 0, "minecraft:stone", "minecraft:diamond_pickaxe", 1000L * k);
+        ok("minen".equals(auto2.classify()) && !auto2.idle(60_000L) && auto2.idle(300_000L), "altijd meekijken: minen herkend, klaar na stilte");
+        ok(new Approach(null, null, 0).classify() == null, "altijd meekijken: niets gedaan is geen klus");
     }
 
     static void mining() {

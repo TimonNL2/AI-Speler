@@ -26,6 +26,7 @@ Download de JAR bij [**Releases**](https://github.com/TimonNL2/AI-Speler/release
 | Opdrachten (fase 3) | `@ai <wat je wilt>` in de chat gaat nooit naar de server. Het taalmodel in Ollama maakt er een plan van uit vaste bouwstenen; de mod controleert het plan en vraagt bevestiging bij graven. |
 | Virtuele handen | De AI loopt met padzoeken, graaft gebieden laag voor laag, hakt bomen, haalt en brengt spullen naar kisten en eet als hij honger heeft. Alles via toetsen en muis, met jouw gevoeligheid en toetsbindingen. |
 | Jouw stijl (fase 5, eerste stap) | Leert uit je opnames hoe snel en precies jij met de muis draait en hoe vaak je sprint. De AI doet dat daarna net zo. Gaat vanzelf; `@ai stijl` laat zien wat hij geleerd heeft. |
+| Meekijken | Hij kijkt altijd mee terwijl je speelt en herkent zelf klussen (minen, water weghalen, bouwen, hout hakken), farms en machines. Zeg je erbij wat je gaat doen, dan weet hij het preciezer: `@ai ik ga naar de xp farm voor mijn tools, kijk je mee` onthoudt de plek, je weg erheen, je houding en waarvoor je er komt; `@ai ik ga het water in die minihud box weghalen` leert hoe jij die klus aanpakt. |
 | Op de achtergrond | Je kunt je pc gewoon gebruiken: Minecraft hoeft niet het actieve venster te zijn terwijl de AI speelt. Zie [hoe dat werkt](#doorspelen-op-de-achtergrond). |
 | Webinterface | Druk F12 in het spel: in je browser zie je wat de AI doet, zijn plan, je opname, geheugen en opnames, en je kunt met de AI praten, opdrachten geven, pauzeren en stoppen. Alleen op je eigen pc, met een geheime sleutel in de link. |
 | Lokale koppeling | Een apart programma op je pc kan zien wat er gebeurt en toetsen en muis sturen. Zie [docs/KOPPELING.md](docs/KOPPELING.md) en [extern/aispeler.py](extern/aispeler.py). |
@@ -78,6 +79,9 @@ Opdrachten in de chat:
 
 - `@ai hak bomen tot ik 3 stacks heb`, `@ai ga naar de basis`, `@ai graaf de markering uit`, `@ai haal 32 brood uit de kist`
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
+- `@ai ik ga naar de xp farm voor mijn tools, kijk je mee` (daarna `@ai hier` als je er bent, of gewoon even blijven staan)
+- `@ai ik ga het water in die minihud box weghalen`, `@ai ik ga die schematic bouwen`, `@ai ik ga dat minen` (daarna `@ai klaar`)
+- `@ai haal het water weg in de minihud box`, `@ai gebruik xp farm`
 - `@ai zet met v flight aan en vlieg 20 blokken naar het noorden en 3 omhoog`
 - `@ai mine het gebied in de minihud box uit`, `@ai graaf de litematica selectie uit` (daarna `@ai ja`)
 - `@ai hoek` (kijk naar een blok; twee keer voor A en B), `@ai hoek wis`

@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.4.0 meekijken bij plekken en klussen, water weghalen
+
+- **Door** Claude
+- **Aanleiding** Timon (06:35-06:37): "ik ga naar de xp farm voor mijn tools, kijk je mee" moet plek en doel leren; hetzelfde voor klussen (water weghalen in de MiniHUD-box, schematic bouwen, minen); en hij moet altijd meekijken, de aankondiging maakt het alleen preciezer.
+- **Wat veranderde** Nieuw `Escort` (aankondiging naar een plek: weg per dimensie-stuk, aankomst na 8 s stilstaan of "hier", dan tot 2 min kijken wat je doet) en `Approach` (klus: aankondiging of altijd-aan; breken/plaatsen in het gebied, vliegen, richting, beginplek, gereedschap; zonder aankondiging ingedeeld na 3 min stilte). Live hooks `AiSpeler.observeBreak/observeUse` (ook zonder opname). `Memory`: `paden`, `doelen`, `aanpak`, `spotFor`; `forget` wist ook spot/pad/doel. Routes krijgen de meegekeken wegen (`Routes.addTrail`). `Skills.Drain` (laag voor laag dichtzetten en weghakken), Graaf met blok water/lava, `Plan.fluidIn`. Repair vindt ook een xp-plek die anders heet; Pak haalt uit een farm als geen kist het heeft.
+- **Getest** `java Build.java`, 181 controles.
+- **Nog in het spel testen** Meekijken naar de xp farm (aankomst, houding, weg), klus aankondigen en `klaar`, altijd-meekijken-melding, water weghalen in een MiniHUD-box (randen eerst, Go naar onbereikbare blokken).
+
 ## 2026-12-21 · KLAAR · 0.3.5 shulkers, dichtstbijzijnde kist, zelf kisten zetten
 
 - **Door** Claude

@@ -2,7 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
-## 0.3.5
+## 0.4.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Meekijken naar een plek: `@ai ik ga nu naar de xp farm voor mijn tools, kijk je mee`. De AI onthoudt de weg die je neemt (ook door een portal heen), ziet vanzelf dat je er bent als je even blijft staan (of zeg `@ai hier`), en kijkt wat je daar doet en wat het oplevert. Daarna kent hij de plek onder die naam, met je houding, kijkrichting, weg en waarvoor je er kwam. Raakt je gereedschap op, dan gaat hij daar repareren; heeft hij iets nodig dat een farm oplevert en staat het in geen kist, dan haalt hij het daar.
+- Meekijken bij een klus: `@ai ik ga al het water in die minihud box weghalen`, `@ai ik ga die schematic bouwen`, `@ai ik ga dat minen`. Hij let op waar je begint, of je van boven naar beneden werkt, of je vliegt, welk gereedschap en welke blokken je gebruikt en hoe snel het gaat, en bewaart dat per soort klus. `@ai klaar` rondt af (of een paar minuten niets doen).
+- Altijd meekijken: ook zonder aankondiging herkent hij klussen aan wat je doet (veel blokken in water zetten is water weghalen, veel breken is minen, veel neerzetten is bouwen) en leert hij jouw aanpak. Een aankondiging maakt het alleen preciezer.
+- Nieuw: water (of lava) weghalen. `@ai haal het water weg in de minihud box`: laag voor laag van boven naar beneden elk waterblok dichtzetten (met het blok dat jij daarvoor gebruikt) en die laag weer weghakken.
+- Het taalmodel kent je aanpak per klus en waarvoor je plekken gebruikt.
+
 
 Voor Minecraft 26.3 met Fabric API.
 

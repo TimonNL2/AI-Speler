@@ -179,6 +179,10 @@ public final class Brain {
         Memory.Place farm = null; String farmName = null;
         for (var e : memory.places().entrySet())
             if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
+        if (farm == null) { // een plek waar je xp krijgt (zelf ontdekt of meegekeken), ook als hij anders heet
+            String n = memory.spotFor("xp", dim);
+            if (n != null && memory.place(n) != null) { farm = memory.place(n); farmName = n; }
+        }
         if (farm == null) {
             if (asked || warnedWorn.add("farm")) say.accept(worst.getHoverName().getString() + " is bijna op. Ga in je xp-farm staan en zeg \"" + AiSpeler.prefix() + " onthoud xp farm\", dan ga ik daar voortaan zelf repareren.");
             return false;
@@ -312,16 +316,34 @@ public final class Brain {
             case Plan.GaNaar g -> new Skills.Go(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), g.plek());
             case Plan.Graaf g -> {
                 var a = new BlockPos(g.van().x(), g.van().y(), g.van().z()); var b = new BlockPos(g.tot().x(), g.tot().y(), g.tot().z());
+                if (g.blok().equals("water") || g.blok().equals("lava")) {
+                    var how = memory.approach(g.blok() + " weghalen");
+                    if (how != null) say.accept("Zoals jij het doet: " + how.text() + ".");
+                    var drain = new Skills.Drain(a, b, g.blok().equals("lava"), Approach.mostPlaced(how));
+                    var top = new BlockPos((a.getX() + b.getX()) / 2, Math.max(a.getY(), b.getY()) + 2, (a.getZ() + b.getZ()) / 2);
+                    yield c.player.blockPosition().distSqr(top) > 64 ? new Skills.Seq(List.of(new Skills.Go(top, "het water"), drain)) : drain;
+                }
                 var mine = Skills.area(a, b, g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
                 // Eerst het terrein bekijken en naar de beste beginplek gaan (vliegend of lopend), dan van boven naar beneden.
                 var r = Terrain.survey(c, a, b);
                 say.accept(r.text());
+                var how = memory.approach("minen");
+                if (how != null && how.keer() > 0) say.accept("Jouw aanpak bij minen: " + how.text() + ".");
                 yield c.player.blockPosition().distSqr(r.stand()) > 9 ? new Skills.Seq(List.of(new Skills.Go(r.stand(), "de beginplek"), mine)) : mine;
             }
             case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());
             case Plan.Pak p -> {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
-                if (box == null) { pause("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit."); yield null; }
+                if (box == null) {
+                    // Geen kist, wel een farm die dit oplevert (zelf ontdekt of meegekeken)? Dan daar halen.
+                    String farm = memory.spotFor("item:minecraft:" + p.item(), dim);
+                    if (farm != null) {
+                        var spot = memory.spot(farm);
+                        say.accept("Geen kist met " + p.item() + ", maar " + farm + " levert het op. Ik ga het daar halen.");
+                        yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), farm), new Skills.Assume(spot), new Skills.UseSpot(spot, farm, 5 * 60)));
+                    }
+                    pause("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit."); yield null;
+                }
                 yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
             }
             case Plan.Leg l when l.item() == null && l.plek() == null -> {
