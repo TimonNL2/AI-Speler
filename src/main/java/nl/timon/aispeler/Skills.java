@@ -31,6 +31,8 @@ final class Skills {
     }
     interface Task {
         String titel();
+        /** Waar hij nu mee bezig is of op wacht (voor het pauzelogboek). */
+        default String doing() { return ""; }
         Status tick(Minecraft c, Hands h);
         /** Na een pauze of onderbreking opnieuw beginnen vanaf de huidige toestand. */
         default void reset() {}
@@ -191,6 +193,16 @@ final class Skills {
             this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
         public String titel() { return titel + " (" + broken + " gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" : "") + ")"; }
+        public String doing() {
+            if (fetch != null) return "gereedschap pakken";
+            if (plug != null) return "lava/water dichtmaken";
+            if (land != null) return "landen (vliegen uit)";
+            if (collectT > 0) return "spullen oprapen";
+            if (fly != null) return "vliegen naar blok " + (current == null ? "" : current.toShortString());
+            if (walk != null) return "lopen naar blok " + (current == null ? "" : current.toShortString());
+            if (current != null) return "hakken/mikken op " + current.toShortString() + " " + World.id(Minecraft.getInstance().level.getBlockState(current)).replace("minecraft:", "");
+            return "volgende blok kiezen (" + todo.size() + " te gaan, " + later.size() + " voor later)";
+        }
         public void reset() { walk = null; fly = null; fetch = null; ticks = 0; }
         int broken() { return broken; }
         boolean empty() { return todo.isEmpty() && current == null; }
@@ -791,6 +803,21 @@ final class Skills {
         }
     }
 
+    /** Een plek om te staan bij dit blok: het blok zelf als het vrij is, anders de dichtstbijzijnde vrije plek (2 hoog)
+     * ernaast of erboven. "Ga naar" een kist of muur liep anders eindeloos tegen het blok aan. */
+    static BlockPos standNear(Minecraft c, BlockPos t) {
+        var lvl = c.level;
+        java.util.function.Predicate<BlockPos> free = q -> lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && lvl.getBlockState(q).getFluidState().isEmpty();
+        if (!lvl.hasChunkAt(t) || free.test(t) && free.test(t.above())) return t;
+        BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (int dy = -1; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            var q = t.offset(dx, dy, dz);
+            if (!free.test(q) || !free.test(q.above())) continue;
+            double d = q.distSqr(t) * 4 + q.distSqr(c.player.blockPosition()) * .01;
+            if (d < bd) { bd = d; best = q; }
+        }
+        return best != null ? best : t.above();
+    }
     /** Lopen (via een bestaande weg: het padzoeken gaat om muren heen) naar een plek vanwaar je het blok echt ziet en kunt raken. */
     static Walk toSee(BlockPos box) {
         return new Walk(box, 5, null) {
@@ -847,6 +874,7 @@ final class Skills {
             this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
         }
         public String titel() { return reserve != null ? reserve.titel() : box == null ? "Wegleggen: kist zoeken" : "Wegleggen in de kist bij " + box.toShortString(); }
+        public String doing() { return box == null ? "kist zoeken" : opened >= 0 ? "items in de kist leggen" : "naar de kist en openen (" + full.size() + " vol/onbereikbaar)"; }
         public void reset() { open = null; opened = -1; }
         private Set<String> mine(Minecraft c) {
             var ids = new LinkedHashSet<String>();
@@ -1108,6 +1136,7 @@ final class Skills {
         /** Naar een plek waar je zelf altijd via een vaste weg komt (kisten in je basis): jouw route heeft voorrang, ook als hij kan vliegen. */
         Go(BlockPos to, String title, boolean byRoute) { this(to, title); this.byRoute = byRoute; }
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
+        public String doing() { return inner == null ? "route kiezen" : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
         public void reset() { if (inner != null) inner.reset(); }
         public Status tick(Minecraft c, Hands h) {
             if (inner == null) {
@@ -1362,6 +1391,7 @@ final class Skills {
         private final List<Task> tasks; private int i;
         Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
         public String titel() { return tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
+        public String doing() { return tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
         public void reset() { if (i < tasks.size()) tasks.get(i).reset(); }
         public Status tick(Minecraft c, Hands h) {
             var s = tasks.get(i).tick(c, h);

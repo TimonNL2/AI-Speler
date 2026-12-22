@@ -97,6 +97,41 @@ public final class Brain {
     }
 
     private boolean pauseFocusOff;
+    private net.minecraft.world.phys.Vec3 lastPos; private int lastInv = -1, stillTicks; private String lastTitle = "", stillDoing = "", stillTitle = "";
+    private long stillStart;
+    /** Pauzelogboek: elke stilstand van 1 seconde of langer tijdens een taak (tijd, duur, plek, taak, waar hij op wachtte). */
+    static final java.util.Deque<String> pauses = new java.util.ArrayDeque<>();
+    /** Meet voortgang (bewegen, inventaris, taaktitel met tellers, menu). Geeft true als hij nu stilstaat. */
+    private boolean progress(Minecraft c, Skills.Task run) {
+        var p = c.player;
+        int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+        String title = run.titel() + "|" + (c.gui.screen() == null ? "" : c.gui.screen().getClass().getSimpleName());
+        boolean moved = lastPos == null || p.position().distanceToSqr(lastPos) > .0025 || inv != lastInv || !title.equals(lastTitle);
+        lastPos = p.position(); lastInv = inv; lastTitle = title;
+        if (moved) {
+            if (stillTicks >= 20) logPause(c, stillTicks);
+            stillTicks = 0; return false;
+        }
+        if (stillTicks == 0) { stillStart = System.currentTimeMillis(); stillTitle = run.titel(); }
+        if (stillTicks == 10) stillDoing = run.doing();
+        stillTicks++;
+        return true;
+    }
+    private void logPause(Minecraft c, int ticks) {
+        var b = c.player.blockPosition();
+        String line = java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(stillStart), java.time.ZoneId.systemDefault()).withNano(0)
+            + "  " + String.format(java.util.Locale.ROOT, "%.1f s", ticks / 20.0) + "  " + b.getX() + " " + b.getY() + " " + b.getZ()
+            + "  " + stillTitle + (stillDoing.isEmpty() ? "" : "  — " + stillDoing);
+        synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
+        AiSpeler.LOG.info("Pauze: {}", line);
+        // Ook in een vast bestand: <instance>/minecraft/aispeler/pauzes.log (nieuwste onderaan).
+        try {
+            var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("pauzes.log");
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, java.time.LocalDate.now() + " " + line + System.lineSeparator(), java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException | RuntimeException e) { }
+    }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
         // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
@@ -140,6 +175,16 @@ public final class Brain {
         Skills.Status s;
         try { s = run.tick(c, hands); }
         catch (RuntimeException e) { AiSpeler.LOG.error("Vaardigheid mislukt", e); stop("Er ging iets mis: " + e.getClass().getSimpleName() + ". Zie logs/latest.log."); return; }
+        // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
+        // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
+        if (s.state() == Skills.State.BEZIG && progress(c, run)) {
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat;
+            if (!exempt && stillTicks > 20 * 25) {
+                String why = run.doing();
+                stillTicks = 0;
+                s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
+            }
+        }
         switch (s.state()) {
             case BEZIG -> {}
             case KLAAR -> {
@@ -321,7 +366,7 @@ public final class Brain {
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
-            case Plan.GaNaar g -> new Skills.Go(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), g.plek());
+            case Plan.GaNaar g -> new Skills.Go(Skills.standNear(c, new BlockPos(g.doel().x(), g.doel().y(), g.doel().z())), g.plek());
             case Plan.Graaf g -> {
                 var a = new BlockPos(g.van().x(), g.van().y(), g.van().z()); var b = new BlockPos(g.tot().x(), g.tot().y(), g.tot().z());
                 if (g.blok().equals("water") || g.blok().equals("lava")) {

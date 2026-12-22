@@ -116,3 +116,5 @@ td.mono { font-size: .8rem; }
 .modacties time, .modacties .mod { color: var(--zacht); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [hidden] { display: none !important; }
 .modacties li.muted { display: block; }
+
+#pauzelog { width: 100%; box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; padding: .5rem; resize: vertical; }

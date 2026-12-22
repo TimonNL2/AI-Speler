@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.5 pauzelogboek, vastzitten melden, ga naar een kist
+
+- **Door** Claude
+- **Aanleiding** Timon (11:15): nog lange pauzes tussen het minen; in de console van 0.7.3 kwam na "Ga naar <kist> → Leg alles ... in een kist" ruim twee minuten geen enkele melding.
+- **Oorzaak (console)** Het taalmodel gaf als ga_naar-doel de coördinaten van de kist zelf; Go ging naar een massief blok en kwam nooit aan, zonder time-out of melding.
+- **Wat veranderde** `Skills.standNear` voor ga_naar. Brain meet voortgang (positie, inventaris, taaktitel met tellers, menu); stilstand ≥ 1 s → `Brain.pauses` (webinterface, `aispeler/pauzes.log`, logs); ≥ 25 s → stap mislukt met `Task.doing()`. `doing()` in Mine, Seq, Store, Go. STATUS bevat geen echte coördinaten meer (regel uit CLAUDE.md).
+- **Getest** `java Build.java`, 239 controles.
+- **Nog in het spel testen** Het logboek tijdens minen en wegleggen; dat de 25 s-melding niet onterecht komt.
+
 ## 2026-12-22 · KLAAR · 0.7.4 weg naar de kisten en kisten openen
 
 - **Door** Claude
@@ -15,7 +24,7 @@ Het bovenste bericht is het meest recente.
 
 - **Door** Claude
 - **Aanleiding** Timon (11:02, video 10:58): "hij snapt het vliegen weer voor geen meter"; (video 11:02) vastlopen bij het hakken.
-- **Gezien in de video's** 10:58: doel -990 120 -1587 (40 blokken, 40 hoger). Over 30 s zwalkte x tussen -969 en -989 en steeg y maar van 80 naar 89: hij volgde zijn eigen opgenomen route (Go → Follow, toegestaan tot 4x de rechte afstand), en Follow wilde elk punt tot op 1,1 blok raken. Daarvoor drie keer "Je nam het over (je muis bewoog 60 pixels)". 11:02: 30 s op dezelfde plek (-1016 117 -1615), weinig blokken: een doel binnen bereik maar achter een ander blok (aim null, Walk meteen "aangekomen") gaf een lus tot de time-out van 40 s.
+- **Gezien in de video's** 10:58: doel 40 blokken verder en 40 hoger. Over 30 s zwalkte hij zo'n 20 blokken heen en weer en steeg hij maar 9 blokken: hij volgde zijn eigen opgenomen route (Go → Follow, toegestaan tot 4x de rechte afstand), en Follow wilde elk punt tot op 1,1 blok raken. Daarvoor drie keer "Je nam het over (je muis bewoog 60 pixels)". 11:02: 30 s op dezelfde plek, weinig blokken: een doel binnen bereik maar achter een ander blok (aim null, Walk meteen "aangekomen") gaf een lus tot de time-out van 40 s.
 - **Wat veranderde** `Skills.useRoute` (vliegend: alleen > 48 blokken en ≤ 1,6x + 16), `Skills.pursue` in Follow (vooruit, nooit terug, 3,5 blok marge vliegend). `Hands.takeover`: ≥ 6 ticks en > 200 px. Mine: verborgen blok naar later, time-out 12 s.
 - **Getest** `java Build.java`, 239 controles (route-keuze, pursue, overnemen).
 - **Nog in het spel testen** Vliegen naar het startpunt van een gebied, hakken in ruw netherrack.
@@ -84,7 +93,7 @@ Het bovenste bericht is het meest recente.
 ## 2026-12-22 · KLAAR · 0.6.5 één stopknop, geen valse "Je nam het over", Xaero-waypoints
 
 - **Door** Claude
-- **Aanleiding** Timon (10:10, twee video's): de AI heeft nog moeite; hij wil met één knop de AI stoppen en ook via de webinterface. Daarna: Xaero-kaart en waypoints overnemen. In de video's: na "ga naar nether portal" in de overworld ging hij naar de netherkant-coördinaten (-225 66 -358), en craften van een iron pickaxe pauzeerde steeds met "Je nam het over (je drukte Left Button in)".
+- **Aanleiding** Timon (10:10, twee video's): de AI heeft nog moeite; hij wil met één knop de AI stoppen en ook via de webinterface. Daarna: Xaero-kaart en waypoints overnemen. In de video's: na "ga naar nether portal" in de overworld ging hij naar de netherkant-coördinaten (coördinaten van de netherkant), en craften van een iron pickaxe pauzeerde steeds met "Je nam het over (je drukte Left Button in)".
 - **Wat veranderde** `AiSpeler.stopAll` (F10, `@ai stop`, web, /stop) wist ook agent, nadenken, wachtend plan en vraag. Web: rode knop "Stop AI" in de kop. `Hands.humanInput`: muisknoppen alleen via echte klik uit `InputMixin.Buttons` (`Hands.physicalClick`). `Memory.summary` toont van portalen geen bestemmings-coördinaten meer. `Plan.quickGo/coords/quickCraft` + snelle route in `plan()`. Brain Maak haalt ontbrekende grondstoffen uit bekende kisten (`Skills.missing`, `Skills.Later`). Nieuw `Xaero.java`: leest `xaero/minimap/<wereld>/dim%*/mw*.txt` (en oud `XaeroWaypoints`), kiest de map die bij het serveradres of de wereldnaam past, anders de laatst gewijzigde; elke minuut opnieuw.
 - **Getest** `java Build.java`, 217 controles (snelle commando's, Xaero-parser met tijdelijke mappen).
 - **Nog in het spel testen** F10 en de webknop tijdens een taak; of "Je nam het over" nog vanzelf komt; "ga naar de nether portal" in de overworld; "maak een iron pickaxe" met ijzer in een kist; of zijn Xaero-map gevonden wordt (`@ai ga naar <waypoint>`). Het precieze mapformaat van Xaero voor zijn versie is niet gecontroleerd.

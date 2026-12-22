@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Pauzelogboek: elke keer dat de AI tijdens een taak een seconde of langer stilstaat (niet beweegt, niets oppakt, niets breekt), schrijft hij op wanneer, hoe lang, waar, welke taak en waar hij mee bezig was. Je vindt het in de webinterface (kaart "Pauzelogboek", met kopieerknop) en in het bestand `aispeler/pauzes.log` in je Minecraft-map.
+- Vastzitten melden: komt hij 25 seconden niet verder, dan zegt hij dat (met waar hij mee bezig was) en probeert hij iets anders, in plaats van eindeloos te blijven staan.
+- Fix: "ga naar" de coördinaten van een kist of muur liep eindeloos tegen dat blok aan zonder iets te zeggen. Nu gaat hij op de dichtstbijzijnde vrije plek ernaast of erboven staan.
+
 ## 0.7.4
 
 Voor Minecraft 26.3 met Fabric API.

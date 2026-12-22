@@ -46,6 +46,10 @@ let laatsteLog = "", ingevuld = false;
 
 function teken(s) {
   $("versie").textContent = s.versie ? "v" + s.versie : "";
+  const pz = s.pauzes || [];
+  $("pauze-aantal").textContent = pz.length ? pz.length + " pauzes" : "geen pauzes";
+  const pt = pz.join("\n");
+  if ($("pauzelog").value !== pt) $("pauzelog").value = pt;
   const v = $("pil-verbinding");
   v.textContent = s.online ? (s.soort === "singleplayer" ? "singleplayer" : "verbonden met server") : "geen wereld open";
   v.className = "pill " + (s.online ? "goed" : "let");
@@ -224,6 +228,12 @@ $("opdracht").addEventListener("submit", async (e) => {
   veld.disabled = false; veld.focus();
 });
 $("opname-schakel").addEventListener("change", (e) => actie({ actie: e.target.checked ? "opname_aan" : "opname_uit" }));
+$("pauze-kopie").addEventListener("click", async () => {
+  const t = $("pauzelog").value || "(geen pauzes)";
+  try { await navigator.clipboard.writeText(t); $("pauze-kopie").textContent = "Gekopieerd"; }
+  catch { $("pauzelog").select(); document.execCommand("copy"); $("pauze-kopie").textContent = "Gekopieerd"; }
+  setTimeout(() => ($("pauze-kopie").textContent = "Kopiëren"), 1500);
+});
 $("opname-weg").addEventListener("click", () => {
   if (confirm("De laatste 5 minuten opname weggooien?")) actie({ actie: "opname_weg", minuten: 5 });
 });
