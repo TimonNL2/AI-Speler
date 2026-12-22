@@ -795,6 +795,133 @@ final class Skills {
         }
     }
 
+    // ------------------------------------------------------------------ wegleggen
+    /** Je inventaris wegleggen in kisten binnen een straal (standaard 200 blokken), zoals jij dat doet: eerst kisten
+     * waar het item al in zit, dan lege of nog onbekende kisten (openen en kijken), pas daarna een kist met ruimte maar
+     * andere spullen. Een volle kist slaat hij over. Is er nergens ruimte: de reserve (shulker of nieuwe kist neerzetten). */
+    static final class Store implements Task {
+        final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
+        final java.util.function.Supplier<Task> fallback;
+        private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>();
+        private BlockPos box; private Task go; private Task reserve; private int phase = 1, opened = -1, wait, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
+        Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
+            this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
+        }
+        public String titel() { return reserve != null ? reserve.titel() : box == null ? "Wegleggen: kist zoeken" : "Wegleggen in de kist bij " + box.toShortString(); }
+        public void reset() { go = null; opened = -1; wait = 0; }
+        private Set<String> mine(Minecraft c) {
+            var ids = new LinkedHashSet<String>();
+            var inv = c.player.getInventory();
+            for (int i = 0; i < 36; i++) { var st = inv.getItem(i); if (!st.isEmpty() && what.test(st)) ids.add(BuiltInRegistries.ITEM.getKey(st.getItem()).toString()); }
+            return ids;
+        }
+        /** Hoe goed een kist is (lager is beter), of NaN als hij in deze ronde niet meedoet. */
+        static double score(double dist, Map<String, Integer> content, Set<String> ours, int phase) {
+            if (content == null) return dist + 64;                          // nog nooit open gehad: gaan kijken
+            boolean has = false; for (var id : ours) if (content.getOrDefault(id, 0) > 0) { has = true; break; }
+            if (has) return dist - 10000;                                   // het item zit er al in
+            if (content.values().stream().mapToInt(Integer::intValue).sum() == 0) return dist - 5000; // leeg
+            return phase >= 2 ? dist + 5000 : Double.NaN;                   // andere spullen: alleen als het niet anders kan
+        }
+        private BlockPos choose(Minecraft c, Set<String> ours) {
+            var p = c.player; int r2 = radius * radius;
+            BlockPos best = null; double bs = Double.MAX_VALUE;
+            int pcx = p.getBlockX() >> 4, pcz = p.getBlockZ() >> 4, rc = radius / 16 + 1;
+            for (int cx = pcx - rc; cx <= pcx + rc; cx++) for (int cz = pcz - rc; cz <= pcz + rc; cz++) {
+                var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+                if (ch == null) continue;
+                for (var be : ch.getBlockEntities().values()) {
+                    if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
+                    if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
+                    var pos = be.getBlockPos();
+                    if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
+                    double d2 = pos.distToCenterSqr(p.position());
+                    if (d2 > r2) continue;
+                    double sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
+                    if (!Double.isNaN(sc) && sc < bs) { bs = sc; best = pos; }
+                }
+            }
+            return best;
+        }
+        /** Beide helften van een dubbele kist tellen als één kist. */
+        private void mark(Minecraft c, Set<BlockPos> set, BlockPos pos) {
+            set.add(pos);
+            var st = c.level.getBlockState(pos);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE)
+                set.add(net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, st));
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (reserve != null) return reserve.tick(c, h);
+            var ours = mine(c);
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu) && box != null) {
+                if (opened < 0) opened = 0;
+                if (++opened < 6 || opened % 3 != 0) return Status.BUSY;
+                var menu = s.getMenu();
+                var inChest = new HashMap<String, Integer>(); int empty = 0, chestSlots = 0;
+                for (Slot slot : menu.slots) {
+                    if (slot.container == c.player.getInventory()) continue;
+                    chestSlots++;
+                    if (slot.getItem().isEmpty()) empty++; else inChest.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
+                }
+                boolean emptyChest = empty == chestSlots;
+                for (Slot slot : menu.slots) {
+                    if (slot.container != c.player.getInventory()) continue;
+                    var st = slot.getItem();
+                    if (st.isEmpty() || !what.test(st)) continue;
+                    String id = BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+                    boolean allowed = inChest.containsKey(id) || emptyChest || phase >= 2;
+                    if (!allowed) continue;
+                    boolean room = empty > 0;
+                    if (!room) for (Slot cs : menu.slots) if (cs.container != c.player.getInventory() && ItemStack.isSameItemSameComponents(cs.getItem(), st) && cs.getItem().getCount() < cs.getItem().getMaxStackSize()) { room = true; break; }
+                    if (!room) continue;
+                    // Bewoog er na een klik niets? Dan is hij toch vol voor dit item.
+                    if (slot.index == lastSlot && st.getCount() == lastCount) { if (++sameClicks >= 2) continue; } else sameClicks = 0;
+                    lastSlot = slot.index; lastCount = st.getCount();
+                    stored += st.getCount();
+                    Hands.click(c, slot, true);
+                    return Status.BUSY;
+                }
+                // Niets meer dat hier past: kist dicht. Nog spullen over en geen lege plek meer: deze kist is vol.
+                Hands.closeScreen(c);
+                mark(c, visited, box);
+                if (empty == 0) mark(c, full, box);
+                box = null; opened = -1; wait = 0; lastSlot = -1; sameClicks = 0;
+                return Status.BUSY;
+            }
+            if (screen != null) return Status.fail("Er staat een ander menu open.");
+            if (ours.isEmpty()) return Status.done(stored > 0 ? "Weggelegd in kisten." : "Niets om weg te leggen.");
+            if (box == null) {
+                box = choose(c, ours);
+                if (box == null && phase == 1) { phase = 2; box = choose(c, ours); }
+                if (box == null || ++trips > 40) {
+                    reserve = fallback == null ? null : fallback.get();
+                    if (reserve == null) return Status.fail("Geen kist met ruimte binnen " + radius + " blokken, en ik heb geen shulker of kist bij me om neer te zetten.");
+                    return Status.BUSY;
+                }
+                go = null;
+            }
+            if (!World.reachable(c, box, REACH)) {
+                if (go == null) {
+                    double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
+                    final BlockPos b = box;
+                    go = d > 24 ? new Go(box.above(), "de kist") : new Walk(box, 3, null) { @Override boolean arrived(Minecraft c2) { return World.reachable(c2, b, REACH); } };
+                }
+                var st = go.tick(c, h);
+                if (st.state() == State.MISLUKT) { mark(c, full, box); box = null; go = null; } // niet te bereiken: volgende kist
+                else if (st.state() == State.KLAAR) go = null;
+                return Status.BUSY;
+            }
+            if (go != null) { Walk.stop(c, h); Fly.stop(c, h); go = null; }
+            boolean aimed = look(c, Vec3.atCenterOf(box), 3);
+            if (aimed && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(box)) {
+                if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
+                if (wait > 100) { mark(c, full, box); box = null; wait = 0; }
+            }
+            return Status.BUSY;
+        }
+    }
+
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
         private int ticks, startFood = -1; private ToHotbar fetch;

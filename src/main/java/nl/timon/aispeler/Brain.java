@@ -211,17 +211,25 @@ public final class Brain {
     private void storage(Minecraft c) {
         hands.releaseAll(c);
         var back = c.player.blockPosition();
-        // Dichtstbijzijnde kisten (48 blokken). Zijn die er niet: een shulker uit je inventaris of een nieuwe kist neerzetten.
-        if (nearest(back.getX(), back.getZ(), 48, null) == null && stashHere(c, true)) return;
-        if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol. Zeg \"" + AiSpeler.prefix() + " onthoud opslag\" bij je kist en open hem een keer, dan breng ik spullen daar voortaan zelf heen."); return; }
-        say.accept("Inventaris vol. Ik breng alles gesorteerd naar de kisten en kom terug.");
+        // Kisten binnen 200 blokken: eerst waar het al in zit, dan lege of onbekende, dan met ruimte. Anders shulker of nieuwe kist.
+        if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol, maar er is niets dat ik weg kan leggen (alleen gereedschap en eten)."); return; }
+        say.accept("Inventaris vol. Ik leg alles weg in kisten in de buurt (binnen 200 blokken) en kom terug.");
     }
     /** Geen kist in de buurt: een shulker met ruimte neerzetten, vullen en weer oppakken, of een kist uit je inventaris
      * neerzetten en vullen (die onthoudt hij dan). */
     boolean stashHere(Minecraft c, boolean returnAfter) {
+        var back = c.player.blockPosition();
+        var t = stashTask(c);
+        if (t == null) return false;
+        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        extra.push(t);
+        return true;
+    }
+    /** De taken voor "shulker of nieuwe kist hier neerzetten en vullen", in volgorde, of null als het niet kan. */
+    Skills.Task stashTask(Minecraft c) {
         var p = c.player; var inv = p.getInventory();
         var spot = Skills.freeSpot(c);
-        if (spot == null) return false;
+        if (spot == null) return null;
         var keep = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s);
         boolean hasShulker = false, hasChest = false;
         for (int i = 0; i < 36; i++) {
@@ -230,41 +238,33 @@ public final class Brain {
             if (Skills.shulker(s) && Skills.shulkerRoom(s) > 0) hasShulker = true;
             if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
         }
-        if (!hasShulker && !hasChest) return false;
-        var back = p.blockPosition();
-        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (!hasShulker && !hasChest) return null;
         if (hasShulker) {
-            // Weer oppakken: kapotmaken en het item oprapen.
-            extra.push(Skills.area(spot, spot, s -> BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken"));
-            extra.push(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"));
-            extra.push(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"));
-            say.accept("Geen kist in de buurt: ik stop alles in een shulker en neem hem weer mee.");
-        } else {
-            extra.push(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen"));
-            extra.push(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"));
-            say.accept("Geen kist in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
+            say.accept("Geen kist met ruimte in de buurt: ik stop alles in een shulker en neem hem weer mee.");
+            return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"),
+                new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"),
+                // Weer oppakken: kapotmaken en het item oprapen.
+                Skills.area(spot, spot, s -> BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken")));
         }
-        return true;
+        say.accept("Geen kist met ruimte in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
+        return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
+            new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen")));
+    }
+    /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
+    Skills.Task storeTask(Minecraft c) {
+        return new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s), 200, pos -> {
+            if (memory == null) return null;
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
+            return null;
+        }, () -> stashTask(c));
     }
     /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
-        var p = c.player;
-        var items = new ArrayList<String>();
-        for (var s : p.getInventory().getNonEquipmentItems())
-            if (!s.isEmpty() && !Skills.tool(s) && !Skills.food(s) && !items.contains(itemId(s))) items.add(itemId(s));
-        if (items.isEmpty()) return false;
-        BlockPos fallback = chestNear(c, "opslag");
-        var plan = sortPlan(items, id -> nearest(p.getBlockX(), p.getBlockZ(), 256, id), fallback);
-        if (plan.isEmpty()) return false;
+        boolean any = false;
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) { any = true; break; }
+        if (!any) return false;
         if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
-        var boxes = new ArrayList<>(plan.keySet());
-        // Dichtstbijzijnde kist eerst (laatst op de stapel).
-        boxes.sort(Comparator.comparingDouble((BlockPos b) -> b.distSqr(back)).reversed());
-        for (var box : boxes) {
-            var ids = plan.get(box);
-            extra.push(new Skills.Chest(box, false, s -> ids.contains(itemId(s)), Integer.MAX_VALUE,
-                "Wegleggen bij " + box.getX() + " " + box.getY() + " " + box.getZ() + ": " + String.join(", ", ids.stream().map(i -> i.replace("minecraft:", "")).limit(4).toList()) + (ids.size() > 4 ? ", ..." : "")));
-        }
+        extra.push(storeTask(c));
         return true;
     }
     /** Per kist welke items erin gaan: naar een kist waar dat item al in zit, anders naar de opslagkist (als die er is). */
@@ -365,9 +365,7 @@ public final class Brain {
             case Plan.Leg l when l.item() == null && l.plek() == null -> {
                 // "In de dichtstbijzijnde kist": gesorteerd in kisten binnen 48 blokken, anders een shulker of nieuwe kist hier.
                 var here = c.player.blockPosition();
-                if (nearest(here.getX(), here.getZ(), 48, null) != null && sortAway(c, here, false)) yield new Skills.Wait(0);
-                if (stashHere(c, false)) yield new Skills.Wait(0);
-                pause("Er staat geen kist in de buurt (48 blokken) en ik heb geen shulker of kist bij me om neer te zetten."); yield null;
+                yield storeTask(c);
             }
             case Plan.Leg l -> {
                 var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
@@ -426,7 +424,7 @@ public final class Brain {
                     new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList()))));
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
-            case Plan.Opruimen o -> { if (!sortAway(c, c.player.blockPosition(), false)) say.accept("Niets op te ruimen, of ik ken nog geen kisten. Open je kisten een keer zodat ik weet wat erin zit."); yield new Skills.Wait(0); }
+            case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())

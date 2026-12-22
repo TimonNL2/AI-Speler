@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Wegleggen in kisten opnieuw gebouwd. Hij zoekt nu zelf kisten en vaten binnen 200 blokken (alles wat je client geladen heeft), ook kisten die hij nog nooit open had. Hij gaat erheen (vliegend als het ver is), opent ze en legt de spullen erin. De volgorde: eerst kisten waar het item al in zit, dan lege kisten, dan kisten die hij nog niet kent (openen en kijken). Pas als het niet anders kan legt hij ze in een kist met andere spullen. Een volle kist slaat hij over en hij gaat door naar de volgende. Is er nergens ruimte, dan zet hij een shulker of nieuwe kist neer.
+- Fix: in een volle kist bleef hij tot 10 seconden klikken zonder dat er iets bewoog, en daarna zei hij "Klaar" terwijl alles nog in zijn inventaris zat. "Opruimen" deed niets als hij nog geen kisten kende.
+
 ## 0.7.1
 
 Voor Minecraft 26.3 met Fabric API.

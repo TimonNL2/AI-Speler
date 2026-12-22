@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes(); store();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -691,5 +691,15 @@ public class Tests {
         var w = Memory.read(f); w.note("de iron farm staat achter de berg"); Memory.write(f, w.toJson());
         ok(Memory.read(f).notes().contains("de iron farm staat achter de berg"), "uitleg blijft bewaard");
         ok(Planner.SYSTEM.contains("\"onthoud\"") && Planner.SYSTEM.contains("\"antwoord\""), "taalmodel kan uitleg onthouden en antwoorden");
+    }
+
+    static void store() {
+        var ours = Set.of("minecraft:netherrack");
+        double has = Skills.Store.score(150, Map.of("minecraft:netherrack", 64), ours, 1);
+        double empty = Skills.Store.score(20, Map.of(), ours, 1);
+        double unknown = Skills.Store.score(5, null, ours, 1);
+        double other = Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 1);
+        ok(has < empty && empty < unknown, "kist met het item eerst, dan leeg, dan onbekend");
+        ok(Double.isNaN(other) && Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 2) > unknown, "kist met andere spullen alleen als het niet anders kan");
     }
 }

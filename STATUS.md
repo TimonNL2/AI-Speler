@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.2 wegleggen in kisten binnen 200 blokken
+
+- **Door** Claude
+- **Aanleiding** Timon (10:49, video 10:47): items in kisten leggen werkt niet; binnen ~200 blokken vrije kisten zoeken, erheen, openen, erin.
+- **Gezien in de video** Eerste "opruimen": meteen "Klaar" (geen bekende kist). Tweede keer: naar een volle dubbele kist met nether_bricks, kist open, ~10 s klikken zonder effect (Chest-taak klikte steeds hetzelfde slot), dan "Klaar" met de netherrack nog in de inventaris.
+- **Wat veranderde** Nieuw `Skills.Store`: kisten/vaten uit geladen chunks binnen 200 blokken, score (item zit erin < leeg < onbekend < andere spullen in ronde 2), volle en bezochte kisten overslaan (dubbele kist als één), klik zonder effect = vol, reserve `Brain.stashTask` (shulker of nieuwe kist). `sortAway`, `storage`, Leg-zonder-plek en Opruimen gebruiken `storeTask`.
+- **Getest** `java Build.java`, 234 controles.
+- **Nog in het spel testen** Opruimen naast zijn kisten in de nether, een volle kist, en een kist die hij nog niet kende.
+
 ## 2026-12-22 · KLAAR · 0.7.1 vloeiender minen, oprapen, nalopen, lava buiten bereik, zonder focus
 
 - **Door** Claude
