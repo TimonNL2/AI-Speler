@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.6 geen pauzes meer bij oprapen
+
+- **Door** Claude
+- **Aanleiding** Opname van Timons test 11:11-11:16 (0.7.3), gelezen van zijn pc.
+- **Gezien** Tijdens het minen zeven keer 4 à 6 s tussen twee blokken; telkens één stapje en daarna 3,5 s helemaal stil (geen toetsen, geen muis). Dat is `Mine.collect`: items lagen een blok lager, `Walk.arrived` keurt ±2 hoogte goed, dus "aangekomen" zonder oppakken, tot de 80-tik-grens. Op weg naar de kist: 5 minuten stil op 1,5 blok van de kist (het ga_naar-doel was de kist zelf, al opgelost in 0.7.5).
+- **Wat veranderde** Een item waarbij hij "aankomt" maar dat blijft liggen gaat op een overslalijst.
+- **Getest** `java Build.java`.
+- **Nog in het spel testen** Minen zonder pauzes van 3-4 s; het pauzelogboek moet dat bevestigen.
+
 ## 2026-12-22 · KLAAR · 0.7.5 pauzelogboek, vastzitten melden, ga naar een kist
 
 - **Door** Claude

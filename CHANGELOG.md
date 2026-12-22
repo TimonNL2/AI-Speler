@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: de pauzes van 3 à 4 seconden tijdens het minen. Na een rij blokken wilde hij de gevallen spullen oprapen, maar die lagen een blok lager in het gat, net buiten oppakbereik. Hij dacht dat hij er al stond en bleef 4 seconden wachten. Nu slaat hij zo'n item meteen over en mijnt hij door.
+
 ## 0.7.5
 
 Voor Minecraft 26.3 met Fabric API.

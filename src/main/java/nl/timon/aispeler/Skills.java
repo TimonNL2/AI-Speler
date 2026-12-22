@@ -370,19 +370,21 @@ final class Skills {
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
         private Land land; private int landFailed;
-        private int chain, collectedAt, collectT; private Walk collectWalk;
+        private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> unreachable = new HashSet<>();
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
         private boolean collect(Minecraft c, Hands h) {
             if (area == null || free(c) == 0) return false;
             if (collectT == 0 && broken - collectedAt < 20) return false;
             var p = c.player;
-            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround());
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround() && !unreachable.contains(e.getId()));
             if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }
             release(c, h);
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
             if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) collectWalk = new Walk(near.blockPosition(), .6, null);
             var s = collectWalk.tick(c, h);
-            if (s.state() != State.BEZIG) collectWalk = null;
+            // "Aangekomen" maar het ligt er nog (bv. een blok lager in een gat, buiten oppakbereik): niet blijven
+            // staan wachten (dat gaf pauzes van 4 seconden), dit item overslaan en door met het volgende of met minen.
+            if (s.state() != State.BEZIG) { collectWalk = null; if (near.isAlive()) unreachable.add(near.getId()); }
             return true;
         }
         private int bandTop = Integer.MIN_VALUE; private final Map<BlockPos, Integer> rechecked = new HashMap<>();
