@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.0";
+    static final String VERSION = "0.6.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -78,7 +78,7 @@ public final class AiSpeler implements ClientModInitializer {
     private final List<Use> uses = new ArrayList<>();
     static void observeUse(Minecraft c, BlockPos a, BlockPos b, String held) {
         var s = self;
-        if (s == null || s.brain.active() || s.uses.size() > 32 || held.isEmpty()) return;
+        if (s == null || s.brain.active() || s.uses.size() > 32) return;
         var sb = c.level.getBlockState(b);
         s.uses.add(new Use(a, Recorder.block(c.level.getBlockState(a)), b, Recorder.block(sb), !sb.getFluidState().isEmpty(), s.tick + 3));
     }
@@ -91,7 +91,15 @@ public final class AiSpeler implements ClientModInitializer {
             BlockPos at = null; String now = null; boolean fluid = false;
             if (!b.equals(u.beforeB())) { at = u.b(); now = b; fluid = u.fluidB(); }
             else if (!a.equals(u.beforeA())) { at = u.a(); now = a; }
-            if (at == null || now.equals("minecraft:air") || !c.level.getBlockState(at).getFluidState().isEmpty()) continue;
+            if (at == null) { // niets neergezet: een rechtsklik op het blok (deur, oven, knop...)
+                long t = System.currentTimeMillis();
+                if (job != null) job.used(u.a().getX(), u.a().getY(), u.a().getZ(), a, t);
+                continue;
+            }
+            if (now.equals("minecraft:air") || !c.level.getBlockState(at).getFluidState().isEmpty()) continue;
+            // Het item waarmee je het neerzette (wandfakkel → fakkel, enz.).
+            var asItem = c.level.getBlockState(at).getBlock().asItem();
+            if (asItem != net.minecraft.world.item.Items.AIR) now = BuiltInRegistries.ITEM.getKey(asItem).toString();
             long t = System.currentTimeMillis();
             if (job != null) job.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
             if (autoJob != null) autoJob.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
@@ -119,13 +127,19 @@ public final class AiSpeler implements ClientModInitializer {
         var a = j.finish(memory.approach(soort), System.currentTimeMillis());
         if (a == null || j.actions() < 3) { if (say) tell("Klaar met meekijken, maar ik zag je bijna niets doen. Niets opgeslagen."); return; }
         memory.approach(soort, a);
+        // Voorgedaan: wat je deed wordt een vaardigheid die de AI zelf kan uitvoeren (en kan aanpassen aan een nieuwe plek).
+        var demo = j.demo();
+        if (j.intent != null && !demo.isEmpty()) {
+            String sk = Agent.skillName(j.intent.klus());
+            var old = memory.skill(sk);
+            memory.skill(sk, new Memory.Skill("voorgedaan door jou: " + j.intent.klus() + " (" + a.text() + ")", demo.toString(), old == null ? 1 : old.gelukt() + 1, old == null ? 0 : old.mislukt(), System.currentTimeMillis()));
+        }
         saveMemory(false);
         if (say) tell("Geleerd hoe jij " + soort + " doet: " + a.text() + "." + switch (soort) {
             case "water weghalen", "lava weghalen" -> " Zeg \"" + prefix() + " haal het " + soort.split(" ")[0] + " weg in de minihud box\" en ik doe het zo.";
             case "minen" -> " Bij \"" + prefix() + " mine de minihud box uit\" houd ik hier rekening mee.";
-            case "bouwen" -> " Zelf bouwen kan ik nog niet, maar ik weet nu hoe jij het aanpakt.";
             default -> "";
-        });
+        } + (j.intent != null && !j.demo().isEmpty() ? " Wat je voordeed is nu een vaardigheid (\"" + Agent.skillName(j.intent.klus()) + "\", " + j.demo().size() + " stappen); vraag me hetzelfde en ik doe het zo." : ""));
     }
     private void watchJobs(Minecraft c) {
         long now = System.currentTimeMillis();

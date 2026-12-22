@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.1 voordoen wordt een vaardigheid
+
+- **Door** Claude
+- **Aanleiding** Timon (09:30): "kijk je mee" is hoe hij de AI iets nieuws leert; wat er al kan blijft.
+- **Wat veranderde** `Approach` bewaart de volgorde van breken/neerzetten/rechtsklikken en `demo()` maakt er stappen van (graaf_gebied over een reeks breken, plaats_blok, gebruik_blok, ga_naar bij afstand > 12; max 40). `finishJob` slaat dat op als `Memory.Skill` met de naam van de klus. Neerzetten registreert het item (niet het blok). Rechtsklik zonder neerzetten = `used`.
+- **Getest** `java Build.java`, 204 controles.
+- **Nog in het spel testen** Voordoen + klaar, daarna hetzelfde vragen.
+
 ## 2026-12-22 · KLAAR · 0.6.0 de AI speelt zelf (beurten met terugkoppeling, eigen vaardigheden)
 
 - **Door** Claude

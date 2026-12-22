@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -432,6 +432,18 @@ public class Tests {
         var pv = Plan.parse("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"hout halen\"},{\"actie\":\"breek_blok\",\"pos\":[1,64,2]},{\"actie\":\"plaats_blok\",\"item\":\"torch\",\"pos\":[1,65,2]},{\"actie\":\"gebruik_blok\",\"pos\":[0,64,0]}]}", withSkill);
         ok(pv.steps().size() == 5 && pv.steps().get(1) instanceof Plan.Maak mk && mk.aantal() == 4 && pv.steps().get(2) instanceof Plan.Breek && pv.risico(), "zelf spelen: vaardigheid en kleine bouwstenen");
         rejects("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"vliegen\"}]}", withSkill, "onbekende vaardigheid");
+    }
+
+    static void demo() {
+        var j = new Approach(Approach.parse("ik ga een deur maken kijk je mee"), null, 0);
+        for (int k = 0; k < 6; k++) j.broke(k, 64, 0, "minecraft:stone", "minecraft:iron_pickaxe", k);
+        j.placed(2, 64, 0, "minecraft:cobblestone", false, 10);
+        j.used(2, 64, 0, "minecraft:oak_door", 11);
+        j.broke(40, 64, 0, "minecraft:dirt", "", 12);
+        var d = j.demo().toString();
+        ok(d.startsWith("[{\"actie\":\"graaf_gebied\",\"van\":[0,64,0],\"tot\":[5,64,0],\"blok\":\"stone\"}") && d.contains("\"actie\":\"plaats_blok\",\"pos\":[2,64,0],\"item\":\"cobblestone\"")
+            && d.contains("gebruik_blok") && d.contains("\"actie\":\"ga_naar\",\"doel\":[40,64,0]") && d.endsWith("{\"actie\":\"breek_blok\",\"pos\":[40,64,0]}]"), "voordoen: jouw acties worden stappen");
+        ok(Plan.parse("{\"stappen\":" + d + "}", ctx(false)).steps().size() == 5, "voordoen: stappen zijn uitvoerbaar");
     }
 
     static void crafting() {

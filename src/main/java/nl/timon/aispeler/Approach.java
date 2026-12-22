@@ -60,6 +60,8 @@ final class Approach {
     private final List<int[]> breaks = new ArrayList<>(), places = new ArrayList<>(); // x y z
     private final Map<String, Integer> broken = new HashMap<>(), placed = new HashMap<>(), tools = new HashMap<>();
     private int samples, flying, fills;
+    /** Alles wat je deed, op volgorde: {soort, x, y, z, blok} met soort b(reken), p(laatsen), g(ebruiken). */
+    private final List<Object[]> events = new ArrayList<>();
 
     /** intent null = altijd meekijken zonder aankondiging; de soort klus volgt dan uit wat je deed. */
     Approach(Intent intent, int[] box, long now) { this.intent = intent; this.box = box; started = lastAction = now; }
@@ -70,12 +72,14 @@ final class Approach {
     void broke(int x, int y, int z, String block, String tool, long now) {
         if (!inBox(x, y, z) || breaks.size() > 20_000) return;
         breaks.add(new int[] { x, y, z }); broken.merge(block, 1, Integer::sum);
+        if (events.size() < 5000) events.add(new Object[] { 'b', x, y, z, block });
         if (!tool.isEmpty()) tools.merge(tool, 1, Integer::sum);
         lastAction = now;
     }
     void placed(int x, int y, int z, String block, boolean intoFluid, long now) {
         if (!inBox(x, y, z) || places.size() > 20_000) return;
         places.add(new int[] { x, y, z }); placed.merge(block, 1, Integer::sum);
+        if (events.size() < 5000) events.add(new Object[] { 'p', x, y, z, block });
         if (intoFluid) fills++;
         lastAction = now;
     }
@@ -91,6 +95,48 @@ final class Approach {
         if (breaks.size() >= 30) return "minen";
         return null;
     }
+    /** Rechtsklik op een blok zonder iets neer te zetten (deur, knop, oven, kist...). */
+    void used(int x, int y, int z, String block, long now) {
+        if (!inBox(x, y, z) || events.size() >= 5000) return;
+        events.add(new Object[] { 'g', x, y, z, block }); lastAction = now;
+    }
+    /** Wat je voordeed als stappen die de AI zelf kan uitvoeren: een reeks breken wordt één keer graven over dat
+     * gebied (met dat blok als het steeds hetzelfde was), neerzetten en rechtsklikken blijven losse stappen, en tussen
+     * plekken ver uit elkaar gaat hij erheen. Hooguit 40 stappen. */
+    com.google.gson.JsonArray demo() {
+        var out = new com.google.gson.JsonArray();
+        int i = 0; int[] last = null;
+        while (i < events.size() && out.size() < 40) {
+            var e = events.get(i);
+            int x = (int) e[1], y = (int) e[2], z = (int) e[3];
+            if (last != null && Math.abs(x - last[0]) + Math.abs(z - last[2]) > 12) out.add(step("ga_naar", "doel", x, y, z));
+            if ((char) e[0] == 'b') {
+                int j = i; int x1 = x, y1 = y, z1 = z, x2 = x, y2 = y, z2 = z; var types = new HashSet<String>();
+                while (j < events.size() && (char) events.get(j)[0] == 'b') {
+                    var f = events.get(j); int fx = (int) f[1], fy = (int) f[2], fz = (int) f[3];
+                    if (Math.max(Math.max(Math.abs(fx - x), Math.abs(fz - z)), Math.abs(fy - y)) > 32) break;
+                    x1 = Math.min(x1, fx); y1 = Math.min(y1, fy); z1 = Math.min(z1, fz); x2 = Math.max(x2, fx); y2 = Math.max(y2, fy); z2 = Math.max(z2, fz);
+                    types.add((String) f[4]); j++;
+                }
+                if (j - i >= 4) {
+                    var o = new com.google.gson.JsonObject(); o.addProperty("actie", "graaf_gebied");
+                    o.add("van", arr(x1, y1, z1)); o.add("tot", arr(x2, y2, z2));
+                    o.addProperty("blok", types.size() == 1 ? types.iterator().next().replace("minecraft:", "") : "alles");
+                    out.add(o);
+                } else for (int k = i; k < j; k++) { var f = events.get(k); out.add(step("breek_blok", "pos", (int) f[1], (int) f[2], (int) f[3])); }
+                var f = events.get(j - 1); last = new int[] { (int) f[1], (int) f[2], (int) f[3] }; i = j;
+                continue;
+            }
+            var o = step((char) e[0] == 'p' ? "plaats_blok" : "gebruik_blok", "pos", x, y, z);
+            if ((char) e[0] == 'p') o.addProperty("item", ((String) e[4]).replace("minecraft:", ""));
+            out.add(o); last = new int[] { x, y, z }; i++;
+        }
+        return out;
+    }
+    private static com.google.gson.JsonObject step(String actie, String key, int x, int y, int z) {
+        var o = new com.google.gson.JsonObject(); o.addProperty("actie", actie); o.add(key, arr(x, y, z)); return o;
+    }
+    private static com.google.gson.JsonArray arr(int x, int y, int z) { var a = new com.google.gson.JsonArray(); a.add(x); a.add(y); a.add(z); return a; }
     void sample(boolean fly) { samples++; if (fly) flying++; }
     /** Drie minuten niets gedaan na het begin, of twee uur bezig: dan is de klus voorbij. */
     boolean idle(long now) { return now - lastAction > 3 * 60_000L && !(breaks.isEmpty() && places.isEmpty() && now - started < 10 * 60_000L) || now - started > 2 * 3600_000L; }

@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Voordoen wordt een vaardigheid: zeg `@ai ik ga ..., kijk je mee`, doe het voor en zeg `@ai klaar`. Wat je deed (breken, neerzetten, rechtsklikken, waar je heen ging) wordt een vaardigheid onder die naam, ook voor klussen waar geen functie voor bestaat. Een reeks breken wordt graven over dat gebied, de rest blijven losse stappen. Vraag je later iets vergelijkbaars, dan ziet het taalmodel die vaardigheid en doet hij het zoals jij, of past hij hem aan een andere plek aan.
+- Rechtsklikken op blokken (deur, knop, oven) telt nu ook mee bij het meekijken.
+
 ## 0.6.0
 
 Voor Minecraft 26.3 met Fabric API.
