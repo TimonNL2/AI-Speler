@@ -673,5 +673,9 @@ public class Tests {
         var b = Approach.parse("let even op hoe ik het water weghaal in de box");
         ok(b != null && b.soort().equals("water weghalen"), "let op hoe ik ...");
         ok(Approach.parse("kijk je mee") == null && Approach.parse("mine de minihud box uit") == null, "geen klus zonder 'ik'");
+        ok(Approach.watching("kijk je mee") && Approach.watching("kan je even meekijken?") && Approach.watching("let even op hoe ik dit doe")
+            && Approach.watching("volg me") && Approach.watching("kijk jij even goed mee"), "meekijken in allerlei woorden");
+        ok(!Approach.watching("mine de minihud box uit") && !Approach.watching("kijk in die kist"), "geen meekijken");
+        ok(Approach.watchTopic("kijk mee, ik ga hier wat bouwen").equals("hier wat bouwen") && Approach.watchTopic("kijk je mee").isEmpty(), "onderwerp van meekijken");
     }
 }

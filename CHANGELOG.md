@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Meekijken is nu echt alleen kijken. Vraag je in welke woorden dan ook om mee te kijken ("kijk je mee", "kan je even meekijken", "let op hoe ik ...", "volg me"), dan stopt hij wat hij deed, maakt hij geen plan, vraagt hij geen "ja" en drukt hij niets in. Dat blijft zo tot je "@ai klaar" zegt of hem zelf een nieuwe opdracht geeft. Bij een nieuwe opdracht slaat hij eerst op wat hij zag.
+- Zeg je alleen "kijk je mee" zonder te zeggen wat je gaat doen, dan bepaalt hij zelf uit wat hij ziet wat voor klus het was.
+
 ## 0.6.8
 
 Voor Minecraft 26.3 met Fabric API.

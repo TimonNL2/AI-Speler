@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.9 meekijken is alleen kijken
+
+- **Door** Claude
+- **Aanleiding** Timon (10:30): bij meekijken ging hij zelf eerst dingen doen en hakken; bij meekijken moet hij alleen kijken.
+- **Wat veranderde** `Approach.watching/watchTopic` herkent meekijken in allerlei woorden; dan een meekijk-klus zonder soort (soort volgt uit wat hij ziet, vanaf 6 handelingen). `quietForWatch` stopt alles wat liep. `watchOnly()` blokkeert `start`, "ja" en agent-stappen. `plan()` beëindigt het meekijken (opslaan) bij een nieuwe opdracht.
+- **Getest** `java Build.java`, 228 controles.
+- **Nog in het spel testen** "kijk je mee" tijdens een lopende taak, en daarna "klaar".
+
 ## 2026-12-22 · KLAAR · 0.6.8 overnemen via fysieke muis, "kijk je mee hoe ik ..."
 
 - **Door** Claude

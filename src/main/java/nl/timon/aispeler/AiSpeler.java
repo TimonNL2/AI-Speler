@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.8";
+    static final String VERSION = "0.6.9";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -130,6 +130,15 @@ public final class AiSpeler implements ClientModInitializer {
         if (xp >= 5) parts.add(xp + " xp");
         return String.join(", ", parts);
     }
+    /** Kijkt hij nu alleen mee (aangekondigd)? Dan doet hij zelf niets tot je "klaar" zegt of een opdracht geeft. */
+    private boolean watchOnly() { return escort != null || job != null && job.intent != null; }
+    private void quietForWatch(Minecraft c) {
+        if (brain.active() || pendingPlan != null || thinking != null || agent != null) stopAll(c, "Ik stop wat ik deed en kijk alleen mee.");
+    }
+    private void endWatch() {
+        if (job != null && job.intent != null) finishJob(true);
+        if (escort != null) { var r = escort.finish(); if (r != null) saveEscort(r); else escort = null; }
+    }
     private void startJob(Minecraft c, Approach.Intent in) {
         int[] box = null;
         if (!in.selectie().isEmpty()) try { var m = context(c).area(in.selectie()); box = new int[] { Math.min(m[0].x(), m[1].x()), Math.min(m[0].y(), m[1].y()), Math.min(m[0].z(), m[1].z()),
@@ -141,7 +150,7 @@ public final class AiSpeler implements ClientModInitializer {
         var old = memory.approach(in.soort());
         tell("Ik kijk mee hoe je " + in.klus() + (box != null ? " (in " + (in.selectie().equals("minihud") ? "de MiniHUD-box" : in.selectie().equals("litematica") ? "de Litematica-selectie" : "de markering") + ")" : "")
             + ". Ik let op waar je begint, in welke volgorde je werkt, of je vliegt en welke blokken en welk gereedschap je gebruikt"
-            + (old != null ? " (dit is keer " + (old.keer() + 1) + " voor " + in.soort() + ")" : "") + ". Zeg \"" + prefix() + " klaar\" als je klaar bent.");
+            + (old != null ? " (dit is keer " + (old.keer() + 1) + " voor " + in.soort() + ")" : "") + ". Ik doe zelf niets tot je \"" + prefix() + " klaar\" zegt of me een opdracht geeft.");
     }
     private void finishJob(boolean say) {
         var j = job; job = null;
@@ -624,10 +633,18 @@ public final class AiSpeler implements ClientModInitializer {
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
             return;
         }
+        // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
         var go = Escort.parse(text);
-        if (go != null) { startEscort(c, go); return; }
+        if (go != null) { quietForWatch(c); startEscort(c, go); return; }
         var klus = Approach.parse(text);
-        if (klus != null) { startJob(c, klus); return; }
+        if (klus != null) { quietForWatch(c); startJob(c, klus); return; }
+        if (Approach.watching(text)) {
+            quietForWatch(c);
+            String what = Approach.watchTopic(text);
+            String sel = what.matches(".*\\b(minihud|mini hud|box)\\b.*") ? "minihud" : what.matches(".*\\b(litematica|schematic|selectie)\\b.*") ? "litematica" : "";
+            startJob(c, new Approach.Intent("", what.isEmpty() ? "iets doet" : what, sel));
+            return;
+        }
         String[] w = low.split("\\s+", 2);
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
@@ -638,6 +655,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "overslaan" -> brain.skip();
             case "ja" -> {
                 if (pendingPlan == null) { tell("Er wacht geen plan op bevestiging."); return; }
+                if (watchOnly()) { pendingPlan = null; tell("Ik kijk alleen mee, dus ik doe zelf niets. Zeg \"" + prefix() + " klaar\" en geef dan je opdracht."); return; }
                 var p = pendingPlan; pendingPlan = null;
                 if (agent != null) { agent.riskOk = true; agent.running = true; }
                 brain.start(p, memory);
@@ -696,6 +714,8 @@ public final class AiSpeler implements ClientModInitializer {
     }
 
     private void plan(Minecraft c, String text) {
+        // Een nieuwe opdracht van jou: dan is het meekijken voorbij (wat ik zag wordt opgeslagen), en ga ik aan de slag.
+        if (watchOnly()) { tell("Ik stop met meekijken en ga aan de slag."); endWatch(); }
         if (!allowed()) { tell("AI-opdrachten staan uit op deze server. Zeg \"" + prefix() + " server toestaan\" als bots hier mogen."); return; }
         if (thinking != null) { tell("Ik ben nog aan het nadenken over de vorige opdracht."); return; }
         // "Mine het gebied in de minihud box uit" en dergelijke: direct, zonder taalmodel.
@@ -780,6 +800,7 @@ public final class AiSpeler implements ClientModInitializer {
             agent.outcome(false, "deze stappen kunnen niet: " + e.getMessage());
             askAgent(c); return;
         }
+        if (watchOnly()) { agent = null; agentThinking = false; return; }
         if (!denk.isBlank()) tell("💭 " + denk);
         agent.pendingDenk = denk; agent.pendingSteps = arr.toString(); agent.finishAfter = klaar;
         if (p.risico() && !agent.riskOk) { brain.abandon(); start(c, p); return; } // eerst "ja"; daarna vertrouwt hij de rest van dit doel
@@ -857,6 +878,7 @@ public final class AiSpeler implements ClientModInitializer {
             tell("Dit breekt of verplaatst dingen. Zeg \"" + prefix() + " ja\" om te beginnen of \"" + prefix() + " nee\".");
             return;
         }
+        if (watchOnly()) { tell("Ik kijk alleen mee, dus ik doe zelf niets."); return; }
         brain.start(p, memory);
     }
 

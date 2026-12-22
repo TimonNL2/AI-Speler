@@ -32,6 +32,17 @@ final class Approach {
     /** "ik ga al het water weghalen in die minihud box" → soort "water weghalen", selectie "minihud". Geen "naar" (dat is meekijken naar een plek). */
     /** "kijk je mee hoe ik deze minihud box uitmijn", "let op hoe ik ...": eerst het meekijken, dan de klus. */
     private static final Pattern LEAD = Pattern.compile("(?i)^(?:kan je |wil je |kun je )?(?:kijk(?:t)?\\s+(?:je\\s+|jij\\s+|u\\s+)?(?:even\\s+|nu\\s+)*mee|let\\s+(?:je\\s+|even\\s+)*op|leer|onthoud)[,:]?\\s+(?:hoe|terwijl|als|wanneer|want|dan|wat)?\\s*ik\\s+(?:nu\\s+|even\\s+|zo\\s+)*(.+?)[?.!\\s]*$");
+    /** Vraag je in wat voor woorden dan ook om mee te kijken? ("kijk je mee", "meekijken", "let op hoe ik", "volg me") */
+    static boolean watching(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        return t.matches(".*\\b(kijk\\w*(\\s+\\S+){0,3}\\s+mee|mee\\s*kijk\\w*|let(\\s+\\S+){0,2}\\s+op\\s+(hoe|wat)|kijk\\s+(eens\\s+|even\\s+)*(hoe|wat)\\s+ik|volg\\s+(me|mij)|leer\\s+(van|hoe)\\s+(mij|me|ik))\\b.*");
+    }
+    /** Wat je gaat doen, zonder de meekijk-woorden: "kijk mee, ik ga hier wat bouwen" → "hier wat bouwen". */
+    static String watchTopic(String text) {
+        String t = text.toLowerCase(Locale.ROOT).replaceAll("(?i)\\b(kan|wil|kun)\\s+je\\b|\\bkijk\\w*(\\s+(je|jij|u|even|nu|eens))*\\s+mee\\b|\\bmee\\s*kijk\\w*|\\blet(\\s+(je|even))*\\s+op\\b|\\bvolg\\s+(me|mij)\\b|\\bleer\\s+van\\s+(mij|me)\\b", " ");
+        t = t.replaceAll("^[\\s,.:;!?]*(hoe|wat|terwijl|als|want|dan)?\\s*(ik\\s+(ga|wil|moet|nu|even|zo)?\\s*)?", "").replaceAll("[\\s,.;:!?]+$", "").strip();
+        return t.length() > 80 ? t.substring(0, 80) : t;
+    }
     static Intent parse(String text) {
         var lead = LEAD.matcher(text.strip());
         var m = lead.matches() ? lead : GO.matcher(text.strip());
@@ -89,8 +100,8 @@ final class Approach {
     }
     /** Zonder aankondiging: wat voor klus was dit? (null = te weinig of niet herkenbaar) */
     String classify() {
-        if (intent != null) return intent.soort();
-        if (actions() < 30) return null;
+        if (intent != null && !intent.soort().isEmpty()) return intent.soort();
+        if (actions() < (intent != null ? 6 : 30)) return null;
         int logs = 0;
         for (var e : broken.entrySet()) if (Labeler.isLog(e.getKey())) logs += e.getValue();
         if (fills >= 10 && fills * 2 >= places.size()) return "water weghalen";
