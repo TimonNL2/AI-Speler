@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.4.2 grote gebieden opdelen
+
+- **Door** Claude
+- **Aanleiding** Timon (09:16): hele grote gebieden kunnen minen en de AI deelt het zelf op.
+- **Wat veranderde** `Skills.sections` (plakken van 16 hoog van boven naar beneden, stukken 32×32 in slangenpatroon), `Skills.BigMine` (per stuk Terrain.survey, Go, area-Mine; geeft OPSLAG_NODIG door). Plan staat tot 1024 breed en 400 hoog toe. Planner: retry zonder reasoning_effort bij 400, nette fout bij leeg antwoord.
+- **Getest** `java Build.java`, 186 controles.
+- **Nog in het spel testen** Een box groter dan 64, overgang tussen stukken, opslag halverwege.
+
 ## 2026-12-22 · KLAAR · 0.4.1 jouw paden ook gedeeltelijk volgen
 
 - **Door** Claude

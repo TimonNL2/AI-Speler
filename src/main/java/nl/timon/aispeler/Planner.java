@@ -15,7 +15,7 @@ final class Planner {
         Je antwoordt met precies één JSON-object en verder niets. Kies alleen uit deze bouwstenen:
 
         {"actie":"ga_naar","plek":"<bekende plek>"}  of  {"actie":"ga_naar","doel":[x,y,z]}
-        {"actie":"graaf_gebied","van":[x,y,z],"tot":[x,y,z],"blok":"alles"|"<blok-id>"}  (max 64 per as, 32768 blokken)
+        {"actie":"graaf_gebied","van":[x,y,z],"tot":[x,y,z],"blok":"alles"|"<blok-id>"}  (groot mag: tot 1024 breed en 400 hoog, de AI deelt het zelf op)
         {"actie":"graaf_gebied","selectie":"markering"|"minihud"|"litematica","blok":"alles"}  (markering: met hoeken aangewezen; minihud: de box van MiniHUD; litematica: de Litematica-selectie)
           Met "blok":"water" (of "lava") haal je het water uit het gebied: laag voor laag dichtzetten en weer weghakken.
         {"actie":"hak_bomen","aantal":<stammen>,"straal":<blokken, standaard 24>}
@@ -80,11 +80,19 @@ final class Planner {
             if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
             var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
                 .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
-            return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
+            // Kent de server reasoning_effort (of deze waarde) niet, dan één keer opnieuw zonder.
+            var plain = body.deepCopy(); plain.remove("reasoning_effort");
+            var retry = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(plain))).build();
+            return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r ->
+                r.statusCode() == 400 && body.has("reasoning_effort") ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
+            ).thenApply(r -> {
                 if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
                 var o = JsonParser.parseString(r.body()).getAsJsonObject();
-                String content = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message").get("content").getAsString()
-                    .replaceAll("(?s)<think>.*?</think>", "").strip();
+                var m = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
+                var ce = m.get("content");
+                if (ce == null || ce.isJsonNull() || ce.getAsString().isBlank()) throw new IllegalStateException("Het taalmodel dacht na maar gaf geen antwoord. Probeer het nog eens, of verhoog de wachttijd.");
+                String content = ce.getAsString().replaceAll("(?s)<think>.*?</think>", "").strip();
                 // Korte geschiedenis, zodat een antwoord op een vraag in context blijft.
                 synchronized (history) {
                     history.add(msg("user", "Opdracht: " + command));

@@ -178,7 +178,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 if (blok.equals("terrain") || blok.equals("terrein")) blok = "alles";
                 if (!blok.equals("alles") && !ctx.block(blok)) throw new IllegalArgumentException("Onbekend blok: " + blok + ".");
                 long w = 1L + Math.abs(a.x - b.x), h = 1L + Math.abs(a.y - b.y), d = 1L + Math.abs(a.z - b.z);
-                if (Math.max(w, Math.max(h, d)) > 64 || w * h * d > 32768) throw new IllegalArgumentException("Maximaal 32.768 blokken en 64 per as.");
+                // Grote gebieden deelt de AI zelf op in stukken (Skills.sections).
+                if (Math.max(w, d) > 1024 || h > 400 || w * h * d > 50_000_000L) throw new IllegalArgumentException("Maximaal 1024 blokken breed en 400 hoog.");
                 yield new Graaf(a, b, blok);
             }
             case "hak_bomen" -> new Hak(integer(s, "aantal", 1, 2304), s.has("straal") ? integer(s, "straal", 4, 48) : 24);

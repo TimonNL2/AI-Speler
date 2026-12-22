@@ -99,7 +99,7 @@ public class Tests {
         ok(chest.steps().size() == 6 && chest.steps().get(1) instanceof Plan.Leg l && l.item() == null && "basis".equals(l.plek()), "kist en overige stappen");
         ok(chest.steps().get(3) instanceof Plan.Onthoud o && o.naam().equals("mijn mijn"), "namen in kleine letters");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"nergens\"}]}", c, "onbekende plek");
-        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[80,60,0]}]}", c, "te groot gebied");
+        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1100,60,0]}]}", c, "te groot gebied");
         rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1,60,1],\"blok\":\"lava_fake\"}]}", c, "onbekend blok");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0,999,0]}]}", c, "hoogte buiten de wereld");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0.5,60,0]}]}", c, "geen geheel getal");
@@ -405,6 +405,11 @@ public class Tests {
     }
 
     static void watching() {
+        var secs = Skills.sections(0, 0, 0, 99, 39, 63, 32, 16);
+        ok(secs.size() == 3 * 4 * 2 && secs.get(0)[4] == 39 && secs.get(0)[1] == 24 && secs.get(secs.size() - 1)[1] == 0, "groot gebied: plakken van boven naar beneden");
+        ok(secs.get(3)[3] == 99 && secs.get(4)[0] == 96 && secs.get(4)[2] == 32, "groot gebied: stukken in een slangenpatroon");
+        long vol = 0; for (var q : secs) vol += (long) (q[3] - q[0] + 1) * (q[4] - q[1] + 1) * (q[5] - q[2] + 1);
+        ok(vol == 100L * 40 * 64, "groot gebied: elk blok precies één keer");
         // Meekijken naar een plek.
         var e = Escort.parse("ik ga nu naar de xp farm voor mijn tools kijk je mee");
         ok(e != null && e.name().equals("xp farm") && e.doel().equals("mijn tools") && e.effect().equals("xp"), "meekijken: xp farm voor tools");

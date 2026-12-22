@@ -509,6 +509,59 @@ final class Skills {
         }
     }
 
+    /** Een groot gebied opdelen: plakken van hooguit {@code slab} hoog van boven naar beneden, en binnen een plak stukken
+     * van {@code size} bij {@code size}, heen en terug (slangenpatroon), zodat hij nooit diepe putten naast hoge wanden
+     * achterlaat en elk stuk dicht bij het vorige ligt. Elk stuk is [x1 y1 z1 x2 y2 z2]. */
+    static List<int[]> sections(int x0, int y0, int z0, int x1, int y1, int z1, int size, int slab) {
+        var out = new ArrayList<int[]>();
+        int row = 0;
+        for (int top = y1; top >= y0; top -= slab) {
+            int bottom = Math.max(y0, top - slab + 1);
+            for (int z = z0; z <= z1; z += size, row++) {
+                var line = new ArrayList<int[]>();
+                for (int x = x0; x <= x1; x += size) line.add(new int[] { x, bottom, z, Math.min(x1, x + size - 1), top, Math.min(z1, z + size - 1) });
+                if (row % 2 == 1) Collections.reverse(line);
+                out.addAll(line);
+            }
+        }
+        return out;
+    }
+    static boolean big(BlockPos a, BlockPos b) {
+        long w = 1L + Math.abs(a.getX() - b.getX()), h = 1L + Math.abs(a.getY() - b.getY()), d = 1L + Math.abs(a.getZ() - b.getZ());
+        return Math.max(w, Math.max(h, d)) > 64 || w * h * d > 32768;
+    }
+    /** Een groot gebied stuk voor stuk: per stuk eerst het terrein bekijken en naar de beste beginplek, dan uitgraven.
+     * Opslag, repareren en gevaren gaan per stuk zoals altijd. */
+    static final class BigMine implements Task {
+        private final List<int[]> parts; private final Predicate<BlockState> wanted; private final String titel;
+        private final java.util.function.Consumer<String> say;
+        private int i; private Task cur; private int broken;
+        BigMine(BlockPos a, BlockPos b, Predicate<BlockState> wanted, String titel, java.util.function.Consumer<String> say) {
+            parts = sections(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+                Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()), 32, 16);
+            this.wanted = wanted; this.titel = titel; this.say = say;
+        }
+        int count() { return parts.size(); }
+        public String titel() { return titel + " — stuk " + Math.min(i + 1, parts.size()) + " van " + parts.size() + (cur != null ? ": " + cur.titel() : ""); }
+        public void reset() { if (cur != null) cur.reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            if (i >= parts.size()) return Status.done(titel + " klaar: " + parts.size() + " stukken" + (broken > 0 ? ", " + broken + " blokken gebroken" : "") + ".");
+            if (cur == null) {
+                int[] p = parts.get(i);
+                var a = new BlockPos(p[0], p[1], p[2]); var b = new BlockPos(p[3], p[4], p[5]);
+                var mine = area(a, b, wanted, "Stuk " + (i + 1));
+                var r = Terrain.survey(c, a, b);
+                if (i == 0) say.accept(r.text());
+                cur = c.player.blockPosition().distSqr(r.stand()) > 9 ? new Seq(List.of(new Go(r.stand(), "stuk " + (i + 1)), mine)) : mine;
+                minesOf = mine;
+            }
+            var s = cur.tick(c, h);
+            if (s.state() == State.KLAAR) { broken += minesOf.broken(); cur = null; i++; return Status.BUSY; }
+            return s;
+        }
+        private Mine minesOf;
+    }
+
     /** Graaft een gebied laag voor laag van boven naar beneden, binnen een laag rij voor rij heen en terug. */
     static Mine area(BlockPos a, BlockPos b, Predicate<BlockState> wanted, String titel) {
         int x0 = Math.min(a.getX(), b.getX()), x1 = Math.max(a.getX(), b.getX());

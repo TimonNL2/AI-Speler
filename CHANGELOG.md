@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.4.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Grote gebieden minen: tot 1024 blokken breed en 400 hoog (ook een grote MiniHUD-box of Litematica-selectie). De AI deelt het zelf op in stukken van hooguit 32 bij 32 en 16 hoog, werkt van boven naar beneden in een slangenpatroon zodat elk stuk naast het vorige ligt, en bekijkt per stuk het terrein en de beste beginplek. Opslag, repareren en gevaren regelt hij per stuk zoals altijd.
+- Taalmodel: geeft de server een fout op `reasoning_effort`, dan vraagt hij het één keer opnieuw zonder. Een model dat alleen nadenkt en geen antwoord geeft, krijgt een duidelijke melding.
+
 ## 0.4.1
 
 Voor Minecraft 26.3 met Fabric API.
