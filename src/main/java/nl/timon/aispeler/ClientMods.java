@@ -139,29 +139,97 @@ final class ClientMods {
         }
     }
     record Materials(String name, Map<String, Integer> items, boolean counting) {}
+    private static Materials named(String wanted) throws ReflectiveOperationException, java.io.IOException {
+        String w = norm(wanted);
+        Class<?> dm = Class.forName("fi.dy.masa.litematica.data.DataManager");
+        Class<?> ls = Class.forName("fi.dy.masa.litematica.schematic.LitematicaSchematic");
+        var mls = Class.forName("fi.dy.masa.litematica.materials.MaterialListSchematic").getConstructor(ls, boolean.class);
+        Object pm = dm.getMethod("getSchematicPlacementManager").invoke(null);
+        Object bestPl = null; int bestScore = Integer.MAX_VALUE; String bestName = null;
+        for (Object pl : (Collection<?>) pm.getClass().getMethod("getAllSchematicsPlacements").invoke(pm)) {
+            String n = String.valueOf(pl.getClass().getMethod("getName").invoke(pl));
+            Object f = pl.getClass().getMethod("getSchematicFile").invoke(pl);
+            String fn = f == null ? "" : ((java.nio.file.Path) f).getFileName().toString();
+            int sc = Math.min(score(w, norm(n)), score(w, norm(fn)));
+            if (sc < bestScore) { bestScore = sc; bestPl = pl; bestName = fn.isEmpty() ? n : fn.replaceAll("\\.litematic$", ""); }
+        }
+        java.nio.file.Path bestFile = null;
+        var dir = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("schematics");
+        if (java.nio.file.Files.isDirectory(dir)) try (var files = java.nio.file.Files.walk(dir, 6)) {
+            for (var f : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".litematic"))::iterator) {
+                int sc = score(w, norm(f.getFileName().toString()));
+                if (sc < bestScore) { bestScore = sc; bestFile = f; bestPl = null; bestName = f.getFileName().toString().replaceAll("\\.litematic$", ""); }
+            }
+        }
+        if (bestScore > Math.max(2, w.length() / 4)) return null;
+        Object schem = bestPl != null ? bestPl.getClass().getMethod("getSchematic").invoke(bestPl)
+            : ls.getMethod("createFromFile", java.nio.file.Path.class, String.class).invoke(null, bestFile.getParent(), bestFile.getFileName().toString());
+        if (schem == null) return null;
+        var items = materials(mls.newInstance(schem, true));
+        return new Materials(bestName, items, items.isEmpty());
+    }
+    /** 0 = gelijk, 1 = het een bevat het ander, anders 2 + aantal bewerkingen (Levenshtein). */
+    static int score(String want, String have) {
+        if (have.isEmpty()) return Integer.MAX_VALUE;
+        if (have.equals(want)) return 0;
+        if (have.contains(want) || want.contains(have) && have.length() >= 4) return 1;
+        int[] prev = new int[have.length() + 1], cur = new int[have.length() + 1];
+        for (int j = 0; j <= have.length(); j++) prev[j] = j;
+        for (int i = 1; i <= want.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= have.length(); j++) cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (want.charAt(i - 1) == have.charAt(j - 1) ? 0 : 1));
+            var t = prev; prev = cur; cur = t;
+        }
+        return 2 + prev[have.length()];
+    }
+    private static TreeMap<String, Integer> materials(Object list) throws ReflectiveOperationException {
+        var items = new TreeMap<String, Integer>();
+        for (Object e : (Collection<?>) list.getClass().getMethod("getMaterialsAll").invoke(list)) {
+            var st = (net.minecraft.world.item.ItemStack) e.getClass().getMethod("getStack").invoke(e);
+            long n = ((Number) e.getClass().getMethod("getCountTotal").invoke(e)).longValue();
+            if (st == null || st.isEmpty() || n <= 0) continue;
+            items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), (int) Math.min(n, Integer.MAX_VALUE), Integer::sum);
+        }
+        return items;
+    }
     /** De materialenlijst van Litematica: de open lijst, anders die van de geselecteerde schematic-plaatsing (die telt
      * Litematica op de achtergrond; dan is counting true tot hij klaar is). Null zonder Litematica of plaatsing. */
-    static Materials litematicaMaterials() {
+    static Materials litematicaMaterials() { return litematicaMaterials(""); }
+    static String norm(String n) { return n.toLowerCase(Locale.ROOT).replaceAll("\\.litematic$", "").replaceAll("[^a-z0-9]", ""); }
+    /** Met een naam: de plaatsing met die naam, anders het bestand in de schematics-map (zonder het te plaatsen).
+     * Kleine tikfouten mogen: eerst gelijk, dan "bevat", dan het minste aantal verschillende letters. */
+    static Materials litematicaMaterials(String wanted) {
         if (!AiSpeler.litematica) return null;
+        if (wanted != null && !wanted.isBlank()) {
+            try { return named(wanted); }
+            catch (ReflectiveOperationException | java.io.IOException | RuntimeException | LinkageError e) { AiSpeler.LOG.warn("Schematic {} niet leesbaar", wanted, e); return null; }
+        }
         try {
             Class<?> dm = Class.forName("fi.dy.masa.litematica.data.DataManager");
             Object list = dm.getMethod("getMaterialList").invoke(null);
             String name = null;
-            if (list == null) {
+            Object pl = null;
+            {
                 Object pm = dm.getMethod("getSchematicPlacementManager").invoke(null);
-                Object pl = pm.getClass().getMethod("getSelectedSchematicPlacement").invoke(pm);
+                pl = pm.getClass().getMethod("getSelectedSchematicPlacement").invoke(pm);
+            }
+            if (list == null) {
                 if (pl == null) return null;
                 name = String.valueOf(pl.getClass().getMethod("getName").invoke(pl));
                 list = pl.getClass().getMethod("getMaterialList").invoke(pl);
             }
-            if (list == null) return null;
-            if (name == null) name = String.valueOf(list.getClass().getMethod("getName").invoke(list));
-            var items = new TreeMap<String, Integer>();
-            for (Object e : (Collection<?>) list.getClass().getMethod("getMaterialsAll").invoke(list)) {
-                var st = (net.minecraft.world.item.ItemStack) e.getClass().getMethod("getStack").invoke(e);
-                int n = ((Number) e.getClass().getMethod("getCountTotal").invoke(e)).intValue();
-                if (st == null || st.isEmpty() || n <= 0) continue;
-                items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), n, Integer::sum);
+            var items = list == null ? new TreeMap<String, Integer>() : materials(list);
+            if (name == null && list != null) name = String.valueOf(list.getClass().getMethod("getName").invoke(list));
+            // De lijst van een plaatsing telt Litematica op de achtergrond, en alleen in geladen chunks: staat de plaatsing
+            // ver weg, dan wordt hij nooit klaar ("telt nog"). Dan tellen we zelf uit het schematic-bestand (meteen klaar).
+            if (items.isEmpty() && pl != null) {
+                Object schem = pl.getClass().getMethod("getSchematic").invoke(pl);
+                if (schem != null) {
+                    Class<?> ls = Class.forName("fi.dy.masa.litematica.schematic.LitematicaSchematic");
+                    Object own = Class.forName("fi.dy.masa.litematica.materials.MaterialListSchematic").getConstructor(ls, boolean.class).newInstance(schem, true);
+                    items = materials(own);
+                    if (name == null) name = String.valueOf(pl.getClass().getMethod("getName").invoke(pl));
+                }
             }
             return new Materials(name, items, items.isEmpty());
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {

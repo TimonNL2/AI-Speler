@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.9 schematic-materialen zonder wachten
+
+- **Door** Claude
+- **Aanleiding** Timon (15:53): materialen verzamelen bleef op "Litematica telt de materialen van Unnamed nog", ook na "verder".
+- **Oorzaak** `SchematicPlacement.getMaterialList()` geeft een `MaterialListPlacement`; die telt via `TaskCountBlocksPlacement` op de achtergrond en alleen in geladen chunks.
+- **Wat veranderde** Is die lijst leeg, dan `new MaterialListSchematic(placement.getSchematic(), true)` (synchroon, hele schematic). Litematica-API gecontroleerd in sakura-ryoko/litematica tak 26.1.
+- **Ook** Timon vroeg om de schematic bij naam en de materialen in shulkerboxen: `Plan.materials` haalt naam en "shulker" uit de zin; `ClientMods.named` zoekt plaatsingen en `schematics/**.litematic` (Levenshtein, kleine tikfouten); `Gather` met `shulkers` vult lege shulkers in een rij, vol = volgende.
+- **Getest** `java Build.java`, 245 controles.
+- **Nog in het spel testen** Materialen verzamelen bij naam, met een plaatsing die niet geladen is, en in shulkerboxen.
+
 ## 2026-12-22 · KLAAR · 0.7.8 lagen van 2, rijen van 1, per rij nakijken
 
 - **Door** Claude

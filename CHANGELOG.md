@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: "verzamel de materialen van de schematic" bleef hangen op "Litematica telt de materialen nog". Litematica telt een plaatsing alleen in geladen chunks, dus bij een plaatsing verderop wordt die telling nooit klaar. De AI telt nu zelf uit het schematic-bestand. Dat is meteen klaar, dus "@ai verder" is niet meer nodig.
+- Een schematic bij naam noemen: "verzamel alle materials voor de pumpkin-dispensing_variant schematic". Hij zoekt eerst bij je Litematica-plaatsingen en anders in de map `schematics` (geplaatst hoeft niet). Een kleine tikfout in de naam mag.
+- "... en doe ze in shulkerboxen": dan legt hij de materialen niet elk in een eigen kist, maar in lege shulkerboxen die hij naast elkaar neerzet. Is een box vol, dan pakt hij de volgende (uit je inventaris of uit een bekende kist).
+
 ## 0.7.8
 
 Voor Minecraft 26.3 met Fabric API.

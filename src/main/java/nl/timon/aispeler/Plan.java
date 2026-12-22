@@ -48,14 +48,25 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
     }
     /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
-    record Materialen() implements Step {
-        public String titel() { return "Materialen van de schematic verzamelen en craften"; }
+    record Materialen(String naam, boolean shulkers) implements Step {
+        Materialen() { this("", false); }
+        public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften" + (shulkers ? ", in shulkerboxen" : ""); }
         @Override public boolean risico() { return true; }
     }
     /** "craft alle items van deze schematic" */
     static boolean quickMaterials(String text) {
         String t = text.toLowerCase(Locale.ROOT);
         return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(schematic|litematica|bouwwerk|materialenlijst|materiaallijst)\\b.*");
+    }
+    /** "verzamel alle materials voor de pumpkin-dispenser schematic en doe ze in shulkerboxen" → naam en shulkers. */
+    static Materialen materials(String text) {
+        String t = text.trim();
+        String naam = "";
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t);
+        if (m.find()) naam = m.group(1);
+        else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
+        if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
+        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker"));
     }
     // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
     record Breek(Pos pos) implements Step {
@@ -262,7 +273,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
-            case "verzamel_materialen", "materialen" -> new Materialen();
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean());
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");

@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes(); store(); route();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); store(); route();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -670,6 +670,16 @@ public class Tests {
         for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all3.add(new int[]{x, y, z});
         var r1 = Skills.Mine.slice(all3, b -> b[1], b -> b[0], b -> b[2], 2, 1, 0, 0, 20, 12, 69);
         ok(r1.size() == 40 && r1.stream().allMatch(b -> b[1] >= 68 && b[2] == 0), "rij van 1 breed en 2 hoog over de lange kant");
+    }
+
+    static void schematicName() {
+        var m = Plan.materials("kan je alle materials voor de pumpkin-deispensing_variant schematic verzamelen voor me en ze in shulkerboxen doen");
+        ok(m.naam().equals("pumpkin-deispensing_variant") && m.shulkers(), "schematic bij naam en in shulkers (" + m.naam() + ")");
+        var m2 = Plan.materials("verzamel de materialen van de schematic");
+        ok(m2.naam().isEmpty() && !m2.shulkers(), "zonder naam: de geselecteerde schematic");
+        ok(Plan.materials("craft alles van schematic kasteel2.litematic").naam().equals("kasteel2"), "naam na het woord schematic");
+        ok(ClientMods.score(ClientMods.norm("pumpkin-deispensing_variant"), ClientMods.norm("pumpkin_dispensing_variant.litematic")) <= 3, "kleine tikfout in de naam mag");
+        ok(ClientMods.score("kasteel", "boerderij") > 4, "andere naam past niet");
     }
 
     static void leads() {

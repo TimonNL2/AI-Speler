@@ -443,12 +443,14 @@ public final class Brain {
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Materialen m -> {
-                var list = ClientMods.litematicaMaterials();
+                var list = ClientMods.litematicaMaterials(m.naam());
+                if (list == null && !m.naam().isEmpty()) { pause("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam."); yield null; }
                 if (list == null) { pause("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\"."); yield null; }
-                if (list.counting()) { pause("Litematica telt de materialen van " + list.name() + " nog. Zeg zo \"" + AiSpeler.prefix() + " verder\"."); yield null; }
+                if (list.counting()) { pause("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\"."); yield null; }
                 int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
-                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten, craft wat ontbreekt en zet elk item in een eigen kist hier in de buurt.");
-                yield new Gather(list.name(), list.items(), memory, dim, say);
+                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten, craft wat ontbreekt en "
+                    + (m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
+                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers());
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());
