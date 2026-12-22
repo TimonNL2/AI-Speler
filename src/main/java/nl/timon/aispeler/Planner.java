@@ -135,25 +135,31 @@ final class Planner {
      * laag, en voor Qwen op llama.cpp het denken uit via het chat-sjabloon. */
     static void noThinking(String model, JsonObject body) {
         if (PREFERRED.stream().noneMatch(w -> family(model, w))) return;
-        body.addProperty("reasoning_effort", "low");
-        if (model.toLowerCase(Locale.ROOT).contains("qwen")) { var k = new JsonObject(); k.addProperty("enable_thinking", false); body.add("chat_template_kwargs", k); }
+        // "none" zet het nadenken uit (llama.cpp met Qwen4, gpt-oss); kent de server of het sjabloon dat niet, dan
+        // probeert send() het opnieuw met "low" en daarna zonder.
+        body.addProperty("reasoning_effort", "none");
     }
     private CompletableFuture<String> send(Config cfg, JsonObject body) {
+        // Weigert de server de denk-instelling (400, of 500 uit het chat-sjabloon), dan eerst "low", daarna zonder.
+        var tries = new ArrayList<JsonObject>();
+        tries.add(body);
+        if (body.has("reasoning_effort")) {
+            if (!body.get("reasoning_effort").getAsString().equals("low")) { var low = body.deepCopy(); low.addProperty("reasoning_effort", "low"); tries.add(low); }
+            var plain = body.deepCopy(); plain.remove("reasoning_effort"); tries.add(plain);
+        }
+        return attempt(cfg, tries, 0);
+    }
+    private CompletableFuture<String> attempt(Config cfg, List<JsonObject> tries, int i) {
         var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
-            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
-        // Kent de server reasoning_effort (of deze waarde) niet, dan één keer opnieuw zonder.
-        var plain = body.deepCopy(); plain.remove("reasoning_effort"); plain.remove("chat_template_kwargs");
-        var retry = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
-            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(plain))).build();
-        return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r ->
-            r.statusCode() == 400 && (body.has("reasoning_effort") || body.has("chat_template_kwargs")) ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
-        ).thenApply(r -> {
-            if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
+            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(tries.get(i)))).build();
+        return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r -> {
+            if ((r.statusCode() == 400 || r.statusCode() == 500) && i + 1 < tries.size()) return attempt(cfg, tries, i + 1);
+            if (r.statusCode() / 100 != 2) throw new IllegalStateException("De taalmodel-server draait, maar gaf fout " + r.statusCode() + ": " + shorten(r.body()));
             var o = JsonParser.parseString(r.body()).getAsJsonObject();
             var m = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
             var ce = m.get("content");
             if (ce == null || ce.isJsonNull() || ce.getAsString().isBlank()) throw new IllegalStateException("Het taalmodel dacht na maar gaf geen antwoord. Probeer het nog eens, of verhoog de wachttijd.");
-            return ce.getAsString().replaceAll("(?s)<think>.*?</think>", "").strip();
+            return CompletableFuture.completedFuture(ce.getAsString().replaceAll("(?s)<think>.*?</think>", "").strip());
         });
     }
     /** Staat er een model uit de voorkeurslijst op de server? */

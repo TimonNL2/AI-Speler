@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.3";
+    static final String VERSION = "0.6.4";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -786,7 +786,9 @@ public final class AiSpeler implements ClientModInitializer {
         catch (CompletionException | CancellationException e) {
             var cause = e.getCause() != null ? e.getCause() : e;
             LOG.warn("Taalmodel niet bereikbaar", cause);
-            tell("Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait Ollama? Staat het op een andere pc, vul dan het adres in op de webinterface (F12).");
+            boolean answered = cause.getMessage() != null && cause.getMessage().startsWith("De taalmodel-server draait");
+            tell(answered ? cause.getMessage()
+                : "Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait de server? Staat hij op een ander adres, vul dat dan in op de webinterface (F12).");
             return;
         }
         Plan p;

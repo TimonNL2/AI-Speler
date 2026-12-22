@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: in 0.6.3 gaf llama.cpp met Qwen4 bij elke vraag een fout 500 uit het chat-sjabloon, door de manier waarop het nadenken werd uitgezet. Nu vraagt de mod `reasoning_effort: none` (zet het nadenken uit op llama.cpp met Qwen4). Weigert de server of het sjabloon dat (fout 400 of 500), dan probeert hij het meteen opnieuw met `low` en daarna zonder instelling.
+- Geeft de server een fout terwijl hij wel draait, dan zegt de melding dat, in plaats van "Draait Ollama?".
+
 ## 0.6.3
 
 Voor Minecraft 26.3 met Fabric API.

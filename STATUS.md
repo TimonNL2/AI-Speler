@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.4 fout 500 van llama.cpp opgelost
+
+- **Door** Claude
+- **Aanleiding** Timon (09:56, schermafbeelding): elke vraag gaf fout 500 uit het Qwen4-chatsjabloon (regel 111, controle op 'off') met 0.6.3.
+- **Wat veranderde** `Planner.noThinking` stuurt alleen `reasoning_effort: none` (geen chat_template_kwargs meer). `Planner.send/attempt`: bij 400 of 500 opnieuw met "low", daarna zonder. Foutmelding onderscheidt "server draait maar geeft fout" van "niet bereikbaar".
+- **Getest** `java Build.java`. Niet tegen zijn server getest (niet bereikbaar vanuit de cloud).
+- **Nog in het spel testen** Een opdracht met Qwen4 op 192.168.5.89:8080 en hoe snel het antwoord komt.
+
 ## 2026-12-22 · KLAAR · 0.6.3 weer de snelle manier, sneller antwoord, portalen
 
 - **Door** Claude
