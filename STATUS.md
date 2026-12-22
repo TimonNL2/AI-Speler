@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.7 shulkerreeksen en neergezette shulkers
+
+- **Door** Claude
+- **Aanleiding** Timons test met 0.8.6 (19:25): vijf neergezette shulkers gelabeld sh1 t/m sh5, opdracht "in de shulkers met tag sh 1 tot sh 5". De AI stopte meteen ("geen shulker met ruimte") en zei toch "Klaar".
+- **Oorzaak** Het label werd als één naam "sh 1 tot sh 5" gelezen, en Gather keek alleen naar shulkers in de inventaris en in kisten, niet naar neergezette shulkers met een positielabel.
+- **Wat veranderde** `Memory.labelRange/labelIn/labelledAny` (reeksen en lijsten); Gather vult eerst neergezette shulkers met een passend label (binnen 160 blokken, volle overslaan); geen enkele shulker → `fail` met "Ik stop:" (Brain pauzeert zonder taalmodel-herkansing); `Plan.shulkerLabel` kent "tag" en lijsten.
+- **Getest** `java Build.java`, 267 controles.
+- **Nog in het spel testen** Dezelfde opdracht met sh1 t/m sh5 neergezet; vullen tot vol en doorgaan naar de volgende.
+
 ## 2026-12-22 · KLAAR · 0.8.6 shulkerlabels in het menu, label gaat mee
 
 - **Door** Claude

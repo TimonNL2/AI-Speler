@@ -214,7 +214,7 @@ public final class Brain {
                     failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
                         + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
                     // Eerst zelf nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
-                    if (rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
+                    if (!s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
                         say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
                     } else pause(failedMsg);

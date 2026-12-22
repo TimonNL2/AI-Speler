@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Reeksen van shulkerlabels: "in de shulkers sh 1 tot sh 5" (ook "sh1 t/m sh5", "sh1-sh5" of "sh1, sh2 en sh3") vult sh1, sh2, sh3, sh4 en sh5. Spaties en hoofdletters maken niet uit, dus "sh 1" is hetzelfde als "sh1".
+- Neergezette shulkers met jouw label worden nu gebruikt: hij loopt erheen en vult ze, de dichtstbijzijnde eerst; is er een vol, dan neemt hij de volgende. Eerder zocht hij alleen in je inventaris en in kisten.
+- Lukt het helemaal niet (geen enkele shulker gevonden), dan zegt hij niet meer "Klaar" maar pauzeert hij met de reden.
+- Bij het labelen van een shulker staat er "Shulker gelabeld als …".
+
 ## 0.8.6
 
 Voor Minecraft 26.3 met Fabric API.

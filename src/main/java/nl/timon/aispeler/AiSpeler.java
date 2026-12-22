@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.6";
+    static final String VERSION = "0.8.7";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -221,7 +221,8 @@ public final class AiSpeler implements ClientModInitializer {
             memory.label(d, pos.getX(), pos.getY(), pos.getZ(), v);
             b.setMessage(labelText(v));
             b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(v) + ". Klik om te wisselen.")));
-            tell("Kist gelabeld als \"" + v + "\"." + (Memory.preset(v) || Memory.labelWords(v).isEmpty() ? "" : " Hier horen spullen met " + String.join(", ", Memory.labelWords(v)) + " in de naam."));
+            if (World.id(c.level.getBlockState(pos)).endsWith("shulker_box")) tell("Shulker gelabeld als \"" + v + "\". Het label gaat mee als je hem oppakt. Zeg bijvoorbeeld \"doe het in de shulkers met label " + v + "\".");
+            else tell("Kist gelabeld als \"" + v + "\"." + (Memory.preset(v) || Memory.labelWords(v).isEmpty() ? "" : " Hier horen spullen met " + String.join(", ", Memory.labelWords(v)) + " in de naam."));
         });
         box[0].setMaxLength(40);
         box[0].setHint(Component.literal("eigen label..."));

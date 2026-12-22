@@ -62,7 +62,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** "... in de shulkers met label pumpkin" / "in de shulkers genaamd pumpkin" / "in de pumpkin shulkers" → "pumpkin". */
     static String shulkerLabel(String t) {
-        var m = java.util.regex.Pattern.compile("(?i)shulker\\w*\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\- ]+?)[\"']?\\s*(?:$|[.,!]|\\s+(?:en|voor|doen|stoppen|zetten|leggen)\\b)").matcher(t);
+        var m = java.util.regex.Pattern.compile("(?i)shulker\\w*\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam|tag)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b))").matcher(t);
         if (m.find()) return m.group(1).strip();
         m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de|mijn)\\s+[\"']?([\\w\\-]+)[\"']?\\s+shulker").matcher(t);
         if (m.find() && !m.group(1).matches("(?i)lege|nieuwe|eigen|alle|de")) return m.group(1);

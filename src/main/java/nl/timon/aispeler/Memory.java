@@ -97,6 +97,47 @@ final class Memory {
         String x = a.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""), y = b.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         return !x.isEmpty() && (x.equals(y) || x.equals(y + "shulker") || x.equals(y + "shulkers") || y.equals(x + "shulker") || y.equals(x + "shulkers"));
     }
+    /** Eén of meer labels uit wat je zei: "sh 1 tot sh 5", "sh1 t/m sh5", "sh1-sh5", "sh1, sh2 en sh3" of gewoon "pumpkin". */
+    static List<String> labelRange(String spec) {
+        var out = new ArrayList<String>();
+        if (spec == null || spec.isBlank()) return out;
+        String t = spec.strip().replaceAll("(?i)\\s*(?:tot en met|t/m|tm|tot|to|through|-|\u2013)\\s*", " tot ");
+        for (var part : t.split("\\s*(?:,|;|\\s(?:en|of|and|&)\\s)\\s*")) {
+            var m = java.util.regex.Pattern.compile("^(.*?)\\s*(\\d+)\\s+tot\\s+(.*?)\\s*(\\d+)$").matcher(part.strip());
+            if (m.find()) {
+                String p1 = m.group(1), p2 = m.group(3);
+                int a = Integer.parseInt(m.group(2)), b = Integer.parseInt(m.group(4));
+                if ((p2.isBlank() || sameLabel(p1.isBlank() ? "x" : p1, p2.isBlank() ? (p1.isBlank() ? "x" : p1) : p2)) && b >= a && b - a < 64) {
+                    for (int i = a; i <= b; i++) out.add(p1.isBlank() ? String.valueOf(i) : p1 + " " + i);
+                    continue;
+                }
+            }
+            if (!part.isBlank()) out.add(part.replace(" tot ", " tot ").strip());
+        }
+        return out;
+    }
+    /** Past dit label bij wat je zei (ook bij een reeks zoals "sh 1 tot sh 5")? Spaties en hoofdletters maken niet uit. */
+    static boolean labelIn(String label, String spec) {
+        if (label == null || label.isBlank()) return false;
+        if (sameLabel(label, spec)) return true;
+        for (var l : labelRange(spec)) if (sameLabel(label, l)) return true;
+        return false;
+    }
+    /** Kisten (en neergezette shulkers) waarvan het label in de reeks valt. */
+    List<Chest> labelledAny(String dim, String spec) {
+        var out = new ArrayList<Chest>();
+        if (data.labels == null) return out;
+        for (var e : data.labels.entrySet()) {
+            if (!labelIn(e.getValue(), spec)) continue;
+            var ch = data.kisten.get(e.getKey());
+            if (ch != null && ch.dim().equals(dim)) out.add(ch);
+            else if (ch == null && e.getKey().startsWith(dim + "|")) {
+                var xyz = e.getKey().substring(dim.length() + 1).split(",");
+                out.add(new Chest(dim, Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]), "", Map.of(), 0));
+            }
+        }
+        return out;
+    }
     /** Kisten met dit label (hoofdletters en spaties maken niet uit). */
     List<Chest> labelled(String dim, String label) {
         String n = label.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");

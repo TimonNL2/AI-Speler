@@ -686,6 +686,10 @@ public class Tests {
         ok(Plan.shulkerLabel("doe ze in shulkerboxen").isEmpty() && Plan.shulkerLabel("in de lege shulkers").isEmpty(), "zonder label");
         var ml = Plan.materials("verzamel alles voor de kasteel schematic in de shulkers met label kasteel");
         ok(ml.shulkers() && ml.shulkerLabel().equals("kasteel"), "materialen met shulkerlabel");
+        ok(Memory.labelRange("sh 1 tot sh 5").size() == 5 && Memory.labelIn("sh1", "sh 1 tot sh 5") && Memory.labelIn("SH 5", "sh 1 tot sh 5") && !Memory.labelIn("sh6", "sh 1 tot sh 5"), "labelreeks sh 1 tot sh 5");
+        ok(Memory.labelIn("sh3", "sh1 t/m sh5") && Memory.labelIn("sh2", "sh1-sh3") && Memory.labelIn("sh2", "sh1, sh2 en sh3") && Memory.labelIn("iron-storage", "iron storage"), "labelreeks varianten");
+        ok(Plan.shulkerLabel("in de shulkers met label sh1, sh2 en sh3 en zet ze hier").equals("sh1, sh2 en sh3"), "lijst van labels");
+        ok(Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen.").equals("sh 1 tot sh 5"), "tag met reeks: " + Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen."));
         var sm = new Memory();
         String p1 = Memory.shulkerPrint("minecraft:red_shulker_box", Map.of("minecraft:dirt", 5, "minecraft:dirt@shulker", 3));
         sm.shulkerLabel(p1, "pumpkin", null);
