@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: in de video bleef hij 25 seconden staan bij "shulkerbox voor de materialen neerzetten". Op die plek stond gras, en daar kon hij niet "door" klikken. Nu klikt hij op het gras zelf, zoals jij doet, en dan komt het blok in de plaats van het gras. Hetzelfde geldt voor bloemen en sneeuwlaagjes. Lukt het richten toch niet, dan zegt hij dat na 3 seconden.
+- Materialen in shulkerboxen: heeft hij geen lege shulkerbox (ook niet in een kist), dan zegt hij dat meteen en stopt hij. Eerder probeerde hij dat bij elk van de 51 items opnieuw.
+- De rij kisten of shulkers voor schematic-materialen begint nu recht voor je, in plaats van 15 blokken opzij.
+
 ## 0.8.3
 
 Voor Minecraft 26.3 met Fabric API.

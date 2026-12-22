@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.4 neerzetten op gras, geen lege shulker
+
+- **Door** Claude
+- **Aanleiding** Video van Timon (17:33, 0.8.3): materialen in shulkers; hij liep 15 blokken opzij en stond 25 s bij "shulkerbox voor de materialen" tot de waakhond afging.
+- **Oorzaak** `placeAim` keurt alleen een klik op een buurblok goed; op savannegras raakt de OUTLINE-straal het gras op de plek zelf → nooit een doel → `PlaceAt` bleef BUSY.
+- **Wat veranderde** `placeAim`/`PlaceAt` accepteren een klik op een vervangbaar niet-lucht-blok op de plek (`softAt`); na 60 tikken zonder doel mislukt het. Gather: `Later` die controleert of er een lege shulker is, anders duidelijke fout en hele taak stopt. `spot()` vanaf het midden.
+- **Getest** `java Build.java`, 255 controles.
+- **Nog in het spel testen** Shulker neerzetten op gras; materialen verzamelen tot de eerste items in de shulker liggen; of pakken uit kisten nu werkt (MELDING-regels in pauzes.log).
+
 ## 2026-12-22 · KLAAR · 0.8.3 F10 start/pauze, geen muis-overname, labelvak, kistklik
 
 - **Door** Claude

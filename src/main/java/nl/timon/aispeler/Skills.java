@@ -556,12 +556,15 @@ final class Skills {
         return -1;
     }
     /** Waar je moet mikken om een blok in deze plek (lava, water, lucht) te zetten: op de zijkant van een blok ernaast. */
+    static boolean softAt(Minecraft c, BlockPos at) { var st = c.level.getBlockState(at); return !st.isAir() && st.canBeReplaced() && st.getFluidState().isEmpty(); }
     static Vec3 placeAim(Minecraft c, BlockPos at) {
         var p = c.player; Vec3 eye = p.getEyePosition();
         for (Vec3 v : World.candidates(eye, at)) {
             Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
             var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
-            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().relative(hit.getDirection()).equals(at) && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
+            // Ook gras, bloemen of sneeuw op de plek zelf: daar klik je gewoon op, het blok vervangt het.
+            if (hit.getType() == HitResult.Type.BLOCK && (hit.getBlockPos().relative(hit.getDirection()).equals(at) || hit.getBlockPos().equals(at) && softAt(c, at))
+                && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
         }
         return null;
     }
@@ -1399,7 +1402,7 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t; private ToHotbar fetch;
+        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim; private ToHotbar fetch;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
         public void reset() { t = 0; fetch = null; }
@@ -1415,9 +1418,14 @@ final class Skills {
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
             if (++t > 80) return Status.fail("Kon de " + name + " niet neerzetten.");
             Vec3 aim = placeAim(c, at);
-            if (aim == null) { if (!World.reachable(c, at.below(), REACH)) return Status.fail("De plek voor de " + name + " is te ver."); return Status.BUSY; }
+            if (aim == null) {
+                if (!World.reachable(c, at.below(), REACH)) return Status.fail("De plek voor de " + name + " is te ver.");
+                if (++noAim > 60) return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken.");
+                return Status.BUSY;
+            }
+            noAim = 0;
             look(c, aim, 1.5);
-            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
                 h.tap(c, Hands.Key.GEBRUIK);
             return Status.BUSY;
         }

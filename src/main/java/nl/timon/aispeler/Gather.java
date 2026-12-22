@@ -57,6 +57,7 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
             batch = null;
             if (s.state() == Skills.State.MISLUKT) {
+                if (s.info() != null && s.info().startsWith("Ik vond geen lege shulkerbox")) { problems.add(s.info()); return Skills.Status.fail(s.info()); }
                 problems.add(batchItem.replace("minecraft:", "") + ": " + s.info());
                 say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging iets mis (" + s.info() + "). Ik ga door met het volgende item.");
                 Hands.closeScreen(c); idx++; noProgress = 0; return Skills.Status.BUSY;
@@ -129,9 +130,10 @@ final class Gather implements Skills.Task {
             }
             out = spot(c);
             if (out == null) { problems.add("geen plek meer voor een nieuwe " + (shulkers ? "shulkerbox" : "kist") + " bij " + base.toShortString()); return Skills.Status.done(summary()); }
-            outChest.put(key, out); ours.add(out);
+            outChest.put(key, out); ours.add(out); final BlockPos fout = out;
             tasks.add(new Skills.Go(out.offset(0, 0, -2), "het beginpunt"));
-            tasks.add(shulkers ? new Skills.PlaceAt(out, s -> Skills.shulker(s) && empty(s), "shulkerbox voor de materialen")
+            tasks.add(shulkers ? new Skills.Later("shulkerbox neerzetten", () -> hasEmptyShulker(Minecraft.getInstance()) ? new Skills.PlaceAt(fout, s -> Skills.shulker(s) && empty(s), "shulkerbox voor de materialen")
+                    : new Skills.Fail("Ik vond geen lege shulkerbox (de shulkers in je kisten zitten vol). Leg lege shulkers in een kist of je inventaris, of zeg het zonder shulkerboxen."))
                 : new Skills.PlaceAt(out, Skills.item("chest"), "kist voor " + item.replace("minecraft:", "")));
         }
         tasks.add(new Deposit(item, out));
@@ -173,8 +175,9 @@ final class Gather implements Skills.Task {
         var lvl = c.level;
         for (int row = 0; row < 6; row++)
             for (int k = 0; k < 16; k++) {
+                int dx = (k % 2 == 0 ? 1 : -1) * (k / 2) * 2; // vanaf het midden naar buiten, niet eerst 15 blokken opzij
                 for (int dy : new int[] { 0, 1, -1 }) {
-                    var p = base.offset(k * 2 - 15, dy, 3 + row * 3);
+                    var p = base.offset(dx, dy, 3 + row * 3);
                     if (ours.contains(p)) continue;
                     var st = lvl.getBlockState(p);
                     if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
