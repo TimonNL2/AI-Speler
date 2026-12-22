@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.5";
+    static final String VERSION = "0.8.6";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -214,7 +214,7 @@ public final class AiSpeler implements ClientModInitializer {
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(b);
         // Eigen label typen ("iron storage") in een tekstvak links van de knop; Enter of erbuiten klikken bewaart.
         LabelBox[] box = new LabelBox[1];
-        box[0] = new LabelBox(net.fabricmc.fabric.api.client.screen.v1.Screens.getFont(screen), x - 124, y + 1, 120, 18, () -> {
+        box[0] = new LabelBox(net.fabricmc.fabric.api.client.screen.v1.Screens.getFont(screen), x - 134, y, 130, 20, () -> {
             String v = box[0].getValue().strip().toLowerCase(Locale.ROOT);
             if (v.isEmpty()) v = "opslag";
             if (v.equals(memory.label(d, pos.getX(), pos.getY(), pos.getZ()))) return;
@@ -224,14 +224,14 @@ public final class AiSpeler implements ClientModInitializer {
             tell("Kist gelabeld als \"" + v + "\"." + (Memory.preset(v) || Memory.labelWords(v).isEmpty() ? "" : " Hier horen spullen met " + String.join(", ", Memory.labelWords(v)) + " in de naam."));
         });
         box[0].setMaxLength(40);
-        box[0].setHint(Component.literal("eigen label, bv. iron storage"));
+        box[0].setHint(Component.literal("eigen label..."));
         String cur = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
         if (!Memory.preset(cur)) box[0].setValue(cur);
         box[0].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Typ waarvoor deze kist is (bv. iron storage) en druk Enter. Leeg = opslag.")));
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);
         labelBoxNow = box[0];
     }
-    private LabelBox labelBoxNow;
+    private LabelBox labelBoxNow; private String lastPrint;
     private BlockPos labelFor; private String labelDim;
     /** "@ai label iron storage": eigen label voor de kist die je net open had. */
     private boolean labelCommand(Minecraft c, String text) {
@@ -292,6 +292,12 @@ public final class AiSpeler implements ClientModInitializer {
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); if (bridge != null) bridge.close(); saver.shutdown(); });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((c, screen, w, h) -> labelButton(c, screen));
+        // Bij een shulker met een AI-label staat dat label in de tooltip (ook als hij in je inventaris zit).
+        net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, ctx, flag, lines) -> {
+            if (memory == null || !Skills.shulker(stack) || !Skills.customName(stack).isBlank()) return;
+            String l = memory.shulkerLabel(Skills.shulkerPrint(stack));
+            if (l != null) lines.add(1, Component.literal("AI-label: " + l).withStyle(net.minecraft.ChatFormatting.AQUA));
+        });
         ClientPlayerBlockBreakEvents.AFTER.register((lvl, p, pos, state) -> Recorder.broke(pos, state));
         ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
             String t = msg.strip();
@@ -511,9 +517,19 @@ public final class AiSpeler implements ClientModInitializer {
                         var cont = slot.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
                         if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                         // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
-                        if (Skills.shulker(slot.getItem()) && !Skills.customName(slot.getItem()).isBlank()) items.merge("shulker#" + Skills.customName(slot.getItem()).strip(), 1, Integer::sum);
+                        if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
+                    // Een neergezette shulker: label koppelen aan kleur + inhoud, zodat het meegaat als je hem oppakt;
+                    // en een shulker die je ergens anders neerzette krijgt zijn label hier terug.
+                    if (type.endsWith("shulker_box")) {
+                        String print = Memory.shulkerPrint(type, items), here = memory.label(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
+                        if (!Memory.preset(here)) { memory.shulkerLabel(print, here, lastPrint); lastPrint = print; }
+                        else if (here.equals("opslag")) {
+                            var known = memory.shulkerLabel(print);
+                            if (known != null) { memory.label(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), known); lastPrint = print; if (labelBoxNow != null && labelBoxNow.getValue().isEmpty()) labelBoxNow.setValue(known); }
+                        }
+                    }
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
                     var mine = new TreeMap<String, Integer>();
                     for (var st : p.getInventory().getNonEquipmentItems()) if (!st.isEmpty()) mine.merge(BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
@@ -521,7 +537,7 @@ public final class AiSpeler implements ClientModInitializer {
                     lastC = items; lastP = mine;
                 }
             }
-        } else if (openPos != null) closeContainer(c);
+        } else { lastPrint = null; if (openPos != null) closeContainer(c); }
         // Verkend terrein: één chunk per tick samenvatten.
         if (tick % 20 == 0) {
             int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;

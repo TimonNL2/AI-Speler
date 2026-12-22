@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.6 shulkerlabels in het menu, label gaat mee
+
+- **Door** Claude
+- **Aanleiding** Timon (19:19): shulkers labelen in het menu zoals kisten (niet via een aambeeld), label moet blijven bij oppakken (19:19: "als het niet kan is dat niet extreem erg"); tekst viel buiten het labelvak.
+- **Wat veranderde** `Memory.shulkerLabels` (kleur + inhoud → label, `shulkerPrint`), bijgewerkt elke 10 tikken terwijl een neergezette shulker open is (oude afdruk vervalt); een shulker zonder positielabel krijgt bij openen zijn label terug. `Skills.shulkerLabel(stack, memory)` (aambeeldnaam of afdruk), gebruikt in Gather en het kistgeheugen (`shulker#`). Tooltip "AI-label" via Fabric `ItemTooltipCallback`. Labelvak 130x20, kortere hint.
+- **Grens** Shulkers met dezelfde kleur en precies dezelfde inhoud (bv. twee lege rode) zijn niet te onderscheiden; de server stuurt geen eigen id mee en de mod mag het item niet aanpassen.
+- **Getest** `java Build.java`, 263 controles.
+- **Nog in het spel testen** Label op een shulker, oppakken, tooltip, ergens anders neerzetten en openen; labelvak ziet er netjes uit.
+
 ## 2026-12-22 · KLAAR · 0.8.5 shulkers met een label gebruiken
 
 - **Door** Claude

@@ -43,6 +43,22 @@ final class Memory {
         List<String> uitleg = new ArrayList<>();
         /** Waarvoor een kist is, ingesteld met de knop in het kistmenu. Niet ingesteld = opslag. */
         Map<String, String> labels = new TreeMap<>();
+        /** Labels van shulkers die je in het shulkermenu gaf, op kleur + inhoud, zodat het label meegaat als je hem oppakt. */
+        Map<String, String> shulkerLabels = new LinkedHashMap<>();
+    }
+    /** Herkenning van een shulker: kleur + wat erin zit. Twee lege shulkers van dezelfde kleur zijn niet uit elkaar te houden. */
+    static String shulkerPrint(String color, Map<String, Integer> contents) {
+        var sb = new StringBuilder(color.replace("minecraft:", ""));
+        new TreeMap<>(contents).forEach((k, v) -> { if (!k.contains("@") && !k.contains("#")) sb.append('|').append(k.replace("minecraft:", "")).append('=').append(v); });
+        return sb.toString();
+    }
+    String shulkerLabel(String print) { return data.shulkerLabels == null ? null : data.shulkerLabels.get(print); }
+    void shulkerLabel(String print, String label, String oldPrint) {
+        if (data.shulkerLabels == null) data.shulkerLabels = new LinkedHashMap<>();
+        if (oldPrint != null && label != null && label.equals(data.shulkerLabels.get(oldPrint))) data.shulkerLabels.remove(oldPrint);
+        if (label == null || preset(label)) data.shulkerLabels.remove(print); else data.shulkerLabels.put(print, label);
+        trim(data.shulkerLabels, 512);
+        dirty = true;
     }
     /** De labels die je met de knop in het kistmenu kiest, in deze volgorde. */
     static final List<String> LABELS = List.of("opslag", "invoer", "uitvoer", "niet aanraken");
@@ -258,6 +274,7 @@ final class Memory {
                 if (d.plekken != null) m.data.plekken.putAll(d.plekken);
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
                 if (d.labels != null) m.data.labels.putAll(d.labels);
+                if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);
                 if (d.chunks != null) m.data.chunks.putAll(d.chunks);
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);

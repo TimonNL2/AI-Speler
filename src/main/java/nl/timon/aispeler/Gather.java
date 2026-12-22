@@ -158,12 +158,12 @@ final class Gather implements Skills.Task {
             return s.state() == Skills.State.MISLUKT ? s : Skills.Status.done("");
         }
     }
-    /** Een shulker die ik mag vullen: met jouw label (naam van de shulker, gegeven in een aambeeld) en nog ruimte,
+    /** Een shulker die ik mag vullen: met jouw label (in het shulkermenu gegeven, of de naam uit een aambeeld) en nog ruimte,
      * of zonder label een lege. */
     boolean usable(ItemStack s) {
         if (!Skills.shulker(s)) return false;
         if (shulkerLabel.isEmpty()) return empty(s);
-        return Skills.shulkerRoom(s) > 0 && Memory.sameLabel(Skills.customName(s), shulkerLabel);
+        return Skills.shulkerRoom(s) > 0 && Memory.sameLabel(Skills.shulkerLabel(s, memory), shulkerLabel);
     }
     static boolean empty(ItemStack s) {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);

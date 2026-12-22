@@ -686,6 +686,13 @@ public class Tests {
         ok(Plan.shulkerLabel("doe ze in shulkerboxen").isEmpty() && Plan.shulkerLabel("in de lege shulkers").isEmpty(), "zonder label");
         var ml = Plan.materials("verzamel alles voor de kasteel schematic in de shulkers met label kasteel");
         ok(ml.shulkers() && ml.shulkerLabel().equals("kasteel"), "materialen met shulkerlabel");
+        var sm = new Memory();
+        String p1 = Memory.shulkerPrint("minecraft:red_shulker_box", Map.of("minecraft:dirt", 5, "minecraft:dirt@shulker", 3));
+        sm.shulkerLabel(p1, "pumpkin", null);
+        String p2 = Memory.shulkerPrint("minecraft:red_shulker_box", Map.of("minecraft:dirt", 10));
+        sm.shulkerLabel(p2, "pumpkin", p1);
+        ok("pumpkin".equals(sm.shulkerLabel(p2)) && sm.shulkerLabel(p1) == null, "shulkerlabel volgt de inhoud");
+        ok(!Memory.shulkerPrint("minecraft:red_shulker_box", Map.of()).equals(Memory.shulkerPrint("minecraft:blue_shulker_box", Map.of())), "kleur telt mee");
         ok(Memory.sameLabel("Pumpkin", "pumpkin") && Memory.sameLabel("pumpkin shulker", "pumpkin") && !Memory.sameLabel("iron", "pumpkin"), "shulkernaam = label");
     }
 

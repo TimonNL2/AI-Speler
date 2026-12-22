@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers labelen zoals kisten: open een neergezette shulker en typ het label in het vakje boven het menu. Een aambeeld is niet meer nodig, al werkt een naam uit een aambeeld ook nog.
+- Het label gaat mee als je de shulker oppakt. De AI herkent hem aan zijn kleur en wat erin zit. In de tooltip van de shulker in je inventaris staat dan "AI-label: …". Zet je hem ergens anders neer en open je hem, dan staat het label er weer.
+- Grens: twee shulkers met dezelfde kleur en precies dezelfde inhoud (bijvoorbeeld twee lege rode) kan hij niet uit elkaar houden. Die krijgen hetzelfde label. Geef ze een andere kleur of een aambeeldnaam als dat uitmaakt.
+- Labelvak: de voorbeeldtekst viel buiten het vakje. Het vak is nu even hoog als de knop en de voorbeeldtekst is korter.
+
 ## 0.8.5
 
 Voor Minecraft 26.3 met Fabric API.

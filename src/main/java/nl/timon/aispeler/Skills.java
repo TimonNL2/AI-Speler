@@ -1383,6 +1383,21 @@ final class Skills {
     /** Hoeveel plekken er nog vrij zijn in een shulker in je inventaris (27 per shulker). */
     /** De naam die je een item in een aambeeld gaf (leeg als het geen eigen naam heeft). */
     static String customName(ItemStack s) { var n = s.get(DataComponents.CUSTOM_NAME); return n == null ? "" : n.getString(); }
+    /** Herkenning van een shulker-item: kleur + inhoud (zie Memory.shulkerPrint). */
+    static String shulkerPrint(ItemStack s) {
+        var m = new TreeMap<String, Integer>();
+        var cont = s.get(DataComponents.CONTAINER);
+        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> m.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString(), x.getCount(), Integer::sum));
+        return Memory.shulkerPrint(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), m);
+    }
+    /** Het label van een shulker-item: de naam uit het aambeeld, of het label dat je in het shulkermenu gaf. */
+    static String shulkerLabel(ItemStack s, Memory memory) {
+        if (!shulker(s)) return "";
+        String n = customName(s);
+        if (!n.isBlank()) return n.strip();
+        String l = memory == null ? null : memory.shulkerLabel(shulkerPrint(s));
+        return l == null ? "" : l;
+    }
     static int shulkerRoom(ItemStack s) {
         var cont = s.get(DataComponents.CONTAINER);
         return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
