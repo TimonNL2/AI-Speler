@@ -34,8 +34,9 @@ public final class Hands {
     /** Houdt een toets vast of laat hem los, net als de toetsenbordafhandeling van Minecraft. */
     void hold(Minecraft c, Key k, boolean down) {
         boolean was = held.getOrDefault(k, false);
-        if (was == down) return;
         var m = mapping(c, k);
+        // Al zo, tenzij Minecraft de toets intussen losliet (menu, ander venster): dan opnieuw indrukken.
+        if (was == down && !(down && !m.isDown() && !toggled(c, k))) return;
         var key = key(m);
         if (key.equals(InputConstants.UNKNOWN)) return;
         if (toggled(c, k)) {

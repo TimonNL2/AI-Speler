@@ -232,6 +232,8 @@ final class Skills {
                 return Status.BUSY;
             }
             if (free(c) == 0) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
+            // Tussendoor de spullen oprapen die bij het hakken vielen, zodat ze niet blijven liggen of verdwijnen.
+            if (current == null && collect(c, h)) return Status.BUSY;
             if (current == null) {
                 current = nextTarget(c);
                 ticks = 0; walk = null; fly = null;
@@ -248,7 +250,10 @@ final class Skills {
                     boolean isLava = World.lava(c.level.getBlockState(q));
                     if (isLava || water && fs.isSource()) { if (isLava) leaks.addFirst(q); else leaks.addLast(q); }
                 }
-                current = null; broken++; release(c, h); return Status.BUSY;
+                current = null; broken++;
+                // Meteen door naar het volgende blok, met de aanvalstoets nog ingedrukt: vloeiend, zonder tussenpauze.
+                if (chain++ < 2) { var st2 = tick(c, h); chain = 0; return st2; }
+                chain = 0; return Status.BUSY;
             }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
             if (++ticks > 20 * 40) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
@@ -347,6 +352,44 @@ final class Skills {
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
         private Land land; private int landFailed;
+        private int chain, collectedAt, collectT; private Walk collectWalk;
+        /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
+        private boolean collect(Minecraft c, Hands h) {
+            if (area == null || free(c) == 0) return false;
+            if (collectT == 0 && broken - collectedAt < 20) return false;
+            var p = c.player;
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround());
+            if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }
+            release(c, h);
+            var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+            if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) collectWalk = new Walk(near.blockPosition(), .6, null);
+            var s = collectWalk.tick(c, h);
+            if (s.state() != State.BEZIG) collectWalk = null;
+            return true;
+        }
+        private int bandTop = Integer.MIN_VALUE; private final Map<BlockPos, Integer> rechecked = new HashMap<>();
+        /** Voor hij een laag verlaat (en aan het eind): de laag nog eens nalopen op blokken die er nog staan
+         * (vergeten, overgeslagen, of grind dat erin viel) en die eerst doen. Elk blok hooguit twee keer opnieuw. */
+        private void recheck(Minecraft c) {
+            if (layerH <= 0 || area == null) return;
+            int top = Integer.MIN_VALUE;
+            for (var b : todo) top = Math.max(top, b.getY());
+            if (bandTop == Integer.MIN_VALUE) { bandTop = top; return; }
+            if (!todo.isEmpty() && top > bandTop - layerH) return; // nog in dezelfde laag
+            int x0 = (int) area.minX, x1 = (int) area.maxX - 1, z0 = (int) area.minZ, z1 = (int) area.maxZ - 1, yTop = (int) area.maxY - 1;
+            int from = Math.max((int) area.minY, bandTop - layerH + 1);
+            int added = 0;
+            var have = new HashSet<>(todo);
+            for (int y = yTop; y >= from; y--) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                var q = new BlockPos(x, y, z);
+                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                var st = c.level.getBlockState(q);
+                if (st.isAir() || !wanted.test(st)) continue;
+                if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
+                todo.add(q); added++;
+            }
+            if (added == 0) bandTop = todo.isEmpty() ? Integer.MIN_VALUE : top;
+        }
         protected BlockPos nextTarget(Minecraft c) {
             if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
             todo.removeIf(p -> {
@@ -355,6 +398,7 @@ final class Skills {
                 if (s.isAir()) { empty++; return true; }
                 return !wanted.test(s);
             });
+            recheck(c);
             if (todo.isEmpty()) return null;
             var p = c.player; Vec3 eye = p.getEyePosition();
             var slice = slice(todo);
@@ -469,11 +513,11 @@ final class Skills {
     }
     /** Zet een blok in een plek met lava of water, zoals jij een lek dichtmaakt. */
     static final class Plug implements Task {
-        final BlockPos at; private final String prefer; private int t; private ToHotbar fetch;
+        final BlockPos at; private final String prefer; private int t, moving; private ToHotbar fetch; private Task move;
         Plug(BlockPos at) { this(at, null); }
         Plug(BlockPos at, String prefer) { this.at = at; this.prefer = prefer; }
         public String titel() { return "Dichtmaken bij " + at.toShortString(); }
-        public void reset() { t = 0; fetch = null; }
+        public void reset() { t = 0; fetch = null; move = null; moving = 0; }
         public Status tick(Minecraft c, Hands h) {
             if (c.level.getBlockState(at).getFluidState().isEmpty()) return Status.done("");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
@@ -481,9 +525,17 @@ final class Skills {
             if (slot < 0) return Status.fail("geen blokken om " + at.toShortString() + " dicht te maken");
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (c.player.getInventory().getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
-            if (++t > 60) return Status.fail("kon " + at.toShortString() + " niet dichtmaken");
             Vec3 aim = placeAim(c, at);
-            if (aim == null) return Status.BUSY;
+            if (aim == null) {
+                // Buiten bereik: eerst dichterbij gaan (lopend, anders vliegend boven de plek), dan pas plaatsen.
+                if (++moving > 20 * 20) return Status.fail(at.toShortString() + " is niet te bereiken om dicht te maken");
+                if (move == null) move = reach(c, at);
+                var s = move.tick(c, h);
+                if (s.state() != State.BEZIG) move = s.state() == State.MISLUKT && !(move instanceof Fly) && Fly.canFly(c) ? Fly.to(c, at.getX(), at.getY() + 2, at.getZ(), "Naar de lava") : null;
+                return Status.BUSY;
+            }
+            if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
+            if (++t > 60) return Status.fail("kon " + at.toShortString() + " niet dichtmaken");
             look(c, aim, 1.5);
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
                 h.tap(c, Hands.Key.GEBRUIK);
@@ -491,6 +543,19 @@ final class Skills {
         }
     }
 
+    /** Lopend naar een plek waar je ogen binnen bereik van dit blok zijn (niet erin of erop staan). */
+    static Walk reach(Minecraft c, BlockPos t) {
+        return new Walk(t, 3, null) {
+            @Override boolean arrived(Minecraft c2) { return placeAim(c2, t) != null || World.reachable(c2, t, REACH - .3); }
+            @Override boolean goal(Pathfinder.Node n) {
+                if (n.x() == t.getX() && n.z() == t.getZ()) return false;
+                double ex = n.x() + .5, ey = n.y() + 1.62, ez = n.z() + .5;
+                double dx = Math.max(t.getX() - ex, Math.max(0, ex - (t.getX() + 1))), dy = Math.max(t.getY() - ey, Math.max(0, ey - (t.getY() + 1))),
+                    dz = Math.max(t.getZ() - ez, Math.max(0, ez - (t.getZ() + 1)));
+                return Math.sqrt(dx * dx + dy * dy + dz * dz) <= REACH - .8;
+            }
+        };
+    }
     /** Water (of lava) uit een gebied halen zoals je dat met de hand doet: laag voor laag van boven naar beneden elk
      * waterblok dichtzetten met een blok (jouw blok als je dat vaak gebruikt), en die laag daarna weer weghakken. Wat
      * eronder ligt komt zo vrij, zonder dat het water terugstroomt. */

@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.1 vloeiender minen, oprapen, nalopen, lava buiten bereik, zonder focus
+
+- **Door** Claude
+- **Aanleiding** Timon (10:37-10:39, video 10:35 met netherrack): minen moet vloeiender, spullen tegelijk oprapen, lava buiten bereik lukte niet, doorgaan zonder focus, en hij vergeet blokken in een laag.
+- **Gemeten in de video** Geen lange stilstand in 33 s: camera beweegt steeds (beelddiff per 0,1 s), ongeveer 3 blokken per seconde netherrack, staand. Drops bleven liggen. Het "wachten" zit dus in draaien plus loslaten/opnieuw aanvallen per blok.
+- **Wat veranderde** Mine: na breken direct volgende doel in dezelfde tick zonder release (`chain`); `collect()` elke ~20 blokken, max 4 s, items binnen 7 blokken; `recheck()` bij laagwissel en einde, max 2x per blok. `Plug` gaat met `reach()` (Walk) of Fly binnen bereik, max 20 s. Brain zet `pauseOnLostFocus` uit tijdens een taak en zet hem terug; sluit een PauseScreen als het venster niet actief is. `Hands.hold` drukt opnieuw in als Minecraft de toets losliet.
+- **Getest** `java Build.java`, 232 controles.
+- **Nog in het spel testen** Tempo en oprapen bij netherrack; lava dichtmaken op afstand; alt-tab tijdens een taak.
+
 ## 2026-12-22 · KLAAR · 0.7.0 praten en uitleggen
 
 - **Door** Claude

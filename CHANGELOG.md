@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vloeiender minen: na een gebroken blok gaat hij in dezelfde tick door naar het volgende, met de aanvalstoets nog ingedrukt.
+- Spullen oprapen tijdens het minen: na ongeveer elke 20 blokken raapt hij de spullen op die vlakbij liggen (hooguit 4 seconden), in plaats van alles pas aan het eind.
+- Geen vergeten blokken meer: voor hij een laag verlaat en aan het eind loopt hij de laag nog eens na en hakt hij weg wat er nog staat (ook grind dat erin viel). Elk blok hooguit twee keer opnieuw, zodat hij niet blijft hangen.
+- Lava of water dichtmaken buiten bereik: hij gaat eerst dichterbij staan (lopend, anders vliegend erboven) en plaatst dan pas het blok.
+- Doorspelen als je naar een ander programma gaat: zolang hij bezig is opent Minecraft geen pauzemenu meer bij verlies van focus (je instelling komt terug als hij klaar is), en een toets die Minecraft intussen losliet drukt hij opnieuw in.
+
 ## 0.7.0
 
 Voor Minecraft 26.3 met Fabric API.

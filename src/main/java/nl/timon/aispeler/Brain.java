@@ -96,8 +96,14 @@ public final class Brain {
         playing = false; Recorder.botActive = false;
     }
 
+    private boolean pauseFocusOff;
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
+        // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
+        boolean busy = plan != null && !paused && !waitingHelp;
+        if (busy && c.options.pauseOnLostFocus) { c.options.pauseOnLostFocus = false; pauseFocusOff = true; }
+        else if (!busy && pauseFocusOff) { c.options.pauseOnLostFocus = true; pauseFocusOff = false; }
+        if (busy && !c.isWindowActive() && c.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) Hands.closeScreen(c);
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
