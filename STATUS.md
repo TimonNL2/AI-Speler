@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.8 lagen van 2, rijen van 1, per rij nakijken
+
+- **Door** Claude
+- **Aanleiding** Timon (15:49): hij werkt niet echt laag voor laag; lagen max 2 hoog, rijen van 1 blok breed, per rij kijken of hij blokken achterliet.
+- **Wat veranderde** `Skills.MAX_LAYER = 2` (ook als hij een dikkere laag leerde), `stripWidth` altijd 1. `Mine.rowCheck`: bij wisselen van rij de vorige rij (`rowCells`) opnieuw scannen; gevonden blokken terug in todo en die rij eerst.
+- **Getest** `java Build.java`, 240 controles (nieuw: rij van 1 breed en 2 hoog).
+- **Nog in het spel testen** Of het rij voor rij netjes gaat en niet te traag wordt door het vele lopen.
+
 ## 2026-12-22 · KLAAR · 0.7.7 kisten echt vullen
 
 - **Door** Claude

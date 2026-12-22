@@ -422,12 +422,46 @@ final class Skills {
             if (todo.isEmpty()) return null;
             var p = c.player; Vec3 eye = p.getEyePosition();
             var slice = slice(todo);
+            if (rowCheck(c, slice)) slice = slice(todo);
             int i = choose(slice, BlockPos::getY, b -> eye.distanceToSqr(Vec3.atCenterOf(b)),
                 b -> eye.distanceToSqr(Vec3.atCenterOf(b)) <= (REACH + 1) * (REACH + 1) && World.reachable(c, b, REACH),
                 b -> turnCost(eye.x, eye.y, eye.z, p.getYRot(), p.getXRot(), b.getX() + .5, b.getY() + .5, b.getZ() + .5));
             var b = slice.get(i);
             todo.remove(b);
             return b;
+        }
+        private long rowKey = Long.MIN_VALUE; private int rowTop, rowLine;
+        /** Gaat hij naar een nieuwe rij? Dan eerst de vorige rij (laaghoogte x rijlengte) nalopen op blokken die er nog
+         * staan; die komen terug in de lijst en gaan vóór (de vorige rij ligt aan de kant waar hij vandaan komt). */
+        private boolean rowCheck(Minecraft c, List<BlockPos> slice) {
+            if (layerH <= 0 || layerW <= 0 || area == null || slice.isEmpty()) return false;
+            boolean alongX = area.getXsize() >= area.getZsize();
+            var b0 = slice.get(0);
+            int top = Integer.MIN_VALUE; for (var b : slice) top = Math.max(top, b.getY());
+            int line = alongX ? b0.getZ() : b0.getX();
+            long key = ((long) top << 32) ^ (line & 0xffffffffL);
+            if (key == rowKey) return false;
+            long old = rowKey; int oTop = rowTop, oLine = rowLine;
+            rowKey = key; rowTop = top; rowLine = line;
+            if (old == Long.MIN_VALUE) return false;
+            var have = new HashSet<>(todo); int added = 0;
+            for (var q : rowCells(area, alongX, oTop, layerH, oLine)) {
+                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                var st = c.level.getBlockState(q);
+                if (st.isAir() || !wanted.test(st) || !safe(c, q)) continue;
+                if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
+                todo.add(q); added++;
+            }
+            if (added > 0) { rowKey = old; rowTop = oTop; rowLine = oLine; }
+            return added > 0;
+        }
+        /** Alle blokken van één rij: laaghoogte hoog, 1 breed, over de hele lengte van het gebied. */
+        static List<BlockPos> rowCells(AABB area, boolean alongX, int top, int layerH, int line) {
+            var out = new ArrayList<BlockPos>();
+            int from = Math.max((int) Math.floor(area.minY), top - layerH + 1);
+            int a0 = (int) Math.floor(alongX ? area.minX : area.minZ), a1 = (int) Math.ceil(alongX ? area.maxX : area.maxZ) - 1;
+            for (int y = top; y >= from; y--) for (int a = a0; a <= a1; a++) out.add(alongX ? new BlockPos(a, y, line) : new BlockPos(line, y, a));
+            return out;
         }
         /** Alleen de bovenste laag (layerH hoog), en daarin de strook waar hij nu is: netjes laag voor laag, strook voor strook. */
         List<BlockPos> slice(List<BlockPos> all) {
@@ -701,12 +735,13 @@ final class Skills {
         }
         var m = new Mine(list, wanted, titel, new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
         // Lagen: jouw laagdikte uit wat hij je zag doen, anders 3 (wat je staand raakt zonder te bukken of te springen).
-        m.layerH = layer > 0 ? layer : 3;
-        // Stroken van 5 breed: vanuit het midden raak je beide kanten. Smalle gebieden in één keer.
+        // Timon (22-12): lagen hooguit 2 hoog, rijen van 1 blok breed, en per rij nakijken of er iets bleef staan.
+        m.layerH = Math.min(MAX_LAYER, layer > 0 ? layer : MAX_LAYER);
         m.layerW = stripWidth(x0, x1, z0, z1);
         return m;
     }
-    static int stripWidth(int x0, int x1, int z0, int z1) { return Math.min(x1 - x0, z1 - z0) + 1 <= 9 ? 0 : 5; }
+    static final int MAX_LAYER = 2;
+    static int stripWidth(int x0, int x1, int z0, int z1) { return 1; }
     /** Laagdikte die hij van jou leerde bij minen (0 = nog niet bekend). */
     static volatile int layer;
 

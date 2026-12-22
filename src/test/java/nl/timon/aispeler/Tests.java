@@ -658,7 +658,7 @@ public class Tests {
         int h = Approach.layer(l);
         ok(h >= 2 && h <= 3, "laagdikte uit jouw breken (" + h + ")");
         ok(Approach.layer(l.subList(0, 5)) == 0, "te weinig om laagdikte te leren");
-        ok(Skills.stripWidth(0, 19, 0, 11) == 5 && Skills.stripWidth(0, 5, 0, 30) == 0, "stroken van 5, smal gebied in één strook");
+        ok(Skills.stripWidth(0, 19, 0, 11) == 1 && Skills.stripWidth(0, 5, 0, 30) == 1 && Skills.MAX_LAYER == 2, "rijen van 1 breed, lagen hooguit 2 hoog");
         var all = new ArrayList<int[]>();
         for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all.add(new int[]{x, y, z});
         var s1 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
@@ -666,6 +666,10 @@ public class Tests {
         all.removeIf(b -> b[1] >= 67);
         var s2 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
         ok(s2.stream().allMatch(b -> b[1] >= 64 && b[1] <= 66 && b[2] >= 10), "volgende laag begint aan de andere kant (heen en terug)");
+        var all3 = new ArrayList<int[]>();
+        for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all3.add(new int[]{x, y, z});
+        var r1 = Skills.Mine.slice(all3, b -> b[1], b -> b[0], b -> b[2], 2, 1, 0, 0, 20, 12, 69);
+        ok(r1.size() == 40 && r1.stream().allMatch(b -> b[1] >= 68 && b[2] == 0), "rij van 1 breed en 2 hoog over de lange kant");
     }
 
     static void leads() {

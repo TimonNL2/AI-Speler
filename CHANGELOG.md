@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Minen echt laag voor laag, zoals Timon het wil: lagen van hooguit 2 hoog, en binnen een laag rijen van 1 blok breed langs de lange kant van het gebied.
+- Na elke rij kijkt hij of er in die rij nog blokken staan. Zo ja, dan doet hij die eerst voor hij aan de volgende rij begint (elk blok hooguit twee keer opnieuw).
+
 ## 0.7.7
 
 Voor Minecraft 26.3 met Fabric API.
