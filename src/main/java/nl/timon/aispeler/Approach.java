@@ -11,11 +11,12 @@ final class Approach {
     record Intent(String soort, String klus, String selectie) {}
     /** Wat de AI leerde over hoe jij een soort klus doet. */
     record Aanpak(String soort, int keer, double minuten, int gebroken, int geplaatst, Map<String, Integer> blokken, Map<String, Integer> neergezet,
-                  Map<String, Integer> gereedschap, int vliegen, String richting, String begin, double perMinuut, String laatst) {
+                  Map<String, Integer> gereedschap, int vliegen, String richting, String begin, double perMinuut, String laatst, int laag) {
         String text() {
             var sb = new StringBuilder(soort).append(": ");
             if (!begin.isEmpty()) sb.append("je begint ").append(begin).append(", ");
             if (!richting.isEmpty()) sb.append("werkt ").append(richting).append(", ");
+            if (laag > 0) sb.append("in lagen van ").append(laag).append(" hoog, ");
             sb.append(vliegen >= 60 ? "meestal vliegend" : vliegen <= 20 ? "meestal op de grond" : "half vliegend, half op de grond");
             if (!gereedschap.isEmpty()) sb.append(", met ").append(top(gereedschap, 2));
             if (!neergezet.isEmpty()) sb.append(", zet neer: ").append(top(neergezet, 3));
@@ -151,15 +152,27 @@ final class Approach {
         String richting = direction(breaks.isEmpty() ? places : breaks, soort.equals("bouwen"));
         String begin = start(all, box);
         int fly = samples == 0 ? 0 : 100 * flying / samples;
-        var a = new Aanpak(soort, 1, min, breaks.size(), places.size(), broken, placed, tools, fly, richting, begin, actions() / min, intent == null ? "(zelf gezien, zonder aankondiging)" : intent.klus());
+        var a = new Aanpak(soort, 1, min, breaks.size(), places.size(), broken, placed, tools, fly, richting, begin, actions() / min, intent == null ? "(zelf gezien, zonder aankondiging)" : intent.klus(), layer(breaks));
         if (old == null) return a;
         int k = old.keer();
         return new Aanpak(a.soort(), k + 1, old.minuten() + a.minuten(), old.gebroken() + a.gebroken(), old.geplaatst() + a.geplaatst(),
             merge(old.blokken(), a.blokken()), merge(old.neergezet(), a.neergezet()), merge(old.gereedschap(), a.gereedschap()),
             (old.vliegen() * k + a.vliegen()) / (k + 1), a.richting().isEmpty() ? old.richting() : a.richting(), a.begin().isEmpty() ? old.begin() : a.begin(),
-            (old.perMinuut() * k + a.perMinuut()) / (k + 1), a.laatst());
+            (old.perMinuut() * k + a.perMinuut()) / (k + 1), a.laatst(), a.laag() == 0 ? old.laag() : old.laag() == 0 ? a.laag() : Math.round((old.laag() * k + a.laag()) / (float) (k + 1)));
     }
 
+    /** Hoe dik de lagen zijn waarin je mijnt: per 16 blokken na elkaar het hoogteverschil, daarvan de mediaan (1 tot 6), of 0 als er te weinig is. */
+    static int layer(List<int[]> l) {
+        if (l.size() < 16) return 0;
+        var h = new ArrayList<Integer>();
+        for (int i = 0; i + 16 <= l.size(); i += 16) {
+            int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
+            for (int j = i; j < i + 16; j++) { lo = Math.min(lo, l.get(j)[1]); hi = Math.max(hi, l.get(j)[1]); }
+            h.add(hi - lo + 1);
+        }
+        java.util.Collections.sort(h);
+        return Math.max(1, Math.min(6, h.get(h.size() / 2)));
+    }
     /** Werk je van boven naar beneden, van onder naar boven of in één laag? (helling van de hoogte over de tijd) */
     static String direction(List<int[]> l, boolean building) {
         if (l.size() < 6) return "";

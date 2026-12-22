@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -649,5 +649,21 @@ public class Tests {
         Files.createDirectories(dir.resolve("xaero/minimap/Multiplayer_ander.nl/dim%0"));
         var all = Xaero.read(dir, "play.voorbeeld.nl:25565");
         ok(all.size() == 1 && Xaero.find(all, "de iron farm", "minecraft:overworld") != null && Xaero.find(all, "iron farm", "minecraft:the_nether") == null, "xaero-waypoints per server en dimensie");
+    }
+
+    static void layers() {
+        var l = new ArrayList<int[]>();
+        for (int y = 70; y > 58; y -= 2) for (int k = 0; k < 20; k++) { l.add(new int[]{k, y, 0}); l.add(new int[]{k, y - 1, 0}); }
+        int h = Approach.layer(l);
+        ok(h >= 2 && h <= 3, "laagdikte uit jouw breken (" + h + ")");
+        ok(Approach.layer(l.subList(0, 5)) == 0, "te weinig om laagdikte te leren");
+        ok(Skills.stripWidth(0, 19, 0, 11) == 5 && Skills.stripWidth(0, 5, 0, 30) == 0, "stroken van 5, smal gebied in één strook");
+        var all = new ArrayList<int[]>();
+        for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all.add(new int[]{x, y, z});
+        var s1 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
+        ok(!s1.isEmpty() && s1.stream().allMatch(b -> b[1] >= 67 && b[2] < 5), "eerst de bovenste laag, eerste strook");
+        all.removeIf(b -> b[1] >= 67);
+        var s2 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
+        ok(s2.stream().allMatch(b -> b[1] >= 64 && b[1] <= 66 && b[2] >= 10), "volgende laag begint aan de andere kant (heen en terug)");
     }
 }

@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.6 minen in lagen
+
+- **Door** Claude
+- **Aanleiding** Timon (10:21): bij minen hakt hij "zomaar een beetje"; hij wil lagen, de AI mag zelf de hoogte en breedte kiezen.
+- **Oorzaak** `Mine.choose` gaf een blok één laag lager maar 40 punten straf, tegen graden draaien; een makkelijk te raken lager blok won dus vaak. Ook pakte hij bereikbare blokken uit elke laag voordat hij naar de bovenste liep.
+- **Wat veranderde** `Mine.slice`: alleen de bovenste `layerH` lagen, en bij brede gebieden alleen de huidige strook van `layerW`, slangsgewijs per laag. `Skills.area` zet layerH = geleerde laagdikte of 3 en layerW = 5 (0 als het gebied ≤ 9 breed is). `Approach.layer` leert de laagdikte uit zijn breken (mediaan van het hoogteverschil per 16 blokken), opgeslagen als `Aanpak.laag`.
+- **Getest** `java Build.java`, 222 controles.
+- **Nog in het spel testen** Of het tempo hoog blijft met lagen en stroken, en of de lagen er netjes uitzien.
+
 ## 2026-12-22 · KLAAR · 0.6.5 één stopknop, geen valse "Je nam het over", Xaero-waypoints
 
 - **Door** Claude

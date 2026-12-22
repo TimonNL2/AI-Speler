@@ -325,6 +325,7 @@ public final class Brain {
                     var top = new BlockPos((a.getX() + b.getX()) / 2, Math.max(a.getY(), b.getY()) + 2, (a.getZ() + b.getZ()) / 2);
                     yield c.player.blockPosition().distSqr(top) > 64 ? new Skills.Seq(List.of(new Skills.Go(top, "het water"), drain)) : drain;
                 }
+                { var how0 = memory.approach("minen"); Skills.layer = how0 == null ? 0 : how0.laag(); }
                 if (Skills.big(a, b)) {
                     var big = new Skills.BigMine(a, b, g.blok().equals("alles") ? bs -> !bs.isAir() && bs.getFluidState().isEmpty() : bs -> World.id(bs).equals("minecraft:" + g.blok()), g.titel(), say);
                     say.accept("Groot gebied: ik deel het op in " + big.count() + " stukken van hooguit 32 bij 32 en 16 hoog, van boven naar beneden, en doe ze een voor een.");

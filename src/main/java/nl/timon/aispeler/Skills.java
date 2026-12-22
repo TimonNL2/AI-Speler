@@ -185,6 +185,8 @@ final class Skills {
         private final List<String> notes = new ArrayList<>();
         private AABB area;
         private int pickup = -1;
+        /** Laag voor laag: zo hoog is een laag, en zo breed een strook binnen de laag (0 = de hele breedte). */
+        int layerH = 0, layerW = 0;
         Mine(List<BlockPos> targets, Predicate<BlockState> wanted, String titel, AABB area) {
             this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
@@ -341,10 +343,33 @@ final class Skills {
             });
             if (todo.isEmpty()) return null;
             var p = c.player; Vec3 eye = p.getEyePosition();
-            int i = choose(todo, BlockPos::getY, b -> eye.distanceToSqr(Vec3.atCenterOf(b)),
+            var slice = slice(todo);
+            int i = choose(slice, BlockPos::getY, b -> eye.distanceToSqr(Vec3.atCenterOf(b)),
                 b -> eye.distanceToSqr(Vec3.atCenterOf(b)) <= (REACH + 1) * (REACH + 1) && World.reachable(c, b, REACH),
                 b -> turnCost(eye.x, eye.y, eye.z, p.getYRot(), p.getXRot(), b.getX() + .5, b.getY() + .5, b.getZ() + .5));
-            return todo.remove(i);
+            var b = slice.get(i);
+            todo.remove(b);
+            return b;
+        }
+        /** Alleen de bovenste laag (layerH hoog), en daarin de strook waar hij nu is: netjes laag voor laag, strook voor strook. */
+        List<BlockPos> slice(List<BlockPos> all) {
+            if (layerH <= 0 || area == null) return all;
+            return slice(all, BlockPos::getY, BlockPos::getX, BlockPos::getZ, layerH, layerW,
+                (int) Math.floor(area.minX), (int) Math.floor(area.minZ), (int) area.getXsize(), (int) area.getZsize(), (int) area.maxY - 1);
+        }
+        static <T> List<T> slice(List<T> all, java.util.function.ToIntFunction<T> y, java.util.function.ToIntFunction<T> x, java.util.function.ToIntFunction<T> z,
+                int layerH, int layerW, int minX, int minZ, int xSize, int zSize, int topY) {
+            int top = Integer.MIN_VALUE;
+            for (var b : all) top = Math.max(top, y.applyAsInt(b));
+            int t = top;
+            var band = all.stream().filter(b -> y.applyAsInt(b) > t - layerH).toList();
+            if (layerW <= 0 || band.isEmpty()) return band;
+            boolean alongX = xSize >= zSize; // stroken lopen langs de lange kant
+            int min = alongX ? minZ : minX;
+            int layerNo = (topY - top) / layerH;
+            java.util.function.ToIntFunction<T> strip = b -> ((alongX ? z.applyAsInt(b) : x.applyAsInt(b)) - min) / layerW;
+            int cur = layerNo % 2 == 0 ? band.stream().mapToInt(strip).min().getAsInt() : band.stream().mapToInt(strip).max().getAsInt();
+            return band.stream().filter(b -> strip.applyAsInt(b) == cur).toList();
         }
         /** Kiest het volgende blok: eerst wat je van hier kunt raken (hoogste laag eerst, dan wat het minst draaien kost),
          * anders het dichtstbijzijnde blok van de hoogste laag, zodat hij niet heen en weer loopt. */
@@ -575,8 +600,16 @@ final class Skills {
                 else for (int x = x1; x >= x0; x--) list.add(new BlockPos(x, y, z));
             }
         }
-        return new Mine(list, wanted, titel, new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+        var m = new Mine(list, wanted, titel, new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+        // Lagen: jouw laagdikte uit wat hij je zag doen, anders 3 (wat je staand raakt zonder te bukken of te springen).
+        m.layerH = layer > 0 ? layer : 3;
+        // Stroken van 5 breed: vanuit het midden raak je beide kanten. Smalle gebieden in één keer.
+        m.layerW = stripWidth(x0, x1, z0, z1);
+        return m;
     }
+    static int stripWidth(int x0, int x1, int z0, int z1) { return Math.min(x1 - x0, z1 - z0) + 1 <= 9 ? 0 : 5; }
+    /** Laagdikte die hij van jou leerde bij minen (0 = nog niet bekend). */
+    static volatile int layer;
 
     // ------------------------------------------------------------------ bomen hakken
     static final class Chop implements Task {

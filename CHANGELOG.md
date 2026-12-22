@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Minen gaat nu echt laag voor laag. Hij werkt de bovenste laag helemaal af voordat hij lager gaat, en in brede gebieden doet hij elke laag in stroken van 5 breed, heen en terug. Eerder pakte hij ook blokken uit lagere lagen als die makkelijker te raken waren, waardoor het willekeurig leek.
+- De laagdikte kiest hij zelf: standaard 3 hoog (wat je staand raakt). Heeft hij jou zien minen (bijvoorbeeld na "@ai ik ga dat minen, kijk je mee"), dan neemt hij jouw laagdikte over.
+
 ## 0.6.5
 
 Voor Minecraft 26.3 met Fabric API.
