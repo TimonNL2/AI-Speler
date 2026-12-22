@@ -215,6 +215,12 @@ final class Memory {
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }
         }
+        var portals = data.portalen.stream().filter(q -> q.fromDim().equals(dim))
+            .sorted(Comparator.comparingLong(q -> (long) (q.fx() - x) * (q.fx() - x) + (long) (q.fz() - z) * (q.fz() - z))).limit(5).toList();
+        if (!portals.isEmpty()) {
+            sb.append("\nPortalen (ga erheen met ga_naar plek \"nether portal\" of doel [x,y,z]):");
+            for (var q : portals) sb.append("\n- ").append(q.fx()).append(' ').append(q.fy()).append(' ').append(q.fz()).append(" → ").append(q.toDim().replace("minecraft:", "")).append(' ').append(q.tx()).append(' ').append(q.ty()).append(' ').append(q.tz());
+        }
         var sp = data.spots.entrySet().stream().filter(e -> e.getValue().dim().equals(dim)).toList();
         if (!sp.isEmpty()) {
             sb.append("\nFarms en precieze plekken (gebruik_farm met de naam):");

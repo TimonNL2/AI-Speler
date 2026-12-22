@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "timon_aispeler",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "name": "AI-speler",
   "description": "AI-speler die je speelstijl opneemt en opdrachten in gewone taal uitvoert met virtuele toetsen en muis.",
   "environment": "client",

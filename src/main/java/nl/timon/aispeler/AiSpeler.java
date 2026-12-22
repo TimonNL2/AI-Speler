@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.2";
+    static final String VERSION = "0.6.3";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -701,7 +701,9 @@ public final class AiSpeler implements ClientModInitializer {
         // Antwoord op een vraag van de AI die zelf speelt.
         if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
         // Verder speelt de AI zelf: het taalmodel kiest stap voor stap, ziet wat er gebeurt en past zich aan.
-        if (cfg.zelfSpelen) { startAgent(c, text); return; }
+        var zelf = java.util.regex.Pattern.compile("(?i)^(?:zelf|speel zelf|speel|probeer zelf)[:,]?\\s+(.+)$").matcher(text.strip());
+        if (zelf.matches()) { startAgent(c, zelf.group(1)); return; }
+        if (cfg.stapVoorStap) { startAgent(c, text); return; }
         String situation = situation(c);
         String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
         lastQuestion = null;
@@ -831,7 +833,21 @@ public final class AiSpeler implements ClientModInitializer {
 
     Plan.Context context(Minecraft c) {
         return new Plan.Context() {
-            public Plan.Pos place(String n) { var p = memory.place(n); return p == null || !p.dim().equals(dim) ? null : new Plan.Pos(p.x(), p.y(), p.z()); }
+            public Plan.Pos place(String n) {
+                var p = memory.place(n);
+                if (p != null && p.dim().equals(dim)) return new Plan.Pos(p.x(), p.y(), p.z());
+                // "de nether portal": het dichtstbijzijnde portaal dat ik zag in deze dimensie.
+                if (n.contains("portal") || n.contains("portaal")) {
+                    var me = c.player.blockPosition(); Memory.Portal best = null; long bd = Long.MAX_VALUE;
+                    for (var q : memory.portals()) {
+                        if (!q.fromDim().equals(dim)) continue;
+                        long d = (long) (q.fx() - me.getX()) * (q.fx() - me.getX()) + (long) (q.fz() - me.getZ()) * (q.fz() - me.getZ());
+                        if (d < bd) { bd = d; best = q; }
+                    }
+                    if (best != null) return new Plan.Pos(best.fx(), best.fy(), best.fz());
+                }
+                return null;
+            }
             public Plan.Pos[] area(String source) { return AiSpeler.this.area(source); }
             public boolean block(String id) { return BuiltInRegistries.BLOCK.containsKey(Identifier.withDefaultNamespace(id)); }
             public boolean item(String id) { return BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)); }

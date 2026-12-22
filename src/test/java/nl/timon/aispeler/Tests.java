@@ -561,7 +561,7 @@ public class Tests {
         ok(sp.get("kist-a").equals(Set.of("minecraft:dirt")) && sp.get("kist-b").equals(Set.of("minecraft:diamond")) && sp.get("opslag").equals(Set.of("minecraft:cobblestone")), "opruimen: elk item naar zijn kist, rest naar opslag");
         ok(Brain.sortPlan(List.of("minecraft:dirt"), id -> null, null).isEmpty(), "opruimen: zonder kist niets");
         ok(!Hands.takeover(List.of(0.0, 80.0, 0.0, 0.0)), "overnemen: één muissprong telt niet");
-        ok(Hands.takeover(List.of(6.0, 9.0, 12.0, 8.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
+        ok(Hands.takeover(List.of(16.0, 19.0, 22.0, 18.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
         var sl = new Solutions.Learner();
         for (String line : List.of(
             "{\"t\":\"kubus\",\"n\":1,\"lava\":0,\"water\":0}",

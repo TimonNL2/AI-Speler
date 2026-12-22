@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Terug naar de snelle manier: een opdracht gaat weer in één keer naar een plan met de ingebouwde vaardigheden (minen, vliegen, kisten, farms, craften, enzovoort). Stap voor stap zelf uitzoeken gebeurt alleen als je `@ai zelf <doel>` zegt (of `stapVoorStap` aanzet in de instellingen). Meekijken, voordoen en wat hij van je leert blijven gewoon werken.
+- Sneller antwoord: bij Qwen op llama.cpp zet de mod het nadenken vooraf uit (`enable_thinking: false`), naast `reasoning_effort: low`. Weigert de server dat, dan probeert hij het zonder.
+- Nether-portalen die hij zag, staan nu in wat het taalmodel weet, en "ga naar de nether portal" gaat naar het dichtstbijzijnde portaal.
+- "Je nam het over" zegt nu waarom (muis bewogen, welke toets), en een kleine muisbeweging telt minder snel als overnemen.
+
 ## 0.6.2
 
 Voor Minecraft 26.3 met Fabric API.

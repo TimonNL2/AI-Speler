@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.3 weer de snelle manier, sneller antwoord, portalen
+
+- **Door** Claude
+- **Aanleiding** Timon testte 0.6.2 (video 09:45): stap voor stap "gaat voor geen meter" en is traag; hij wil de eerdere manier terug. In de video zocht de AI de nether portal door te gaan verkennen (portalen stonden niet in de situatie) en pauzeerde hij steeds met "Je nam het over".
+- **Wat veranderde** Config `stapVoorStap` (standaard uit) vervangt `zelfSpelen`; `@ai zelf <doel>` start de stap-voor-stap-modus. `Planner.noThinking`: reasoning_effort low + chat_template_kwargs.enable_thinking=false voor Qwen; retry zonder bij 400. Memory.summary noemt portalen; Context.place vindt "portal/portaal" als dichtstbijzijnde portaal. Hands: overnemen pas bij 4 ticks en > 60 px; melding met de reden.
+- **Getest** `java Build.java`.
+- **Nog in het spel testen** "ga naar de nether portal", reactietijd met Qwen4, of "Je nam het over" nog vanzelf komt (de reden staat nu in de melding).
+
 ## 2026-12-22 · KLAAR · 0.6.2 handelingen gekoppeld aan wat ze opleveren
 
 - **Door** Claude

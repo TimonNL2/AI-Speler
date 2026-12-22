@@ -103,14 +103,16 @@ public final class Hands {
     /** Ticks waarin muisbeweging niet telt: net na het sluiten van de chat of een menu springt de cursor naar het midden. */
     private int calm = 20;
     private final java.util.ArrayDeque<Double> recent = new java.util.ArrayDeque<>();
-    /** Echt overnemen met de muis: in de laatste halve seconde in minstens 3 ticks bewogen en samen meer dan 30 pixels.
+    /** Echt overnemen met de muis: in de laatste halve seconde in minstens 4 ticks bewogen en samen meer dan 60 pixels.
      * Eén losse sprong (cursor naar het midden, een tik tegen het bureau) telt niet. */
     static boolean takeover(java.util.Collection<Double> lastTicks) {
         int ticks = 0; double sum = 0;
         for (double m : lastTicks) { if (m > 2) ticks++; sum += m; }
-        return ticks >= 3 && sum > 30;
+        return ticks >= 4 && sum > 60;
     }
     void settle() { calm = 20; }
+    /** Waarom het als overnemen telde (voor de melding, zodat je ziet wat er gebeurde). */
+    String reason = "";
     boolean humanInput(Minecraft c) {
         double moved;
         synchronized (Hands.class) { moved = humanMove; humanMove = 0; }
@@ -122,7 +124,7 @@ public final class Hands {
         else {
             recent.addLast(moved);
             if (recent.size() > 10) recent.removeFirst();
-            if (takeover(recent)) { recent.clear(); return true; }
+            if (takeover(recent)) { reason = "je muis bewoog " + Math.round(recent.stream().mapToDouble(Double::doubleValue).sum()) + " pixels"; recent.clear(); return true; }
         }
         var o = c.options;
         for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyAttack, o.keyUse, o.keyDrop, o.keyInventory)) {
@@ -132,7 +134,7 @@ public final class Hands {
                     : k.getValue() == 2 && c.mouseHandler.isMiddlePressed();
                 default -> k.getValue() >= 0 && InputConstants.isKeyDown(k.getValue());
             };
-            if (physical) return true;
+            if (physical) { reason = "je drukte " + m.getTranslatedKeyMessage().getString() + " in"; return true; }
         }
         return false;
     }

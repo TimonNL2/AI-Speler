@@ -101,7 +101,7 @@ final class Planner {
             body.add("messages", messages);
             body.addProperty("temperature", 0.3);
             body.addProperty("stream", false);
-            if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
+            noThinking(model, body);
             return send(cfg, body);
         });
     }
@@ -118,7 +118,7 @@ final class Planner {
             body.addProperty("temperature", 0.2);
             body.addProperty("stream", false);
             // Denkende modellen (Qwen, gpt-oss) zijn voor een kort plan veel sneller met weinig nadenken.
-            if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
+            noThinking(model, body);
             return send(cfg, body).thenApply(content -> {
 
                 // Korte geschiedenis, zodat een antwoord op een vraag in context blijft.
@@ -131,15 +131,22 @@ final class Planner {
             });
         });
     }
+    /** Denkende modellen (Qwen, gpt-oss) zijn voor een kort plan veel sneller zonder lang nadenken: reasoning_effort
+     * laag, en voor Qwen op llama.cpp het denken uit via het chat-sjabloon. */
+    static void noThinking(String model, JsonObject body) {
+        if (PREFERRED.stream().noneMatch(w -> family(model, w))) return;
+        body.addProperty("reasoning_effort", "low");
+        if (model.toLowerCase(Locale.ROOT).contains("qwen")) { var k = new JsonObject(); k.addProperty("enable_thinking", false); body.add("chat_template_kwargs", k); }
+    }
     private CompletableFuture<String> send(Config cfg, JsonObject body) {
         var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
             .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
         // Kent de server reasoning_effort (of deze waarde) niet, dan één keer opnieuw zonder.
-        var plain = body.deepCopy(); plain.remove("reasoning_effort");
+        var plain = body.deepCopy(); plain.remove("reasoning_effort"); plain.remove("chat_template_kwargs");
         var retry = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
             .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(plain))).build();
         return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r ->
-            r.statusCode() == 400 && body.has("reasoning_effort") ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
+            r.statusCode() == 400 && (body.has("reasoning_effort") || body.has("chat_template_kwargs")) ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
         ).thenApply(r -> {
             if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
             var o = JsonParser.parseString(r.body()).getAsJsonObject();

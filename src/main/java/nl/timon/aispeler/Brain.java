@@ -108,7 +108,7 @@ public final class Brain {
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
         if (screen != null) hands.settle();
-        if (screen == null && hands.humanInput(c)) { pause("Je nam het over, dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
+        if (screen == null && hands.humanInput(c)) { pause("Je nam het over (" + hands.reason + "), dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
         boolean ownScreen = screen instanceof AbstractContainerScreen<?>;
         if (screen != null && !ownScreen) {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
