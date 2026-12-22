@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Heen en weer pendelen bij het vliegen.** Op korte afstanden (tussen de kisten) liep hij een looppad af terwijl vliegen nog aanstond. Met vliegsnelheid schoot hij elk punt voorbij, draaide om en schoot weer voorbij, een halve minuut lang. Nu landt hij eerst als hij gaat lopen.
+- **Remmen bij het vliegen.** Hij rekende met bijna meteen stilstaan, maar met Meteor Flight glijdt hij 5 tot 7 blokken door. Nu meet hij tijdens het vliegen hoe ver hij uitglijdt en laat hij op tijd los.
+- **Kisten in hoog gras.** Hij mikte op een vol blok, maar een kist is lager, en gras ervoor telde als muur. Daardoor vond hij geen plek om te staan en bleef hij 25 seconden stilstaan voor de kist. Nu mikt hij op de echte vorm van het blok en slaat hij gras of varens die ervoor staan eerst weg. Dat geldt ook bij het hakken en bij rechtsklikken op een blok.
+
 ## 0.9.0
 
 Voor Minecraft 26.3 met Fabric API.

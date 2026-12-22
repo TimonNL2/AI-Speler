@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.1 bewegen: landen voor lopen, remweg, mikken door gras
+
+- **Door** Claude
+- **Aanleiding** Timons test met 0.9.0 (video, console, opname en pauzes.log): "er klopt nog niet veel van, vooral met het bewegen".
+- **Bewijs uit de opname** Een halve minuut pendelen over 12 blokken terwijl flight aan stond: telkens 0,7 s vooruit met sprint tot 0,7 blok per tik, dan loslaten en 5 tot 7 blokken uitglijden (ongeveer 0,91 per tik). Daarvoor 25 s stil voor een kist in hoog gras.
+- **Oorzaken** (1) `Skills.Walk` (via `Open`/`toSee`, ook in Mine) liep een pad af met Meteor Flight aan. (2) `Fly.brakeDistance` ging uit van 2,5 tikken remweg. (3) `World.aimFrom` mikte op vlakken van een vol blok (een kistdeksel ligt op 0,875) en gras blokkeerde de straal, dus `toSee` vond geen doel.
+- **Wat veranderde** Walk landt eerst (Land, hooguit 3 pogingen) en wacht tot hij staat. Fly meet het uitglijden (`glide`, start 0,91) en remt op v·k/(1-k). `World.candidates(c, eye, pos)` gebruikt de echte vorm met 3x3 punten per zijkant. `sees` laat zacht spul zonder botsing door, en `softInWay` laat Open, Mine en UseBlock het eerst wegslaan.
+- **Getest** `java Build.java`, 294 controles (de remwegtest past nu bij de meting).
+- **Nog in het spel testen** Kisten bekijken in de kistenrij en in het gras, en naar een kist op 10-30 blokken vliegen zonder te pendelen.
+
 ## 2026-12-22 · KLAAR · 0.9.0 klikken in menu's, alle recepten, oven/steenzaag, kisten verkennen
 
 - **Door** Claude

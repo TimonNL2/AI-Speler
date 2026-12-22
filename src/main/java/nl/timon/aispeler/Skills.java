@@ -138,9 +138,20 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
+        private Land land; private int landTries;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (arrived(c)) { stop(c, h); return Status.done(""); }
+            // Lopen terwijl vliegen aanstaat gaat mis: met vliegsnelheid schiet hij elk punt van het pad voorbij en pendelt
+            // hij heen en weer (gezien in een test). Eerst landen, dan lopen.
+            if (land != null) {
+                var s = land.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                land = null;
+                return Status.BUSY;
+            }
+            if (Fly.flying(c) && landTries < 3) { stop(c, h); landTries++; land = new Land(); return Status.BUSY; }
+            if (!p.onGround() && !p.isInWater() && path == null) return Status.BUSY; // eerst neerkomen
             if (path == null || index >= path.size()) {
                 // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
                 if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }
@@ -359,7 +370,8 @@ final class Skills {
                 }
             }
             if (!onTarget) look(c, aim, 1);
-            h.hold(c, Hands.Key.AANVAL, onTarget);
+            // Gras of een bloem voor het blok: dat slaat de aanval eerst weg (zoals bij jou), daarna het blok zelf.
+            h.hold(c, Hands.Key.AANVAL, onTarget || World.softInWay(c, current));
             // In de lucht hak je vijf keer zo traag. Vlieg je vlak boven de grond, zak dan even (sneaken) zodat je staat.
             var pl = c.player;
             boolean low = !pl.onGround() && Fly.flying(c) && !lvl.getBlockState(pl.blockPosition().below()).getCollisionShape(lvl, pl.blockPosition().below()).isEmpty()
@@ -906,6 +918,7 @@ final class Skills {
             }
             if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
             look(c, aim, 2);
+            if (World.softInWay(c, box)) { if (wait++ % 4 == 0) h.tap(c, Hands.Key.AANVAL); return Status.BUSY; } // gras ervoor: wegslaan
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(box)) {
                 miss = 0;
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
@@ -1139,7 +1152,13 @@ final class Skills {
             return flying(c) || c.player.getAbilities().mayfly || ClientMods.flightKey() != null;
         }
         /** Remweg bij deze snelheid: creative-vliegen glijdt lang door, Meteor Flight stopt bijna meteen. */
-        static double brakeDistance(double speed, boolean creative) { return speed * (creative ? 10 : 2.5); }
+        static double brakeDistance(double speed, boolean creative) { return brakeDistance(speed, glide); }
+        /** Hoeveel snelheid er per tik overblijft als je loslaat (gemeten tijdens het vliegen). In een test met Meteor Flight
+         * gleed hij 5-7 blokken door (ongeveer 0,91 per tik); de oude schatting (2,5 tikken) liet hem steeds voorbij het
+         * doel schieten en heen en weer pendelen. */
+        static double glide = 0.91;
+        static double brakeDistance(double speed, double keep) { return speed * keep / Math.max(.05, 1 - keep); }
+        private Vec3 prevV; private boolean coasting;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
@@ -1169,7 +1188,14 @@ final class Skills {
             else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
             Vec3 v = p.getDeltaMovement();
             boolean creative = p.getAbilities().flying;
-            double brake = brakeDistance(Math.hypot(v.x, v.z), creative);
+            // Uitglijden meten: geen beweegtoets ingedrukt en nog vaart → hoeveel blijft er per tik over.
+            double sp = Math.hypot(v.x, v.z);
+            if (coasting && prevV != null) {
+                double before = Math.hypot(prevV.x, prevV.z);
+                if (before > .08 && sp < before && !p.horizontalCollision) glide = Math.max(.3, Math.min(.98, glide * .8 + sp / before * .2));
+            }
+            prevV = v;
+            double brake = brakeDistance(sp, glide) + .3;
             if (hd > 4) turn(c, Math.toDegrees(Math.atan2(-ex, ez)), 0, 3);
             // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
             double yr = Math.toRadians(p.getYRot());
@@ -1180,6 +1206,7 @@ final class Skills {
             h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
             h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
             h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
+            coasting = !go;
             double vb = Math.abs(v.y) * (creative ? 2.5 : 1.5);
             // Tegen een muur of heuvel: omhoog terwijl je doorvliegt, zoals jij eroverheen vliegt.
             boolean wall = go && p.horizontalCollision;
@@ -1468,6 +1495,7 @@ final class Skills {
             if (aim == null) { if (t++ > 0 && t > 3) return Status.fail("Ik kan " + at.toShortString() + " niet bereiken."); walk = new Walk(at, 3.0, null); return Status.BUSY; }
             look(c, aim, 2);
             if (++t > 100) return Status.fail("Kon niet op " + at.toShortString() + " klikken.");
+            if (!used && World.softInWay(c, at) && t % 4 == 0) h.tap(c, Hands.Key.AANVAL);
             if (!used && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(at)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 90; }
             return used && t >= 98 ? Status.done("") : Status.BUSY;
         }

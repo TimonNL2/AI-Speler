@@ -51,12 +51,60 @@ final class World implements Pathfinder.Grid {
     /** Zelfde, maar vanaf een ander oogpunt (bijvoorbeeld een plek waar hij nog heen moet). */
     static Vec3 aimFrom(Minecraft c, Vec3 eye, BlockPos pos, double reach) {
         var p = c.player;
-        for (Vec3 v : candidates(eye, pos)) {
+        for (Vec3 v : candidates(c, eye, pos)) {
             if (eye.distanceTo(v) > reach) continue;
-            var hit = c.level.clip(new ClipContext(eye, v.add(v.subtract(eye).normalize().scale(.05)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
-            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)) return v;
+            if (sees(c, eye, v, pos, p)) return v;
         }
         return null;
+    }
+    /** Zacht spul zonder botsing (gras, bloemen, varens): je vizier blijft erop hangen, één klik slaat het weg. */
+    static boolean soft(Minecraft c, BlockPos q) {
+        var st = c.level.getBlockState(q);
+        return !st.isAir() && st.canBeReplaced() && st.getCollisionShape(c.level, q).isEmpty() && st.getFluidState().isEmpty();
+    }
+    /** Staat het vizier nu op zacht spul dat niet het doel is? Dan eerst wegslaan. */
+    static boolean softInWay(Minecraft c, BlockPos target) {
+        return c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && !b.getBlockPos().equals(target) && soft(c, b.getBlockPos());
+    }
+    /** Gras, bloemen of struiken die tussen jou en het doel staan (die sla je eerst weg, zoals een speler doet). */
+    static BlockPos lastSoft;
+    /** Raakt de blik vanaf het oog dit blok? Zacht spul ertussen (gras, bloemen) telt niet als muur: dat slaat hij weg. */
+    private static boolean sees(Minecraft c, Vec3 eye, Vec3 v, BlockPos pos, net.minecraft.world.entity.Entity p) {
+        Vec3 from = eye, end = v.add(v.subtract(eye).normalize().scale(.05));
+        BlockPos soft = null;
+        for (int i = 0; i < 4; i++) {
+            var hit = c.level.clip(new ClipContext(from, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));
+            if (hit.getType() != HitResult.Type.BLOCK) return false;
+            if (hit.getBlockPos().equals(pos)) { if (soft != null || i == 0) lastSoft = soft; return true; }
+            var st = c.level.getBlockState(hit.getBlockPos());
+            if (!(st.canBeReplaced() && st.getCollisionShape(c.level, hit.getBlockPos()).isEmpty() && st.getFluidState().isEmpty())) return false;
+            if (soft == null) soft = hit.getBlockPos();
+            from = hit.getLocation().add(end.subtract(eye).normalize().scale(.02));
+        }
+        return false;
+    }
+    /** Mikpunten op de echte vorm van het blok (een kist is lager dan een vol blok): het dichtste punt, dan per zijkant
+     * die naar het oog staat een raster van 3x3 punten, dichtstbij eerst. */
+    static List<Vec3> candidates(Minecraft c, Vec3 eye, BlockPos pos) {
+        var shape = c.level.getBlockState(pos).getShape(c.level, pos);
+        AABB b = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
+        var out = new ArrayList<Vec3>();
+        out.add(new Vec3(clamp(eye.x, b.minX + .1, b.maxX - .1), clamp(eye.y, b.minY + .1, b.maxY - .05), clamp(eye.z, b.minZ + .1, b.maxZ - .1)));
+        double[] fr = { .5, .2, .8 };
+        var faces = new ArrayList<Vec3>();
+        for (double u : fr) for (double w : fr) {
+            double px = b.minX + (b.maxX - b.minX) * u, py = b.minY + (b.maxY - b.minY) * w, pz = b.minZ + (b.maxZ - b.minZ) * w, pzu = b.minZ + (b.maxZ - b.minZ) * u;
+            if (eye.y > b.maxY) faces.add(new Vec3(px, b.maxY - .02, pz));
+            if (eye.y < b.minY) faces.add(new Vec3(px, b.minY + .02, pz));
+            if (eye.x < b.minX) faces.add(new Vec3(b.minX + .02, py, pzu));
+            if (eye.x > b.maxX) faces.add(new Vec3(b.maxX - .02, py, pzu));
+            if (eye.z < b.minZ) faces.add(new Vec3(px, py, b.minZ + .02));
+            if (eye.z > b.maxZ) faces.add(new Vec3(px, py, b.maxZ - .02));
+        }
+        faces.sort(java.util.Comparator.comparingDouble(eye::distanceTo));
+        out.addAll(faces);
+        out.add(b.getCenter());
+        return out;
     }
     /** Kandidaat-mikpunten: dichtstbijzijnde punt, dan zijkanten die naar het oog staan, dichtstbij eerst. */
     static List<Vec3> candidates(Vec3 eye, BlockPos pos) {

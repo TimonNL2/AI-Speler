@@ -550,7 +550,8 @@ public class Tests {
         ok(ClientMods.reacting(shift, true, false).size() == 1 && ClientMods.reacting(shift, true, false).get(0)[2].equals("inventoryessentials"), "sneltoets: Shift in een menu is de mod");
         List<String[]> v = List.<String[]>of(new String[] { "key.meteor.flight", "Flight", "meteor-client" });
         ok(ClientMods.reacting(v, false, false).size() == 1, "sneltoets: eigen modtoets blijft");
-        ok(Skills.Fly.brakeDistance(1, true) > Skills.Fly.brakeDistance(1, false) && Skills.Fly.brakeDistance(0, true) == 0, "remweg: creative glijdt verder door");
+        double bw = Skills.Fly.brakeDistance(.7, .91);
+        ok(bw > 5 && bw < 9 && Skills.Fly.brakeDistance(.7, .5) < 1 && Skills.Fly.brakeDistance(0, .91) == 0, "remweg bij 0,7 blok/tik en 0,91 per tik: 5-9 blokken (test 20:08: 5-7 blokken uitglijden): " + bw);
         List<String[]> two = List.of(new String[] { "key.a.x", "Zoeken", "mod-a" }, new String[] { "key.b.y", "Sorteren", "mod-b" });
         ok(ClientMods.inMenu(two, "mod-b").size() == 1 && ClientMods.inMenu(two, "mod-b").get(0)[2].equals("mod-b"), "sneltoets: in het menu van een mod hoort de toets bij die mod");
         ok(ClientMods.inMenu(two, "minecraft").size() == 2 && ClientMods.inMenu(two, "mod-c").size() == 2, "sneltoets: in een gewoon menu blijven alle functies");
