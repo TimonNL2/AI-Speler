@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.5 shulkers met een label gebruiken
+
+- **Door** Claude
+- **Aanleiding** Timon (19:16): shulkers labelen en zeggen dat hij die moet gebruiken.
+- **Keuze** Het label van een shulker = zijn eigen naam (aambeeld, `CUSTOM_NAME`). Een positielabel zou weg zijn zodra de shulker verhuist; de naam gaat mee.
+- **Wat veranderde** `Plan.shulkerLabel` ("shulkers met label X", "genaamd X", "in de X shulkers"), `Materialen.shulkerLabel`, planner-veld `shulker_label`. `Gather.usable`: shulker met die naam en ruimte (zonder label: leeg). Kistgeheugen houdt `shulker#<naam>` bij. `Memory.sameLabel`.
+- **Getest** `java Build.java`, 261 controles (nieuw: shulkerlabels).
+- **Nog in het spel testen** Materialen in shulkers met een naam; ophalen uit een kist; volgende shulker als de eerste vol is.
+
 ## 2026-12-22 · KLAAR · 0.8.4 neerzetten op gras, geen lege shulker
 
 - **Door** Claude

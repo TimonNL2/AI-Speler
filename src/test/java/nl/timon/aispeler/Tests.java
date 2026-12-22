@@ -680,6 +680,13 @@ public class Tests {
         ok(Plan.materials("craft alles van schematic kasteel2.litematic").naam().equals("kasteel2"), "naam na het woord schematic");
         ok(ClientMods.score(ClientMods.norm("pumpkin-deispensing_variant"), ClientMods.norm("pumpkin_dispensing_variant.litematic")) <= 3, "kleine tikfout in de naam mag");
         ok(ClientMods.score("kasteel", "boerderij") > 4, "andere naam past niet");
+        ok(Plan.shulkerLabel("verzamel de materialen voor de pumpkin schematic in de shulkers met label pumpkin").equals("pumpkin"), "shulkers met label X");
+        ok(Plan.shulkerLabel("doe het in de shulkers genaamd farm spullen en zet ze hier").equals("farm spullen"), "shulkers genaamd X");
+        ok(Plan.shulkerLabel("stop het in de pumpkin shulkers").equals("pumpkin"), "in de X shulkers");
+        ok(Plan.shulkerLabel("doe ze in shulkerboxen").isEmpty() && Plan.shulkerLabel("in de lege shulkers").isEmpty(), "zonder label");
+        var ml = Plan.materials("verzamel alles voor de kasteel schematic in de shulkers met label kasteel");
+        ok(ml.shulkers() && ml.shulkerLabel().equals("kasteel"), "materialen met shulkerlabel");
+        ok(Memory.sameLabel("Pumpkin", "pumpkin") && Memory.sameLabel("pumpkin shulker", "pumpkin") && !Memory.sameLabel("iron", "pumpkin"), "shulkernaam = label");
     }
 
     static void leads() {

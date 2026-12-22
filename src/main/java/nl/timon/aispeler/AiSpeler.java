@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.4";
+    static final String VERSION = "0.8.5";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -510,6 +510,8 @@ public final class AiSpeler implements ClientModInitializer {
                         // Wat er in een shulker in de kist zit, ziet hij ook.
                         var cont = slot.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
                         if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
+                        // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
+                        if (Skills.shulker(slot.getItem()) && !Skills.customName(slot.getItem()).isBlank()) items.merge("shulker#" + Skills.customName(slot.getItem()).strip(), 1, Integer::sum);
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());

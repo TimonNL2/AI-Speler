@@ -1381,6 +1381,8 @@ final class Skills {
     // ------------------------------------------------------------------ kisten en shulkers neerzetten
     static boolean shulker(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().endsWith("shulker_box"); }
     /** Hoeveel plekken er nog vrij zijn in een shulker in je inventaris (27 per shulker). */
+    /** De naam die je een item in een aambeeld gaf (leeg als het geen eigen naam heeft). */
+    static String customName(ItemStack s) { var n = s.get(DataComponents.CUSTOM_NAME); return n == null ? "" : n.getString(); }
     static int shulkerRoom(ItemStack s) {
         var cont = s.get(DataComponents.CONTAINER);
         return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();

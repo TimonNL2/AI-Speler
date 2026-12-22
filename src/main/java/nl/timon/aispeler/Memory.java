@@ -77,6 +77,10 @@ final class Memory {
         for (var w : labelWords(label)) if (path.contains(w)) return true;
         return contents != null && contents.getOrDefault(itemId, 0) > 0;
     }
+    static boolean sameLabel(String a, String b) {
+        String x = a.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""), y = b.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return !x.isEmpty() && (x.equals(y) || x.equals(y + "shulker") || x.equals(y + "shulkers") || y.equals(x + "shulker") || y.equals(x + "shulkers"));
+    }
     /** Kisten met dit label (hoofdletters en spaties maken niet uit). */
     List<Chest> labelled(String dim, String label) {
         String n = label.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");

@@ -48,15 +48,25 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
     }
     /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
-    record Materialen(String naam, boolean shulkers) implements Step {
-        Materialen() { this("", false); }
-        public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften" + (shulkers ? ", in shulkerboxen" : ""); }
+    record Materialen(String naam, boolean shulkers, String shulkerLabel) implements Step {
+        Materialen() { this("", false, ""); }
+        Materialen(String naam, boolean shulkers) { this(naam, shulkers, ""); }
+        public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
+            + (!shulkerLabel.isEmpty() ? ", in de shulkers \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : ""); }
         @Override public boolean risico() { return true; }
     }
     /** "craft alle items van deze schematic" */
     static boolean quickMaterials(String text) {
         String t = text.toLowerCase(Locale.ROOT);
         return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(schematic|litematica|bouwwerk|materialenlijst|materiaallijst)\\b.*");
+    }
+    /** "... in de shulkers met label pumpkin" / "in de shulkers genaamd pumpkin" / "in de pumpkin shulkers" → "pumpkin". */
+    static String shulkerLabel(String t) {
+        var m = java.util.regex.Pattern.compile("(?i)shulker\\w*\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\- ]+?)[\"']?\\s*(?:$|[.,!]|\\s+(?:en|voor|doen|stoppen|zetten|leggen)\\b)").matcher(t);
+        if (m.find()) return m.group(1).strip();
+        m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de|mijn)\\s+[\"']?([\\w\\-]+)[\"']?\\s+shulker").matcher(t);
+        if (m.find() && !m.group(1).matches("(?i)lege|nieuwe|eigen|alle|de")) return m.group(1);
+        return "";
     }
     /** "verzamel alle materials voor de pumpkin-dispenser schematic en doe ze in shulkerboxen" → naam en shulkers. */
     static Materialen materials(String text) {
@@ -66,7 +76,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (m.find()) naam = m.group(1);
         else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
-        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker"));
+        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker"), shulkerLabel(t));
     }
     // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
     record Breek(Pos pos) implements Step {
@@ -273,7 +283,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
-            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean());
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean() || s.has("shulker_label"), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "");
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");

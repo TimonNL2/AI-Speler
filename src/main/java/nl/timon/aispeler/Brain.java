@@ -486,8 +486,9 @@ public final class Brain {
                 if (list.counting()) { pause("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\"."); yield null; }
                 int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
                 say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten, craft wat ontbreekt en "
-                    + (m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
-                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers());
+                    + (!m.shulkerLabel().isEmpty() ? "doe ze in je shulkers \"" + m.shulkerLabel() + "\" die ik hier in de buurt neerzet (vol = de volgende)."
+                       : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
+                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel());
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());

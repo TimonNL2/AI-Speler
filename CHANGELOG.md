@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers labelen: geef een shulker een naam in een aambeeld, bijvoorbeeld "pumpkin". Die naam blijft bij de shulker, ook als je hem oppakt en ergens anders neerzet. Zeg dan bijvoorbeeld "verzamel de materialen voor de pumpkin schematic in de shulkers met label pumpkin" (of "in de pumpkin shulkers"). Hij gebruikt dan alleen shulkers met die naam die nog ruimte hebben, uit je inventaris of uit een kist. Ze hoeven niet leeg te zijn. Is er een vol, dan pakt hij de volgende met die naam.
+- Hij onthoudt welke shulkers met een naam in welke kist liggen, zodra je die kist een keer opent.
+
 ## 0.8.4
 
 Voor Minecraft 26.3 met Fabric API.
