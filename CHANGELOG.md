@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Je kunt nu gewoon tegen hem praten en dingen uitleggen. Is wat je zegt geen opdracht maar uitleg, een regel of een voorkeur ("in de kist bij de deur zitten mijn bouwblokken", "gebruik nooit silk touch op netherrack"), dan doet hij niets, onthoudt hij het en houdt hij er bij elke volgende opdracht rekening mee. Stel je een vraag, dan geeft hij gewoon antwoord.
+- Direct, zonder taalmodel: "@ai onthoud dat ...". "@ai uitleg" laat zien wat hij weet, "@ai vergeet uitleg 3" en "@ai vergeet alle uitleg" wissen. Uitleg geldt per wereld of server.
+
 ## 0.6.9
 
 Voor Minecraft 26.3 met Fabric API.

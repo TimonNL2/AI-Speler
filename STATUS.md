@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.0 praten en uitleggen
+
+- **Door** Claude
+- **Aanleiding** Timon (10:34): gewoon dingen tegen hem kunnen zeggen en uitleggen.
+- **Wat veranderde** `Memory.uitleg` (max 60, per wereld) met note/notes/forgetNote/forgetNotes. Planner SYSTEM: antwoord `{"onthoud":..,"antwoord":..}` bij uitleg en `{"antwoord":..}` bij een vraag; `finishThinking` handelt die af zonder plan. Situatie bevat "Wat de speler je uitlegde". Commando's: "onthoud dat ...", "uitleg", "vergeet uitleg <n>", "vergeet alle uitleg".
+- **Getest** `java Build.java`, 232 controles.
+- **Nog in het spel testen** Of Qwen uitleg en vragen goed van opdrachten onderscheidt, en of hij zich aan een regel houdt bij een volgende opdracht.
+
 ## 2026-12-22 · KLAAR · 0.6.9 meekijken is alleen kijken
 
 - **Door** Claude

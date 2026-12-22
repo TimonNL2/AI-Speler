@@ -37,6 +37,11 @@ final class Planner {
 
         Formaat: {"uitleg":"<één korte zin in het Nederlands>","stappen":[ ... maximaal 8 stappen ... ]}
         Is de opdracht onduidelijk of ontbreekt er iets belangrijks, antwoord dan alleen: {"vraag":"<korte vraag>"}.
+        Is het geen opdracht maar uitleg, een regel of een voorkeur ("in die kist zitten mijn bouwblokken", "gebruik nooit mijn
+        silk touch op netherrack", "de iron farm staat achter de berg"), doe dan NIETS en antwoord alleen:
+        {"onthoud":"<de uitleg kort, in zijn woorden, met coördinaten uit de situatie als hij 'hier' of 'deze' zegt>","antwoord":"<korte bevestiging>"}
+        Stelt hij een vraag of praat hij gewoon, antwoord dan alleen: {"antwoord":"<kort antwoord in het Nederlands, op basis van de situatie>"}
+        Houd je altijd aan "Wat de speler je uitlegde" in de situatie.
         Gebruik item- en blok-id's zonder "minecraft:", bijvoorbeeld "oak_log" of "cobblestone".
         Noord is -z, zuid +z, oost +x, west -x. Gebruik "beweeg" voor "x blokken naar ..." en nooit ga_naar met plek "hier".
         Eén stack is 64. "Hier" of "daar" betekent de positie of het blok waar de speler naar kijkt.

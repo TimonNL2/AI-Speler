@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); notes();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -677,5 +677,19 @@ public class Tests {
             && Approach.watching("volg me") && Approach.watching("kijk jij even goed mee"), "meekijken in allerlei woorden");
         ok(!Approach.watching("mine de minihud box uit") && !Approach.watching("kijk in die kist"), "geen meekijken");
         ok(Approach.watchTopic("kijk mee, ik ga hier wat bouwen").equals("hier wat bouwen") && Approach.watchTopic("kijk je mee").isEmpty(), "onderwerp van meekijken");
+    }
+
+    static void notes() throws Exception {
+        var m = new Memory();
+        m.note("in de kist bij de deur zitten mijn bouwblokken");
+        m.note("In de kist bij de deur zitten mijn bouwblokken");
+        m.note("gebruik nooit silk touch op netherrack");
+        ok(m.notes().size() == 2, "uitleg onthouden zonder dubbele");
+        ok(m.forgetNote(0) && m.notes().get(0).startsWith("gebruik nooit") && !m.forgetNote(5), "uitleg wissen per nummer");
+        Path dir = Files.createTempDirectory("aispeler-uitleg");
+        var f = dir.resolve("g.json");
+        var w = Memory.read(f); w.note("de iron farm staat achter de berg"); Memory.write(f, w.toJson());
+        ok(Memory.read(f).notes().contains("de iron farm staat achter de berg"), "uitleg blijft bewaard");
+        ok(Planner.SYSTEM.contains("\"onthoud\"") && Planner.SYSTEM.contains("\"antwoord\""), "taalmodel kan uitleg onthouden en antwoorden");
     }
 }

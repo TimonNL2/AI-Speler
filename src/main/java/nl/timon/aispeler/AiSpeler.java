@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.9";
+    static final String VERSION = "0.7.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -634,6 +634,23 @@ public final class AiSpeler implements ClientModInitializer {
             return;
         }
         // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
+        // Uitleg zonder taalmodel: "onthoud dat ...", "weet dat ...", "uitleg: ...". Hij doet er niets mee behalve onthouden.
+        var un = java.util.regex.Pattern.compile("(?i)^(?:onthoud|weet|vergeet niet|denk eraan|let erop)(?: wel| even| goed)*,?\\s+dat\\s+(.+)$|^(?:uitleg|info|regel|ter info)\\s*:\\s*(.+)$").matcher(text.strip());
+        if (un.matches()) {
+            String n = (un.group(1) != null ? un.group(1) : un.group(2)).strip();
+            memory.note(n);
+            tell("Onthouden: " + n + ". Ik houd er voortaan rekening mee. (\"" + prefix() + " uitleg\" laat zien wat ik weet.)");
+            return;
+        }
+        if (low.strip().matches("(uitleg|wat heb ik je uitgelegd|wat weet je|wat heb je onthouden)\\??")) {
+            var ns = memory.notes();
+            if (ns.isEmpty()) tell("Je hebt me nog niets uitgelegd. Zeg bijvoorbeeld \"" + prefix() + " onthoud dat in de kist bij de deur mijn bouwblokken zitten\".");
+            else { tell("Wat je me uitlegde:"); for (int i = 0; i < ns.size(); i++) tell(" " + (i + 1) + ". " + ns.get(i)); tell("Wissen: \"" + prefix() + " vergeet uitleg <nummer>\" of \"" + prefix() + " vergeet alle uitleg\"."); }
+            return;
+        }
+        var vu = java.util.regex.Pattern.compile("(?i)^vergeet (?:uitleg|regel) (\\d+)$").matcher(low.strip());
+        if (vu.matches()) { int i = Integer.parseInt(vu.group(1)) - 1; tell(memory.forgetNote(i) ? "Uitleg " + (i + 1) + " vergeten." : "Die uitleg ken ik niet."); return; }
+        if (low.strip().matches("vergeet (alle|al je|al mijn) uitleg")) { memory.forgetNotes(); tell("Alle uitleg vergeten."); return; }
         var go = Escort.parse(text);
         if (go != null) { quietForWatch(c); startEscort(c, go); return; }
         var klus = Approach.parse(text);
@@ -648,7 +665,7 @@ public final class AiSpeler implements ClientModInitializer {
         String[] w = low.split("\\s+", 2);
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
-            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
+            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
             case "stop" -> stopAll(c, "Gestopt.");
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> brain.resume();
@@ -839,6 +856,17 @@ public final class AiSpeler implements ClientModInitializer {
                 : "Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait de server? Staat hij op een ander adres, vul dat dan in op de webinterface (F12).");
             return;
         }
+        // Uitleg of een vraag in plaats van een opdracht: onthouden en/of antwoorden, en verder niets doen.
+        try {
+            var o = Plan.extract(answer);
+            if (o != null && !o.has("stappen") && (o.has("onthoud") || o.has("antwoord"))) {
+                if (o.has("onthoud") && o.get("onthoud").isJsonPrimitive() && !o.get("onthoud").getAsString().isBlank()) {
+                    memory.note(o.get("onthoud").getAsString());
+                    tell("Onthouden: " + o.get("onthoud").getAsString() + (o.has("antwoord") ? " " + o.get("antwoord").getAsString() : ""));
+                } else if (o.has("antwoord")) tell(o.get("antwoord").getAsString());
+                return;
+            }
+        } catch (RuntimeException e) { }
         Plan p;
         try { p = Plan.parse(answer, context(c)); }
         catch (IllegalArgumentException e) {
@@ -1002,6 +1030,7 @@ public final class AiSpeler implements ClientModInitializer {
           .append(items.isEmpty() ? "leeg" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).limit(30).toList())).append('\n');
         if (cornerA != null && cornerB != null) sb.append("Gemarkeerd gebied: ").append(cornerA.toShortString()).append(" tot ").append(cornerB.toShortString()).append('\n');
         sb.append(memory.summary(dim, b.getX(), b.getY(), b.getZ())).append('\n');
+        if (!memory.notes().isEmpty()) sb.append("Wat de speler je uitlegde (houd hier altijd rekening mee):\n- ").append(String.join("\n- ", memory.notes())).append('\n');
         var wps = waypoints.stream().filter(w -> w.dim().equals(dim)).limit(30).toList();
         if (!wps.isEmpty()) sb.append("Xaero-waypoints (ga erheen met ga_naar plek \"<naam>\"): ")
           .append(String.join(", ", wps.stream().map(w -> w.name() + " " + w.x() + " " + (w.y() == null ? "~" : w.y()) + " " + w.z()).toList())).append('\n');
