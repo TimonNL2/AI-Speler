@@ -43,8 +43,10 @@ final class Workbench {
     }
 
     /** Een recept een aantal keer craften. Opent zelf de werkbank (of je inventaris als 2x2 genoeg is). */
+    /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
+    static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT; private Skills.Task sub;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked; private Skills.Task sub;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -80,7 +82,7 @@ final class Workbench {
                 sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
                 return Skills.Status.BUSY;
             }
-            Vec3 aim = World.aim(c, table, Skills.REACH);
+            Vec3 aim = World.aimUse(c, table, Skills.REACH);
             if (aim == null) { sub = new Skills.Go(table, "de werkbank"); if (++wait > 3) return Skills.Status.fail("Ik kan de werkbank niet bereiken."); return Skills.Status.BUSY; }
             Skills.look(c, aim, 2);
             // Alleen klikken als ik echt op de werkbank richt, anders gaat er een kist ernaast open.
@@ -109,12 +111,26 @@ final class Workbench {
         private Skills.Status work(Minecraft c, AbstractCraftingMenu m) {
             var grid = m.getInputGridSlots(); int gw = m.getGridWidth();
             var inv = c.player.getInventory();
+            // Na klikken eerst wachten tot de server bijgewerkt is (de menu-teller staat 2 tikken stil). Anders zet een
+            // late update van de server het raster terug, klik ik opnieuw en komen er dubbel zoveel items in een vak
+            // (gezien in een echte client: 12 in plaats van 6). Op een server met vertraging is dit nog belangrijker.
+            int sid = m.getStateId();
+            if (sid != lastState) { lastState = sid; quiet = 0; } else quiet++;
+            if (clicked && quiet < 3 && settleT++ < 40) return Skills.Status.BUSY;
+            clicked = false; settleT = 0;
             // Na het pakken van het resultaat: pas doortellen als de items echt in mijn inventaris zitten.
             if (check >= 0) {
+                // Shift-klik op het resultaat komt in delen binnen (de server bevestigt per craft): wachten tot het aantal
+                // een paar tikken niet meer verandert, en dan pas tellen hoeveel crafts het waren.
                 int now = Skills.count(c, Skills.item(r.result()));
-                if (now > check) { left -= Math.max(1, (now - check + Math.max(1, r.count()) - 1) / Math.max(1, r.count())); check = -1; batch = 0; idle = 0; }
-                else if (++checkT > 30) { Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw"); check = -1; batch = 0; }
-                else return Skills.Status.BUSY;
+                if (now != lastSeen) { lastSeen = now; stable = 0; }
+                checkT++;
+                if (++stable < 6 && checkT < 60) return Skills.Status.BUSY;
+                int got = now - check, per = Math.max(1, r.count());
+                Log.d("CRAFT", r.result().replace("minecraft:", "") + ": " + got + " erbij (" + (got + per - 1) / per + " crafts), nog " + Math.max(0, left - (got + per - 1) / per) + " te gaan");
+                if (got > 0) left -= (got + per - 1) / per;
+                else Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw");
+                check = -1; batch = 0; idle = 0;
                 if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
             }
             if (batch == 0) {
@@ -129,11 +145,19 @@ final class Workbench {
                     var proto = new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey())));
                     b = Math.min(b, proto.getMaxStackSize());
                 }
-                if (b <= 0) return Skills.Status.fail("Niet genoeg ingrediënten voor " + r.result().replace("minecraft:", "") + ".");
+                if (b <= 0) {
+                    var why = new StringBuilder();
+                    for (var e : uses.entrySet()) why.append(' ').append(e.getKey().replace("minecraft:", "")).append(' ').append(Skills.count(c, Skills.item(e.getKey()))).append('/').append(e.getValue());
+                    Log.d("CRAFT", "niet genoeg ingrediënten voor " + r.result() + ", nog " + left + " crafts; per craft (heb/nodig):" + why + " | raster " + gw + " breed, recept " + chosen + " | in raster " + grid.stream().map(g -> g.getItem().isEmpty() ? "-" : id(g.getItem()).replace("minecraft:", "") + "x" + g.getItem().getCount()).toList());
+                    return Skills.Status.fail("Niet genoeg ingrediënten voor " + r.result().replace("minecraft:", "") + " (nog " + left + "x).");
+                }
                 batch = b;
             }
             var carried = m.getCarried();
-            for (int clicks = 0; clicks < 12; clicks++) {
+            if (++dbg % 60 == 0) Log.d("CRAFT", "bezig " + r.result().replace("minecraft:", "") + " batch " + batch + ", cursor " + (carried.isEmpty() ? "-" : id(carried) + "x" + carried.getCount())
+                + ", raster " + grid.stream().map(g -> g.getItem().isEmpty() ? "-" : id(g.getItem()).replace("minecraft:", "") + "x" + g.getItem().getCount()).toList());
+            clicked = true;
+            for (int clicks = 0; clicks < CLICKS; clicks++) {
                 carried = m.getCarried();
                 // Vakje met het verkeerde item: eerst leeg maken.
                 for (int i = 0; i < grid.size(); i++) {
@@ -155,14 +179,31 @@ final class Workbench {
                     if (!carried.isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
                     Slot from = null;
                     for (var s : m.slots) if (s.container == inv && !s.getItem().isEmpty() && id(s.getItem()).equals(want) && (from == null || s.getItem().getCount() > from.getItem().getCount())) from = s;
-                    if (from == null) { batch = 0; return Skills.Status.BUSY; } // opnieuw tellen
+                    if (from == null) {
+                        // Niets meer in mijn inventaris. Liggen alle vakken al vol genoeg voor minstens één craft: dan zoveel craften.
+                        // Anders het raster leeghalen (shift-klik terug) en opnieuw tellen, zodat het eerlijk verdeeld wordt.
+                        int min = Integer.MAX_VALUE;
+                        for (int i = 0; i < chosen.size(); i++) if (!chosen.get(i).isEmpty()) min = Math.min(min, grid.get(cell(i, gw)).getItem().getCount());
+                        if (min >= 1 && min != Integer.MAX_VALUE) { batch = min; break; }
+                        for (var g : grid) if (!g.getItem().isEmpty()) { Hands.click(c, g, true); return Skills.Status.BUSY; }
+                        batch = 0; return Skills.Status.BUSY;
+                    }
                     Hands.click(c, from, false);
                     continue;
                 }
                 int need = batch - slot.getItem().getCount();
                 // Alles erin als het past; anders precies het aantal met rechtsklikken (in één keer, niet één per tik).
                 if (carried.getCount() <= need) Hands.click(c, slot, 0, false);
-                else for (int k = 0; k < need; k++) Hands.click(c, slot, 1, false);
+                else {
+                    // Rechtsklik legt er één neer; nakijken na elke klik (soms gaan er twee), zodat er niet te veel in een vak komt.
+                    for (int k = 0; k < 70 && slot.getItem().getCount() < batch && !m.getCarried().isEmpty(); k++) {
+                        int before = slot.getItem().getCount();
+                        Hands.click(c, slot, 1, false);
+                        int d = slot.getItem().getCount() - before;
+                        if (d != 1 && dbgClick++ < 5) Log.d("CRAFT", "rechtsklik legde er " + d + " neer (vak " + slot.index + ", nu " + slot.getItem().getCount() + ", nodig " + batch + ")");
+                        if (d <= 0) break;
+                    }
+                }
             }
             carried = m.getCarried();
             boolean filled = true;
@@ -172,7 +213,7 @@ final class Workbench {
             var result = m.getResultSlot();
             if (result.getItem().isEmpty()) { if (++idle > 40) return Skills.Status.fail("Het recept gaf niets (" + r.result().replace("minecraft:", "") + ")."); return Skills.Status.BUSY; }
             if (Skills.free(c) == 0 && Skills.count(c, Skills.item(r.result())) == 0) return Skills.Status.fail("Mijn inventaris is te vol om te craften.");
-            check = Skills.count(c, Skills.item(r.result())); checkT = 0;
+            check = Skills.count(c, Skills.item(r.result())); checkT = 0; lastSeen = check; stable = 0;
             Hands.click(c, result, true);
             return Skills.Status.BUSY;
         }

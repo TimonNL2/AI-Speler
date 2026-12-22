@@ -37,6 +37,8 @@ final class Gather implements Skills.Task {
     private final String storeIn;
     private boolean storing; private final Map<BlockPos, Integer> planned = new HashMap<>(); private final List<String> stored = new ArrayList<>();
     private int shulkerCrafts;
+    /** Shulkers die je al bij je had toen de opdracht begon (bv. met wither roses): die zijn niet van deze opdracht. */
+    private final Set<String> mineAtStart = new HashSet<>();
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label) { this(name, want, memory, dim, say, shulkers, label, ""); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label, String storeIn) {
@@ -359,7 +361,7 @@ final class Gather implements Skills.Task {
         Log.d("GATHER", "shulker " + id + " terug van " + at.toShortString() + " naar kist " + origin.toShortString());
         ours.remove(at);
         return new Skills.Seq(List.of(
-            Skills.area(at, at, st -> World.id(st).endsWith("shulker_box"), "Shulker " + id + " oppakken"),
+            Skills.pickUpShulker(at, "Shulker " + id + " oppakken"),
             new Skills.Later("Shulker terug in de kist", () -> new Skills.Chest(origin, false,
                 st -> Skills.shulker(st) && (id.isEmpty() || id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " terug in de kist"))));
     }
@@ -379,11 +381,11 @@ final class Gather implements Skills.Task {
         var rec = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ());
         String id = rec == null ? "" : rec.id();
         BlockPos best = null; double bd = Double.MAX_VALUE;
-        for (var xyz : memory.labelledSpots(dim)) {
-            var q = new BlockPos(xyz[0], xyz[1], xyz[2]);
-            if (ours.contains(q) || !Memory.labelIn(memory.label(dim, xyz[0], xyz[1], xyz[2]), storeIn)) continue;
-            var ch = memory.chestAt(dim, xyz[0], xyz[1], xyz[2]);
-            if (ch == null || ch.type().endsWith("shulker_box")) continue;
+        // Alle kisten die ik ken met dat label ("opslag" is ook het label van een kist zonder label).
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim)) continue;
+            var q = new BlockPos(ch.x(), ch.y(), ch.z());
+            if (ours.contains(q) || ch.type().endsWith("shulker_box") || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
             if (freeSlots(c, q, ch) - planned.getOrDefault(q, 0) <= 0) continue;
             double d = q.distSqr(at);
             if (d < bd) { bd = d; best = q; }
@@ -400,9 +402,9 @@ final class Gather implements Skills.Task {
         final BlockPos to = best;
         Log.d("GATHER", "shulker " + id + " naar kist " + storeIn + " op " + to.toShortString());
         return new Skills.Seq(List.of(
-            Skills.area(at, at, st -> World.id(st).endsWith("shulker_box"), "Shulker " + id + " oppakken"),
+            Skills.pickUpShulker(at, "Shulker " + id + " oppakken"),
             new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(to, false,
-                st -> Skills.shulker(st) && (id.isEmpty() ? !empty(st) : id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " in kist " + storeIn))));
+                st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn))));
     }
     /** Vrije vakken in een kist, uit wat ik ervan weet (enkele kist 27, dubbele 54). */
     private static int freeSlots(Minecraft c, BlockPos pos, Memory.Chest ch) {
@@ -585,6 +587,7 @@ final class Gather implements Skills.Task {
         recipes = Recipes.all(c); base = c.player.blockPosition(); Skills.Open.UNREACHABLE.clear();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
         for (var st : c.player.getInventory().getNonEquipmentItems()) {
             var cont = Skills.shulker(st) ? st.get(net.minecraft.core.component.DataComponents.CONTAINER) : null;
             if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> have.merge(Workbench.id(x), x.getCount(), Integer::sum));

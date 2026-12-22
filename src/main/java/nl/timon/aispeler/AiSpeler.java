@@ -536,14 +536,20 @@ public final class AiSpeler implements ClientModInitializer {
     }
 
     // ------------------------------------------------------------------ geheugen bijhouden
+    /** Vlak voor de AI een menu sluit: de inhoud nu nog onthouden (anders mist het geheugen wat hij er net in deed). */
+    static boolean snapshotNow;
+    static void beforeClose(Minecraft c) {
+        if (self == null || !(c.gui.screen() instanceof AbstractContainerScreen<?>)) return;
+        snapshotNow = true; self.containerTicks = Math.max(self.containerTicks, 4); self.remember(c);
+    }
     private void remember(Minecraft c) {
-        var p = c.player;
-        if (memory.visit(dim, p.getBlockX(), p.getBlockZ()) && !brain.active()) {
+        var p = c.player; boolean snap = snapshotNow;
+        if (!snapshotNow && memory.visit(dim, p.getBlockX(), p.getBlockZ()) && !brain.active()) {
             memory.suggested(dim, p.getBlockX(), p.getBlockZ());
             tell("Je bent hier vaak. Wil je deze plek een naam geven? Zeg \"" + prefix() + " onthoud <naam>\".");
         }
         // Portalen tussen overworld en nether.
-        if (lastDim != null && !lastDim.equals(dim) && lastPos != null && (lastDim.endsWith("nether") || dim.endsWith("nether"))) {
+        if (!snapshotNow && lastDim != null && !lastDim.equals(dim) && lastPos != null && (lastDim.endsWith("nether") || dim.endsWith("nether"))) {
             var q = p.blockPosition();
             memory.portal(new Memory.Portal(lastDim, lastPos.getX(), lastPos.getY(), lastPos.getZ(), dim, q.getX(), q.getY(), q.getZ(), System.currentTimeMillis()));
             Recorder.event("portaal", Map.of("van", lastDim, "naar", dim));
@@ -552,7 +558,8 @@ public final class AiSpeler implements ClientModInitializer {
         // Kisten: inhoud bijwerken zolang het menu openstaat.
         if (c.gui.screen() instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu) && lastUsed != null) {
             // Pas onthouden als de server de inhoud stuurde (stateId > 0); anders zou een volle kist als leeg worden onthouden.
-            if (++containerTicks >= 4 && containerTicks % 10 == 4 && s.getMenu().getStateId() != 0) {
+            if (++containerTicks >= 4 && (containerTicks % 10 == 4 || snapshotNow) && s.getMenu().getStateId() != 0) {
+                snapshotNow = false;
                 var be = c.level.getBlockEntity(lastUsed);
                 if (be instanceof Container) {
                     var items = new TreeMap<String, Integer>();
@@ -585,6 +592,7 @@ public final class AiSpeler implements ClientModInitializer {
                 }
             }
         } else { lastPrint = null; if (openPos != null) closeContainer(c); }
+        if (snap) { snapshotNow = false; return; }
         // Shulkers in je inventaris (alleen zonder open menu: daarin schuif je ze heen en weer).
         if (c.gui.screen() == null && tick % 20 == 7) {
             var prints = new ArrayList<String>();

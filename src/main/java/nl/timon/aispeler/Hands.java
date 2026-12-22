@@ -171,6 +171,7 @@ public final class Hands {
     }
 
     /** Klikt op een slot in een geopend menu, zoals jij met de muis doet. Shift-klik verplaatst de hele stapel. */
+    static int clickLog;
     static boolean click(Minecraft c, Slot slot, boolean shift) { return click(c, slot, 0, shift); }
     /** button 0 = links (hele stapel), 1 = rechts (één item neerleggen of de helft oppakken). */
     static boolean click(Minecraft c, Slot slot, int button, boolean shift) {
@@ -179,6 +180,15 @@ public final class Hands {
         // Let op: sinds 26.x zijn de muisknoppen niet meer de GLFW-nummers 0/1 maar InputConstants (links = 1, rechts = 3).
         // Met 0 deed een klik in een menu helemaal niets; dat was waarom hij niets uit kisten pakte.
         int b = button == 1 ? com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT : com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+        // Een klik op een vak stuurt het spel als één klik-pakket (oppakken/neerleggen, of shift-klik). Via de schermknoppen
+        // (mouseClicked + mouseReleased in dezelfde tik) zag de server rechtsklikken anders dan de client: in een echte client
+        // getest kwamen er dan 2 items per klik in een vak, of in het verkeerde vak. Dit is precies wat één klik verstuurt.
+        if (c.gameMode != null && slot.index >= 0 && slot.index < screen.getMenu().slots.size() && screen.getMenu().slots.get(slot.index) == slot) {
+            if (Boolean.getBoolean("aispeler.kliklog") && clickLog++ < 300) Log.d("KLIK", "vak " + slot.index + " knop " + button + (shift ? " shift" : "") + " voor " + slot.getItem().getCount() + " cursor " + screen.getMenu().getCarried().getCount() + " state " + screen.getMenu().getStateId());
+            c.gameMode.handleContainerInput(screen.getMenu().containerId, slot.index, button == 1 ? 1 : 0,
+                shift ? net.minecraft.world.inventory.ContainerInput.QUICK_MOVE : net.minecraft.world.inventory.ContainerInput.PICKUP, c.player);
+            return true;
+        }
         var info = new MouseButtonInfo(b, shift ? com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT : 0);
         var e = new MouseButtonEvent(x, y, info);
         screen.mouseClicked(e, false);
@@ -211,6 +221,6 @@ public final class Hands {
     }
     /** Sluit het menu zoals Escape dat doet. */
     static void closeScreen(Minecraft c) {
-        if (c.gui.screen() != null) c.gui.screen().onClose();
+        if (c.gui.screen() != null) { AiSpeler.beforeClose(c); c.gui.screen().onClose(); }
     }
 }

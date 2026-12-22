@@ -325,7 +325,7 @@ public final class Brain {
             return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"),
                 new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"),
                 // Weer oppakken: kapotmaken en het item oprapen.
-                Skills.area(spot, spot, s -> BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken")));
+                Skills.pickUpShulker(spot, "Shulker weer oppakken")));
         }
         say.accept("Geen kist met ruimte in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
         return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
@@ -446,7 +446,32 @@ public final class Brain {
                 if (how != null && how.keer() > 0) say.accept("Jouw aanpak bij minen: " + how.text() + ".");
                 yield c.player.blockPosition().distSqr(r.stand()) > 9 ? new Skills.Seq(List.of(new Skills.Go(r.stand(), "de beginplek"), mine)) : mine;
             }
-            case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());
+            case Plan.Hak h -> {
+                // Eerst kijken wat er al is: hout bij me of in een kist of shulker die ik ken (elke houtsoort). Pas hakken als het er niet is.
+                int have = Skills.count(c, q -> q.is(net.minecraft.tags.ItemTags.LOGS));
+                if (have >= h.aantal()) { say.accept("Ik heb al " + have + " stammen bij me, dus ik hak niet."); Log.d("HAK", "overgeslagen: " + have + " bij me"); yield new Skills.Wait(0); }
+                int need = h.aantal() - have;
+                var tasks = new ArrayList<Skills.Task>();
+                var me = c.player.blockPosition();
+                var srcs = new ArrayList<Memory.Chest>(memory.chests());
+                srcs.sort(Comparator.comparingDouble(ch -> me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()))));
+                for (var ch : srcs) {
+                    if (need <= 0) break;
+                    if (!ch.dim().equals(dim) || !memory.mayTake(ch) || me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) > 256 * 256) continue;
+                    for (var e : ch.items().entrySet()) {
+                        if (need <= 0) break;
+                        String k = e.getKey(); boolean inSh = k.endsWith("@shulker"); String id = inSh ? k.substring(0, k.length() - 8) : k;
+                        if (!Resources.log(id) || e.getValue() <= 0) continue;
+                        int take = Math.min(need, e.getValue()); var at = new BlockPos(ch.x(), ch.y(), ch.z());
+                        tasks.add(inSh ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id.replace("minecraft:", "")), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));
+                        need -= take;
+                    }
+                }
+                Log.d("HAK", h.aantal() + " stammen: " + have + " bij me, " + (h.aantal() - have - Math.max(0, need)) + " uit kisten, " + Math.max(0, need) + " hakken");
+                if (!tasks.isEmpty()) say.accept("Ik haal het hout uit je kisten" + (need > 0 ? " en hak de rest (" + need + ")." : " in plaats van te hakken."));
+                if (need > 0) tasks.add(new Skills.Chop(h.aantal(), h.straal()));
+                yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
+            }
             case Plan.Pak p -> {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
                 var inShulker = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item() + "@shulker") : null;

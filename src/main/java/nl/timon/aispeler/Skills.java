@@ -179,7 +179,7 @@ final class Skills {
                 for (int dy = 0; dy <= 1; dy++) {
                     var dp = new BlockPos(q.x(), q.y() + dy, q.z());
                     if (!World.closedDoor(c.level.getBlockState(dp))) continue;
-                    Vec3 da = World.aim(c, dp, REACH);
+                    Vec3 da = World.aimUse(c, dp, REACH);
                     if (da == null) break;
                     h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); h.hold(c, Hands.Key.SPRING, false);
                     look(c, da, 2);
@@ -196,7 +196,7 @@ final class Skills {
                 for (int k = Math.max(0, index - 1); k < Math.min(path.size(), index + 2); k++) onPath |= path.get(k).x() == opened.getX() && path.get(k).z() == opened.getZ();
                 if (!World.door(st) || World.closedDoor(st)) opened = null;
                 else if (!onPath && p.position().distanceTo(Vec3.atCenterOf(opened)) > 1.6) {
-                    Vec3 da = World.aim(c, opened, REACH);
+                    Vec3 da = World.aimUse(c, opened, REACH);
                     if (da == null) opened = null;
                     else {
                         h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false);
@@ -984,7 +984,7 @@ final class Skills {
             // Dichtbij (binnen 24 blokken) en na 30 s nog niet open: niet blijven duwen, deze kist overslaan.
             if (++total > 20 * 30 && box.distSqr(c.player.blockPosition()) < 24 * 24 && c.gui.screen() == null)
                 return Status.fail("Ik kom na 30 s nog niet bij de kist bij " + box.toShortString() + ".");
-            Vec3 aim = World.aim(c, box, REACH);
+            Vec3 aim = World.aimUse(c, box, REACH);
             if (aim == null) {
                 if (move == null) {
                     if (++moves > 4) return Status.fail("Ik kan de kist bij " + box.toShortString() + " niet zien of bereiken.");
@@ -1536,13 +1536,14 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim; private ToHotbar fetch;
+        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim; private ToHotbar fetch; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
         public void reset() { t = 0; fetch = null; }
         public Status tick(Minecraft c, Hands h) {
             var st = c.level.getBlockState(at);
-            if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
+            // Staat er nu het blok van het item dat ik vasthield (een shulker met inhoud past niet meer op "what", die kijkt ook naar de inhoud): gelukt.
+            if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) || held != null && st.getBlock().asItem() == held ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
             var inv = c.player.getInventory();
             int slot = -1;
@@ -1550,6 +1551,7 @@ final class Skills {
             if (slot < 0) return Status.fail("Geen " + name + " bij me.");
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            held = inv.getItem(slot).getItem();
             if (++t > 80) return Status.fail("Kon de " + name + " niet neerzetten.");
             Vec3 aim = placeAim(c, at);
             if (aim == null) {
@@ -1573,7 +1575,7 @@ final class Skills {
         public void reset() { walk = null; t = 0; used = false; }
         public Status tick(Minecraft c, Hands h) {
             if (walk != null) { var s = walk.tick(c, h); if (s.state() == State.BEZIG) return s; walk = null; if (s.state() == State.MISLUKT) return s; }
-            Vec3 aim = World.aim(c, at, REACH);
+            Vec3 aim = World.aimUse(c, at, REACH);
             if (aim == null) { if (t++ > 0 && t > 3) return Status.fail("Ik kan " + at.toShortString() + " niet bereiken."); walk = new Walk(at, 3.0, null); return Status.BUSY; }
             look(c, aim, 2);
             if (++t > 100) return Status.fail("Kon niet op " + at.toShortString() + " klikken.");
@@ -1640,13 +1642,37 @@ final class Skills {
                 return new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
             }),
             new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
-            new Later("Shulker weer oppakken", () -> area(spot[0], spot[0], st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken")),
+            new Later("Shulker weer oppakken", () -> pickUpShulker(spot[0], "Shulker weer oppakken")),
             new Later("Shulker terug in de kist", () -> {
                 var back = new HashSet<String>();
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
                 if (back.isEmpty()) return new Wait(0);
                 return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
             })));
+    }
+    /** Een neergezette shulker oppakken: breken, en dan echt wachten (en erheen lopen) tot hij in mijn inventaris zit.
+     * Het item verschijnt pas een paar tikken na het breken; zonder wachten bleef hij op de grond liggen. */
+    static Task pickUpShulker(BlockPos at, String titel) {
+        int[] before = { -1 };
+        return new Seq(List.of(
+            new Later(titel, () -> { before[0] = count(Minecraft.getInstance(), Skills::shulker); return area(at, at, st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), titel); }),
+            new Task() {
+                int t; Walk walk;
+                public String titel() { return titel + " (oprapen)"; }
+                public void reset() { t = 0; walk = null; }
+                public Status tick(Minecraft c, Hands h) {
+                    if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); return Status.done(""); }
+                    if (++t > 20 * 8) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
+                    var p = c.player;
+                    var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(6), e -> shulker(e.getItem()));
+                    if (items.isEmpty()) return Status.BUSY;
+                    var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+                    if (near.distanceToSqr(p) < 1.2) return Status.BUSY;
+                    if (walk == null || walk.target.distSqr(near.blockPosition()) > 1) walk = new Walk(near.blockPosition(), .4, null);
+                    if (walk.tick(c, h).state() != State.BEZIG) walk = null;
+                    return Status.BUSY;
+                }
+            }));
     }
     static final class Fail implements Task {
         final String why; Fail(String why) { this.why = why; }

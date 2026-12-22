@@ -63,6 +63,19 @@ final class World implements Pathfinder.Grid {
         }
         return null;
     }
+    /** Mikpunt om op te klikken (kist, werkbank, deur): zo dicht mogelijk bij het midden van het blok, niet op de rand.
+     * Een paar graden mis bij het draaien valt dan nog op het blok (en niet op de kist ernaast). */
+    static Vec3 aimUse(Minecraft c, BlockPos pos, double reach) {
+        var eye = c.player.getEyePosition();
+        var cand = new ArrayList<>(candidates(c, eye, pos));
+        var center = Vec3.atCenterOf(pos);
+        cand.sort(java.util.Comparator.comparingDouble(center::distanceTo));
+        for (Vec3 v : cand) {
+            if (eye.distanceTo(v) > reach) continue;
+            if (sees(c, eye, v, pos, c.player)) return v;
+        }
+        return null;
+    }
     /** Zacht spul zonder botsing (gras, bloemen, varens): je vizier blijft erop hangen, één klik slaat het weg. */
     static boolean soft(Minecraft c, BlockPos q) {
         var st = c.level.getBlockState(q);

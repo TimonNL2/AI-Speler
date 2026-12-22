@@ -198,7 +198,10 @@ final class ClientMods {
     static String norm(String n) { return n.toLowerCase(Locale.ROOT).replaceAll("\\.litematic$", "").replaceAll("[^a-z0-9]", ""); }
     /** Met een naam: de plaatsing met die naam, anders het bestand in de schematics-map (zonder het te plaatsen).
      * Kleine tikfouten mogen: eerst gelijk, dan "bevat", dan het minste aantal verschillende letters. */
+    /** Alleen voor de clienttest (zonder Litematica): deze lijst in plaats van een schematic. */
+    static volatile Materials testMaterials;
     static Materials litematicaMaterials(String wanted) {
+        if (testMaterials != null) return testMaterials;
         if (!AiSpeler.litematica) return null;
         if (wanted != null && !wanted.isBlank()) {
             try { return named(wanted); }
