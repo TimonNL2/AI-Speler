@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Kisten openen opnieuw gebouwd (voor wegleggen, iets uit een kist halen en een nieuwe kist vullen). Ver weg neemt hij jouw vaste weg naar de kisten, als hij die kent, ook als hij kan vliegen. Daarna loopt hij via het padzoeken (om muren heen) naar een plek waar hij de kist echt ziet. Dan kijkt hij ernaar en opent hem. Zit er iets tussen, dan kiest hij een andere plek. Lukt het na een paar plekken niet, dan gaat hij door naar de volgende kist.
+- Fix: in 0.7.3 keek hij alleen of de kist binnen 4,4 blokken was, niet of hij hem kon zien. Stond er een muur of ander blok tussen, dan bleef hij er eindeloos naar kijken zonder te klikken.
+
 ## 0.7.3
 
 Voor Minecraft 26.3 met Fabric API.

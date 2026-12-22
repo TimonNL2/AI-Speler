@@ -47,9 +47,10 @@ final class World implements Pathfinder.Grid {
     static boolean reachable(Minecraft c, BlockPos pos, double reach) { return aim(c, pos, reach) != null; }
     /** Een punt op het blok dat je vanaf je oog binnen bereik echt raakt, of null. Eerst het dichtstbijzijnde punt,
      * dan het midden van elke zijkant die naar je toe staat (vaak zit een buurblok voor het dichtstbijzijnde punt). */
-    static Vec3 aim(Minecraft c, BlockPos pos, double reach) {
+    static Vec3 aim(Minecraft c, BlockPos pos, double reach) { return aimFrom(c, c.player.getEyePosition(), pos, reach); }
+    /** Zelfde, maar vanaf een ander oogpunt (bijvoorbeeld een plek waar hij nog heen moet). */
+    static Vec3 aimFrom(Minecraft c, Vec3 eye, BlockPos pos, double reach) {
         var p = c.player;
-        Vec3 eye = p.getEyePosition();
         for (Vec3 v : candidates(eye, pos)) {
             if (eye.distanceTo(v) > reach) continue;
             var hit = c.level.clip(new ClipContext(eye, v.add(v.subtract(eye).normalize().scale(.05)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, p));

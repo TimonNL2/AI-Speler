@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.4 weg naar de kisten en kisten openen
+
+- **Door** Claude
+- **Aanleiding** Timon (11:14, met 0.7.3, geen video): bij wegleggen zoekt hij geen (bestaande) weg naar de kisten en opent hij ze niet.
+- **Oorzaak** Store en Chest keken alleen naar afstand (`World.reachable`), niet naar zicht; ver weg ging hij met Go recht naar de kist (sinds 0.7.3 vliegend zonder jouw route onder 48 blokken). Klikken gebeurde alleen als het vizier precies op de kist stond, zonder time-out als er iets tussen zat.
+- **Wat veranderde** `World.aimFrom`; `Skills.toSee` (Walk met doel: plek met zicht op het blok); `Skills.Open` (ver: `Go(..., byRoute=true)` met jouw route voorop, dan toSee, kijken, rechtsklikken, na 3 s mis een andere plek, max 4 plekken). Chest en Store gebruiken Open; Store gaat bij mislukken door naar de volgende kist.
+- **Getest** `java Build.java`, 239 controles.
+- **Nog in het spel testen** Wegleggen naar kisten in zijn basis (binnen, achter muren), een kist achter een ander blok.
+
 ## 2026-12-22 · KLAAR · 0.7.3 vliegen naar dichtbij, overnemen, vastlopen bij hakken
 
 - **Door** Claude

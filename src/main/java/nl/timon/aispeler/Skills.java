@@ -758,12 +758,12 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Walk walk; private int opened = -1, moved, clicks, wait;
+        private Open open; private int opened = -1, moved, clicks;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
         public String titel() { return titel; }
-        public void reset() { walk = null; opened = -1; }
+        public void reset() { open = null; opened = -1; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu)) {
@@ -786,17 +786,50 @@ final class Skills {
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
             if (opened >= 0) return Status.fail("Kist ging dicht voordat ik klaar was.");
-            if (!World.reachable(c, box, REACH)) {
-                if (walk == null) walk = new Walk(box, 3, null) { @Override boolean arrived(Minecraft c2) { return World.reachable(c2, box, REACH); } };
-                var s = walk.tick(c, h);
-                return s.state() == State.MISLUKT ? Status.fail("Kist niet bereikbaar: " + s.info()) : Status.BUSY;
+            if (open == null) open = new Open(box);
+            return open.tick(c, h);
+        }
+    }
+
+    /** Lopen (via een bestaande weg: het padzoeken gaat om muren heen) naar een plek vanwaar je het blok echt ziet en kunt raken. */
+    static Walk toSee(BlockPos box) {
+        return new Walk(box, 5, null) {
+            @Override boolean arrived(Minecraft c2) { return World.aim(c2, box, REACH) != null; }
+            @Override boolean goal(Pathfinder.Node n) {
+                var eye = new Vec3(n.x() + .5, n.y() + 1.62, n.z() + .5);
+                if (eye.distanceTo(Vec3.atCenterOf(box)) > REACH + .5) return false;
+                return World.aimFrom(Minecraft.getInstance(), eye, box, REACH - .2) != null;
             }
-            if (walk != null) { Walk.stop(c, h); walk = null; }
-            boolean aimed = look(c, Vec3.atCenterOf(box), 3);
-            if (aimed && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(box)) {
+        };
+    }
+    /** Een kist (of ander blok met een menu) openen zoals jij: erheen (ver weg: vliegend of jouw route), dan lopend naar
+     * een plek waar je hem ziet, ernaar kijken en rechtsklikken. Ziet hij hem niet of zit er iets tussen: andere plek. */
+    static final class Open {
+        final BlockPos box; private Task move; private int wait, miss, moves;
+        Open(BlockPos box) { this.box = box; }
+        void reset() { move = null; wait = 0; miss = 0; }
+        Status tick(Minecraft c, Hands h) {
+            Vec3 aim = World.aim(c, box, REACH);
+            if (aim == null) {
+                if (move == null) {
+                    if (++moves > 4) return Status.fail("Ik kan de kist bij " + box.toShortString() + " niet zien of bereiken.");
+                    double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
+                    move = d > 24 ? new Go(box.above(), "de kist", true) : toSee(box);
+                }
+                var s = move.tick(c, h);
+                if (s.state() == State.MISLUKT) {
+                    if (move instanceof Go) { move = toSee(box); moves++; }
+                    else return Status.fail("Geen weg naar de kist bij " + box.toShortString() + ": " + s.info());
+                } else if (s.state() == State.KLAAR) move = null;
+                return Status.BUSY;
+            }
+            if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
+            look(c, aim, 2);
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(box)) {
+                miss = 0;
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
                 if (wait > 100) return Status.fail("Kist ging niet open.");
-            }
+            } else if (++miss > 60) { miss = 0; move = toSee(box); moves++; } // iets in de weg: een andere plek
             return Status.BUSY;
         }
     }
@@ -809,12 +842,12 @@ final class Skills {
         final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
         final java.util.function.Supplier<Task> fallback;
         private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>();
-        private BlockPos box; private Task go; private Task reserve; private int phase = 1, opened = -1, wait, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
+        private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
             this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
         }
         public String titel() { return reserve != null ? reserve.titel() : box == null ? "Wegleggen: kist zoeken" : "Wegleggen in de kist bij " + box.toShortString(); }
-        public void reset() { go = null; opened = -1; wait = 0; }
+        public void reset() { open = null; opened = -1; }
         private Set<String> mine(Minecraft c) {
             var ids = new LinkedHashSet<String>();
             var inv = c.player.getInventory();
@@ -892,7 +925,7 @@ final class Skills {
                 Hands.closeScreen(c);
                 mark(c, visited, box);
                 if (empty == 0) mark(c, full, box);
-                box = null; opened = -1; wait = 0; lastSlot = -1; sameClicks = 0;
+                box = null; open = null; opened = -1; lastSlot = -1; sameClicks = 0;
                 return Status.BUSY;
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
@@ -905,25 +938,11 @@ final class Skills {
                     if (reserve == null) return Status.fail("Geen kist met ruimte binnen " + radius + " blokken, en ik heb geen shulker of kist bij me om neer te zetten.");
                     return Status.BUSY;
                 }
-                go = null;
+                open = null;
             }
-            if (!World.reachable(c, box, REACH)) {
-                if (go == null) {
-                    double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
-                    final BlockPos b = box;
-                    go = d > 24 ? new Go(box.above(), "de kist") : new Walk(box, 3, null) { @Override boolean arrived(Minecraft c2) { return World.reachable(c2, b, REACH); } };
-                }
-                var st = go.tick(c, h);
-                if (st.state() == State.MISLUKT) { mark(c, full, box); box = null; go = null; } // niet te bereiken: volgende kist
-                else if (st.state() == State.KLAAR) go = null;
-                return Status.BUSY;
-            }
-            if (go != null) { Walk.stop(c, h); Fly.stop(c, h); go = null; }
-            boolean aimed = look(c, Vec3.atCenterOf(box), 3);
-            if (aimed && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(box)) {
-                if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
-                if (wait > 100) { mark(c, full, box); box = null; wait = 0; }
-            }
+            if (open == null) open = new Open(box);
+            var st = open.tick(c, h);
+            if (st.state() == State.MISLUKT) { mark(c, full, box); box = null; open = null; } // niet te bereiken of te openen: volgende kist
             return Status.BUSY;
         }
     }
@@ -1084,8 +1103,10 @@ final class Skills {
     /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),
      * anders lopen. Vindt hij lopend geen pad, dan vliegt hij alsnog. */
     static final class Go implements Task {
-        final BlockPos to; final String title; private Task inner; private boolean flew, triedRoute;
+        final BlockPos to; final String title; private Task inner; private boolean flew, triedRoute; boolean byRoute;
         Go(BlockPos to, String title) { this.to = to; this.title = title; }
+        /** Naar een plek waar je zelf altijd via een vaste weg komt (kisten in je basis): jouw route heeft voorrang, ook als hij kan vliegen. */
+        Go(BlockPos to, String title, boolean byRoute) { this(to, title); this.byRoute = byRoute; }
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
         public void reset() { if (inner != null) inner.reset(); }
         public Status tick(Minecraft c, Hands h) {
@@ -1097,7 +1118,7 @@ final class Skills {
                     String dim = c.level.dimension().identifier().toString();
                     var path = Routes.current().find(dim, new int[] { feet.getX(), feet.getY(), feet.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() });
                     double straight = Math.sqrt(to.distSqr(feet));
-                    if (path != null && useRoute(straight, path.size(), Fly.canFly(c))) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
+                    if (path != null && useRoute(straight, path.size(), Fly.canFly(c) && !byRoute)) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
                 }
                 flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
                 inner = flew ? Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()))
