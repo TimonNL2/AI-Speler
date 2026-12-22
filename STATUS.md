@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.7.7 kisten echt vullen
+
+- **Door** Claude
+- **Aanleiding** Timon (15:42): hij opent kisten wel maar stopt er geen items in; minen nog niet netjes (wat precies: nog onbekend). Zijn pc was niet bereikbaar, dus geen opname of pauzes.log gelezen.
+- **Oorzaak (code)** `Store` fase 1 stond leggen alleen toe bij hetzelfde item of een lege kist; anders kist dicht, "bezocht", volgende kist, en pas fase 2 als alle kisten binnen 200 blokken bezocht waren.
+- **Wat veranderde** In een geopende kist met ruimte mag het item erin, tenzij een andere bekende kist (geheugen) dat item al heeft (`elsewhere`, per kist gecachet).
+- **Getest** `java Build.java`.
+- **Nog in het spel testen** Wegleggen in een kist met gemengde spullen.
+
 ## 2026-12-22 · KLAAR · 0.7.6 geen pauzes meer bij oprapen
 
 - **Door** Claude

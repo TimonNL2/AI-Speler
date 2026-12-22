@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.7.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: hij opende kisten maar legde er niets in. In een kist met andere spullen mocht hij pas iets leggen als hij eerst álle kisten binnen 200 blokken had bekeken, dus zag je hem kist na kist openen en weer sluiten. Nu legt hij zijn spullen in de eerste kist met ruimte, tenzij hij een andere kist kent waar dat item al in zit.
+
 ## 0.7.6
 
 Voor Minecraft 26.3 met Fabric API.

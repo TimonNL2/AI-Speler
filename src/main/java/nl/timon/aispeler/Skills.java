@@ -870,7 +870,7 @@ final class Skills {
     static final class Store implements Task {
         final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
         final java.util.function.Supplier<Task> fallback;
-        private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>();
+        private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
         private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
             this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
@@ -912,6 +912,26 @@ final class Skills {
             }
             return best;
         }
+        /** Ken ik binnen de straal een andere (niet volle) kist waar dit item al in zit? */
+        private boolean elsewhere(Minecraft c, String id) {
+            var p = c.player; int r2 = radius * radius;
+            int pcx = p.getBlockX() >> 4, pcz = p.getBlockZ() >> 4, rc = radius / 16 + 1;
+            for (int cx = pcx - rc; cx <= pcx + rc; cx++) for (int cz = pcz - rc; cz <= pcz + rc; cz++) {
+                var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+                if (ch == null) continue;
+                for (var be : ch.getBlockEntities().values()) {
+                    if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
+                    var pos = be.getBlockPos();
+                    if (pos.equals(box) || full.contains(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
+                    var st = c.level.getBlockState(box);
+                    if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
+                        && net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(box, st).equals(pos)) continue;
+                    var k = known.apply(pos);
+                    if (k != null && k.getOrDefault(id, 0) > 0) return true;
+                }
+            }
+            return false;
+        }
         /** Beide helften van een dubbele kist tellen als één kist. */
         private void mark(Minecraft c, Set<BlockPos> set, BlockPos pos) {
             set.add(pos);
@@ -939,7 +959,10 @@ final class Skills {
                     var st = slot.getItem();
                     if (st.isEmpty() || !what.test(st)) continue;
                     String id = BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
-                    boolean allowed = inChest.containsKey(id) || emptyChest || phase >= 2;
+                    // Vroeger alleen bij gelijke spullen of een lege kist, en anders eerst álle kisten binnen 200 blokken
+                    // aflopen: dan zag je hem kist na kist openen en weer dichtdoen zonder iets erin te leggen.
+                    // Nu: ruimte is goed genoeg, behalve als ik een andere kist ken waar dit item al in zit.
+                    boolean allowed = inChest.containsKey(id) || emptyChest || phase >= 2 || !elseCache.computeIfAbsent(id, k -> elsewhere(c, k));
                     if (!allowed) continue;
                     boolean room = empty > 0;
                     if (!room) for (Slot cs : menu.slots) if (cs.container != c.player.getInventory() && ItemStack.isSameItemSameComponents(cs.getItem(), st) && cs.getItem().getCount() < cs.getItem().getMaxStackSize()) { room = true; break; }
@@ -955,7 +978,7 @@ final class Skills {
                 Hands.closeScreen(c);
                 mark(c, visited, box);
                 if (empty == 0) mark(c, full, box);
-                box = null; open = null; opened = -1; lastSlot = -1; sameClicks = 0;
+                box = null; open = null; opened = -1; lastSlot = -1; sameClicks = 0; elseCache.clear();
                 return Status.BUSY;
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
