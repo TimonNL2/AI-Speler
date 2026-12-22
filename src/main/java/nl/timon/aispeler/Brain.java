@@ -303,7 +303,7 @@ public final class Brain {
             return null;
         }, () -> stashTask(c));
         // Alleen in kisten met het label "opslag" (de standaard); bij een dubbele kist telt het label van beide helften.
-        st.allowed = pos -> memory == null || label(c, pos).equals("opslag");
+        st.labelOf = pos -> memory == null ? "opslag" : label(c, pos);
         return st;
     }
     String label(Minecraft c, BlockPos pos) {
@@ -338,6 +338,10 @@ public final class Brain {
 
     BlockPos chestNear(Minecraft c, String placeName) {
         if (memory == null) return null;
+        if (placeName != null && !placeName.equals("opslag")) {
+            var lab = memory.labelled(dim, placeName).stream().min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
+            if (lab != null) return new BlockPos(lab.x(), lab.y(), lab.z());
+        }
         var place = placeName == null ? null : memory.place(placeName);
         int x, z;
         if (place != null && place.dim().equals(dim)) { x = place.x(); z = place.z(); }
@@ -409,6 +413,8 @@ public final class Brain {
             case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());
             case Plan.Pak p -> {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
+                var inShulker = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item() + "@shulker") : null;
+                if (inShulker != null) yield Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
                 if (box == null) {
                     // Geen kist, wel een farm die dit oplevert (zelf ontdekt of meegekeken)? Dan daar halen.
                     String farm = memory.spotFor("item:minecraft:" + p.item(), dim);
@@ -445,7 +451,9 @@ public final class Brain {
                 for (var e : Skills.missing(c, id, mk.aantal()).entrySet()) {
                     String it = e.getKey().replace("minecraft:", "");
                     var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, e.getKey());
-                    if (box == null) lacking.add(e.getValue() + "x " + it);
+                    var sh = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, e.getKey() + "@shulker") : null;
+                    if (sh != null) tasks.add(Skills.fromShulker(sh, e.getKey(), e.getValue()));
+                    else if (box == null) lacking.add(e.getValue() + "x " + it);
                     else tasks.add(new Skills.Chest(box, true, Skills.item(it), e.getValue(), "Haal " + e.getValue() + "x " + it + " uit een kist"));
                 }
                 if (!lacking.isEmpty()) {

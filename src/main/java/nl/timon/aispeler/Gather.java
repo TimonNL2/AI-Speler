@@ -44,7 +44,8 @@ final class Gather implements Skills.Task {
         var m = inventory(c);
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())) || !memory.mayTake(ch)) continue;
-            ch.items().forEach((k, v) -> { if (!k.endsWith("@shulker")) m.merge(k, v, Integer::sum); });
+            // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie fromShulker).
+            ch.items().forEach((k, v) -> m.merge(k.endsWith("@shulker") ? k.substring(0, k.length() - 8) : k, v, Integer::sum));
         }
         return m;
     }
@@ -104,6 +105,16 @@ final class Gather implements Skills.Task {
                 tasks.add(new Skills.Chest(new BlockPos(ch.x(), ch.y(), ch.z()), true, Skills.item(r.getKey()), take, "Ophalen: " + take + "x " + r.getKey().replace("minecraft:", "")));
                 need -= take;
             }
+            if (need > 0) {
+                var shulkerChests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && ch.items().getOrDefault(r.getKey() + "@shulker", 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
+                    .sorted(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
+                for (var ch : shulkerChests) {
+                    if (need <= 0) break;
+                    int take = Math.min(need, ch.items().get(r.getKey() + "@shulker"));
+                    tasks.add(Skills.fromShulker(new BlockPos(ch.x(), ch.y(), ch.z()), r.getKey(), take));
+                    need -= take;
+                }
+            }
         }
         for (var st : plan.steps()) tasks.add(new Workbench.Craft(st));
         // In een eigen kist (of de huidige shulkerbox) bij het beginpunt.
@@ -145,7 +156,7 @@ final class Gather implements Skills.Task {
     }
     static boolean empty(ItemStack s) {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
-        return cont == null || cont.nonEmptyItems().iterator().hasNext() == false;
+        return cont == null || cont.nonEmptyItemCopyStream().findAny().isEmpty();
     }
     private boolean hasEmptyShulker(Minecraft c) {
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && Skills.shulker(s) && empty(s)) return true;

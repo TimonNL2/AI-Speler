@@ -705,6 +705,13 @@ public class Tests {
         m.label("o", 1, 2, 3, "opslag");
         ok(m.data().labels.isEmpty(), "terug naar opslag wist het label");
         ok(Memory.LABELS.get(0).equals("opslag"), "opslag is de standaard");
+        ok(Memory.accepts("iron storage", "minecraft:iron_ingot", null) && Memory.accepts("iron storage", "minecraft:raw_iron", null)
+            && !Memory.accepts("iron storage", "minecraft:cobblestone", null), "eigen label iron storage: alleen ijzer");
+        ok(Memory.accepts("ijzer", "minecraft:iron_block", null) && Memory.accepts("hout", "minecraft:oak_planks", null), "Nederlandse labels");
+        ok(Memory.accepts("bouwblokken", "minecraft:bricks", Map.of("minecraft:bricks", 3)) && !Memory.accepts("bouwblokken", "minecraft:dirt", Map.of()), "onbekend label: wat er al in ligt");
+        ok(!Memory.accepts("invoer", "minecraft:iron_ingot", null) && Memory.accepts("opslag", "minecraft:dirt", null), "vaste labels");
+        m.label("o", 5, 6, 7, "iron storage");
+        ok(m.labelled("o", "Iron Storage").size() == 1 && m.labelled("o", "gold storage").isEmpty(), "kisten vinden op label");
     }
 
     static void notes() throws Exception {

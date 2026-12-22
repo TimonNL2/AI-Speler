@@ -46,13 +46,61 @@ final class Memory {
     }
     /** De labels die je met de knop in het kistmenu kiest, in deze volgorde. */
     static final List<String> LABELS = List.of("opslag", "invoer", "uitvoer", "niet aanraken");
+    static boolean preset(String l) { return LABELS.contains(l); }
+    private static final Set<String> STOP = Set.of("storage", "opslag", "kist", "kisten", "chest", "chests", "box", "boxes", "barrel", "vat", "vaten",
+        "de", "het", "en", "voor", "van", "spullen", "items", "stuff", "dingen", "alles", "all", "my", "mijn", "and", "of", "voorraad");
+    private static final Map<String, List<String>> NL = Map.ofEntries(
+        Map.entry("ijzer", List.of("iron")), Map.entry("goud", List.of("gold")), Map.entry("koper", List.of("copper")),
+        Map.entry("diamant", List.of("diamond")), Map.entry("diamanten", List.of("diamond")), Map.entry("kolen", List.of("coal")),
+        Map.entry("steenkool", List.of("coal")), Map.entry("steen", List.of("stone")), Map.entry("hout", List.of("log", "planks", "wood")),
+        Map.entry("erts", List.of("ore")), Map.entry("ertsen", List.of("ore")), Map.entry("zand", List.of("sand")), Map.entry("grind", List.of("gravel")),
+        Map.entry("glas", List.of("glass")), Map.entry("wol", List.of("wool")), Map.entry("smaragd", List.of("emerald")), Map.entry("kwarts", List.of("quartz")),
+        Map.entry("aarde", List.of("dirt")), Map.entry("pompoen", List.of("pumpkin")), Map.entry("pompoenen", List.of("pumpkin")),
+        Map.entry("botten", List.of("bone")), Map.entry("bot", List.of("bone")), Map.entry("touw", List.of("string")), Map.entry("buskruit", List.of("gunpowder")),
+        Map.entry("bamboe", List.of("bamboo")), Map.entry("suikerriet", List.of("sugar_cane")), Map.entry("tarwe", List.of("wheat")), Map.entry("klei", List.of("clay")));
+    /** Het label in zoekwoorden voor item-ids: "iron storage" → [iron], "ijzer" → [iron], "hout" → [log, planks, wood]. */
+    static List<String> labelWords(String label) {
+        var out = new ArrayList<String>();
+        for (var w : label.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+")) {
+            if (w.length() < 3 || STOP.contains(w)) continue;
+            if (NL.containsKey(w)) out.addAll(NL.get(w));
+            else { out.add(w); if (w.endsWith("s") && w.length() > 4) out.add(w.substring(0, w.length() - 1)); }
+        }
+        return out;
+    }
+    /** Hoort dit item in een kist met dit label? opslag: alles; invoer/uitvoer/niet aanraken: niets bij opruimen;
+     * eigen label: items waarvan de naam bij het label past, of die er al in liggen. */
+    static boolean accepts(String label, String itemId, Map<String, Integer> contents) {
+        if (label.equals("opslag")) return true;
+        if (preset(label)) return false;
+        String path = itemId.substring(itemId.indexOf(':') + 1);
+        for (var w : labelWords(label)) if (path.contains(w)) return true;
+        return contents != null && contents.getOrDefault(itemId, 0) > 0;
+    }
+    /** Kisten met dit label (hoofdletters en spaties maken niet uit). */
+    List<Chest> labelled(String dim, String label) {
+        String n = label.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        var out = new ArrayList<Chest>();
+        if (data.labels == null || n.isEmpty()) return out;
+        for (var e : data.labels.entrySet()) {
+            if (!e.getValue().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(n)) continue;
+            var ch = data.kisten.get(e.getKey());
+            if (ch != null && ch.dim().equals(dim)) out.add(ch);
+            else if (ch == null && e.getKey().startsWith(dim + "|")) {
+                var xyz = e.getKey().substring(dim.length() + 1).split(",");
+                out.add(new Chest(dim, Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]), "", Map.of(), 0));
+            }
+        }
+        return out;
+    }
     /** Wat elk label voor de AI betekent (ook voor de knop-uitleg). */
     static String labelUitleg(String l) {
         return switch (l) {
             case "invoer" -> "invoer van een machine: hij legt hier niets in tijdens opruimen en haalt er niets uit";
             case "uitvoer" -> "uitvoer van een machine: hij mag eruit halen, maar ruimt hier niets in op";
             case "niet aanraken" -> "hij komt niet aan deze kist";
-            default -> "opslag: hij mag hier spullen in leggen en uit halen";
+            case "opslag" -> "opslag: hij mag hier spullen in leggen en uit halen";
+            default -> "eigen label \"" + l + "\": hij legt hier alleen spullen in die daarbij horen" + (labelWords(l).isEmpty() ? "" : " (" + String.join(", ", labelWords(l)) + ")") + " en mag er uit halen";
         };
     }
     record Skill(String doel, String stappen, int gelukt, int mislukt, long laatst) {}
@@ -249,7 +297,9 @@ final class Memory {
         if (!near.isEmpty()) {
             sb.append("\nKisten in de buurt (laatst gezien):");
             for (var c : near) {
-                sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z()).append(": ");
+                sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z());
+                String lb = label(c.dim(), c.x(), c.y(), c.z());
+                sb.append(lb.equals("opslag") ? "" : " [label: " + lb + "]").append(": ");
                 var top = c.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
                     .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "").replace("@shulker", " (in shulker)")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));

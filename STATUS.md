@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.1 shulkers in kisten, eigen kistlabels
+
+- **Door** Claude
+- **Aanleiding** Timon (16:00): hij moet de inhoud van shulkers in kisten zien (en gebruiken); eigen labels als "iron storage" die de AI koppelt en snapt.
+- **Wat veranderde** `Skills.fromShulker` (shulker uit kist → neerzetten → eruit halen → oppakken → terug), gebruikt in Pak, Maak en Gather (`item@shulker` uit het geheugen). `Memory.accepts/labelWords/labelled` (stopwoorden, NL-woordenlijst, of wat er al in ligt), `Store.labelOf` (eigen label eerst, niet in opslag als een eigen-labelkist het wil), `chestNear` en `Context.place` vinden kisten op label, label in de situatietekst. Knop ✎ opent de chat met "@ai label ", commando `label <naam>`.
+- **Getest** `java Build.java`, 255 controles (nieuw: eigen labels).
+- **Nog in het spel testen** Shulker uit een kist gebruiken (neerzetten, oppakken, terugleggen); labelen via ✎ en chat; opruimen naar "iron storage".
+
 ## 2026-12-22 · KLAAR · 0.8.0 kisten labelen in het kistmenu
 
 - **Door** Claude

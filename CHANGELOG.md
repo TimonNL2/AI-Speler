@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers in kisten: wat in een shulkerbox in een kist zit, telt nu mee bij "pak", "maak/craft" en schematic-materialen. Heeft hij het nodig, dan pakt hij de shulker uit de kist, zet hem neer, haalt eruit wat hij nodig heeft, pakt de shulker weer op en legt hem terug in dezelfde kist.
+- Eigen labels voor kisten, bijvoorbeeld "iron storage". Klik op ✎ naast de labelknop in het kistmenu (de chat gaat open met "@ai label "), of zeg "@ai label iron storage" nadat je de kist open had.
+  - Hij snapt wat erbij hoort: bij "iron storage" alles met iron in de naam (ijzerstaven, ruw ijzer, ijzerblokken). Nederlandse woorden als ijzer, goud, hout en steen kent hij ook. Bij een label dat hij niet kan koppelen, legt hij er alleen in wat er al in ligt.
+  - Bij opruimen gaan die spullen eerst naar de kist met dat label, en niet in gewone opslagkisten.
+  - Je kunt het label in opdrachten noemen: "leg al het ijzer in iron storage" of "ga naar iron storage".
+  - Het taalmodel ziet de labels bij de kisten in de buurt.
+
 ## 0.8.0
 
 Voor Minecraft 26.3 met Fabric API.

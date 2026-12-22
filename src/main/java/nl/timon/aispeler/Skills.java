@@ -905,8 +905,8 @@ final class Skills {
     static final class Store implements Task {
         final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
         final java.util.function.Supplier<Task> fallback;
-        /** Mag hij in deze kist opruimen? (label "opslag") */
-        Predicate<BlockPos> allowed = p -> true;
+        /** Het label van een kist (knop in het kistmenu): opslag, invoer, uitvoer, niet aanraken, of een eigen label. */
+        java.util.function.Function<BlockPos, String> labelOf = p -> "opslag";
         private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
         private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
@@ -940,10 +940,19 @@ final class Skills {
                     if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                     if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
                     var pos = be.getBlockPos();
-                    if (full.contains(pos) || phase == 1 && visited.contains(pos) || !allowed.test(pos)) continue;
+                    if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
                     double d2 = pos.distToCenterSqr(p.position());
                     if (d2 > r2) continue;
-                    double sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
+                    String lb = labelOf.apply(pos);
+                    double sc;
+                    if (lb.equals("opslag")) sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
+                    else if (Memory.preset(lb)) continue;
+                    else {
+                        var k = known.apply(pos); boolean fits = false;
+                        for (var id : ours) if (Memory.accepts(lb, id, k)) { fits = true; break; }
+                        if (!fits || visited.contains(pos)) continue;
+                        sc = Math.sqrt(d2) - 20000; // jouw eigen label waar dit bij hoort: eerst daar
+                    }
                     if (!Double.isNaN(sc) && sc < bs) { bs = sc; best = pos; }
                 }
             }
@@ -959,7 +968,10 @@ final class Skills {
                 for (var be : ch.getBlockEntities().values()) {
                     if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                     var pos = be.getBlockPos();
-                    if (pos.equals(box) || full.contains(pos) || !allowed.test(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
+                    if (pos.equals(box) || full.contains(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
+                    String lb = labelOf.apply(pos);
+                    if (!lb.equals("opslag") && !Memory.preset(lb) && Memory.accepts(lb, id, known.apply(pos))) return true; // hoort in een kist met eigen label
+                    if (!lb.equals("opslag")) continue;
                     var st = c.level.getBlockState(box);
                     if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
                         && net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(box, st).equals(pos)) continue;
@@ -999,7 +1011,10 @@ final class Skills {
                     // Vroeger alleen bij gelijke spullen of een lege kist, en anders eerst álle kisten binnen 200 blokken
                     // aflopen: dan zag je hem kist na kist openen en weer dichtdoen zonder iets erin te leggen.
                     // Nu: ruimte is goed genoeg, behalve als ik een andere kist ken waar dit item al in zit.
-                    boolean allowed = inChest.containsKey(id) || emptyChest || phase >= 2 || !elseCache.computeIfAbsent(id, k -> elsewhere(c, k));
+                    String lb = labelOf.apply(box);
+                    boolean allowed = lb.equals("opslag")
+                        ? (inChest.containsKey(id) || emptyChest || phase >= 2 || !elseCache.computeIfAbsent(id, k -> elsewhere(c, k)))
+                        : Memory.accepts(lb, id, inChest);
                     if (!allowed) continue;
                     boolean room = empty > 0;
                     if (!room) for (Slot cs : menu.slots) if (cs.container != c.player.getInventory() && ItemStack.isSameItemSameComponents(cs.getItem(), st) && cs.getItem().getCount() < cs.getItem().getMaxStackSize()) { room = true; break; }
@@ -1440,6 +1455,35 @@ final class Skills {
     }
 
     /** Maakt de taak pas als hij aan de beurt is (bijvoorbeeld craften nadat de grondstoffen uit kisten zijn gehaald). */
+    /** Zit dit item in een shulker? */
+    static boolean shulkerWith(ItemStack s, String id) {
+        if (!shulker(s)) return false;
+        var cont = s.get(DataComponents.CONTAINER);
+        if (cont == null) return false;
+        return cont.nonEmptyItemCopyStream().anyMatch(x -> BuiltInRegistries.ITEM.getKey(x.getItem()).toString().equals(id));
+    }
+    /** Een item uit een shulker die in een kist zit: shulker uit de kist pakken, hier neerzetten, eruit halen wat nodig is,
+     * shulker weer oppakken (kapotmaken en oprapen) en terug in dezelfde kist leggen. */
+    static Task fromShulker(BlockPos chest, String id, int amount) {
+        String nice = id.replace("minecraft:", "").replace('_', ' ');
+        BlockPos[] spot = new BlockPos[1];
+        return new Seq(List.of(
+            new Chest(chest, true, s -> shulkerWith(s, id), 1, "Shulker met " + nice + " uit de kist pakken"),
+            new Later("Shulker neerzetten", () -> {
+                spot[0] = freeSpot(Minecraft.getInstance());
+                if (spot[0] == null) return new Fail("Geen vrije plek om de shulker neer te zetten.");
+                return new PlaceAt(spot[0], s -> shulkerWith(s, id), "shulker");
+            }),
+            new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
+            new Later("Shulker weer oppakken", () -> area(spot[0], spot[0], st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken")),
+            new Chest(chest, false, Skills::shulker, 1, "Shulker terug in de kist")));
+    }
+    static final class Fail implements Task {
+        final String why; Fail(String why) { this.why = why; }
+        public String titel() { return why; }
+        public void reset() {}
+        public Status tick(Minecraft c, Hands h) { return Status.fail(why); }
+    }
     static final class Later implements Task {
         private final java.util.function.Supplier<Task> make; private final String titel; private Task t;
         Later(String titel, java.util.function.Supplier<Task> make) { this.titel = titel; this.make = make; }
