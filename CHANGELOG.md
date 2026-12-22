@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Lege shulkers krijgen geen ID meer.** Een nieuwe, lege shulker kreeg het ID van een andere lege van dezelfde kleur (bijvoorbeeld sh1), omdat ze er hetzelfde uitzien. Nu krijgt een lege shulker die nooit gebruikt is geen ID. Zodra er iets in gaat, krijgt hij een nieuw, eigen nummer. Een shulker die al een nummer heeft, houdt dat ook als hij weer leeg is, zolang hij op dezelfde plek blijft. Een nummer springt nooit op uiterlijk alleen naar een andere shulker.
+- **Zelf een naam geven aan een lege shulker** kan nog steeds in het shulkermenu. Die naam geldt dan alleen voor die ene.
+- **Opgeruimd:** de verkeerde ID's van lege shulkers (zoals sh1 op elke lege rode) worden bij het laden één keer weggehaald.
+- **Na het vullen** zegt hij welke shulkernummers hij gebruikte.
+
 ## 0.9.4
 
 Voor Minecraft 26.3 met Fabric API.

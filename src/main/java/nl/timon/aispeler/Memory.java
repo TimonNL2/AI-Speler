@@ -51,6 +51,7 @@ final class Memory {
         Set<String> shulkerNiet = new TreeSet<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
         int shulkerTeller;
+        int shulkerVersie;
     }
     /** Herkenning van een shulker: kleur + wat erin zit. Twee lege shulkers van dezelfde kleur zijn niet uit elkaar te houden. */
     static String shulkerPrint(String color, Map<String, Integer> contents) {
@@ -376,7 +377,8 @@ final class Memory {
         for (int i = 0; i < r.size(); i++) {
             var rec = r.get(i);
             // Een nieuwe shulker met een label dat je hem eerder gaf (sh1, pumpkin): dat label wordt zijn ID, uniek gemaakt.
-            if (Shulkers.auto(rec.id())) {
+            // Alleen met inhoud: een leeg label hoort bij elke lege shulker van die kleur.
+            if (Shulkers.auto(rec.id()) && !Shulkers.empty(rec.print()) && isNew(before, rec)) {
                 String l = shulkerLabel(rec.print());
                 if ((l == null || l.isBlank() || Shulkers.auto(l)) && rec.plek().equals("neergezet")) { String pl = label(dim, x, y, z); if (!preset(pl) && !Shulkers.auto(pl)) l = pl; }
                 if (l != null && !l.isBlank() && !Shulkers.auto(l) && !preset(l)) rec = Shulkers.rename(data.shulkers, rec.id(), Shulkers.unique(data.shulkers, l));
@@ -387,11 +389,13 @@ final class Memory {
         if (!before.keySet().equals(data.shulkers.keySet()) || before.values().stream().anyMatch(o -> { var n = data.shulkers.get(o.id()); return n == null || !n.plek().equals(o.plek()) || n.x() != o.x() || n.y() != o.y() || n.z() != o.z() || !n.print().equals(o.print()); })) dirty = true;
         return r;
     }
-    /** Het ID is het label van de shulker: in de shulker (gaat mee als je hem oppakt) en op de plek waar hij staat. */
+    private static boolean isNew(Map<String, Shulkers.Rec> before, Shulkers.Rec rec) { return !before.containsKey(rec.id()); }
+    /** Het ID is het label van de shulker: in de shulker (gaat mee als je hem oppakt) en op de plek waar hij staat.
+     * Niet voor een lege: die ziet er hetzelfde uit als elke lege van die kleur. */
     private void syncShulker(Shulkers.Rec rec) {
         if (data.shulkerLabels == null) data.shulkerLabels = new LinkedHashMap<>();
-        data.shulkerLabels.entrySet().removeIf(e -> e.getValue().equals(rec.id()) && !e.getKey().equals(rec.print()));
-        if (!rec.id().equals(data.shulkerLabels.get(rec.print()))) { data.shulkerLabels.put(rec.print(), rec.id()); dirty = true; }
+        data.shulkerLabels.entrySet().removeIf(e -> e.getValue().equals(rec.id()) && !e.getKey().equals(rec.print()) || Shulkers.empty(e.getKey()));
+        if (!Shulkers.empty(rec.print()) && !rec.id().equals(data.shulkerLabels.get(rec.print()))) { data.shulkerLabels.put(rec.print(), rec.id()); dirty = true; }
         if (rec.plek().equals("neergezet") && !rec.id().equals(label(rec.dim(), rec.x(), rec.y(), rec.z()))) label(rec.dim(), rec.x(), rec.y(), rec.z(), rec.id());
     }
     /** De shulker die hier neergezet staat (of null). */
@@ -407,6 +411,18 @@ final class Memory {
         if (off) data.shulkerNiet.add(u.id());
         syncShulker(u);
         dirty = true;
+    }
+    /** Jij gaf een neergezette shulker zonder ID (een lege) een naam in het shulkermenu: alleen deze krijgt hem. */
+    Shulkers.Rec nameShulkerAt(String dim, int x, int y, int z, String print, String naam) {
+        var r = shulkerAt(dim, x, y, z);
+        if (r != null) { renameShulker(r.id(), naam); return data.shulkers.get(naam.strip()); }
+        if (preset(naam.strip().toLowerCase(Locale.ROOT)) || !role(naam).equals("eigen") && !role(naam).equals("opslag")) throw new IllegalArgumentException("\"" + naam.strip() + "\" kan geen ID zijn (dat is een instelling).");
+        String n = naam.strip();
+        if (n.isEmpty() || n.length() > 40) throw new IllegalArgumentException("Een naam van 1 tot 40 tekens.");
+        if (data.shulkers.containsKey(n)) throw new IllegalArgumentException("Er is al een shulker met de naam " + n + ".");
+        var rec = new Shulkers.Rec(n, Shulkers.color(print), print, "neergezet", dim, x, y, z, true, System.currentTimeMillis());
+        data.shulkers.put(n, rec); syncShulker(rec); dirty = true;
+        return rec;
     }
     /** "Niet aanraken" voor één shulker: een instelling, geen naam. */
     boolean shulkerOff(String id) { return data.shulkerNiet.contains(id); }
@@ -433,6 +449,15 @@ final class Memory {
                 if (d.shulkers != null) m.data.shulkers.putAll(d.shulkers);
                 if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
                 m.data.shulkerTeller = d.shulkerTeller;
+                // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
+                if (d.shulkerVersie < 2) {
+                    m.data.shulkers.values().removeIf(r -> Shulkers.empty(r.print()));
+                    if (m.data.shulkerLabels != null) m.data.shulkerLabels.keySet().removeIf(Shulkers::empty);
+                    if (m.data.labels != null) for (var e : new ArrayList<>(m.data.labels.entrySet()))
+                        if (m.data.kisten.get(e.getKey()) instanceof Chest ch && ch.type().endsWith("shulker_box") && ch.items().keySet().stream().allMatch(k -> k.contains("@") || k.contains("#") || k.contains(":leeg")))
+                            m.data.labels.remove(e.getKey()); // label op een lege neergezette shulker
+                }
+                m.data.shulkerVersie = 2;
                 if (d.chunks != null) m.data.chunks.putAll(d.chunks);
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);

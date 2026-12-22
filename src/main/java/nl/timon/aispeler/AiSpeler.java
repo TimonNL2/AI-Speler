@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.4";
+    static final String VERSION = "0.9.5";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -241,7 +241,7 @@ public final class AiSpeler implements ClientModInitializer {
         var r0 = rec.get();
         var b = net.minecraft.client.gui.components.Button.builder(txt.apply(r0 != null && memory.shulkerOff(r0.id())), btn -> {
             var r = rec.get();
-            if (r == null) { tell("Even wachten: ik ken deze shulker nog niet (de inhoud komt nog binnen)."); return; }
+            if (r == null) { tell("Deze shulker heeft nog geen ID (hij is leeg en nooit gebruikt). Geef hem eerst een naam in het vak, of doe er iets in."); return; }
             boolean off = !memory.shulkerOff(r.id());
             memory.shulkerOff(r.id(), off);
             btn.setMessage(txt.apply(off));
@@ -252,13 +252,21 @@ public final class AiSpeler implements ClientModInitializer {
         box[0] = new LabelBox(net.fabricmc.fabric.api.client.screen.v1.Screens.getFont(screen), x - 134, y, 130, 20, () -> {
             var r = rec.get();
             String v = box[0].getValue().strip();
-            if (r == null) { tell("Even wachten: ik ken deze shulker nog niet (de inhoud komt nog binnen)."); return; }
+            if (r == null) {
+                // Een lege shulker heeft nog geen ID: alleen deze ene krijgt de naam die je typt.
+                if (v.isEmpty()) return;
+                var ch = memory.chestAt(d, pos.getX(), pos.getY(), pos.getZ());
+                String print = Memory.shulkerPrint(World.id(c.level.getBlockState(pos)), ch == null ? Map.of() : ch.items());
+                try { memory.nameShulkerAt(d, pos.getX(), pos.getY(), pos.getZ(), print, v); tell("Deze shulker heet nu \"" + v + "\"."); }
+                catch (IllegalArgumentException e) { tell(e.getMessage()); box[0].setValue(""); }
+                return;
+            }
             if (v.isEmpty() || v.equals(r.id())) { box[0].setValue(r.id()); return; }
             try { memory.renameShulker(r.id(), v); tell("Deze shulker heet nu \"" + v + "\" (was " + r.id() + "). Zeg bijvoorbeeld \"doe het in de shulkers " + v + "\"."); }
             catch (IllegalArgumentException e) { tell(e.getMessage() + " Ik laat hem " + r.id() + " heten."); box[0].setValue(r.id()); }
         });
         box[0].setMaxLength(40);
-        box[0].setHint(Component.literal("ID van deze shulker..."));
+        box[0].setHint(Component.literal("geen ID (leeg)"));
         if (r0 != null) box[0].setValue(r0.id());
         box[0].setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Het ID van deze ene shulker (uniek). Typ een andere naam en druk Enter. Kisten hebben labels voor een groep; een shulker heeft een eigen ID.")));
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);

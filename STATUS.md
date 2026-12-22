@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.5 lege shulkers zonder ID
+
+- **Door** Claude
+- **Aanleiding** Timon (21:22): nieuwe shulkers kregen het ID sh1 en hielden dat als er iets in ging. Hij wil dat lege shulkers geen ID hebben en pas een eigen ID krijgen als ze gebruikt worden.
+- **Oorzaak** In 0.9.3 werd een oud label op afdruk (kleur + inhoud) het ID. Een lege rode shulker heeft de afdruk "red_shulker_box", dus elke nieuwe lege rode kreeg sh1. `syncShulker` schreef ook ID's op lege afdrukken.
+- **Wat veranderde** `Shulkers.observe` geeft een lege afdruk geen nieuw ID en neemt er geen over van een andere plek (alleen dezelfde plek). Labels op een lege afdruk worden niet meer gemaakt en ook niet meer gebruikt. `Memory.nameShulkerAt` geeft een naam aan één neergezette lege shulker. Er is een migratie (`shulkerVersie` 2) die lege records en labels op lege afdrukken opruimt. De samenvatting van Gather noemt de gebruikte nummers.
+- **Getest** `java Build.java`, 320 controles (lege krijgt geen ID, gevuld krijgt een nieuw nummer, leeggehaald op dezelfde plek houdt zijn nummer, oud sh1-label werkt niet op een lege, migratie).
+- **Nog in het spel testen** Een lege shulker neerzetten en vullen: krijgt hij een nieuw nummer? En is de tooltip van een lege shulker leeg?
+
 ## 2026-12-22 · KLAAR · 0.9.4 doelshulker terugleggen
 
 - **Door** Claude

@@ -30,7 +30,7 @@ final class Gather implements Skills.Task {
     /** Doelshulkers die uit een kist kwamen: neergezette plek → die kist. Vol of klaar: terugleggen. */
     private final Map<BlockPos, BlockPos> returnTo = new LinkedHashMap<>();
     private final Deque<BlockPos> toReturn = new ArrayDeque<>();
-    private BlockPos pendingOrigin; private boolean returning;
+    private BlockPos pendingOrigin; private boolean returning; private final List<String> returned = new ArrayList<>();
 
     private final boolean shulkers; private final String label;
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
@@ -323,6 +323,7 @@ final class Gather implements Skills.Task {
             Log.d("GATHER", "shulker " + id + " niet teruggelegd, kist " + origin.toShortString() + " vol");
             return new Skills.Wait(0);
         }
+        if (!id.isEmpty()) returned.add(id);
         Log.d("GATHER", "shulker " + id + " terug van " + at.toShortString() + " naar kist " + origin.toShortString());
         ours.remove(at);
         return new Skills.Seq(List.of(
@@ -630,6 +631,11 @@ final class Gather implements Skills.Task {
         for (var v : delivered.values()) if (v > 0) { types++; total += v; }
         String where = !label.isEmpty() ? (shulkers ? " shulkers" : " bakken") + " met label \"" + label + "\"" : shulkers ? " shulkerboxen bij " + base.toShortString() : " nieuwe kisten bij " + base.toShortString();
         var sb = new StringBuilder("Materialen voor " + name + ": " + total + " items van " + types + " soorten in " + ours.size() + where + ".");
+        // Welke shulkers het werden (nummers die ze kregen toen er iets in ging).
+        var ids = new ArrayList<String>();
+        for (var q : ours) { var r = memory.shulkerAt(dim, q.getX(), q.getY(), q.getZ()); if (r != null) ids.add(r.id()); }
+        for (var q : returned) if (!ids.contains(q)) ids.add(q);
+        if (shulkers && !ids.isEmpty()) sb.append(" In shulker").append(ids.size() == 1 ? " " : "s ").append(String.join(", ", ids)).append('.');
         if (!already.isEmpty()) sb.append(" Zat al in shulkers in je inventaris: ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!missing.isEmpty()) sb.append(" Niet gelukt: ").append(String.join(", ", missing.entrySet().stream().limit(12).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!problems.isEmpty()) sb.append(" (").append(String.join("; ", problems.stream().limit(5).toList())).append(')');

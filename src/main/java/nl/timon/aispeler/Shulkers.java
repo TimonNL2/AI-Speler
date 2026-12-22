@@ -26,6 +26,8 @@ final class Shulkers {
             };
         }
     }
+    /** Leeg = alleen de kleur, geen inhoud. Een lege shulker die nooit gebruikt is, krijgt geen ID. */
+    static boolean empty(String print) { return print.indexOf('|') < 0; }
     static String color(String print) { int i = print.indexOf('|'); return (i < 0 ? print : print.substring(0, i)).replace("_shulker_box", "").replace("shulker_box", "paars"); }
 
     /** Wat je ziet op één plek: deze shulkers (prints) liggen hier. Werkt de lijst bij en geeft terug welke records hier
@@ -52,7 +54,10 @@ final class Shulkers {
         // 2. Wat hier niet meer ligt: weg (later weer gevonden in je inventaris of ergens anders).
         for (var r : here) all.put(r.id(), r.at("onbekend", r.dim(), r.x(), r.y(), r.z(), false, now));
         // 3. Nieuw hier: eerst uit je inventaris (jij of de AI verplaatste hem), dan een die zoek is, dan van een andere plek.
+        //    Een lege shulker ziet er hetzelfde uit als elke andere lege van die kleur: daarvoor geen ID overnemen (dan zou
+        //    een nummer op uiterlijk alleen naar een andere shulker springen) en ook geen nieuw ID geven (nog nooit gebruikt).
         for (String p : seen) {
+            if (empty(p)) continue;
             var cands = all.values().stream().filter(r -> r.print().equals(p) && !result.contains(r)).toList();
             Rec m = pick(cands, "inventaris");
             if (m == null) m = pick(cands, "onbekend");
