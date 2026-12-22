@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.5.0";
+    static final String VERSION = "0.6.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -157,6 +157,8 @@ public final class AiSpeler implements ClientModInitializer {
         brain = new Brain(this::tell);
         brain.helper = (step, why) -> {
             var mc = Minecraft.getInstance();
+            // Speelt de AI zelf, dan kiest hij zelf wat hij na een mislukte stap doet.
+            if (agent != null && agent.running && mc.player != null) { agent.outcome(false, step + ": " + why); askAgent(mc); return true; }
             if (thinking != null || !allowed() || mc.player == null) return false;
             recovering = true; thinkingFor = null; retries = 0;
             thinking = planner.ask(cfg, situation(mc), "Je voert een taak uit en de stap \"" + step + "\" mislukte: " + why
@@ -217,6 +219,7 @@ public final class AiSpeler implements ClientModInitializer {
     void note(String s) { addLog("ai", s); LOG.info("{}", s); }
     void tell(String s) {
         addLog("ai", s);
+        if (agent != null) agent.note(s);
         var p = Minecraft.getInstance().player;
         if (p != null) p.sendSystemMessage(Component.literal("§b[AI]§r " + s));
         LOG.info("{}", s);
@@ -291,6 +294,10 @@ public final class AiSpeler implements ClientModInitializer {
         remember(c);
         if (thinking != null && thinking.isDone()) finishThinking(c);
         brain.tick(c, memory, dim);
+        if (agent != null && agent.running && !brain.active() && thinking == null && pendingPlan == null) {
+            agent.outcome(true, "");
+            if (agent.finishAfter) completeAgent(c, true, null); else askAgent(c);
+        }
         external(c);
         handleBridge(c, true);
         if (tick % 1200 == 0) saveMemory(false);
@@ -556,15 +563,17 @@ public final class AiSpeler implements ClientModInitializer {
         String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
             case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
-            case "stop" -> { brain.stop("Gestopt."); endExternal(c); thinking = null; pendingPlan = null; }
+            case "stop" -> { brain.stop("Gestopt."); endExternal(c); thinking = null; pendingPlan = null; agent = null; agentThinking = false; }
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> brain.resume();
             case "overslaan" -> brain.skip();
             case "ja" -> {
                 if (pendingPlan == null) { tell("Er wacht geen plan op bevestiging."); return; }
-                var p = pendingPlan; pendingPlan = null; brain.start(p, memory);
+                var p = pendingPlan; pendingPlan = null;
+                if (agent != null) { agent.riskOk = true; agent.running = true; }
+                brain.start(p, memory);
             }
-            case "nee" -> { if (pendingPlan != null) { pendingPlan = null; tell("Oké, niet uitgevoerd."); } }
+            case "nee" -> { if (pendingPlan != null) { pendingPlan = null; tell("Oké, niet uitgevoerd."); if (agent != null) { agent = null; tell("Ik stop met dit doel."); } } }
             case "onthoud" -> {
                 if (arg.isBlank()) { tell("Zeg \"" + prefix() + " onthoud <naam>\"."); return; }
                 String n = Plan.name(arg.replaceFirst("(?i)^(dit|deze plek)\\s+als\\s+", ""));
@@ -635,6 +644,10 @@ public final class AiSpeler implements ClientModInitializer {
             start(c, new Plan(List.of(new Plan.GebruikFarm(Plan.name(gm.group(1)), gm.group(2) == null ? 5 : Math.max(1, Math.min(120, Integer.parseInt(gm.group(2)))))), "", null));
             return;
         }
+        // Antwoord op een vraag van de AI die zelf speelt.
+        if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
+        // Verder speelt de AI zelf: het taalmodel kiest stap voor stap, ziet wat er gebeurt en past zich aan.
+        if (cfg.zelfSpelen) { startAgent(c, text); return; }
         String situation = situation(c);
         String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
         lastQuestion = null;
@@ -642,10 +655,76 @@ public final class AiSpeler implements ClientModInitializer {
         tell("Even nadenken…");
         thinking = planner.ask(cfg, situation, cmd);
     }
+    // ------------------------------------------------------------------ zelf spelen
+    private Agent agent;
+    private boolean agentThinking;
+    private void startAgent(Minecraft c, String goal) {
+        if (agent != null) { brain.abandon(); tell("Ik stop met \"" + agent.goal + "\" en begin aan je nieuwe doel."); }
+        agent = new Agent(goal);
+        tell("Ik ga het zelf doen: " + goal + ". Ik kijk steeds wat er gebeurt en pas me aan.");
+        askAgent(c);
+    }
+    private void askAgent(Minecraft c) {
+        if (agent == null) return;
+        if (agent.turns.size() >= Agent.MAX_TURNS) { completeAgent(c, false, "Na " + Agent.MAX_TURNS + " beurten is het nog niet gelukt."); return; }
+        if (thinking != null) thinking.cancel(true);
+        agentThinking = true; recovering = false;
+        thinking = planner.agent(cfg, agent.prompt(situation(c), memory.skills()));
+    }
+    private void finishAgent(Minecraft c, CompletableFuture<String> f) {
+        if (agent == null) return;
+        String answer;
+        try { answer = f.getNow(null); }
+        catch (CompletionException | CancellationException e) {
+            var cause = e.getCause() != null ? e.getCause() : e;
+            completeAgent(c, false, "Het taalmodel antwoordt niet (" + (cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage()) + ").");
+            return;
+        }
+        com.google.gson.JsonObject o;
+        try { o = Plan.extract(answer); }
+        catch (IllegalArgumentException e) { agent.pendingDenk = ""; agent.pendingSteps = "[]"; agent.running = true; agent.outcome(false, "je antwoord was geen geldige JSON"); askAgent(c); return; }
+        if (o.has("zeg") && o.get("zeg").isJsonPrimitive() && !o.get("zeg").getAsString().isBlank()) tell(o.get("zeg").getAsString());
+        if (o.has("vraag") && !o.has("stappen")) { agent.waiting = true; tell(o.get("vraag").getAsString() + " (antwoord met \"" + prefix() + " <antwoord>\")"); return; }
+        boolean klaar = o.has("klaar") && o.get("klaar").isJsonPrimitive() && o.get("klaar").getAsBoolean();
+        var arr = o.has("stappen") && o.get("stappen").isJsonArray() ? o.getAsJsonArray("stappen") : new com.google.gson.JsonArray();
+        String denk = o.has("denk") && o.get("denk").isJsonPrimitive() ? o.get("denk").getAsString() : "";
+        if (arr.isEmpty()) { brain.abandon(); completeAgent(c, klaar, klaar ? null : "Ik weet niet hoe verder."); return; }
+        o.addProperty("uitleg", denk.length() > 200 ? denk.substring(0, 200) : denk);
+        Plan p;
+        try { p = Plan.parse(o.toString(), context(c)); }
+        catch (IllegalArgumentException e) {
+            agent.pendingDenk = denk; agent.pendingSteps = arr.toString(); agent.running = true;
+            agent.outcome(false, "deze stappen kunnen niet: " + e.getMessage());
+            askAgent(c); return;
+        }
+        if (!denk.isBlank()) tell("💭 " + denk);
+        agent.pendingDenk = denk; agent.pendingSteps = arr.toString(); agent.finishAfter = klaar;
+        if (p.risico() && !agent.riskOk) { brain.abandon(); start(c, p); return; } // eerst "ja"; daarna vertrouwt hij de rest van dit doel
+        agent.running = true;
+        brain.start(p, memory);
+    }
+    /** Doel bereikt (of opgegeven). Wat lukte, wordt een eigen vaardigheid. */
+    private void completeAgent(Minecraft c, boolean ok, String why) {
+        var a = agent; agent = null; agentThinking = false;
+        if (a == null) return;
+        String name = Agent.skillName(a.goal);
+        var old = memory.skill(name);
+        String steps = a.skillSteps();
+        if (ok && steps != null) {
+            memory.skill(name, new Memory.Skill(a.goal, steps, old == null ? 1 : old.gelukt() + 1, old == null ? 0 : old.mislukt(), System.currentTimeMillis()));
+            saveMemory(false);
+            tell("Klaar: " + a.goal + " (" + a.turns.size() + " beurten). Onthouden als eigen vaardigheid, de volgende keer gaat het sneller.");
+        } else if (ok) tell("Klaar: " + a.goal + ".");
+        else {
+            if (old != null) memory.skill(name, new Memory.Skill(old.doel(), old.stappen(), old.gelukt(), old.mislukt() + 1, old.laatst()));
+            tell("Gestopt met \"" + a.goal + "\"" + (why == null ? "." : ": " + why));
+        }
+    }
     private boolean recovering;
     private void finishThinking(Minecraft c) {
         var f = thinking; thinking = null;
         if (recovering) { recovering = false; finishRecovery(c, f); return; }
+        if (agentThinking) { agentThinking = false; finishAgent(c, f); return; }
         String answer;
         try { answer = f.getNow(null); }
         catch (CompletionException | CancellationException e) {
@@ -704,6 +783,7 @@ public final class AiSpeler implements ClientModInitializer {
             public boolean item(String id) { return BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)); }
             public int minY() { return c.level.getMinY(); }
             public int maxY() { return c.level.getMaxY(); }
+            public String skill(String n) { var sk = memory.skill(Agent.skillName(n)); return sk == null ? null : sk.stappen(); }
         };
     }
     Plan.Pos[] area(String source) {
@@ -746,6 +826,31 @@ public final class AiSpeler implements ClientModInitializer {
         return "Gevaren dichtbij: " + (lava + water + gravel == 0 && drop < 3 ? "geen" : (lava > 0 ? lava + " lava " : "") + (water > 0 ? water + " water " : "")
             + (gravel > 0 ? gravel + " grind/zand " : "") + (drop >= 3 ? "val van " + drop + " blokken onder je" : "")).trim();
     }
+    /** Wat er vlak in de buurt staat (12 blokken), het dichtstbijzijnde van elke soort, zodat het taalmodel zelf kan kiezen. */
+    static String nearby(Minecraft c) {
+        var p = c.player.blockPosition(); var lvl = c.level;
+        var best = new LinkedHashMap<String, BlockPos>(); var dist = new HashMap<String, Integer>(); var count = new HashMap<String, Integer>();
+        var m = new BlockPos.MutableBlockPos();
+        for (int dx = -12; dx <= 12; dx++) for (int dy = -8; dy <= 8; dy++) for (int dz = -12; dz <= 12; dz++) {
+            var st = lvl.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz));
+            if (st.isAir()) continue;
+            String id = World.id(st), k = null;
+            if (id.endsWith("_log") || id.endsWith("_stem")) k = "boomstam";
+            else if (id.endsWith("_ore") || id.equals("minecraft:ancient_debris")) k = id.replace("minecraft:", "");
+            else if (id.equals("minecraft:crafting_table") || id.endsWith("furnace") || id.equals("minecraft:smoker") || id.endsWith("chest") || id.equals("minecraft:barrel")
+                || id.endsWith("_bed") || id.endsWith("_door") || id.endsWith("shulker_box") || id.equals("minecraft:anvil") || id.equals("minecraft:enchanting_table")) k = id.replace("minecraft:", "");
+            else if (World.lava(st)) k = "lava";
+            else if (!st.getFluidState().isEmpty()) k = "water";
+            if (k == null) continue;
+            int d = dx * dx + dy * dy + dz * dz;
+            count.merge(k, 1, Integer::sum);
+            if (d < dist.getOrDefault(k, Integer.MAX_VALUE)) { dist.put(k, d); best.put(k, m.immutable()); }
+        }
+        if (best.isEmpty()) return "Dichtbij (12 blokken): niets bijzonders\n";
+        var parts = new ArrayList<String>();
+        for (var e : best.entrySet()) parts.add(e.getKey() + (count.get(e.getKey()) > 1 ? " (" + count.get(e.getKey()) + "x)" : "") + " dichtstbij op " + e.getValue().getX() + " " + e.getValue().getY() + " " + e.getValue().getZ());
+        return "Dichtbij (12 blokken): " + String.join("; ", parts.stream().limit(20).toList()) + "\n";
+    }
     String situation(Minecraft c) {
         var p = c.player; var sb = new StringBuilder();
         var b = p.blockPosition();
@@ -780,6 +885,7 @@ public final class AiSpeler implements ClientModInitializer {
         }
         var sel = ClientMods.litematicaSelection();
         if (sel != null) sb.append("Litematica-selectie \"").append(sel.name()).append("\": ").append(sel.text()).append(" (gebruik selectie \"litematica\")\n");
+        sb.append(nearby(c));
         return sb.toString();
     }
 

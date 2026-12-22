@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok {
         String titel();
         default boolean risico() { return false; }
     }
@@ -57,6 +57,20 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         String t = text.toLowerCase(Locale.ROOT);
         return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(schematic|litematica|bouwwerk|materialenlijst|materiaallijst)\\b.*");
     }
+    // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
+    record Breek(Pos pos) implements Step {
+        public String titel() { return "Breek het blok op " + pos; }
+        @Override public boolean risico() { return true; }
+    }
+    record Plaats(String item, Pos pos) implements Step {
+        public String titel() { return "Zet " + item + " op " + pos; }
+    }
+    record Maak(String item, int aantal) implements Step {
+        public String titel() { return "Craft " + aantal + "x " + item; }
+    }
+    record GebruikBlok(Pos pos) implements Step {
+        public String titel() { return "Rechtsklik op het blok op " + pos; }
+    }
     record Opruimen() implements Step {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
     }
@@ -94,6 +108,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         boolean item(String id);
         int minY();
         int maxY();
+        /** De stappen (JSON-array) van een eigen vaardigheid die eerder lukte, of null. */
+        default String skill(String name) { return null; }
     }
 
     /** Herkent "graaf/mine het gebied in de minihud box (of litematica-selectie, markering) uit" zonder taalmodel. */
@@ -157,8 +173,19 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         List<Step> steps = new ArrayList<>();
         for (JsonElement e : arr) {
             if (!e.isJsonObject()) throw new IllegalArgumentException("Ongeldige stap.");
-            steps.add(step(e.getAsJsonObject(), ctx));
+            var so = e.getAsJsonObject();
+            // Een eigen vaardigheid: de stappen die eerder lukten, hier ingevoegd.
+            if (so.has("actie") && so.get("actie").isJsonPrimitive() && so.get("actie").getAsString().equals("vaardigheid")) {
+                String naam = string(so, "naam", 60, false);
+                String json = ctx.skill(naam);
+                if (json == null) throw new IllegalArgumentException("Ik ken geen vaardigheid \"" + naam + "\".");
+                for (var se : JsonParser.parseString(json).getAsJsonArray())
+                    if (se.isJsonObject() && !"vaardigheid".equals(se.getAsJsonObject().has("actie") ? se.getAsJsonObject().get("actie").getAsString() : "")) steps.add(step(se.getAsJsonObject(), ctx));
+                continue;
+            }
+            steps.add(step(so, ctx));
         }
+        if (steps.size() > 40) throw new IllegalArgumentException("Te veel stappen.");
         return new Plan(List.copyOf(steps), uitleg, null);
     }
 
@@ -208,6 +235,18 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
             case "verzamel_materialen", "materialen" -> new Materialen();
+            case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
+            case "plaats_blok", "plaats" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                yield new Plaats(item, pos(s, "pos", ctx));
+            }
+            case "craft", "maak" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                yield new Maak(item, s.has("aantal") ? integer(s, "aantal", 1, 2304) : 1);
+            }
+            case "gebruik_blok", "rechtsklik" -> new GebruikBlok(pos(s, "pos", ctx));
             case "gebruik_farm", "farm" -> {
                 String naam = name(string(s, "naam", 28, false));
                 if (ctx.place(naam) == null) throw new IllegalArgumentException("Ik ken geen farm met de naam " + naam + ".");

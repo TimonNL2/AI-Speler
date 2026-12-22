@@ -20,6 +20,8 @@ final class Config {
     String voorvoegsel = "@ai";
     int wachttijdSeconden = 120;
     boolean opnameStandaardAan = true;
+    /** Aan: het taalmodel speelt zelf, stap voor stap met terugkoppeling (standaard). Uit: één plan per opdracht, zoals vroeger. */
+    boolean zelfSpelen = true;
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;

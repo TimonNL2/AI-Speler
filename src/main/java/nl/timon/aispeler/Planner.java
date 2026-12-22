@@ -65,6 +65,46 @@ final class Planner {
     private final Deque<JsonObject> history = new ArrayDeque<>();
 
     /** Vraagt een plan; het antwoord komt terug op een achtergrondthread. */
+    /** De AI speelt zelf: dezelfde bouwstenen, maar steeds een paar stappen per beurt met terugkoppeling. */
+    static final String AGENT = """
+        Je BENT een speler in Minecraft. Je speelt zelf, namens de echte speler, om zijn doel te bereiken. Je werkt in beurten:
+        elke beurt zie je de situatie en wat er met je vorige stappen gebeurde, en kies je de volgende 1 tot 4 stappen.
+        Denk zoals een ervaren speler: kijk wat je hebt en wat er in de buurt is, bedenk wat er nodig is (gereedschap,
+        materialen, een werkbank, een plek), los problemen zelf op en probeer iets anders als een stap mislukt.
+        Doe het zoals de speler het zelf zou doen: zie "Jouw oplossingen", "Hoe jij klussen aanpakt", zijn routes en farms.
+
+        Antwoord met precies één JSON-object en verder niets:
+        {"denk":"<één korte zin: wat je nu doet en waarom>","stappen":[ ... 1 tot 4 bouwstenen ... ],"klaar":true|false,"zeg":"<optioneel, kort bericht aan de speler>"}
+        "klaar":true betekent: na deze stappen is het doel bereikt (dan krijg je geen beurt meer). Is het doel al bereikt, geef dan "stappen":[] en "klaar":true.
+        Kan het echt niet, of moet de speler iets kiezen: {"vraag":"<korte vraag>"}. Kan het niet veilig: geef "stappen":[], "klaar":true en leg het uit in "zeg".
+
+        Bouwstenen:
+        """ + SYSTEM.substring(SYSTEM.indexOf("{\"actie\":\"ga_naar\""), SYSTEM.indexOf("Houd rekening met")) + """
+        {"actie":"breek_blok","pos":[x,y,z]}  (één blok breken; de mod kiest zelf het gereedschap)
+        {"actie":"plaats_blok","item":"<item-id>","pos":[x,y,z]}  (een blok uit je inventaris op een lege plek zetten)
+        {"actie":"craft","item":"<item-id>","aantal":<n>}  (craften uit je inventaris met de recepten die de speler kent; tussenproducten gaan vanzelf; werkbank zoekt of zet hij zelf)
+        {"actie":"gebruik_blok","pos":[x,y,z]}  (rechtsklik: deur, knop, hendel, oven, bed...)
+        {"actie":"vaardigheid","naam":"<naam van een eigen vaardigheid>"}
+
+        Houd rekening met "Gevaren dichtbij" en "Dichtbij". Gebruik alleen coördinaten, plekken en kisten die in de situatie staan.
+        Gebruik item- en blok-id's zonder "minecraft:". Noord is -z, zuid +z, oost +x, west -x. Eén stack is 64.
+        De mod regelt zelf gereedschap kiezen, eten bij honger, een volle inventaris wegbrengen en repareren; plan dat niet apart.
+        Grote klussen (een gebied uitgraven, bomen hakken, materialen van een schematic) zijn één bouwsteen: gebruik die in plaats van blok voor blok.
+        """;
+    CompletableFuture<String> agent(Config cfg, String prompt) {
+        return model(cfg).thenCompose(model -> {
+            var messages = new JsonArray();
+            messages.add(msg("system", AGENT));
+            messages.add(msg("user", prompt));
+            var body = new JsonObject();
+            body.addProperty("model", model);
+            body.add("messages", messages);
+            body.addProperty("temperature", 0.3);
+            body.addProperty("stream", false);
+            if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
+            return send(cfg, body);
+        });
+    }
     CompletableFuture<String> ask(Config cfg, String situation, String command) {
         return model(cfg).thenCompose(model -> {
             var messages = new JsonArray();
@@ -79,21 +119,8 @@ final class Planner {
             body.addProperty("stream", false);
             // Denkende modellen (Qwen, gpt-oss) zijn voor een kort plan veel sneller met weinig nadenken.
             if (PREFERRED.stream().anyMatch(w -> family(model, w))) body.addProperty("reasoning_effort", "low");
-            var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
-            // Kent de server reasoning_effort (of deze waarde) niet, dan één keer opnieuw zonder.
-            var plain = body.deepCopy(); plain.remove("reasoning_effort");
-            var retry = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(plain))).build();
-            return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r ->
-                r.statusCode() == 400 && body.has("reasoning_effort") ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
-            ).thenApply(r -> {
-                if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
-                var o = JsonParser.parseString(r.body()).getAsJsonObject();
-                var m = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
-                var ce = m.get("content");
-                if (ce == null || ce.isJsonNull() || ce.getAsString().isBlank()) throw new IllegalStateException("Het taalmodel dacht na maar gaf geen antwoord. Probeer het nog eens, of verhoog de wachttijd.");
-                String content = ce.getAsString().replaceAll("(?s)<think>.*?</think>", "").strip();
+            return send(cfg, body).thenApply(content -> {
+
                 // Korte geschiedenis, zodat een antwoord op een vraag in context blijft.
                 synchronized (history) {
                     history.add(msg("user", "Opdracht: " + command));
@@ -102,6 +129,24 @@ final class Planner {
                 }
                 return content;
             });
+        });
+    }
+    private CompletableFuture<String> send(Config cfg, JsonObject body) {
+        var req = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
+            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(body))).build();
+        // Kent de server reasoning_effort (of deze waarde) niet, dan één keer opnieuw zonder.
+        var plain = body.deepCopy(); plain.remove("reasoning_effort");
+        var retry = request(cfg, "/chat/completions").timeout(Duration.ofSeconds(cfg.wachttijdSeconden))
+            .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(JSON.toJson(plain))).build();
+        return http.sendAsync(req, HttpResponse.BodyHandlers.ofString()).thenCompose(r ->
+            r.statusCode() == 400 && body.has("reasoning_effort") ? http.sendAsync(retry, HttpResponse.BodyHandlers.ofString()) : java.util.concurrent.CompletableFuture.completedFuture(r)
+        ).thenApply(r -> {
+            if (r.statusCode() / 100 != 2) throw new IllegalStateException("Taalmodel gaf fout " + r.statusCode() + ": " + shorten(r.body()));
+            var o = JsonParser.parseString(r.body()).getAsJsonObject();
+            var m = o.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
+            var ce = m.get("content");
+            if (ce == null || ce.isJsonNull() || ce.getAsString().isBlank()) throw new IllegalStateException("Het taalmodel dacht na maar gaf geen antwoord. Probeer het nog eens, of verhoog de wachttijd.");
+            return ce.getAsString().replaceAll("(?s)<think>.*?</think>", "").strip();
         });
     }
     /** Staat er een model uit de voorkeurslijst op de server? */

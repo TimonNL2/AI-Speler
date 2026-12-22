@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.0 de AI speelt zelf (beurten met terugkoppeling, eigen vaardigheden)
+
+- **Door** Claude
+- **Aanleiding** Timon (09:25-09:29): niet steeds functies toevoegen; de AI moet zelf leren en de game echt zelf spelen.
+- **Wat veranderde** `Agent` (doel, beurten met denk/stappen/uitkomst, vaardigheden kiezen en opslaan). `Planner.AGENT` + `Planner.agent` (zelfde bouwstenen + breek_blok, plaats_blok, craft, gebruik_blok, vaardigheid; antwoord met denk/stappen/klaar/zeg/vraag); `Planner.send` gedeeld. AiSpeler: vrije opdrachten → `startAgent`; na elk plan de uitkomst terug (berichten die de AI zei, gelukt/mislukt via `brain.helper`); "ja" geldt voor de rest van het doel; `completeAgent` slaat `Memory.vaardigheden` op. `Plan`: stappen Breek, Plaats, Maak, GebruikBlok; actie "vaardigheid" voegt eerder gelukte stappen in. `Skills.UseBlock`, `Skills.craft`. `AiSpeler.nearby` in de situatie. Config `zelfSpelen` (standaard aan).
+- **Getest** `java Build.java`, 202 controles.
+- **Nog in het spel testen** Alles, vooral: snelheid per beurt met Qwen4 (reasoning low), of het model geldige stappen kiest, mislukking → nieuwe beurt, vaardigheid opnieuw gebruiken.
+
 ## 2026-12-22 · KLAAR · 0.5.0 materialen van een schematic verzamelen en craften
 
 - **Door** Claude

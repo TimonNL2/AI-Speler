@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI speelt zelf. Een opdracht in gewone taal is nu een doel: het taalmodel bekijkt de situatie, kiest een paar kleine stappen, ziet wat er gebeurde (gelukt, mislukt, wat er veranderde) en kiest daarna de volgende stappen, tot het doel bereikt is (hooguit 30 beurten). Mislukt iets, dan bedenkt hij zelf iets anders. In de chat zie je kort wat hij denkt.
+- Eigen vaardigheden: wat lukte, onthoudt hij per doel. Bij een vergelijkbaar doel ziet het taalmodel die vaardigheid en kan hij hem in één keer opnieuw gebruiken; wat vaak mislukt, laat hij liggen.
+- Kleine bouwstenen zodat hij zelf dingen kan uitvogelen in plaats van dat elke functie ingebouwd moet worden: één blok breken, een blok neerzetten, craften (met tussenproducten, uit je receptenboek), een blok rechtsklikken. De grote klussen (gebied uitgraven, bomen hakken, materialen van een schematic) blijven als hulpmiddel beschikbaar.
+- De situatie die het taalmodel ziet, noemt nu ook wat er vlak in de buurt staat (bomen, ertsen, werkbank, ovens, kisten, deuren, water, lava) met coördinaten.
+- Veiligheid blijft in de mod: breken vraagt één keer "ja" per doel, de noodstop en jouw invoer gaan altijd voor. `zelfSpelen` in de instellingen zet het terug naar één plan per opdracht.
+
 ## 0.5.0
 
 Voor Minecraft 26.3 met Fabric API.

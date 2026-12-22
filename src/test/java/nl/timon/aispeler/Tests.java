@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -402,6 +402,36 @@ public class Tests {
             Sink.prune(dir.resolve("server-x"), 10);
             try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
         } finally { Sink.deleteTree(dir); }
+    }
+
+    static void agent() {
+        var a = new Agent("Maak een stenen pikhouweel!");
+        ok(Agent.skillName(a.goal).equals("maak een stenen pikhouweel"), "zelf spelen: naam van een vaardigheid");
+        a.running = true; a.pendingDenk = "hout halen"; a.pendingSteps = "[{\"actie\":\"hak_bomen\",\"aantal\":4}]";
+        a.note("4 stammen gehakt.");
+        a.outcome(true, "");
+        a.running = true; a.pendingDenk = "craften"; a.pendingSteps = "[{\"actie\":\"craft\",\"item\":\"diamond_pickaxe\"}]";
+        a.outcome(false, "mis diamanten");
+        ok(a.turns.size() == 2 && a.turns.get(0).uitkomst().contains("4 stammen gehakt") && a.turns.get(1).uitkomst().startsWith("MISLUKT"), "zelf spelen: uitkomst per beurt");
+        ok(a.skillSteps().equals("[{\"actie\":\"hak_bomen\",\"aantal\":4}]"), "zelf spelen: alleen gelukte stappen worden de vaardigheid");
+        var skills = Map.of("maak een stenen pikhouweel", new Memory.Skill("x", "[]", 2, 0, 0), "hak bomen", new Memory.Skill("y", "[]", 1, 0, 0), "maak een bed", new Memory.Skill("z", "[]", 0, 3, 0));
+        var rel = Agent.relevant("maak nog een stenen pikhouweel", skills, 5);
+        ok(rel.size() == 1 && rel.get(0).getKey().equals("maak een stenen pikhouweel"), "zelf spelen: lijkende vaardigheid vinden, mislukte niet");
+        String pr = a.prompt("Positie 0 64 0", skills);
+        ok(pr.contains("Doel van de speler") && pr.contains("MISLUKT") && pr.contains("Beurt 3"), "zelf spelen: prompt met geschiedenis");
+        var base = ctx(false);
+        var withSkill = new Plan.Context() {
+            public Plan.Pos place(String n) { return base.place(n); }
+            public Plan.Pos[] area(String s) { return base.area(s); }
+            public boolean block(String id) { return true; }
+            public boolean item(String id) { return true; }
+            public int minY() { return -64; }
+            public int maxY() { return 320; }
+            public String skill(String n) { return n.equals("hout halen") ? "[{\"actie\":\"hak_bomen\",\"aantal\":8},{\"actie\":\"craft\",\"item\":\"oak_planks\",\"aantal\":4}]" : null; }
+        };
+        var pv = Plan.parse("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"hout halen\"},{\"actie\":\"breek_blok\",\"pos\":[1,64,2]},{\"actie\":\"plaats_blok\",\"item\":\"torch\",\"pos\":[1,65,2]},{\"actie\":\"gebruik_blok\",\"pos\":[0,64,0]}]}", withSkill);
+        ok(pv.steps().size() == 5 && pv.steps().get(1) instanceof Plan.Maak mk && mk.aantal() == 4 && pv.steps().get(2) instanceof Plan.Breek && pv.risico(), "zelf spelen: vaardigheid en kleine bouwstenen");
+        rejects("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"vliegen\"}]}", withSkill, "onbekende vaardigheid");
     }
 
     static void crafting() {

@@ -986,6 +986,40 @@ final class Skills {
         }
     }
 
+    /** Eén blok rechtsklikken (deur, knop, hendel, oven, bed...): erheen, ernaar kijken, gebruiktoets. */
+    static final class UseBlock implements Task {
+        final BlockPos at; private Walk walk; private int t; private boolean used;
+        UseBlock(BlockPos at) { this.at = at; }
+        public String titel() { return "Rechtsklik op " + World.id(Minecraft.getInstance().level.getBlockState(at)).replace("minecraft:", "") + " bij " + at.toShortString(); }
+        public void reset() { walk = null; t = 0; used = false; }
+        public Status tick(Minecraft c, Hands h) {
+            if (walk != null) { var s = walk.tick(c, h); if (s.state() == State.BEZIG) return s; walk = null; if (s.state() == State.MISLUKT) return s; }
+            Vec3 aim = World.aim(c, at, REACH);
+            if (aim == null) { if (t++ > 0 && t > 3) return Status.fail("Ik kan " + at.toShortString() + " niet bereiken."); walk = new Walk(at, 3.0, null); return Status.BUSY; }
+            look(c, aim, 2);
+            if (++t > 100) return Status.fail("Kon niet op " + at.toShortString() + " klikken.");
+            if (!used && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(at)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 90; }
+            return used && t >= 98 ? Status.done("") : Status.BUSY;
+        }
+    }
+    /** Craft een item uit wat ik bij me heb (met tussenproducten). Mist er iets, dan zegt hij wat. */
+    static Task craft(Minecraft c, String item, int n) {
+        var have = new HashMap<String, Integer>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        var plan = Crafting.plan(Map.of(item, n), have, Workbench.recipes(c));
+        if (!plan.missing().isEmpty()) {
+            String m = String.join(", ", plan.missing().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList());
+            return new Task() {
+                public String titel() { return "Craften: " + item; }
+                public Status tick(Minecraft c2, Hands h) { return Status.fail("Om " + n + "x " + item.replace("minecraft:", "") + " te craften mis ik " + m + " (in mijn inventaris)."); }
+            };
+        }
+        var tasks = new ArrayList<Task>();
+        for (var st : plan.steps()) tasks.add(new Workbench.Craft(st));
+        if (tasks.isEmpty()) tasks.add(new Wait(0));
+        return new Seq(tasks);
+    }
+
     /** Taken na elkaar. */
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;

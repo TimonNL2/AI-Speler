@@ -37,7 +37,10 @@ final class Memory {
         Map<String, String> doelen = new TreeMap<>();
         /** Hoe jij een soort klus aanpakt (minen, water weghalen, bouwen...), geleerd door mee te kijken. */
         Map<String, Approach.Aanpak> aanpak = new TreeMap<>();
+        /** Eigen vaardigheden: wat de AI zelf uitvond en wat lukte (doel → stappen), om later opnieuw te gebruiken. */
+        Map<String, Skill> vaardigheden = new TreeMap<>();
     }
+    record Skill(String doel, String stappen, int gelukt, int mislukt, long laatst) {}
     record Trail(String dim, List<int[]> stappen) {}
     record Spot(String dim, double x, double y, double z, float yaw, float pitch, String houding, String actie, String effect, int gezien, long laatst) {
         String text() {
@@ -132,6 +135,9 @@ final class Memory {
     void spot(String name, Spot s) { data.spots.put(name, s); while (data.spots.size() > 64) data.spots.remove(data.spots.keySet().iterator().next()); dirty = true; }
     Spot spot(String name) { return data.spots.get(name); }
     Map<String, Spot> spots() { return Collections.unmodifiableMap(data.spots); }
+    void skill(String name, Skill s) { data.vaardigheden.put(name, s); while (data.vaardigheden.size() > 200) data.vaardigheden.remove(data.vaardigheden.keySet().iterator().next()); dirty = true; }
+    Skill skill(String name) { return data.vaardigheden.get(name); }
+    Map<String, Skill> skills() { return Collections.unmodifiableMap(data.vaardigheden); }
     void approach(String soort, Approach.Aanpak a) { if (a == null) return; data.aanpak.put(soort, a); while (data.aanpak.size() > 32) data.aanpak.remove(data.aanpak.keySet().iterator().next()); dirty = true; }
     Approach.Aanpak approach(String soort) { return data.aanpak.get(soort); }
     Map<String, Approach.Aanpak> approaches() { return Collections.unmodifiableMap(data.aanpak); }
@@ -170,6 +176,7 @@ final class Memory {
                 if (d.paden != null) m.data.paden.putAll(d.paden);
                 if (d.doelen != null) m.data.doelen.putAll(d.doelen);
                 if (d.aanpak != null) m.data.aanpak.putAll(d.aanpak);
+                if (d.vaardigheden != null) m.data.vaardigheden.putAll(d.vaardigheden);
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;

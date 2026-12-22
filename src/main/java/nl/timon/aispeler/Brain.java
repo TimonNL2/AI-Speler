@@ -85,6 +85,8 @@ public final class Brain {
         say.accept("Stap overgeslagen.");
     }
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
+    /** Zonder melding stoppen (de AI die zelf speelt kiest zelf wat hij nu doet). */
+    void abandon() { stopQuiet(Minecraft.getInstance()); }
     private void stopQuiet(Minecraft c) {
         plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; release();
     }
@@ -366,6 +368,14 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()); }
+            case Plan.Plaats pl -> {
+                var at = new BlockPos(pl.pos().x(), pl.pos().y(), pl.pos().z());
+                var place = new Skills.PlaceAt(at, Skills.item(pl.item()), pl.item().replace('_', ' '));
+                yield c.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(at)) < Skills.REACH - .5 ? place : new Skills.Seq(List.of(new Skills.Walk(at, 3.0, null), place));
+            }
+            case Plan.Maak mk -> Skills.craft(c, "minecraft:" + mk.item(), mk.aantal());
+            case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Materialen m -> {
                 var list = ClientMods.litematicaMaterials();
                 if (list == null) { pause("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\"."); yield null; }
