@@ -2,6 +2,19 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Klikken in menu's werkte niet.** Minecraft 26.3 nummert de muisknoppen anders (links = 1, rechts = 3 in plaats van 0 en 1). Daardoor deed elke klik van de AI in een kist, werkbank of shulker niets: hij opende kisten maar pakte er niets uit en legde er niets in, en craften lukte niet. Nu vertaalt de mod de knoppen goed. Ook Enter en Escape in het labelvak gebruiken nu de nieuwe toetscodes.
+- **Alle recepten.** De AI kent nu alle recepten van Minecraft zelf (ongeveer 1.700: werkbank, oven en steenzaag), niet alleen wat in je receptenboek staat, en rekent tussenstappen uit (stam → planken → kist, ijzerblok → staven, keien → steen → steenbakstenen). Per keuzevakje kiest hij wat er is of helemaal te maken is.
+- **Smelten en zagen.** Hij bedient een oven (met kolen, houtskool of hout als brandstof) en een steenzaag. Is er geen werkbank, oven of steenzaag in de buurt, dan maakt hij er een en zet hem neer.
+- **Kisten leren kennen.** Bij het begin van "verzamel de materialen" opent hij kisten, vaten en shulkers binnen 32 blokken die hij nog niet kent, om te zien wat erin zit. Items in shulkers in kisten haalt hij eruit: shulker pakken, neerzetten, eruit halen, oppakken en dezelfde shulker terug in de kist (jouw eigen shulkers blijven waar ze zijn).
+- **Eerst ophalen, dan maken.** Hij haalt eerst alles op wat nodig is en craft pas als het echt in zijn inventaris zit. Lukt ophalen twee keer niet, dan gaat hij door met het volgende item en zegt waarom.
+- **Labels algemeen.** Ook "doe ze in de kisten met label bouw", "in de vaten met label farm", "in de shulkers genaamd redstone spul", reeksen ("bouw 1 tot bouw 3", "a1 t/m a5") en lijsten ("iron, gold en redstone"). Gelabelde kisten en shulkers zijn het doel, nooit een bron.
+- **Labels verdwijnen** als de kist of shulker op die plek weg is (kapot of opgepakt). Het label van een opgepakte shulker gaat mee.
+- Draait hij rondjes zonder op te schieten, dan komt dat met de taak erbij in het pauzelogboek.
+
 ## 0.8.9
 
 Voor Minecraft 26.3 met Fabric API.

@@ -18,7 +18,7 @@ abstract class LabelBoxMixin {
     private void aispeler$labelTyping(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         var screen = (Screen) (Object) this;
         if (screen.getFocused() instanceof LabelBox box && box.isFocused()) {
-            if (event.key() == 256) { box.setFocused(false); screen.setFocused(null); } // Escape: uit het vak, menu blijft open
+            if (event.isEscape()) { box.setFocused(false); screen.setFocused(null); } // Escape: uit het vak, menu blijft open
             else box.keyPressed(event);
             if (!box.isFocused()) screen.setFocused(null);
             cir.setReturnValue(true);

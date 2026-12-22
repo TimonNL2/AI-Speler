@@ -101,7 +101,7 @@ final class Memory {
     static List<String> labelRange(String spec) {
         var out = new ArrayList<String>();
         if (spec == null || spec.isBlank()) return out;
-        String t = spec.strip().replaceAll("(?i)\\s*(?:tot en met|t/m|tm|tot|to|through|-|\u2013)\\s*", " tot ");
+        String t = spec.strip().replaceAll("(?i)\\s*(?:\\btot en met\\b|\\bt/m\\b|\\btm\\b|\\btot\\b|\\bto\\b|\\bthrough\\b|-|\u2013)\\s*", " tot ");
         for (var part : t.split("\\s*(?:,|;|\\s(?:en|of|and|&)\\s)\\s*")) {
             var m = java.util.regex.Pattern.compile("^(.*?)\\s*(\\d+)\\s+tot\\s+(.*?)\\s*(\\d+)$").matcher(part.strip());
             if (m.find()) {
@@ -224,6 +224,21 @@ final class Memory {
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
     boolean mayTake(Chest ch) { var l = label(ch.dim(), ch.x(), ch.y(), ch.z()); return !l.equals("invoer") && !l.equals("niet aanraken"); }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
+    /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte
+     * shulker zit in shulkerLabels en gaat dus mee. */
+    void forgetAt(String dim, int x, int y, int z) {
+        String k = key(dim, x, y, z);
+        boolean a = data.kisten.remove(k) != null, b = data.labels != null && data.labels.remove(k) != null;
+        if (a || b) dirty = true;
+    }
+    Chest chestAt(String dim, int x, int y, int z) { return data.kisten.get(key(dim, x, y, z)); }
+    /** Alle plekken met een label in deze dimensie (ook zonder bekende inhoud). */
+    List<int[]> labelledSpots(String dim) {
+        var out = new ArrayList<int[]>();
+        if (data.labels == null) return out;
+        for (var k : data.labels.keySet()) if (k.startsWith(dim + "|")) { var xyz = k.substring(dim.length() + 1).split(","); out.add(new int[] { Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]) }); }
+        return out;
+    }
     Collection<Chest> chests() { return Collections.unmodifiableCollection(data.kisten.values()); }
     /** Kisten waarin een item ligt, het meeste eerst. */
     List<Chest> find(String item) {

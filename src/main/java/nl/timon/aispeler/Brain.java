@@ -104,11 +104,20 @@ public final class Brain {
     /** Pauzelogboek: elke stilstand van 1 seconde of langer tijdens een taak (tijd, duur, plek, taak, waar hij op wachtte). */
     static final java.util.Deque<String> pauses = new java.util.ArrayDeque<>();
     /** Meet voortgang (bewegen, inventaris, taaktitel met tellers, menu). Geeft true als hij nu stilstaat. */
+    private Float lastYaw; private double spinYaw; private int spinTicks; private net.minecraft.world.phys.Vec3 spinFrom;
     private boolean progress(Minecraft c, Skills.Task run) {
         var p = c.player;
         int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String title = run.titel() + "|" + (c.gui.screen() == null ? "" : c.gui.screen().getClass().getSimpleName());
         boolean moved = lastPos == null || p.position().distanceToSqr(lastPos) > .0025 || inv != lastInv || !title.equals(lastTitle);
+        // Rondjes draaien zonder op te schieten (gezien in een test): melden met wat hij toen deed.
+        if (lastYaw != null) spinYaw += Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - lastYaw));
+        lastYaw = p.getYRot();
+        if (spinFrom == null) spinFrom = p.position();
+        if (++spinTicks >= 200) {
+            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3) note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing()));
+            spinTicks = 0; spinYaw = 0; spinFrom = p.position();
+        }
         lastPos = p.position(); lastInv = inv; lastTitle = title;
         if (moved) {
             if (stillTicks >= 20) logPause(c, stillTicks);
@@ -487,8 +496,8 @@ public final class Brain {
                 if (list == null) { pause("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\"."); yield null; }
                 if (list.counting()) { pause("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\"."); yield null; }
                 int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
-                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten, craft wat ontbreekt en "
-                    + (!m.shulkerLabel().isEmpty() ? "doe ze in je shulkers \"" + m.shulkerLabel() + "\" die ik hier in de buurt neerzet (vol = de volgende)."
+                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
+                    + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
                        : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
                 yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel());
             }

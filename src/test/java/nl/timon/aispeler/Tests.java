@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -771,5 +771,69 @@ public class Tests {
         int i = Skills.pursue(pts, 0, 8.4, 64, 0.5, 3.5);
         ok(i > 8 && i <= 12, "route: vooruit naar het punt na het dichtstbijzijnde, niet terug naar het begin (" + i + ")");
         ok(Skills.pursue(pts, 20, 3.5, 64, 0.5, 3.5) >= 20, "route: nooit terug");
+    }
+
+    /** Alle vanilla-recepten uit het spel zelf, en plannen zoals bij Timons test (kist A en B, 19:43). */
+    static void recipes() throws Exception {
+        var rec = new HashMap<String, String>(); var tags = new HashMap<String, String>();
+        try (var z = new java.util.zip.ZipFile(".cache/minecraft.jar")) {
+            for (var e : Collections.list(z.entries())) {
+                String n = e.getName();
+                if (n.startsWith("data/minecraft/recipe/") && n.endsWith(".json")) rec.put(n, new String(z.getInputStream(e).readAllBytes()));
+                else if (n.startsWith("data/minecraft/tags/item/") && n.endsWith(".json")) tags.put("minecraft:" + n.substring(25, n.length() - 5), new String(z.getInputStream(e).readAllBytes()));
+            }
+        }
+        var all = Recipes.parse(rec, tags);
+        ok(all.size() > 1000, "meer dan 1000 items te maken: " + all.size());
+        ok(all.get("minecraft:barrel").getFirst().cells().get(0).contains("minecraft:oak_planks"), "tag #planks opgelost");
+        ok(all.get("minecraft:iron_ingot").stream().anyMatch(r -> r.kind().equals(Recipes.SMELT)) && all.get("minecraft:iron_ingot").getFirst().kind().equals(Recipes.CRAFT), "ijzer: werkbank eerst, ook smelten");
+        ok(all.get("minecraft:stone_bricks").stream().anyMatch(r -> r.kind().equals(Recipes.CUT)), "steenzaag");
+        ok(all.get("minecraft:stone").stream().anyMatch(r -> r.kind().equals(Recipes.SMELT) && r.cells().get(0).contains("minecraft:cobblestone")), "steen uit keien smelten");
+        ok(all.containsKey("minecraft:redstone_torch") && all.containsKey("minecraft:observer") && all.containsKey("minecraft:sticky_piston"), "redstone-onderdelen");
+        // Kist A + B uit de test van 19:43.
+        var have = new HashMap<String, Integer>(Map.of("minecraft:oak_planks", 6, "minecraft:oak_slab", 6, "minecraft:iron_ingot", 213, "minecraft:stick", 5,
+            "minecraft:redstone", 202, "minecraft:activator_rail", 5, "minecraft:cobblestone", 0, "minecraft:stone", 70, "minecraft:acacia_log", 3));
+        var p = Crafting.plan(Map.of("minecraft:barrel", 1), have, all);
+        ok(p.missing().isEmpty() && p.raw().getOrDefault("minecraft:oak_planks", 0) == 6 && p.raw().getOrDefault("minecraft:oak_slab", 0) == 2, "barrel uit planken en halve platen: " + p);
+        p = Crafting.plan(Map.of("minecraft:activator_rail", 10), have, all);
+        ok(p.missing().isEmpty() && p.raw().getOrDefault("minecraft:activator_rail", 0) == 5, "activator rail: 5 uit de kist, rest craften: " + p);
+        p = Crafting.plan(Map.of("minecraft:stone_bricks", 8), Map.of("minecraft:cobblestone", 10), all);
+        ok(p.missing().isEmpty() && p.steps().stream().anyMatch(s -> s.recipe().kind().equals(Recipes.SMELT)), "steenbakstenen via smelten: " + p.steps().stream().map(s -> s.recipe().kind() + ":" + s.recipe().result()).toList());
+        p = Crafting.plan(Map.of("minecraft:iron_ingot", 9), Map.of("minecraft:iron_block", 1, "minecraft:raw_iron", 20), all);
+        ok(p.missing().isEmpty() && p.raw().containsKey("minecraft:iron_block") && p.steps().getFirst().recipe().kind().equals(Recipes.CRAFT), "ijzerblok openbreken in plaats van smelten: " + p.raw());
+        // Alle maakbare items met een ruime basisvoorraad: geen fouten, en het meeste moet lukken.
+        var base = new HashMap<String, Integer>();
+        for (var id : List.of("oak_log", "cobblestone", "iron_block", "gold_block", "redstone_block", "diamond_block", "coal_block", "sand", "string", "leather", "slime_ball", "quartz_block",
+                "glowstone", "obsidian", "white_wool", "clay_ball", "netherrack", "stone", "blackstone", "copper_block", "emerald_block", "lapis_block", "ender_pearl", "blaze_rod", "gunpowder", "feather", "flint"))
+            base.put("minecraft:" + id, 100000);
+        long t0 = System.nanoTime(); int okCount = 0;
+        var fails = new TreeMap<String, Integer>();
+        for (var item : all.keySet()) { var q = Crafting.plan(Map.of(item, 64), base, all); if (q.missing().isEmpty()) okCount++; else q.missing().keySet().forEach(k -> fails.merge(k, 1, Integer::sum)); }
+        if (okCount <= 700) System.out.println("Ontbreekt het vaakst: " + fails.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(25).toList());
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        ok(okCount > 250 && ms < 20000, "alle recepten plannen: " + okCount + " van " + all.size() + " lukt, " + ms + " ms");
+        var f = Stations.fuelFor(20, Map.of("minecraft:coal", 5, "minecraft:oak_planks", 64));
+        ok(f != null && f.getKey().equals("minecraft:coal") && f.getValue() == 3, "brandstof: kolen voor 20 keer smelten");
+        f = Stations.fuelFor(20, Map.of("minecraft:oak_planks", 64));
+        ok(f != null && f.getKey().equals("minecraft:oak_planks") && f.getValue() == 14, "brandstof: planken als er geen kolen zijn");
+        ok(Stations.fuelFor(5, Map.of("minecraft:dirt", 64)) == null, "geen brandstof");
+        // Hele keten zonder werkbank/oven in de buurt: eerst werkbank, dan oven (uit keien), brandstof, dan het item.
+        var pw = Gather.planWith("minecraft:stone_bricks", 16, false, Map.of("minecraft:oak_log", 10, "minecraft:cobblestone", 40, "minecraft:coal", 10), all, false, false, false);
+        var kinds = pw.steps().stream().map(st -> st.recipe().result().replace("minecraft:", "")).toList();
+        ok(pw.missing().isEmpty() && kinds.indexOf("crafting_table") >= 0 && kinds.indexOf("furnace") > kinds.indexOf("crafting_table") && kinds.indexOf("stone") > kinds.indexOf("furnace") && kinds.getLast().equals("stone_bricks")
+            && pw.raw().getOrDefault("minecraft:coal", 0) >= 2, "werkbank → oven → steen → steenbakstenen, met kolen: " + kinds + " " + pw.raw());
+        pw = Gather.planWith("minecraft:barrel", 3, false, Map.of("minecraft:oak_planks", 6, "minecraft:oak_slab", 6, "minecraft:spruce_log", 8), all, true, true, true);
+        ok(pw.missing().isEmpty(), "3 barrels met planken uit een stam erbij: " + pw.missing());
+        // Labels: algemeen, niet alleen sh1..sh5.
+        var g1 = Plan.materials("verzamel de materialen van de kasteel schematic en doe ze in de kisten met label bouw");
+        ok(!g1.shulkers() && g1.shulkerLabel().equals("bouw"), "kisten met label bouw: " + g1);
+        ok(Plan.shulkerLabel("doe het in de grote kist").isEmpty() || !Plan.shulkerLabel("doe het in de grote kist").equals("grote kist"), "geen label uit 'de grote kist'");
+        ok(Plan.shulkerLabel("verzamel alles en stop het in de shulkers genaamd redstone spul").equals("redstone spul"), "label met spatie");
+        ok(Plan.shulkerLabel("doe ze in de vaten met label farm").equals("farm"), "vaten");
+        ok(Memory.labelIn("bouw 2", "bouw 1 tot bouw 3") && !Memory.labelIn("bouw 4", "bouw 1 tot bouw 3"), "reeks met woord");
+        ok(Memory.labelIn("gold", "iron, gold en redstone") && Memory.labelIn("redstone", "iron, gold en redstone") && !Memory.labelIn("copper", "iron, gold en redstone"), "lijst zonder nummers");
+        ok(Memory.labelIn("A3", "a1 t/m a5") && Memory.labelIn("kist 10", "kist 8 tot 12"), "hoofdletters en reeks tot 12");
+        p = Crafting.plan(Map.of("minecraft:hopper", 2), Map.of("minecraft:iron_block", 2, "minecraft:oak_log", 4), all);
+        ok(p.missing().isEmpty(), "hopper: ijzerblok → staven, stam → planken → kist: " + p.missing());
     }
 }

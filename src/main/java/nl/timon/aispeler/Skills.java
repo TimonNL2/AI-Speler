@@ -843,8 +843,10 @@ final class Skills {
                     if (++clicks > 96) break;
                     return Status.BUSY;
                 }
-                Hands.closeScreen(c);
                 int real = Math.abs(count(c, what) - base);
+                // Geteld als verplaatst maar er kwam niets aan: nog één keer, nu direct (zoals een shift-klik zelf doet).
+                if (real == 0 && moved > 0 && !direct && clicks < 90) { direct = true; moved = 0; Brain.note("Kist " + box.toShortString() + ": klik deed niets, ik probeer het direct (" + titel + ")."); return Status.BUSY; }
+                Hands.closeScreen(c);
                 if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
@@ -1474,7 +1476,7 @@ final class Skills {
     static Task craft(Minecraft c, String item, int n) {
         var have = new HashMap<String, Integer>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
-        var plan = Crafting.plan(Map.of(item, n), have, Workbench.recipes(c));
+        var plan = Crafting.plan(Map.of(item, n), have, Recipes.all(c));
         if (!plan.missing().isEmpty()) {
             String m = String.join(", ", plan.missing().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList());
             return new Task() {
@@ -1483,7 +1485,7 @@ final class Skills {
             };
         }
         var tasks = new ArrayList<Task>();
-        for (var st : plan.steps()) tasks.add(new Workbench.Craft(st));
+        for (var st : plan.steps()) tasks.add(Stations.step(st));
         if (tasks.isEmpty()) tasks.add(new Wait(0));
         return new Seq(tasks);
     }
@@ -1492,7 +1494,7 @@ final class Skills {
     static Map<String, Integer> missing(Minecraft c, String item, int n) {
         var have = new HashMap<String, Integer>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
-        return Crafting.plan(Map.of(item, n), have, Workbench.recipes(c)).missing();
+        return Crafting.plan(Map.of(item, n), have, Recipes.all(c)).missing();
     }
 
     /** Maakt de taak pas als hij aan de beurt is (bijvoorbeeld craften nadat de grondstoffen uit kisten zijn gehaald). */
@@ -1508,16 +1510,29 @@ final class Skills {
     static Task fromShulker(BlockPos chest, String id, int amount) {
         String nice = id.replace("minecraft:", "").replace('_', ' ');
         BlockPos[] spot = new BlockPos[1];
+        // Welke shulkers had ik al (bv. jouw shulkers met wither roses)? Die blijven waar ze zijn; alleen de opgehaalde gaat terug.
+        Set<String> before = new HashSet<>(); String[] mine = new String[1];
         return new Seq(List.of(
-            new Chest(chest, true, s -> shulkerWith(s, id), 1, "Shulker met " + nice + " uit de kist pakken"),
+            new Later("Shulker met " + nice + " uit de kist pakken", () -> {
+                before.clear();
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st)) before.add(shulkerPrint(st));
+                return new Chest(chest, true, st -> shulkerWith(st, id), 1, "Shulker met " + nice + " uit de kist pakken");
+            }),
             new Later("Shulker neerzetten", () -> {
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && shulkerWith(st, id) && !before.contains(shulkerPrint(st))) mine[0] = shulkerPrint(st);
+                if (mine[0] == null) return new Fail("Ik kreeg geen shulker met " + nice + " uit de kist.");
                 spot[0] = freeSpot(Minecraft.getInstance());
                 if (spot[0] == null) return new Fail("Geen vrije plek om de shulker neer te zetten.");
-                return new PlaceAt(spot[0], s -> shulkerWith(s, id), "shulker");
+                return new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
             }),
             new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
             new Later("Shulker weer oppakken", () -> area(spot[0], spot[0], st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), "Shulker weer oppakken")),
-            new Chest(chest, false, Skills::shulker, 1, "Shulker terug in de kist")));
+            new Later("Shulker terug in de kist", () -> {
+                var back = new HashSet<String>();
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+                if (back.isEmpty()) return new Wait(0);
+                return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+            })));
     }
     static final class Fail implements Task {
         final String why; Fail(String why) { this.why = why; }

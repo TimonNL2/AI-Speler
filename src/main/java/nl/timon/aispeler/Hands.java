@@ -170,11 +170,26 @@ public final class Hands {
     static boolean click(Minecraft c, Slot slot, int button, boolean shift) {
         if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
         double x = Access.left(screen) + slot.x + 8, y = Access.top(screen) + slot.y + 8;
-        var info = new MouseButtonInfo(button, shift ? 1 : 0);
+        // Let op: sinds 26.x zijn de muisknoppen niet meer de GLFW-nummers 0/1 maar InputConstants (links = 1, rechts = 3).
+        // Met 0 deed een klik in een menu helemaal niets; dat was waarom hij niets uit kisten pakte.
+        int b = button == 1 ? com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT : com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
+        var info = new MouseButtonInfo(b, shift ? com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT : 0);
         var e = new MouseButtonEvent(x, y, info);
         screen.mouseClicked(e, false);
         screen.mouseReleased(e);
         return true;
+    }
+    /** Klik met links op een plek in het menu (bv. een receptknop van de steenzaag), in schermpixels. */
+    static boolean clickAt(Minecraft c, double x, double y) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
+        var e = new MouseButtonEvent(x, y, new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+        screen.mouseClicked(e, false);
+        screen.mouseReleased(e);
+        return true;
+    }
+    /** Scrollen met het muiswiel boven het menu (negatief = omlaag). */
+    static void scroll(Minecraft c, double x, double y, double amount) {
+        if (c.gui.screen() != null) c.gui.screen().mouseScrolled(x, y, 0, amount);
     }
     /** Shift-klik die het spel niet oppakte (de muisklik kwam niet aan): dezelfde actie die de shift-klik zelf doet. */
     static void quickMove(Minecraft c, Slot slot) {

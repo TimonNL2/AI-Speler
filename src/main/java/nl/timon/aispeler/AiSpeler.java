@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.8.9";
+    static final String VERSION = "0.9.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -232,7 +232,7 @@ public final class AiSpeler implements ClientModInitializer {
         net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(box[0]);
         labelBoxNow = box[0];
     }
-    private LabelBox labelBoxNow; private String lastPrint;
+    private LabelBox labelBoxNow; private String lastPrint; private int goneTicks;
     private BlockPos labelFor; private String labelDim;
     /** "@ai label iron storage": eigen label voor de kist die je net open had. */
     private boolean labelCommand(Minecraft c, String text) {
@@ -541,6 +541,18 @@ public final class AiSpeler implements ClientModInitializer {
                 }
             }
         } else { lastPrint = null; if (openPos != null) closeContainer(c); }
+        // Een kist of shulker die weg is (kapotgeslagen of opgepakt): inhoud en plaatslabel vergeten, dan blijft er geen
+        // los bordje hangen en loopt de AI er niet meer heen. Het label van een opgepakte shulker gaat mee (shulkerLabels).
+        if (++goneTicks % 40 == 0) {
+            var me = p.blockPosition();
+            var gone = new ArrayList<BlockPos>();
+            for (var ch : memory.chests()) if (ch.dim().equals(dim)) gone.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+            for (var xyz : memory.labelledSpots(dim)) gone.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
+            for (var q : gone) {
+                if (q.distSqr(me) > 48 * 48 || !c.level.isLoaded(q)) continue;
+                if (!(c.level.getBlockEntity(q) instanceof Container)) memory.forgetAt(dim, q.getX(), q.getY(), q.getZ());
+            }
+        }
         // Verkend terrein: één chunk per tick samenvatten.
         if (tick % 20 == 0) {
             int cx = p.getBlockX() >> 4, cz = p.getBlockZ() >> 4;

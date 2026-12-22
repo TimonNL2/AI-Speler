@@ -52,7 +52,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         Materialen() { this("", false, ""); }
         Materialen(String naam, boolean shulkers) { this(naam, shulkers, ""); }
         public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
-            + (!shulkerLabel.isEmpty() ? ", in de shulkers \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : ""); }
+            + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : ""); }
         @Override public boolean risico() { return true; }
     }
     /** "craft alle items van deze schematic" */
@@ -62,10 +62,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** "... in de shulkers met label pumpkin" / "in de shulkers genaamd pumpkin" / "in de pumpkin shulkers" → "pumpkin". */
     static String shulkerLabel(String t) {
-        var m = java.util.regex.Pattern.compile("(?i)shulker\\w*\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam|tag)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b))").matcher(t);
+        var m = java.util.regex.Pattern.compile("(?i)(?:shulker\\w*|kist(?:en)?|vat(?:en)?|barrels?|containers?)\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam|tag)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b))").matcher(t);
         if (m.find()) return m.group(1).strip();
         // "in de shulkers sh1 tot sh5" / "in shulkers pumpkin": de naam staat direct na het woord shulkers.
-        m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de\\s+|mijn\\s+)?shulker\\w*\\s+(?!(?:met|die|genaamd|en|voor|hier|daar|van|bij|in|op|neer|zetten|doen|stoppen|leggen)\\b)[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b|hier\\b|daar\\b|neer\\b))").matcher(t);
+        m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de\\s+|mijn\\s+)?(?:shulker\\w*|kist(?:en)?|vat(?:en)?|barrels?)\\s+(?!(?:met|die|genaamd|en|voor|hier|daar|van|bij|in|op|neer|zetten|doen|stoppen|leggen)\\b)[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b|hier\\b|daar\\b|neer\\b))").matcher(t);
         if (m.find()) return m.group(1).strip();
         m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de|mijn)\\s+[\"']?([\\w\\-]+)[\"']?\\s+shulker").matcher(t);
         if (m.find() && !m.group(1).matches("(?i)lege|nieuwe|eigen|alle|de")) return m.group(1);
@@ -286,7 +286,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
-            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean() || s.has("shulker_label"), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "");
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "");
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");

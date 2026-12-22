@@ -2,6 +2,22 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.0 klikken in menu's, alle recepten, oven/steenzaag, kisten verkennen
+
+- **Door** Claude
+- **Aanleiding** Timons test 19:43 (0.8.9): opent kisten maar pakt niets; barrel "niet genoeg ingrediënten"; draait daarna rondjes. Timon (19:45-19:50): hij moet weten wat in kisten en shulkers in kisten zit, alle recepten kennen, labels algemeen (niet alleen sh1..sh5); rest eerst, losse bordjes daarna.
+- **Bewijs** pauzes.log: 7x "1 klikken maar niets verplaatst"; opname: kisten geopend met de items erin, maar geen enkele klik van de AI (wel 95 directe QUICK_MOVEs in 0.8.7). Bytecode `AbstractContainerScreen.mouseClicked`: alleen knop 1/3 (InputConstants.MOUSE_BUTTON_LEFT/RIGHT) doet iets; `Hands.click` stuurde 0 (GLFW). Ook toetsen zijn in 26.x SDL-scancodes (Escape 41, Enter 40).
+- **Wat veranderde**
+  - `Hands.click` vertaalt 0/1 naar MOUSE_BUTTON_LEFT/RIGHT en MOD_SHIFT; `clickAt`, `scroll` erbij. LabelBox/LabelBoxMixin gebruiken `isConfirmation/isEscape`; Recorder F3 via `InputConstants.KEY_F3`.
+  - `Recipes`: vanilla-recepten en item-tags uit `ServerPacksSource.createVanillaPackSource()` (reserve: het MC-jarbestand), soorten craft/smelt/cut; `Recipes.all` = vanilla + receptenboek. `Crafting.choose` kiest op berekende kosten (tekort, stappen, oven/zaag duurder); `pick` kiest per keuzevakje een item dat er genoeg is of helemaal te maken is.
+  - `Stations.Smelt` (oven, brandstof precies genoeg met rechtsklik, wachten, resultaat eruit, rest terug) en `Stations.Cut` (recept aanklikken op 52+16·kolom, 14+18·rij, scrollen na 3 rijen).
+  - `Gather` herschreven: verkent onbekende containers ≤32 blokken (`Peek`), haalt eerst op (los en via `Skills.fromShulker`), craft pas als alles er is; `planWith` voegt werkbank/oven/steenzaag en brandstof toe (vooraan); doel = gelabelde kist/shulker (shulkers eerst als gevraagd) of eigen neergezette.
+  - `Skills.fromShulker` legt precies de opgehaalde shulker terug (op inhoud herkend), niet jouw eigen shulkers. `Skills.Chest` probeert één keer direct als klikken niets verplaatsten.
+  - `Memory.forgetAt`; AiSpeler vergeet elke 2 s kisten/labels binnen 48 blokken waar geen container meer staat. `Plan.shulkerLabel` kent ook kisten/vaten; label in Materialen is "doel-label".
+  - Brain meldt rondjes draaien (>720° in 10 s zonder 3 blokken op te schieten).
+- **Getest** `java Build.java`, 294 controles, waaronder alle ~1.100 maakbare items plannen (<1 s), barrel/activator rail met de inhoud van kist A/B uit de test, werkbank → oven → steen → steenbakstenen, labelreeksen en -lijsten.
+- **Nog in het spel testen** Pakken uit en leggen in kisten (shift-klik), craften in de werkbank, oven en steenzaag, shulker uit een kist halen en terugleggen, kisten verkennen bij het begin, label verdwijnt na het weghakken van een shulker.
+
 ## 2026-12-22 · KLAAR · 0.8.8–0.8.9 schematic-materialen in shulkers: hele keten nagelopen
 
 - **Door** Claude

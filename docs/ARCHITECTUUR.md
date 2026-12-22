@@ -11,6 +11,9 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Brain` | Voert een plan uit, regelt eten en een volle inventaris, en bewaakt de veiligheid. |
 | `Skills` | Vaardigheden: lopen, graven, bomen hakken, kisten, eten, wachten. |
 | `Hands` | Virtuele toetsen en muis. Het enige onderdeel dat het spel bedient. |
+| `Recipes`, `Crafting` | Alle vanilla-recepten (werkbank, oven, steenzaag) uit de gegevens in het spel zelf, plus je receptenboek; `Crafting` rekent uit wat er in welke volgorde gemaakt moet worden en kiest per keuzevakje (bv. `#planks`) wat er is of te maken is. |
+| `Workbench`, `Stations` | Craften in werkbank of inventaris, smelten in een oven (met brandstof) en zagen met de steenzaag, allemaal met muisklikken via `Hands`. |
+| `Gather` | Materialen van een schematic verzamelen: onbekende kisten bekijken, ophalen uit kisten en shulkers in kisten, maken wat ontbreekt, wegleggen in gelabelde kisten/shulkers of nieuwe kisten. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
 | `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |
 | `Style` | Leert jouw stijl uit de opnames (draaisnelheid per resterende hoek, spreiding, zijwaartse afwijking, sprinten) en bepaalt daarmee elke muisstap van de AI. Opgeslagen in `aispeler/stijl.json`. |
@@ -20,6 +23,7 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 ## Afspraken
 
 - **Alleen via `Hands`.** Een vaardigheid zet nooit zelf een kijkhoek, roept geen `gameMode` aan en klikt niet buiten de gewone schermafhandeling om. Zo ziet het spel en de server precies dezelfde invoer als wanneer jij speelt, en passen opnames van jouw invoer één op één als trainingsdata.
+- **Muisknoppen in 26.x.** In menu's zijn de knoppen `InputConstants.MOUSE_BUTTON_LEFT` (1) en `MOUSE_BUTTON_RIGHT` (3), niet de GLFW-nummers 0/1, en toetsen zijn SDL-scancodes (`event.isEscape()`, `isConfirmation()`). `Hands.click` vertaalt dit.
 - **Muis in pixels.** De AI beweegt de muis in pixels; Minecraft rekent die om met jouw gevoeligheid, omkering en vloeiende camera. `Hands.pixels` rekent een draai in graden om naar pixels.
 - **Mixins lezen alleen**, behalve `MouseMixin` (voegt AI-muisbeweging toe) en `BackgroundMixin` (alleen actief terwijl de AI speelt). `Build.java` controleert bij elke build of alle doelen nog bestaan.
 - **Veiligheid wint.** `Brain.tick` controleert eerst levens, lava, vuur en lucht, daarna jouw invoer, en pas dan de taak.

@@ -7,8 +7,10 @@ import java.util.*;
  * eindproduct, en wat er nog ontbreekt. Puur rekenwerk, zodat het te testen is. */
 final class Crafting {
     /** Een recept: per vakje de items die erin mogen (leeg = vakje leeg). width 0 = vormloos (volgorde maakt niet uit). */
-    record Recipe(String result, int count, int width, int height, List<List<String>> cells) {
-        boolean small() { return width == 0 ? cells.stream().filter(l -> !l.isEmpty()).count() <= 4 : width <= 2 && height <= 2; }
+    /** kind: "craft" (werkbank/inventaris), "smelt" (oven) of "cut" (steenzaag). */
+    record Recipe(String result, int count, int width, int height, List<List<String>> cells, String kind) {
+        Recipe(String result, int count, int width, int height, List<List<String>> cells) { this(result, count, width, height, cells, Recipes.CRAFT); }
+        boolean small() { return kind.equals(Recipes.CRAFT) && (width == 0 ? cells.stream().filter(l -> !l.isEmpty()).count() <= 4 : width <= 2 && height <= 2); }
     }
     record Step(Recipe recipe, int crafts, List<String> chosen) {}
     record Result(List<Step> steps, Map<String, Integer> raw, Map<String, Integer> missing) {}
@@ -32,9 +34,15 @@ final class Crafting {
         stack.add(item);
         var chosen = new ArrayList<String>();
         var uses = new LinkedHashMap<String, Integer>();
+        var picked = new HashMap<List<String>, String>();
         for (var cell : r.cells()) {
             if (cell.isEmpty()) { chosen.add(""); continue; }
-            String pick = pick(cell, avail, recipes, stack);
+            String pick = picked.get(cell);
+            if (pick == null) {
+                int per = (int) r.cells().stream().filter(cell::equals).count();
+                pick = pick(cell, crafts * per, avail, recipes, stack, depth);
+                picked.put(cell, pick);
+            }
             chosen.add(pick);
             uses.merge(pick, 1, Integer::sum);
         }
@@ -45,26 +53,60 @@ final class Crafting {
         int extra = crafts * r.count() - rest;
         if (extra > 0) avail.merge(item, extra, Integer::sum);
     }
-    /** Liefst een recept waarvan alle ingrediënten er al zijn, anders een dat te maken is, anders het eerste. */
+    /** Het recept dat het minst tekort geeft (uitgerekend tot de grondstoffen), bij gelijkspel werkbank vóór steenzaag
+     * vóór oven. Zo kiest hij voor ijzer een ijzerblok uit je kist en niet "smelt een ijzeren schep". */
     private static Recipe choose(List<Recipe> options, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack) {
-        Recipe makeable = null;
-        for (var r : options) {
-            boolean all = true, can = true;
-            for (var cell : r.cells()) {
-                if (cell.isEmpty()) continue;
-                boolean has = cell.stream().anyMatch(i -> avail.getOrDefault(i, 0) > 0);
-                all &= has;
-                can &= has || cell.stream().anyMatch(i -> !stack.contains(i) && recipes.containsKey(i));
-                if (cell.stream().anyMatch(stack::contains) && !has) can = false;
-            }
-            if (all) return r;
-            if (can && makeable == null) makeable = r;
+        if (options.isEmpty()) return null;
+        if (options.size() == 1) return options.getFirst();
+        Recipe best = null; long bestScore = Long.MAX_VALUE;
+        for (var r : options.subList(0, Math.min(options.size(), 12))) {
+            if (r.cells().stream().anyMatch(cell -> !cell.isEmpty() && cell.stream().allMatch(stack::contains))) continue; // kringloop
+            long score = cost(r, avail, recipes, stack, 0);
+            if (score < bestScore) { bestScore = score; best = r; }
         }
-        return makeable != null ? makeable : options.isEmpty() ? null : options.getFirst();
+        return best;
     }
-    private static String pick(List<String> cell, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack) {
+    /** Ruwe kosten van één keer dit recept: ontbrekende grondstoffen tellen zwaar, stappen licht. */
+    private static long cost(Recipe r, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack, int depth) {
+        long missing = 0, steps = 1;
+        var copy = new HashMap<>(avail);
+        var seen = new HashSet<List<String>>(); // hetzelfde ingrediënt in meerdere vakjes telt één keer
+        for (var cell : r.cells()) {
+            if (cell.isEmpty() || !seen.add(cell)) continue;
+            String pick = null; int most = 0;
+            for (var i : cell) { int a = copy.getOrDefault(i, 0); if (a > most) { most = a; pick = i; } }
+            if (pick != null) { copy.merge(pick, -1, Integer::sum); continue; }
+            if (depth >= 3) { missing++; continue; }
+            long sub = Long.MAX_VALUE;
+            for (var i : cell) {
+                if (stack.contains(i)) continue;
+                for (var o : recipes.getOrDefault(i, List.of()).stream().limit(6).toList()) {
+                    if (o.cells().stream().anyMatch(cc -> cc.contains(r.result()))) continue;
+                    var st = new HashSet<>(stack); st.add(i);
+                    sub = Math.min(sub, cost(o, copy, recipes, st, depth + 1));
+                }
+                if (sub == 0) break;
+            }
+            if (sub == Long.MAX_VALUE) missing++; else { missing += sub / 1000; steps += sub % 1000; }
+        }
+        // Oven en steenzaag kosten extra (erheen, wachten, eventueel eerst maken): werkbank gaat voor als het even kan.
+        steps += r.kind().equals(Recipes.CRAFT) ? 0 : r.kind().equals(Recipes.CUT) ? 2 : 4;
+        return missing * 1000 + Math.min(steps, 999);
+    }
+    /** Welk item voor een vakje met keuze (bv. #planks): liefst een dat er genoeg is, anders een dat helemaal te maken is
+     * (sparrenplanken uit sparrenstammen), anders het meeste. */
+    private static String pick(List<String> cell, int qty, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack, int depth) {
         String best = null; int most = 0;
-        for (var i : cell) { int a = avail.getOrDefault(i, 0); if (a > most) { most = a; best = i; } }
+        for (var i : cell) { int a = avail.getOrDefault(i, 0); if (a >= qty) return i; if (a > most) { most = a; best = i; } }
+        if (cell.size() > 1 && depth < 4) {
+            for (var i : cell) {
+                if (stack.contains(i) || !recipes.containsKey(i)) continue;
+                var copy = new HashMap<>(avail); var st = new HashSet<>(stack);
+                var miss = new LinkedHashMap<String, Integer>();
+                need(i, qty, copy, recipes, new ArrayList<>(), new LinkedHashMap<>(), miss, st, depth + 2);
+                if (miss.isEmpty()) return i;
+            }
+        }
         if (best != null) return best;
         for (var i : cell) if (!stack.contains(i) && recipes.containsKey(i)) return i;
         return cell.getFirst();

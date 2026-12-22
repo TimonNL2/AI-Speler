@@ -242,7 +242,7 @@ public final class Recorder {
             }
         } catch (RuntimeException e) { }
         boolean f3 = false;
-        try { f3 = com.mojang.blaze3d.platform.InputConstants.isKeyDown(292); } catch (RuntimeException | LinkageError e) { }
+        try { f3 = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_F3); } catch (RuntimeException | LinkageError e) { }
         var out = new ArrayList<Map<String, String>>();
         var s = c.gui.screen();
         String owner = s == null ? null : ClientMods.owner(s.getClass());
