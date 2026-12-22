@@ -419,6 +419,9 @@ public class Tests {
         ok(rel.size() == 1 && rel.get(0).getKey().equals("maak een stenen pikhouweel"), "zelf spelen: lijkende vaardigheid vinden, mislukte niet");
         String pr = a.prompt("Positie 0 64 0", skills);
         ok(pr.contains("Doel van de speler") && pr.contains("MISLUKT") && pr.contains("Beurt 3"), "zelf spelen: prompt met geschiedenis");
+        var src = Map.of("iron farm gebruiken", new Memory.Skill("naar iron farm en blijven staan zoals jij — levert op: iron ingot", "[]", 1, 0, 0));
+        ok(new Agent("maak een emmer").prompt("p", src).contains("iron ingot ← vaardigheid \"iron farm gebruiken\""), "zelf spelen: weet waar iets vandaan komt");
+        ok(AiSpeler.yields(Map.of("minecraft:iron_ingot", 3), Map.of("minecraft:iron_ingot", 35, "minecraft:poppy", 2), 0).equals("32x iron_ingot, 2x poppy"), "voordoen: wat het opleverde");
         var base = ctx(false);
         var withSkill = new Plan.Context() {
             public Plan.Pos place(String n) { return base.place(n); }

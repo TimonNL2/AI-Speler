@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.6.1";
+    static final String VERSION = "0.6.2";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -72,6 +72,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (s == null || s.brain.active()) return;
         long now = System.currentTimeMillis();
         if (s.job != null) s.job.broke(p.getX(), p.getY(), p.getZ(), block, tool, now);
+        if (s.escortJob != null) s.escortJob.broke(p.getX(), p.getY(), p.getZ(), block, tool, now);
         if (s.autoJob != null) s.autoJob.broke(p.getX(), p.getY(), p.getZ(), block, tool, now);
     }
     private record Use(BlockPos a, String beforeA, BlockPos b, String beforeB, boolean fluidB, long due) {}
@@ -94,6 +95,7 @@ public final class AiSpeler implements ClientModInitializer {
             if (at == null) { // niets neergezet: een rechtsklik op het blok (deur, oven, knop...)
                 long t = System.currentTimeMillis();
                 if (job != null) job.used(u.a().getX(), u.a().getY(), u.a().getZ(), a, t);
+                if (escortJob != null) escortJob.used(u.a().getX(), u.a().getY(), u.a().getZ(), a, t);
                 continue;
             }
             if (now.equals("minecraft:air") || !c.level.getBlockState(at).getFluidState().isEmpty()) continue;
@@ -102,17 +104,36 @@ public final class AiSpeler implements ClientModInitializer {
             if (asItem != net.minecraft.world.item.Items.AIR) now = BuiltInRegistries.ITEM.getKey(asItem).toString();
             long t = System.currentTimeMillis();
             if (job != null) job.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
+            if (escortJob != null) escortJob.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
             if (autoJob != null) autoJob.placed(at.getX(), at.getY(), at.getZ(), now, fluid, t);
         }
     }
     // Klus met aankondiging ("ik ga ... kijk je mee") en altijd meekijken zonder aankondiging.
     private Approach job, autoJob;
+    private String lastYield = "";
+    private Map<String, Integer> jobInv0 = Map.of(); private int jobXp0;
+    private static Map<String, Integer> inventoryCounts(Minecraft c) {
+        var m = new HashMap<String, Integer>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) m.merge(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), s.getCount(), Integer::sum);
+        return m;
+    }
+    /** Wat een klus opleverde: items die erbij kwamen en xp. Leeg als er niets bij kwam. */
+    static String yields(Map<String, Integer> before, Map<String, Integer> after, int xp) {
+        var gains = new ArrayList<Map.Entry<String, Integer>>();
+        for (var e : after.entrySet()) { int g = e.getValue() - before.getOrDefault(e.getKey(), 0); if (g > 0) gains.add(Map.entry(e.getKey(), g)); }
+        gains.sort(Map.Entry.<String, Integer>comparingByValue().reversed());
+        var parts = new ArrayList<String>();
+        for (var e : gains.subList(0, Math.min(4, gains.size()))) parts.add(e.getValue() + "x " + e.getKey().replace("minecraft:", ""));
+        if (xp >= 5) parts.add(xp + " xp");
+        return String.join(", ", parts);
+    }
     private void startJob(Minecraft c, Approach.Intent in) {
         int[] box = null;
         if (!in.selectie().isEmpty()) try { var m = context(c).area(in.selectie()); box = new int[] { Math.min(m[0].x(), m[1].x()), Math.min(m[0].y(), m[1].y()), Math.min(m[0].z(), m[1].z()),
             Math.max(m[0].x(), m[1].x()), Math.max(m[0].y(), m[1].y()), Math.max(m[0].z(), m[1].z()) }; } catch (IllegalArgumentException e) { }
         if (job != null) finishJob(false);
         job = new Approach(in, box, System.currentTimeMillis());
+        jobInv0 = inventoryCounts(c); jobXp0 = c.player.totalExperience;
         autoJob = null;
         var old = memory.approach(in.soort());
         tell("Ik kijk mee hoe je " + in.klus() + (box != null ? " (in " + (in.selectie().equals("minihud") ? "de MiniHUD-box" : in.selectie().equals("litematica") ? "de Litematica-selectie" : "de markering") + ")" : "")
@@ -129,17 +150,20 @@ public final class AiSpeler implements ClientModInitializer {
         memory.approach(soort, a);
         // Voorgedaan: wat je deed wordt een vaardigheid die de AI zelf kan uitvoeren (en kan aanpassen aan een nieuwe plek).
         var demo = j.demo();
+        var mc = Minecraft.getInstance();
+        String gave = mc.player == null ? "" : yields(jobInv0, inventoryCounts(mc), mc.player.totalExperience - jobXp0);
+        lastYield = gave;
         if (j.intent != null && !demo.isEmpty()) {
             String sk = Agent.skillName(j.intent.klus());
             var old = memory.skill(sk);
-            memory.skill(sk, new Memory.Skill("voorgedaan door jou: " + j.intent.klus() + " (" + a.text() + ")", demo.toString(), old == null ? 1 : old.gelukt() + 1, old == null ? 0 : old.mislukt(), System.currentTimeMillis()));
+            memory.skill(sk, new Memory.Skill("voorgedaan door jou: " + j.intent.klus() + (gave.isEmpty() ? "" : " — levert op: " + gave) + " (" + a.text() + ")", demo.toString(), old == null ? 1 : old.gelukt() + 1, old == null ? 0 : old.mislukt(), System.currentTimeMillis()));
         }
         saveMemory(false);
         if (say) tell("Geleerd hoe jij " + soort + " doet: " + a.text() + "." + switch (soort) {
             case "water weghalen", "lava weghalen" -> " Zeg \"" + prefix() + " haal het " + soort.split(" ")[0] + " weg in de minihud box\" en ik doe het zo.";
             case "minen" -> " Bij \"" + prefix() + " mine de minihud box uit\" houd ik hier rekening mee.";
             default -> "";
-        } + (j.intent != null && !j.demo().isEmpty() ? " Wat je voordeed is nu een vaardigheid (\"" + Agent.skillName(j.intent.klus()) + "\", " + j.demo().size() + " stappen); vraag me hetzelfde en ik doe het zo." : ""));
+        } + (lastYield.isEmpty() ? "" : " Het leverde op: " + lastYield + ".") + (j.intent != null && !j.demo().isEmpty() ? " Wat je voordeed is nu een vaardigheid (\"" + Agent.skillName(j.intent.klus()) + "\", " + j.demo().size() + " stappen); vraag me hetzelfde en ik doe het zo." : ""));
     }
     private void watchJobs(Minecraft c) {
         long now = System.currentTimeMillis();
@@ -297,7 +321,7 @@ public final class AiSpeler implements ClientModInitializer {
                 level = c.level; player = c.player;
                 if (c.level != null && c.player != null) join(c);
             } else { level = c.level; player = c.player; }
-            if (c.level == null) { level = null; player = null; connection = null; escort = null; job = null; autoJob = null; uses.clear(); }
+            if (c.level == null) { level = null; player = null; connection = null; escort = null; escortJob = null; job = null; autoJob = null; uses.clear(); }
         }
         if (c.player == null || c.level == null) { handleBridge(c, false); return; }
         tick++;
@@ -450,6 +474,7 @@ public final class AiSpeler implements ClientModInitializer {
 
     // ------------------------------------------------------------------ meekijken ("ik ga naar de xp farm, kijk je mee?")
     private Escort escort;
+    private Approach escortJob;
     private Routes trailsIn;
     private void startEscort(Minecraft c, Escort.Intent in) {
         escort = new Escort(in, dim, c.player.getX(), c.player.getZ(), System.currentTimeMillis());
@@ -463,6 +488,11 @@ public final class AiSpeler implements ClientModInitializer {
         if (escort.expired(now)) { tell("Ik keek 20 minuten mee maar zag je nergens blijven staan. Zeg het nog eens als je gaat."); escort = null; return; }
         var before = escort.phase();
         var r = escort.add(sample(c), now);
+        if (before == Escort.Phase.ONDERWEG && escort.phase() == Escort.Phase.ER) {
+            // Wat je daar met blokken doet (knop, hendel, rechtsklikken), om het later net zo te doen.
+            var b = c.player.blockPosition();
+            escortJob = new Approach(null, new int[] { b.getX() - 6, b.getY() - 4, b.getZ() - 6, b.getX() + 6, b.getY() + 4, b.getZ() + 6 }, now);
+        }
         if (before == Escort.Phase.ONDERWEG && escort.phase() == Escort.Phase.ER)
             tell("Je bent er, zie ik. Ik kijk nog even wat je hier doet (zeg \"" + prefix() + " klaar\" als je klaar bent).");
         if (r != null) saveEscort(r);
@@ -485,6 +515,16 @@ public final class AiSpeler implements ClientModInitializer {
             Routes.current().addTrail(d, e.getValue());
             steps += e.getValue().size();
         }
+        // Ook als vaardigheid: erheen en doen wat jij daar deed, met wat het oplevert. Dan zet de AI hem zelf in als hij dat nodig heeft.
+        String gives = r.effect().equals("xp") ? "xp" + (r.doel().isEmpty() ? "" : " (" + r.doel() + ")") : r.effect().startsWith("item:") ? r.effect().substring(5).replace("minecraft:", "").replace('_', ' ') : r.doel();
+        var skSteps = new com.google.gson.JsonArray();
+        var g1 = new com.google.gson.JsonObject(); g1.addProperty("actie", "ga_naar"); g1.addProperty("plek", n); skSteps.add(g1);
+        if (escortJob != null) { for (var e : escortJob.demo()) if (!e.getAsJsonObject().get("actie").getAsString().equals("ga_naar")) skSteps.add(e); escortJob = null; }
+        if (!r.actie().equals("staan") || !r.effect().isEmpty()) { var g2 = new com.google.gson.JsonObject(); g2.addProperty("actie", "gebruik_farm"); g2.addProperty("naam", n); g2.addProperty("minuten", 3); skSteps.add(g2); }
+        String sk = Agent.skillName(n + " gebruiken");
+        var oldSk = memory.skill(sk);
+        memory.skill(sk, new Memory.Skill("naar " + n + " en " + switch (r.actie()) { case "aanvallen" -> "slaan"; case "gebruiken" -> "rechtsklikken"; default -> "blijven staan"; } + " zoals jij" + (gives.isEmpty() ? "" : " — levert op: " + gives),
+            skSteps.toString(), oldSk == null ? 1 : oldSk.gelukt() + 1, oldSk == null ? 0 : oldSk.mislukt(), System.currentTimeMillis()));
         saveMemory(false);
         String what = r.effect().equals("xp") ? "je krijgt hier xp" + (r.doel().isEmpty() ? "" : " (" + r.doel() + ")")
             : r.effect().startsWith("item:") ? "je krijgt hier " + r.effect().substring(5).replace("minecraft:", "").replace('_', ' ')

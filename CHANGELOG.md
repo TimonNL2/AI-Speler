@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Handelingen gekoppeld aan wat ze opleveren. Kijkt de AI mee naar een farm (`@ai ik ga naar de iron farm, kijk je mee`), dan wordt dat een vaardigheid: erheen, de knoppen, hendels en rechtsklikken die jij daar deed, en de farm gebruiken zoals jij, met wat het opleverde (xp of welke items). Bij een voorgedane klus onthoudt hij ook wat er in je inventaris bij kwam.
+- Het taalmodel ziet bij elk doel een lijst "waar je dingen vandaan haalt": welk item of xp uit welke voorgedane vaardigheid komt. Heeft hij later iets nodig, dan zet hij die vaardigheid zelf in, ook als je de farm niet noemt.
+
 ## 0.6.1
 
 Voor Minecraft 26.3 met Fabric API.

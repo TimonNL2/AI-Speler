@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.2 handelingen gekoppeld aan wat ze opleveren
+
+- **Door** Claude
+- **Aanleiding** Timon (09:32): "kijk je mee" is vooral voor specifieke dingen zoals een farm gebruiken, zodat de AI weet welke handelingen wat opleveren en ze zelf inzet als hij het nodig heeft.
+- **Wat veranderde** `saveEscort` maakt een `Memory.Skill` "<plek> gebruiken" (ga_naar + blokhandelingen ter plekke via een `escortJob`-Approach + gebruik_farm) met "levert op: ...". `finishJob` meet de inventaris- en xp-winst (`yields`) en zet die in de vaardigheid. `Agent.prompt` toont altijd de bronnen ("item ← vaardigheid").
+- **Getest** `java Build.java`, 206 controles.
+- **Nog in het spel testen** Meekijken naar een farm met een knop/hendel, daarna een doel geven dat die items nodig heeft.
+
 ## 2026-12-22 · KLAAR · 0.6.1 voordoen wordt een vaardigheid
 
 - **Door** Claude

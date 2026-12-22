@@ -68,6 +68,14 @@ final class Agent {
                 sb.append("- ").append(e.getKey()).append(" (").append(e.getValue().gelukt()).append("x gelukt): ").append(st.length() > 500 ? st.substring(0, 500) + "…" : st).append('\n');
             }
         }
+        // Bronnen: vaardigheden die iets opleveren (een farm gebruiken, iets halen). Altijd zichtbaar, zodat hij ze inzet als hij dat nodig heeft.
+        var sources = new ArrayList<String>();
+        for (var e : skills.entrySet()) {
+            String d = e.getValue().doel(); int i = d.indexOf("levert op: ");
+            if (i >= 0 && e.getValue().gelukt() > e.getValue().mislukt() && rel.stream().noneMatch(r -> r.getKey().equals(e.getKey())))
+                sources.add("- " + d.substring(i + 11).replaceAll(" \\(.*$", "") + " ← vaardigheid \"" + e.getKey() + "\"");
+        }
+        if (!sources.isEmpty()) sb.append("\nWaar je dingen vandaan haalt (de speler deed het voor; gebruik de vaardigheid als je dat nodig hebt):\n").append(String.join("\n", sources.stream().limit(12).toList())).append('\n');
         if (!turns.isEmpty()) {
             sb.append("\nWat je al deed voor dit doel:\n");
             int from = Math.max(0, turns.size() - 8);
