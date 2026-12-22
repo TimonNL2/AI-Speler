@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- "doe ze in de shulkers sh1 tot sh5" (zonder "met label") wordt nu begrepen. Eerder viel het label weg en zocht hij naar lege shulkers.
+- Shulkers in je inventaris waar al materiaal in zit (bijvoorbeeld wither roses) tellen als al verzameld. Hij laat ze met rust en noemt ze in het eindbericht.
+- Kistgeheugen onthoudt lege shulkers apart. Volle shulkers in een kist ziet hij niet meer als "lege shulker om op te halen".
+- "Weggelegd/Gepakt: N items" telt nu wat er echt in je inventaris veranderde, niet het aantal klikken. Een shulker in een shulker leggen probeert hij niet meer.
+- Na een nieuwe aanpak van het taalmodel probeert hij de mislukte stap opnieuw, in plaats van hem over te slaan en "Klaar" te zeggen. Stopt het verzamelen omdat er geen shulker is, dan pauzeert hij met de reden, zonder taalmodel-herkansing.
+
 ## 0.8.7
 
 Voor Minecraft 26.3 met Fabric API.

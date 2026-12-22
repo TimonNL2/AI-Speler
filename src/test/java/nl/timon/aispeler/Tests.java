@@ -688,6 +688,13 @@ public class Tests {
         ok(ml.shulkers() && ml.shulkerLabel().equals("kasteel"), "materialen met shulkerlabel");
         ok(Memory.labelRange("sh 1 tot sh 5").size() == 5 && Memory.labelIn("sh1", "sh 1 tot sh 5") && Memory.labelIn("SH 5", "sh 1 tot sh 5") && !Memory.labelIn("sh6", "sh 1 tot sh 5"), "labelreeks sh 1 tot sh 5");
         ok(Memory.labelIn("sh3", "sh1 t/m sh5") && Memory.labelIn("sh2", "sh1-sh3") && Memory.labelIn("sh2", "sh1, sh2 en sh3") && Memory.labelIn("iron-storage", "iron storage"), "labelreeks varianten");
+        var mz = Plan.materials("verzamel alle materialen voor de Pumpkin_Dispensing_Variant schematic en doe ze in de shulkers sh1 tot sh5");
+        ok(mz.shulkers() && mz.shulkerLabel().equals("sh1 tot sh5") && mz.naam().equals("Pumpkin_Dispensing_Variant"), "zin van timon 19:30: " + mz);
+        ok(Plan.shulkerLabel("doe ze in shulkers pumpkin en zet ze hier").equals("pumpkin") && Plan.shulkerLabel("doe ze in de shulkers en zet ze hier").isEmpty() && Plan.shulkerLabel("in de shulkers hier neerzetten").isEmpty(), "naam direct na shulkers");
+        var lm = new Memory();
+        for (int i = 1; i <= 5; i++) lm.label("minecraft:overworld", i * 2, 64, 0, "sh" + i);
+        lm.label("minecraft:overworld", 20, 64, 0, "sh6");
+        ok(lm.labelledAny("minecraft:overworld", mz.shulkerLabel()).size() == 5, "neergezette sh1..sh5 gevonden: " + lm.labelledAny("minecraft:overworld", mz.shulkerLabel()).size());
         ok(Plan.shulkerLabel("in de shulkers met label sh1, sh2 en sh3 en zet ze hier").equals("sh1, sh2 en sh3"), "lijst van labels");
         ok(Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen.").equals("sh 1 tot sh 5"), "tag met reeks: " + Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen."));
         var sm = new Memory();

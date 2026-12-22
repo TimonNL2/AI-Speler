@@ -810,21 +810,23 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead; private boolean direct;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
         public String titel() { return titel; }
-        public void reset() { open = null; opened = -1; }
+        public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu)) {
                 if (opened < 0) opened = 0;
                 if (++opened < 6 || opened % 3 != 0) return Status.BUSY; // menu laten vullen en menselijk tempo
                 var menu = s.getMenu();
+                if (base < 0) base = count(c, what); // echt verplaatst = verschil in je inventaris, niet het aantal klikken
                 for (Slot slot : menu.slots) {
                     boolean mine = slot.container == c.player.getInventory();
                     if (mine == take || slot.getItem().isEmpty() || !what.test(slot.getItem())) continue;
+                    if (!take && menu instanceof net.minecraft.world.inventory.ShulkerBoxMenu && shulker(slot.getItem())) continue; // shulker in shulker kan niet
                     if (!take && tool(slot.getItem()) && amount == Integer.MAX_VALUE) continue; // "alles" laat gereedschap zitten
                     if (!take && food(slot.getItem()) && amount == Integer.MAX_VALUE) continue;
                     if (moved >= amount) break;
@@ -840,7 +842,9 @@ final class Skills {
                     return Status.BUSY;
                 }
                 Hands.closeScreen(c);
-                return Status.done((take ? "Gepakt: " : "Weggelegd: ") + Math.min(moved, amount == Integer.MAX_VALUE ? moved : amount) + " items.");
+                int real = Math.abs(count(c, what) - base);
+                if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
+                return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
             if (opened >= 0) return Status.fail("Kist ging dicht voordat ik klaar was.");
