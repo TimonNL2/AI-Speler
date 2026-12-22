@@ -297,11 +297,24 @@ public final class Brain {
     }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
     Skills.Task storeTask(Minecraft c) {
-        return new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s), 200, pos -> {
+        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s), 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
         }, () -> stashTask(c));
+        // Alleen in kisten met het label "opslag" (de standaard); bij een dubbele kist telt het label van beide helften.
+        st.allowed = pos -> memory == null || label(c, pos).equals("opslag");
+        return st;
+    }
+    String label(Minecraft c, BlockPos pos) {
+        String l = memory.label(dim, pos.getX(), pos.getY(), pos.getZ());
+        if (!l.equals("opslag")) return l;
+        var bs = c.level.getBlockState(pos);
+        if (bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+            var o = net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, bs);
+            return memory.label(dim, o.getX(), o.getY(), o.getZ());
+        }
+        return l;
     }
     /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
@@ -341,6 +354,7 @@ public final class Brain {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             if (item != null && ch.items().getOrDefault(item, 0) <= 0) continue;
+            if (item != null ? !memory.mayTake(ch) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }

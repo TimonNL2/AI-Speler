@@ -905,6 +905,8 @@ final class Skills {
     static final class Store implements Task {
         final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
         final java.util.function.Supplier<Task> fallback;
+        /** Mag hij in deze kist opruimen? (label "opslag") */
+        Predicate<BlockPos> allowed = p -> true;
         private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
         private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
@@ -938,7 +940,7 @@ final class Skills {
                     if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                     if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
                     var pos = be.getBlockPos();
-                    if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
+                    if (full.contains(pos) || phase == 1 && visited.contains(pos) || !allowed.test(pos)) continue;
                     double d2 = pos.distToCenterSqr(p.position());
                     if (d2 > r2) continue;
                     double sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
@@ -957,7 +959,7 @@ final class Skills {
                 for (var be : ch.getBlockEntities().values()) {
                     if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                     var pos = be.getBlockPos();
-                    if (pos.equals(box) || full.contains(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
+                    if (pos.equals(box) || full.contains(pos) || !allowed.test(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
                     var st = c.level.getBlockState(box);
                     if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
                         && net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(box, st).equals(pos)) continue;

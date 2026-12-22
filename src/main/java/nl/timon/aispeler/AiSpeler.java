@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.7.9";
+    static final String VERSION = "0.8.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -194,6 +194,25 @@ public final class AiSpeler implements ClientModInitializer {
         }
     }
 
+    /** Knop boven een kistmenu (kist, vat, shulker...): waarvoor deze kist is. Klikken wisselt opslag → invoer → uitvoer → niet aanraken. */
+    private void labelButton(Minecraft c, net.minecraft.client.gui.screens.Screen screen) {
+        if (!(screen instanceof AbstractContainerScreen<?> s) || s.getMenu() instanceof InventoryMenu || memory == null || lastUsed == null || c.level == null) return;
+        if (!(c.level.getBlockEntity(lastUsed) instanceof Container)) return;
+        var pos = lastUsed.immutable();
+        String d = c.level.dimension().identifier().toString();
+        int x = screen.width / 2 + 88 - 110, y = Math.max(2, Access.top(s) - 22);
+        var b = net.minecraft.client.gui.components.Button.builder(labelText(memory.label(d, pos.getX(), pos.getY(), pos.getZ())), btn -> {
+            var list = Memory.LABELS;
+            String now = memory.label(d, pos.getX(), pos.getY(), pos.getZ());
+            String next = list.get((list.indexOf(now) + 1) % list.size());
+            memory.label(d, pos.getX(), pos.getY(), pos.getZ(), next);
+            btn.setMessage(labelText(next));
+            btn.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(next) + ". Klik om te wisselen.")));
+        }).bounds(x, y, 110, 20).build();
+        b.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(Memory.labelUitleg(memory.label(d, pos.getX(), pos.getY(), pos.getZ())) + ". Klik om te wisselen.")));
+        net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(screen).add(b);
+    }
+    private static Component labelText(String l) { return Component.literal("AI: " + l); }
     static void usedBlock(BlockPos p) { if (self != null) { self.lastUsed = p; self.containerTicks = 0; } }
 
     @Override public void onInitializeClient() {
@@ -232,6 +251,7 @@ public final class AiSpeler implements ClientModInitializer {
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); if (bridge != null) bridge.close(); saver.shutdown(); });
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+        net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((c, screen, w, h) -> labelButton(c, screen));
         ClientPlayerBlockBreakEvents.AFTER.register((lvl, p, pos, state) -> Recorder.broke(pos, state));
         ClientSendMessageEvents.ALLOW_CHAT.register(msg -> {
             String t = msg.strip();

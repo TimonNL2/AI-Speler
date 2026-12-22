@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); store(); route();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -692,6 +692,19 @@ public class Tests {
             && Approach.watching("volg me") && Approach.watching("kijk jij even goed mee"), "meekijken in allerlei woorden");
         ok(!Approach.watching("mine de minihud box uit") && !Approach.watching("kijk in die kist"), "geen meekijken");
         ok(Approach.watchTopic("kijk mee, ik ga hier wat bouwen").equals("hier wat bouwen") && Approach.watchTopic("kijk je mee").isEmpty(), "onderwerp van meekijken");
+    }
+
+    static void labels2() {
+        var m = new Memory();
+        ok(m.label("o", 1, 2, 3).equals("opslag"), "kist zonder label is opslag");
+        m.label("o", 1, 2, 3, "invoer");
+        var ch = new Memory.Chest("o", 1, 2, 3, "minecraft:chest", Map.of(), 0);
+        ok(m.label("o", 1, 2, 3).equals("invoer") && !m.mayTake(ch), "invoer: niet uit halen");
+        m.label("o", 1, 2, 3, "uitvoer");
+        ok(m.mayTake(ch), "uitvoer: wel uit halen");
+        m.label("o", 1, 2, 3, "opslag");
+        ok(m.data().labels.isEmpty(), "terug naar opslag wist het label");
+        ok(Memory.LABELS.get(0).equals("opslag"), "opslag is de standaard");
     }
 
     static void notes() throws Exception {

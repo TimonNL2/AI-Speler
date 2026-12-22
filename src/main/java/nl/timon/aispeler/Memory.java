@@ -41,6 +41,19 @@ final class Memory {
         Map<String, Skill> vaardigheden = new TreeMap<>();
         /** Wat je hem in gewone taal uitlegde ("in die kist zitten mijn bouwblokken", "nooit silk touch op netherrack"). */
         List<String> uitleg = new ArrayList<>();
+        /** Waarvoor een kist is, ingesteld met de knop in het kistmenu. Niet ingesteld = opslag. */
+        Map<String, String> labels = new TreeMap<>();
+    }
+    /** De labels die je met de knop in het kistmenu kiest, in deze volgorde. */
+    static final List<String> LABELS = List.of("opslag", "invoer", "uitvoer", "niet aanraken");
+    /** Wat elk label voor de AI betekent (ook voor de knop-uitleg). */
+    static String labelUitleg(String l) {
+        return switch (l) {
+            case "invoer" -> "invoer van een machine: hij legt hier niets in tijdens opruimen en haalt er niets uit";
+            case "uitvoer" -> "uitvoer van een machine: hij mag eruit halen, maar ruimt hier niets in op";
+            case "niet aanraken" -> "hij komt niet aan deze kist";
+            default -> "opslag: hij mag hier spullen in leggen en uit halen";
+        };
     }
     record Skill(String doel, String stappen, int gelukt, int mislukt, long laatst) {}
     record Trail(String dim, List<int[]> stappen) {}
@@ -90,6 +103,17 @@ final class Memory {
         trim(data.kisten, MAX_CHESTS);
         dirty = true;
     }
+    String label(String dim, int x, int y, int z) {
+        var l = data.labels == null ? null : data.labels.get(key(dim, x, y, z));
+        return l == null ? "opslag" : l;
+    }
+    void label(String dim, int x, int y, int z, String label) {
+        if (data.labels == null) data.labels = new TreeMap<>();
+        if (label == null || label.equals("opslag")) data.labels.remove(key(dim, x, y, z)); else data.labels.put(key(dim, x, y, z), label);
+        dirty = true;
+    }
+    /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
+    boolean mayTake(Chest ch) { var l = label(ch.dim(), ch.x(), ch.y(), ch.z()); return !l.equals("invoer") && !l.equals("niet aanraken"); }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
     Collection<Chest> chests() { return Collections.unmodifiableCollection(data.kisten.values()); }
     /** Kisten waarin een item ligt, het meeste eerst. */
@@ -181,6 +205,7 @@ final class Memory {
             if (d != null && d.versie == 1) {
                 if (d.plekken != null) m.data.plekken.putAll(d.plekken);
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
+                if (d.labels != null) m.data.labels.putAll(d.labels);
                 if (d.chunks != null) m.data.chunks.putAll(d.chunks);
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);

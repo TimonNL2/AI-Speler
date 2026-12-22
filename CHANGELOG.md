@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.8.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Kisten labelen: boven elk kistmenu (kist, vat, shulker, enzovoort) staat nu een knop "AI: opslag". Met klikken wissel je tussen **opslag**, **invoer**, **uitvoer** en **niet aanraken**. Zonder keuze is een kist opslag.
+  - opslag: hij mag er spullen in opruimen en uit halen.
+  - invoer (van een machine): hij ruimt er niets in op en haalt er niets uit.
+  - uitvoer (van een machine): hij mag eruit halen, maar ruimt er niets in op.
+  - niet aanraken: hij komt niet aan die kist.
+- Opruimen, materialen verzamelen en ontbrekende spullen halen houden zich aan die labels. Bij een dubbele kist telt het label van beide helften.
+
 ## 0.7.9
 
 Voor Minecraft 26.3 met Fabric API.

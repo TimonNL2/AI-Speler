@@ -43,7 +43,7 @@ final class Gather implements Skills.Task {
     private Map<String, Integer> available(Minecraft c) {
         var m = inventory(c);
         for (var ch : memory.chests()) {
-            if (!ch.dim().equals(dim) || ours.contains(new BlockPos(ch.x(), ch.y(), ch.z()))) continue;
+            if (!ch.dim().equals(dim) || ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())) || !memory.mayTake(ch)) continue;
             ch.items().forEach((k, v) -> { if (!k.endsWith("@shulker")) m.merge(k, v, Integer::sum); });
         }
         return m;
@@ -96,7 +96,7 @@ final class Gather implements Skills.Task {
         for (var r : plan.raw().entrySet()) {
             int need = r.getValue() - inv.getOrDefault(r.getKey(), 0);
             if (need <= 0) continue;
-            var chests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && ch.items().getOrDefault(r.getKey(), 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
+            var chests = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && ch.items().getOrDefault(r.getKey(), 0) > 0 && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z())))
                 .sorted(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
             for (var ch : chests) {
                 if (need <= 0) break;
@@ -110,7 +110,7 @@ final class Gather implements Skills.Task {
         BlockPos out = outChest.get(key);
         if (out == null) {
             if (shulkers && !hasEmptyShulker(c)) {
-                var from = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z()))
+                var from = memory.chests().stream().filter(ch -> ch.dim().equals(dim) && memory.mayTake(ch) && !ours.contains(new BlockPos(ch.x(), ch.y(), ch.z()))
                         && ch.items().entrySet().stream().anyMatch(en -> en.getKey().endsWith("shulker_box") && en.getValue() > 0))
                     .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
                 if (from == null) { problems.add("geen lege shulkerbox meer (niet bij me en niet in een bekende kist)"); return Skills.Status.done(summary()); }

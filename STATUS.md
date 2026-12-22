@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.8.0 kisten labelen in het kistmenu
+
+- **Door** Claude
+- **Aanleiding** Timon (15:57): kisten labelen via het menu van de kist, zodat de AI weet waarvoor een kist is; standaard opslag.
+- **Wat veranderde** `Memory.labels` (per dimensie+positie; opslag wordt niet bewaard), `Memory.LABELS` opslag/invoer/uitvoer/niet aanraken, `mayTake`. Knop via Fabric `ScreenEvents.AFTER_INIT` + `Screens.getWidgets` boven het menu (positie van `lastUsed`). `Store.allowed` (alleen opslag, beide helften), Gather en `Brain.nearest` filteren.
+- **Getest** `java Build.java`, 250 controles (nieuw: labels).
+- **Nog in het spel testen** Of de knop goed staat bij kisten, vaten en shulkers van mods, en dat AI-klikken in het menu er niet door gestoord worden.
+
 ## 2026-12-22 · KLAAR · 0.7.9 schematic-materialen zonder wachten
 
 - **Door** Claude
