@@ -263,8 +263,11 @@ final class Skills {
                     if (s.state() != State.BEZIG) fly = null;
                     return Status.BUSY;
                 }
-                // Ver weg en je vliegt: er vliegend heen (sneller), naar een plek naast het blok aan jouw kant.
-                if (walk == null && Fly.flying(c) && c.player.position().distanceTo(Vec3.atCenterOf(current)) > 6) {
+                // Zelf kiezen: vliegend erheen als je al vliegt en het verder is dan een paar blokken, als het ver is,
+                // of als het blok hoger ligt dan je staand kunt raken. Anders lopen.
+                double far = c.player.position().distanceTo(Vec3.atCenterOf(current));
+                boolean high = current.getY() - c.player.getBlockY() > 3;
+                if (walk == null && Fly.canFly(c) && (Fly.flying(c) && far > 6 || far > 14 || high)) {
                     var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
                     var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
                     dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
@@ -305,6 +308,16 @@ final class Skills {
             }
             if (walk != null) { Walk.stop(c, h); walk = null; }
             if (fly != null) { Fly.stop(c, h); fly = null; }
+            // Binnen bereik en er is grond onder je: vliegen uit en staan, want in de lucht hak je vijf keer zo traag.
+            // Om verder te komen zet hij vliegen vanzelf weer aan (hierboven).
+            if (land != null) {
+                var s = land.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                land = null;
+                if (s.state() == State.MISLUKT) landFailed++;
+                return Status.BUSY;
+            }
+            if (Fly.flying(c) && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
             int tool = bestTool(c, state);
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
@@ -315,7 +328,7 @@ final class Skills {
                 // Zit er onderweg al een ander blok uit de lijst in je vizier, sla dat dan eerst.
                 var other = b.getBlockPos();
                 int i = todo.indexOf(other);
-                if (i >= 0 && wanted.test(lvl.getBlockState(other)) && safe(c, other)) {
+                if (i >= 0 && wanted.test(lvl.getBlockState(other)) && safe(c, other) && slice(todo).contains(other)) {
                     todo.set(i, current); current = other; ticks = 0; onTarget = true;
                     state = lvl.getBlockState(current);
                     int t2 = bestTool(c, state);
@@ -333,6 +346,7 @@ final class Skills {
         }
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
+        private Land land; private int landFailed;
         protected BlockPos nextTarget(Minecraft c) {
             if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
             todo.removeIf(p -> {
@@ -832,6 +846,38 @@ final class Skills {
         }
         static void stop(Minecraft c, Hands h) {
             for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+        }
+    }
+
+    /** Vliegen uitzetten om te staan, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative). */
+    static final class Land implements Task {
+        private int t;
+        public String titel() { return "Landen"; }
+        /** Vaste grond vlak onder je (hooguit 1,5 blok vallen) en geen lava of vuur. */
+        static boolean groundBelow(Minecraft c) {
+            var p = c.player; var lvl = c.level;
+            for (int d = 1; d <= 2; d++) {
+                var q = BlockPos.containing(p.getX(), p.getY() - d + .4, p.getZ());
+                var st = lvl.getBlockState(q);
+                if (World.danger(st)) return false;
+                if (!st.getCollisionShape(lvl, q).isEmpty()) return p.getY() - (q.getY() + 1) < 1.5;
+            }
+            return false;
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (!Fly.flying(c)) { h.hold(c, Hands.Key.SPRING, false); return Status.done(""); }
+            t++;
+            String key = ClientMods.flightKey();
+            if (key != null && ClientMods.flying(ClientMods.active())) {
+                if (t == 1) Hands.pressRaw(c, key, true);
+                if (t == 3) Hands.pressRaw(c, key, false);
+            } else if (c.player.getAbilities().flying) {
+                // Creative: sneaken tot je de grond raakt zet vliegen uit; anders twee keer springen.
+                h.hold(c, Hands.Key.SNEAK, t < 15);
+                if (t >= 15) h.hold(c, Hands.Key.SPRING, t == 16 || t == 20);
+            }
+            if (t > 40) { h.hold(c, Hands.Key.SNEAK, false); h.hold(c, Hands.Key.SPRING, false); return Status.fail("Vliegen ging niet uit."); }
+            return Status.BUSY;
         }
     }
 

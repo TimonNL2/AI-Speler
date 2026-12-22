@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.6.7 zelf schakelen tussen vliegen en staan bij minen
+
+- **Door** Claude
+- **Aanleiding** Timon (10:23): hij moet zelf schakelen tussen vliegen en op de grond staan.
+- **Oorzaak** Mine zette vliegen alleen aan als lopen mislukte en nooit uit (alleen sneaken bij creative), dus met Meteor Flight hakte hij in de lucht (5x trager).
+- **Wat veranderde** Nieuw `Skills.Land` (Meteor-toets of creative sneaken en dubbel springen) met `groundBelow`. Mine landt als het doel binnen bereik is en er grond onder hem is (max 3 mislukte pogingen). Vliegt weer bij > 14 blokken, als het blok > 3 hoger ligt, of als hij al vliegt vanaf 6 blokken. Vizier-blok alleen binnen de huidige laag en strook.
+- **Getest** `java Build.java`, 222 controles.
+- **Nog in het spel testen** Landen met Meteor Flight tijdens minen, en of hij niet heen en weer schakelt.
+
 ## 2026-12-22 · KLAAR · 0.6.6 minen in lagen
 
 - **Door** Claude

@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.6.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Bij minen schakelt hij zelf tussen vliegen en staan. Is het blok binnen bereik en staat er grond onder hem, dan zet hij vliegen uit (je Meteor-vliegtoets, of in creative landen) en hakt hij staand, want in de lucht gaat hakken vijf keer zo traag. Moet hij verder dan 14 blokken, of ligt het blok hoger dan hij staand raakt, dan zet hij vliegen weer aan. Als hij al vliegt, vliegt hij vanaf 6 blokken.
+- Een blok dat toevallig in zijn vizier komt pakt hij alleen nog mee als het in de laag en strook zit waar hij mee bezig is.
+
 ## 0.6.6
 
 Voor Minecraft 26.3 met Fabric API.
