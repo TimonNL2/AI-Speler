@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -402,6 +402,31 @@ public class Tests {
             Sink.prune(dir.resolve("server-x"), 10);
             try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
         } finally { Sink.deleteTree(dir); }
+    }
+
+    static void crafting() {
+        var planks = new Crafting.Recipe("minecraft:oak_planks", 4, 0, 0, List.of(List.of("minecraft:oak_log")));
+        var stairs = new Crafting.Recipe("minecraft:oak_stairs", 4, 3, 3, List.of(
+            List.of("minecraft:oak_planks"), List.of(), List.of(), List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks"), List.of(),
+            List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks")));
+        var chest = new Crafting.Recipe("minecraft:chest", 1, 3, 3, Collections.nCopies(9, List.of("minecraft:oak_planks", "minecraft:spruce_planks")).stream()
+            .map(l -> l).collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
+        chest.cells().set(4, List.of());
+        var rec = Map.of("minecraft:oak_planks", List.of(planks), "minecraft:oak_stairs", List.of(stairs), "minecraft:chest", List.of(chest));
+        var p = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of("minecraft:oak_log", 10), rec);
+        ok(p.missing().isEmpty() && p.steps().size() == 2 && p.steps().get(0).recipe() == planks && p.steps().get(1).crafts() == 2, "craften: eerst planken, dan trappen");
+        ok(p.raw().get("minecraft:oak_log") == 3 && p.steps().get(0).crafts() == 3, "craften: precies genoeg stammen (12 planken)");
+        var p2 = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of("minecraft:oak_planks", 20), rec);
+        ok(p2.steps().size() == 1 && p2.raw().get("minecraft:oak_planks") == 12, "craften: planken die er al zijn eerst gebruiken");
+        var p3 = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of(), rec);
+        ok(p3.missing().containsKey("minecraft:oak_log"), "craften: ontbrekende grondstof melden");
+        var p4 = Crafting.plan(Map.of("minecraft:chest", 1), Map.of("minecraft:spruce_planks", 8), rec);
+        ok(p4.missing().isEmpty() && p4.steps().get(0).chosen().contains("minecraft:spruce_planks"), "craften: het alternatief kiezen dat er is");
+        var p5 = Crafting.plan(Map.of("minecraft:stone", 64), Map.of("minecraft:stone", 100), rec);
+        ok(p5.steps().isEmpty() && p5.raw().get("minecraft:stone") == 64, "craften: wat er is gewoon ophalen");
+        ok(Crafting.slots(Map.of("a", 130, "b", 1), id -> id.equals("b") ? 1 : 64) == 4, "craften: inventarisvakken tellen");
+        ok(planks.small() && !stairs.small(), "craften: 2x2 in de inventaris, 3x3 op de werkbank");
+        ok(Plan.quickMaterials("craft alle items van deze schematic") && Plan.quickMaterials("verzamel de materialen van de litematica") && !Plan.quickMaterials("mine de box uit"), "craften: opdracht herkennen");
     }
 
     static void watching() {

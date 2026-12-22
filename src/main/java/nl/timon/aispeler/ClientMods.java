@@ -138,6 +138,37 @@ final class ClientMods {
             return List.of();
         }
     }
+    record Materials(String name, Map<String, Integer> items, boolean counting) {}
+    /** De materialenlijst van Litematica: de open lijst, anders die van de geselecteerde schematic-plaatsing (die telt
+     * Litematica op de achtergrond; dan is counting true tot hij klaar is). Null zonder Litematica of plaatsing. */
+    static Materials litematicaMaterials() {
+        if (!AiSpeler.litematica) return null;
+        try {
+            Class<?> dm = Class.forName("fi.dy.masa.litematica.data.DataManager");
+            Object list = dm.getMethod("getMaterialList").invoke(null);
+            String name = null;
+            if (list == null) {
+                Object pm = dm.getMethod("getSchematicPlacementManager").invoke(null);
+                Object pl = pm.getClass().getMethod("getSelectedSchematicPlacement").invoke(pm);
+                if (pl == null) return null;
+                name = String.valueOf(pl.getClass().getMethod("getName").invoke(pl));
+                list = pl.getClass().getMethod("getMaterialList").invoke(pl);
+            }
+            if (list == null) return null;
+            if (name == null) name = String.valueOf(list.getClass().getMethod("getName").invoke(list));
+            var items = new TreeMap<String, Integer>();
+            for (Object e : (Collection<?>) list.getClass().getMethod("getMaterialsAll").invoke(list)) {
+                var st = (net.minecraft.world.item.ItemStack) e.getClass().getMethod("getStack").invoke(e);
+                int n = ((Number) e.getClass().getMethod("getCountTotal").invoke(e)).intValue();
+                if (st == null || st.isEmpty() || n <= 0) continue;
+                items.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), n, Integer::sum);
+            }
+            return new Materials(name, items, items.isEmpty());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            AiSpeler.LOG.warn("Litematica-materialenlijst niet leesbaar", e);
+            return null;
+        }
+    }
     /** Het geselecteerde deelgebied van de huidige Litematica-selectie, of null. */
     static Area litematicaSelection() {
         if (!AiSpeler.litematica) return null;

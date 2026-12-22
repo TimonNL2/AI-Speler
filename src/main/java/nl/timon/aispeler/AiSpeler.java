@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.4.2";
+    static final String VERSION = "0.5.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -627,6 +627,8 @@ public final class AiSpeler implements ClientModInitializer {
             catch (IllegalArgumentException e) { tell(e.getMessage()); }
             return;
         }
+        // "craft alle items van deze schematic": direct, zonder taalmodel.
+        if (lastQuestion == null && Plan.quickMaterials(text)) { start(c, new Plan(List.of(new Plan.Materialen()), "Alle materialen van de schematic verzamelen en craften.", null)); return; }
         // "gebruik xp farm": een bekende farm direct, zonder taalmodel.
         var gm = java.util.regex.Pattern.compile("(?i)^gebruik (?:de |mijn )?(.+?)(?: (\\d+) ?min(?:uten)?)?$").matcher(text.trim());
         if (lastQuestion == null && gm.matches() && memory.spot(Plan.name(gm.group(1))) != null) {

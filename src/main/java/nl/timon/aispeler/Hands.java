@@ -149,10 +149,12 @@ public final class Hands {
     }
 
     /** Klikt op een slot in een geopend menu, zoals jij met de muis doet. Shift-klik verplaatst de hele stapel. */
-    static boolean click(Minecraft c, Slot slot, boolean shift) {
+    static boolean click(Minecraft c, Slot slot, boolean shift) { return click(c, slot, 0, shift); }
+    /** button 0 = links (hele stapel), 1 = rechts (één item neerleggen of de helft oppakken). */
+    static boolean click(Minecraft c, Slot slot, int button, boolean shift) {
         if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;
         double x = Access.left(screen) + slot.x + 8, y = Access.top(screen) + slot.y + 8;
-        var info = new MouseButtonInfo(0, shift ? 1 : 0);
+        var info = new MouseButtonInfo(button, shift ? 1 : 0);
         var e = new MouseButtonEvent(x, y, info);
         screen.mouseClicked(e, false);
         screen.mouseReleased(e);

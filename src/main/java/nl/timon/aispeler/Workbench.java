@@ -1,0 +1,177 @@
+package nl.timon.aispeler;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.display.*;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+/** Craften zoals jij: recepten uit je eigen receptenboek, de werkbank openen (of je inventaris voor kleine recepten),
+ * ingrediënten met de muis in het raster leggen en het resultaat eruit shift-klikken. */
+final class Workbench {
+    static String id(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).toString(); }
+
+    /** Alle craftrecepten die je kent (je receptenboek), per resultaat. */
+    static Map<String, List<Crafting.Recipe>> recipes(Minecraft c) {
+        var out = new HashMap<String, List<Crafting.Recipe>>();
+        var ctx = SlotDisplayContext.fromLevel(c.level);
+        for (var col : c.player.getRecipeBook().getCollections())
+            for (var e : col.getRecipes()) {
+                try {
+                    List<SlotDisplay> ing; int w = 0, h = 0;
+                    if (e.display() instanceof ShapedCraftingRecipeDisplay sd) { ing = sd.ingredients(); w = sd.width(); h = sd.height(); }
+                    else if (e.display() instanceof ShapelessCraftingRecipeDisplay sl) ing = sl.ingredients();
+                    else continue;
+                    var res = e.resultItems(ctx);
+                    if (res.isEmpty() || res.getFirst().isEmpty()) continue;
+                    var cells = new ArrayList<List<String>>();
+                    for (var d : ing) {
+                        var ids = new ArrayList<String>();
+                        for (var st : d.resolveForStacks(ctx)) { String i = id(st); if (!ids.contains(i)) ids.add(i); if (ids.size() >= 32) break; }
+                        cells.add(ids);
+                    }
+                    var r = new Crafting.Recipe(id(res.getFirst()), res.getFirst().getCount(), w, h, cells);
+                    out.computeIfAbsent(r.result(), k -> new ArrayList<>()).add(r);
+                } catch (RuntimeException ex) { /* vreemd recept: overslaan */ }
+            }
+        return out;
+    }
+
+    /** Een recept een aantal keer craften. Opent zelf de werkbank (of je inventaris als 2x2 genoeg is). */
+    static final class Craft implements Skills.Task {
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle; private Skills.Task sub;
+        Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
+        public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
+        public void reset() { sub = null; batch = 0; wait = 0; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) return s;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) return s;
+            }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof AbstractCraftingMenu m && (m.getGridWidth() >= 3 || r.small())) {
+                wait = 0;
+                return work(c, m);
+            }
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (r.small()) {
+                if (wait++ % 20 == 0) h.tap(c, Hands.Key.INVENTARIS);
+                return wait > 80 ? Skills.Status.fail("Inventaris ging niet open.") : Skills.Status.BUSY;
+            }
+            // Een werkbank: binnen bereik openen, anders erheen, anders er een neerzetten.
+            var table = findTable(c, 24);
+            if (table == null) {
+                if (Skills.count(c, Skills.item("crafting_table")) == 0) return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
+                var spot = Skills.freeSpot(c);
+                if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
+                sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
+                return Skills.Status.BUSY;
+            }
+            Vec3 aim = World.aim(c, table, Skills.REACH);
+            if (aim == null) { sub = new Skills.Go(table, "de werkbank"); if (++wait > 3) return Skills.Status.fail("Ik kan de werkbank niet bereiken."); return Skills.Status.BUSY; }
+            Skills.look(c, aim, 2);
+            if (++idle % 10 == 0) h.tap(c, Hands.Key.GEBRUIK);
+            if (idle > 200) return Skills.Status.fail("De werkbank ging niet open.");
+            return Skills.Status.BUSY;
+        }
+        static BlockPos findTable(Minecraft c, int r) {
+            var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
+            var m = new BlockPos.MutableBlockPos();
+            for (int dx = -r; dx <= r; dx++) for (int dy = -6; dy <= 6; dy++) for (int dz = -r; dz <= r; dz++) {
+                if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals("minecraft:crafting_table")) continue;
+                double d = m.distSqr(p);
+                if (d < bd) { bd = d; best = m.immutable(); }
+            }
+            return best;
+        }
+        /** Raster-index voor ingrediënt i van het recept in een raster van gw breed. */
+        int cell(int i, int gw) {
+            if (r.width() > 0) return (i / r.width()) * gw + (i % r.width());
+            int k = 0;
+            for (int j = 0; j < i; j++) if (!chosen.get(j).isEmpty()) k++;
+            return k;
+        }
+        private Skills.Status work(Minecraft c, AbstractCraftingMenu m) {
+            var grid = m.getInputGridSlots(); int gw = m.getGridWidth();
+            var inv = c.player.getInventory();
+            if (batch == 0) {
+                // Hoeveel keer nu: beperkt door de stapelgrootte en wat ik bij me heb.
+                var uses = new HashMap<String, Integer>();
+                for (var ch : chosen) if (!ch.isEmpty()) uses.merge(ch, 1, Integer::sum);
+                int b = Math.min(left, 64);
+                for (var e : uses.entrySet()) {
+                    int have = Skills.count(c, Skills.item(e.getKey()));
+                    for (var g : grid) if (!g.getItem().isEmpty() && id(g.getItem()).equals(e.getKey())) have += g.getItem().getCount();
+                    b = Math.min(b, have / e.getValue());
+                    var proto = new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey())));
+                    b = Math.min(b, proto.getMaxStackSize());
+                }
+                if (b <= 0) return Skills.Status.fail("Niet genoeg ingrediënten voor " + r.result().replace("minecraft:", "") + ".");
+                batch = b;
+            }
+            var carried = m.getCarried();
+            for (int clicks = 0; clicks < 4; clicks++) {
+                carried = m.getCarried();
+                // Vakje met het verkeerde item: eerst leeg maken.
+                for (int i = 0; i < grid.size(); i++) {
+                    var g = grid.get(i).getItem();
+                    if (g.isEmpty()) continue;
+                    String want = wantAt(i, gw);
+                    if (want == null || !id(g).equals(want)) { if (!carried.isEmpty()) { putBack(c, m); } else Hands.click(c, grid.get(i), true); return Skills.Status.BUSY; }
+                }
+                int todo = -1;
+                for (int i = 0; i < chosen.size(); i++) {
+                    if (chosen.get(i).isEmpty()) continue;
+                    int at = cell(i, gw);
+                    if (at >= grid.size()) return Skills.Status.fail("Recept past niet in dit raster.");
+                    if (grid.get(at).getItem().getCount() < batch) { todo = i; break; }
+                }
+                if (todo < 0) break;
+                String want = chosen.get(todo); var slot = grid.get(cell(todo, gw));
+                if (carried.isEmpty() || !id(carried).equals(want)) {
+                    if (!carried.isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+                    Slot from = null;
+                    for (var s : m.slots) if (s.container == inv && !s.getItem().isEmpty() && id(s.getItem()).equals(want) && (from == null || s.getItem().getCount() > from.getItem().getCount())) from = s;
+                    if (from == null) { batch = 0; return Skills.Status.BUSY; } // opnieuw tellen
+                    Hands.click(c, from, false);
+                    continue;
+                }
+                int need = batch - slot.getItem().getCount();
+                Hands.click(c, slot, carried.getCount() <= need ? 0 : 1, false);
+            }
+            carried = m.getCarried();
+            boolean filled = true;
+            for (int i = 0; i < chosen.size(); i++) if (!chosen.get(i).isEmpty() && grid.get(cell(i, gw)).getItem().getCount() < batch) filled = false;
+            if (!filled) return Skills.Status.BUSY;
+            if (!carried.isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            var result = m.getResultSlot();
+            if (result.getItem().isEmpty()) { if (++idle > 40) return Skills.Status.fail("Het recept gaf niets (" + r.result().replace("minecraft:", "") + ")."); return Skills.Status.BUSY; }
+            if (Skills.free(c) == 0 && Skills.count(c, Skills.item(r.result())) == 0) return Skills.Status.fail("Mijn inventaris is te vol om te craften.");
+            Hands.click(c, result, true);
+            left -= batch; batch = 0; idle = 0;
+            return Skills.Status.BUSY;
+        }
+        private String wantAt(int gridIndex, int gw) {
+            for (int i = 0; i < chosen.size(); i++) if (!chosen.get(i).isEmpty() && cell(i, gw) == gridIndex) return chosen.get(i);
+            return null;
+        }
+        private static void putBack(Minecraft c, AbstractCraftingMenu m) {
+            var carried = m.getCarried(); var inv = c.player.getInventory();
+            Slot empty = null;
+            for (var s : m.slots) {
+                if (s.container != inv) continue;
+                if (!s.getItem().isEmpty() && ItemStack.isSameItemSameComponents(s.getItem(), carried) && s.getItem().getCount() < s.getItem().getMaxStackSize()) { Hands.click(c, s, false); return; }
+                if (s.getItem().isEmpty() && empty == null) empty = s;
+            }
+            if (empty != null) Hands.click(c, empty, false);
+        }
+    }
+}

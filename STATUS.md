@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.5.0 materialen van een schematic verzamelen en craften
+
+- **Door** Claude
+- **Aanleiding** Timon (09:15): "craft alle items van deze schematic", alles bij elkaar zoeken, craften en in aparte kisten stoppen.
+- **Wat veranderde** `ClientMods.litematicaMaterials` (DataManager.getMaterialList, anders de geselecteerde plaatsing; getMaterialsAll/getStack/getCountTotal via reflectie). `Crafting` (puur: plan met tussenproducten, alternatieven, ontbrekend, vakken tellen). `Workbench.recipes` (receptenboek: Shaped/ShapelessCraftingRecipeDisplay, SlotDisplay.resolveForStacks) en `Workbench.Craft` (inventaris of werkbank openen, klikken met `Hands.click(slot, knop)`, resultaat shift-klikken). `Gather` (per item porties: ophalen uit kisten, craften, eigen kist om de twee blokken in een rij). Stap `verzamel_materialen`, snelle opdracht.
+- **Getest** `java Build.java`, 195 controles (craftplanning).
+- **Nog in het spel testen** Alles: materialenlijst lezen, receptenboek op de server, klikken in het raster, werkbank zoeken/neerzetten, kisten in een rij, porties bij grote lijsten. Smelten via machines en farms zijn nog niet meegenomen in deze klus.
+
 ## 2026-12-22 · KLAAR · 0.4.2 grote gebieden opdelen
 
 - **Door** Claude

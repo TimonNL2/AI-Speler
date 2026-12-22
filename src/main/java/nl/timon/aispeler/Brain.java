@@ -366,6 +366,14 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.Materialen m -> {
+                var list = ClientMods.litematicaMaterials();
+                if (list == null) { pause("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\"."); yield null; }
+                if (list.counting()) { pause("Litematica telt de materialen van " + list.name() + " nog. Zeg zo \"" + AiSpeler.prefix() + " verder\"."); yield null; }
+                int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
+                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten, craft wat ontbreekt en zet elk item in een eigen kist hier in de buurt.");
+                yield new Gather(list.name(), list.items(), memory, dim, say);
+            }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());
                 if (spot == null || !spot.dim().equals(dim)) { pause("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\"."); yield null; }

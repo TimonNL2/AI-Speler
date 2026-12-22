@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.5.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Materialen voor een schematic: `@ai craft alle items van deze schematic` (of in eigen woorden). De AI leest de materialenlijst van de geselecteerde Litematica-plaatsing (of de open materialenlijst), haalt per item wat er in je kisten ligt, craft wat ontbreekt (eerst tussenproducten, zoals stammen naar planken naar trappen) en zet elk item in een eigen nieuwe kist in een rij bij waar hij begon. Grote aantallen gaan in porties die in zijn inventaris passen; heeft hij geen kist bij zich, dan craft hij er een. Aan het eind zegt hij wat niet lukte en waarom.
+- Craften zoals jij: recepten uit je eigen receptenboek, met de muis in het raster leggen en het resultaat eruit shift-klikken. Kleine recepten in je inventaris, grotere op de dichtstbijzijnde werkbank (of hij zet er een neer).
+
 ## 0.4.2
 
 Voor Minecraft 26.3 met Fabric API.

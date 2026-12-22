@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen {
         String titel();
         default boolean risico() { return false; }
     }
@@ -46,6 +46,16 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record GebruikFarm(String naam, int minuten) implements Step {
         public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
+    }
+    /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
+    record Materialen() implements Step {
+        public String titel() { return "Materialen van de schematic verzamelen en craften"; }
+        @Override public boolean risico() { return true; }
+    }
+    /** "craft alle items van deze schematic" */
+    static boolean quickMaterials(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(schematic|litematica|bouwwerk|materialenlijst|materiaallijst)\\b.*");
     }
     record Opruimen() implements Step {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
@@ -197,6 +207,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "verzamel_materialen", "materialen" -> new Materialen();
             case "gebruik_farm", "farm" -> {
                 String naam = name(string(s, "naam", 28, false));
                 if (ctx.place(naam) == null) throw new IllegalArgumentException("Ik ken geen farm met de naam " + naam + ".");
