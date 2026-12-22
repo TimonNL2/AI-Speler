@@ -48,17 +48,19 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
     }
     /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
-    record Materialen(String naam, boolean shulkers, String shulkerLabel) implements Step {
-        Materialen() { this("", false, ""); }
-        Materialen(String naam, boolean shulkers) { this(naam, shulkers, ""); }
+    record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist) implements Step {
+        Materialen() { this("", false, "", ""); }
+        Materialen(String naam, boolean shulkers) { this(naam, shulkers, "", ""); }
+        Materialen(String naam, boolean shulkers, String shulkerLabel) { this(naam, shulkers, shulkerLabel, ""); }
         public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
-            + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : ""); }
+            + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : "")
+            + (!kist.isEmpty() ? ", daarna de gevulde shulkers in de kist \"" + kist + "\"" : ""); }
         @Override public boolean risico() { return true; }
     }
     /** "craft alle items van deze schematic" */
     static boolean quickMaterials(String text) {
         String t = text.toLowerCase(Locale.ROOT);
-        return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(schematic|litematica|bouwwerk|materialenlijst|materiaallijst)\\b.*");
+        return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(sch[ae]m[ae]?t?i[ck]\\w*|litemati[ck]\\w*|bouwwerk|materialenlijst|materiaallijst)\\b.*");
     }
     /** "... in de shulkers met label pumpkin" / "in de shulkers genaamd pumpkin" / "in de pumpkin shulkers" → "pumpkin". */
     static String shulkerLabel(String t) {
@@ -71,32 +73,59 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (m.find() && !m.group(1).matches("(?i)lege|nieuwe|eigen|alle|de")) return m.group(1);
         return "";
     }
+    /** "shulker boxes", "shulker-boxen" → "shulkerboxes", zodat "boxes" geen label wordt. */
+    static String norm(String text) {
+        return text.replaceAll("(?i)\\bshulker[\\s\\-]+(box(?:es|en)?|doos|dozen)\\b", "shulker$1");
+    }
+    /** "... en stop alle shulkers in de kist met tag opslag" → {"opslag", tekst zonder dat stuk}. Alleen als het over shulkers
+     * gaat en die kist na het eerste "shulker" komt. Anders {"", tekst}. */
+    static String[] storeChest(String text) {
+        String t = norm(text);
+        int sh = t.toLowerCase(Locale.ROOT).indexOf("shulker");
+        var m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?[\"']?([\\w\\-]+(?:\\s+tot\\s+[\\w\\-]+)?)[\"']?\\s*[.!]?").matcher(t);
+        while (m.find()) {
+            if (sh < 0 || m.start() < sh) continue;
+            String name = m.group(1);
+            if (name.matches("(?i)met|die|genaamd|en|in|hier|daar|ernaast|van|bij|leggen|stoppen|zetten|doen")) continue;
+            return new String[] { name, (t.substring(0, m.start()) + " " + t.substring(m.end())).strip() };
+        }
+        return new String[] { "", t };
+    }
     /** "verzamel alle materials voor de pumpkin-dispenser schematic en doe ze in shulkerboxen" → naam en shulkers. */
     static Materialen materials(String text) {
-        String t = text.trim();
+        var sc = storeChest(text); String kist = sc[0];
+        String t = sc[1].trim();
         String naam = "";
-        var m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t);
+        t = t.replaceAll("(?i)\\bsch[ae]m[ae]?t?i[ck]\\w*", "schematic").replaceAll("(?i)\\blitemati[ck]\\b", "litematic");
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic|bouwwerk)\\s+(?:met\\s+(?:de\\s+|als\\s+)?naam|genaamd|die\\s+heet|named|called)\\s+[\"']?([\\w.\\-]+)").matcher(t);
         if (m.find()) naam = m.group(1);
+        else if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find()) naam = m.group(1);
         else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
-        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker"), shulkerLabel(t));
+        String sl = shulkerLabel(t);
+        if (sl.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)?")) sl = "";
+        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker") || !kist.isEmpty(), sl, kist);
     }
     /** Na de opdracht: de items in de shulkers (of kisten) die jij noemde leggen. Lege map = niets bekend om weg te leggen. */
-    record Wegleggen(Map<String, Integer> items, boolean shulkers, String label) implements Step {
+    record Wegleggen(Map<String, Integer> items, boolean shulkers, String label, String kist) implements Step {
         public String titel() {
             String wat = items.isEmpty() ? "alles wat ik net haalde" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList());
-            return "Leg " + wat + " in " + (label.isEmpty() ? (shulkers ? "shulkerboxen hier" : "een kist") : (shulkers ? "shulker " : "kist ") + label);
+            return "Leg " + wat + " in " + (label.isEmpty() ? (shulkers ? "shulkerboxen hier" : "een kist") : (shulkers ? "shulker " : "kist ") + label)
+                + (kist.isEmpty() ? "" : ", daarna de shulkers in de kist \"" + kist + "\"");
         }
     }
     /** De bestemming in een opdracht: "doe ze in shulker sh1", "in shulker 5 tot 11", "in een shulker", "in kist ijzer". Of null. */
     static Wegleggen destination(String text) {
-        String t = text.toLowerCase(Locale.ROOT);
         if (quickMaterials(text)) return null;
+        var sc = storeChest(text); String kist = sc[0];
+        String t = sc[1].toLowerCase(Locale.ROOT);
         String label = shulkerLabel(t);
+        if (label.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)")) label = "";
         boolean sh = t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:lege\\s+|nieuwe\\s+)?shulker\\w*\\b.*");
         boolean chest = !sh && t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?)\\b.*");
         if (!sh && !(chest && !label.isEmpty())) return null;
-        return new Wegleggen(Map.of(), sh, label);
+        if (!kist.isEmpty()) sh = true;
+        return new Wegleggen(Map.of(), sh, label, kist);
     }
     /** Hangt de bestemming uit de opdracht achter het plan, met de items die het plan maakt of haalt. */
     static Plan withDestination(Plan p, String text) {
@@ -109,7 +138,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             else if (x instanceof Verwerk m) items.merge(m.item(), m.aantal(), Integer::sum);
         }
         if (items.isEmpty()) return p;
-        var steps = new ArrayList<>(p.steps()); steps.add(new Wegleggen(items, d.shulkers(), d.label()));
+        var steps = new ArrayList<>(p.steps()); steps.add(new Wegleggen(items, d.shulkers(), d.label(), d.kist()));
         return new Plan(steps, p.uitleg(), null);
     }
     // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
@@ -317,7 +346,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
-            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "");
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "");
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");

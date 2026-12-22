@@ -894,6 +894,24 @@ public class Tests {
         ok(wd.steps().size() == 2 && wd.steps().get(1) instanceof Plan.Wegleggen w && w.items().equals(Map.of("chest", 64)) && w.label().equals("sh1"), "craft + wegleggen in sh1: " + wd.steps());
         var wd2 = Plan.withDestination(new Plan(List.of(new Plan.Pak("oak_log", 10), new Plan.Maak("stick", 8)), "", null), "haal hout, maak sticks en doe ze in shulker 5 tot 7");
         ok(wd2.steps().getLast() instanceof Plan.Wegleggen w2 && w2.label().equals("5 tot 7") && w2.items().size() == 2, "ook na halen: " + wd2.steps());
+        String[][] zinnen = {
+            {"haal en craft al deze items van deze schematic met de naam pumpkin stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag opslag2", "pumpkin", "", "opslag2"},
+            {"verzamel alle materialen voor de Pumpkin_Dispensing_Variant schematic, doe ze in shulker boxes en leg de shulkers in de kist met label bouw", "Pumpkin_Dispensing_Variant", "", "bouw"},
+            {"craft alle items van schematic farm in shulkers en zet ze daarna in kist schematics", "farm", "", "schematics"},
+            {"verzamel de materialen van de pumpkin schematic in shulker 5 tot 11", "pumpkin", "5 tot 11", ""},
+            {"verzamel de materialen van de pumpkin schematic in shulker 7 en stop de shulkers in de kist genaamd bouw", "pumpkin", "7", "bouw"},
+            {"verzamel de materialen van de pumpkin schematic en doe ze in shulkerboxen", "pumpkin", "", ""},
+            {"haal en craft al deze items van deze schemetic met de naam Pumpkin_Dispensing_Variant stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag schematics", "Pumpkin_Dispensing_Variant", "", "schematics"},
+            {"verzamel de materialen van de pumpkin schematic in shulker 3, 8 en 12", "pumpkin", "3, 8 en 12", ""},
+        };
+        for (var z : zinnen) {
+            var mz = Plan.materials(z[0]);
+            ok(mz.naam().equals(z[1]) && mz.shulkers() && mz.shulkerLabel().equals(z[2]) && mz.kist().equals(z[3]), "zin \"" + z[0] + "\" → " + mz);
+        }
+        var wk = Plan.destination("craft 64 chests, doe ze in een shulker en leg die in de kist met tag opslag");
+        ok(wk != null && wk.shulkers() && wk.label().isEmpty() && wk.kist().equals("opslag"), "craft in een shulker en die in kist opslag: " + wk);
+        var w7 = Plan.destination("craft 64 chests en doe ze in shulker 7");
+        ok(w7 != null && w7.label().equals("7") && w7.kist().isEmpty(), "gewoon nummer 7 als bestemming: " + w7);
         ok(Memory.labelIn("7", "shulker 5 tot 11") && Memory.labelIn("11", "shulker 5 tot 11") && !Memory.labelIn("12", "shulker 5 tot 11") && Memory.labelIn("5", "5 tot 11"), "shulker 5 tot 11 (met 11)");
         ok(Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen").equals("5 tot 11") && Plan.materials("verzamel de materialen van de pumpkin schematic en doe ze in shulker 5 tot 11").shulkers(), "zin: in shulker 5 tot 11: " + Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen"));
         var sm2 = new Memory(); sm2.shulkerLabel(red + "|stone=3", "sh1", null);

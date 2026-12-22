@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-22 · KLAAR · 0.9.7 schematic → shulkers → kist met label
+
+- **Door** Claude
+- **Aanleiding** Timon (21:32) wil elk shulker-ID kunnen noemen, en in één opdracht: materialen van een schematic met een naam halen en craften, alles in shulkerboxes, en die shulkers daarna in de kist met een label.
+- **Wat veranderde** `Plan.storeChest` haalt "stop de shulkers in de kist met tag Y" uit de zin, voordat het shulkerlabel gelezen wordt. `Plan.norm` maakt van "shulker boxes" één woord. `Materialen` en `Wegleggen` hebben een veld `kist`, en het taalmodel kan dat ook geven. `Gather` (veld `storeIn`) legt aan het eind de neergezette shulkers van deze opdracht (`ours`) in de dichtstbijzijnde kist met dat label en plek (`freeSlots`, met `planned`). Daarbij keert hij niet terug naar de kist van herkomst. Het overzicht vooraf noemt het aantal nodige shulkers en het aantal bekende lege. Zijn de lege op, dan craft hij er een (maximaal 4 keer), en anders stopt hij met het aantal dat nog nodig is. De schematicnaam wordt herkend na "met de naam" en ook bij "schemetic".
+- **Getest** `java Build.java`, 335 controles, waaronder acht formuleringen (Timons zin letterlijk, nummers, reeksen, lijsten).
+- **Nog in het spel testen** De hele keten met een paar lege shulkers en een gelabelde kist. Volle kist: gaat hij door naar de volgende met hetzelfde label?
+
 ## 2026-12-22 · KLAAR · 0.9.6 bestemming na craften, werkbank en nakijken
 
 - **Door** Claude

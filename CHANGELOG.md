@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **De hele keten in één opdracht:** "haal en craft alle items van de schematic met de naam X, stop alles in shulkerboxes en stop alle shulkerboxes in de kist met tag Y". Hij vult lege shulkers (die krijgen dan hun nummer) en legt aan het eind alleen de shulkers van deze opdracht in de kist met label Y. Shulkers die je al bij je had (zoals die met wither roses) blijven waar ze zijn. Is de kist vol, dan neemt hij de volgende kist met hetzelfde label. Is er nergens plek, dan zegt hij welke shulker waar blijft staan.
+- **Te weinig lege shulkers:** vooraf zegt hij hoeveel hij er ongeveer nodig heeft en hoeveel lege hij kent. Raken ze op, dan maakt hij er een als hij shulker shells en een kist kan krijgen. Lukt dat niet, dan zegt hij hoeveel er nog missen.
+- **Elk shulkernummer werkt als bestemming:** "in shulker 7", "in shulker 3, 8 en 12", "in shulker 5 tot 11".
+- "met de naam X" na schematic wordt herkend, ook als je "schemetic" typt. "shulker boxes" wordt niet meer als label "boxes" gelezen.
+- Na een craft- of haal-opdracht kan het ook: "craft 64 chests, doe ze in een shulker en leg die in de kist met tag opslag".
+
 ## 0.9.6
 
 Voor Minecraft 26.3 met Fabric API.

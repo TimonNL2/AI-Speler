@@ -527,15 +527,16 @@ public final class Brain {
                 int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
                 say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
-                       : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt."));
-                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel());
+                       : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt.")
+                    + (m.kist().isEmpty() ? "" : " Daarna leg ik de gevulde shulkers in de kist \"" + m.kist() + "\"."));
+                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist());
             }
             case Plan.Wegleggen w -> {
                 var want = new LinkedHashMap<String, Integer>();
                 w.items().forEach((k, v) -> want.merge(k.contains(":") ? k : "minecraft:" + k, v, Integer::sum));
                 say.accept("Nu leg ik " + String.join(", ", w.items().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList()) + " in "
                     + (w.label().isEmpty() ? "shulkerboxen hier in de buurt" : (w.shulkers() ? "shulker " : "kist ") + w.label()) + ".");
-                yield new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label());
+                yield new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label(), w.kist());
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());
