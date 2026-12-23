@@ -156,8 +156,14 @@ final class Gather implements Skills.Task {
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
         if (World.hot(Minecraft.getInstance().level, p)) return false;
         // Alleen voorraad in de buurt (standaard 300 blokken): niet 1400 blokken lopen voor 4 kisten die hij hier ook kan maken.
-        if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > RANGE) return false;
+        // Verder weg (tot 2000 blokken, bv. je tree farm) alleen als het hier niet ligt: zie far() en available(c, true).
+        if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > FAR) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
+    }
+    static final int FAR = 2000;
+    /** Een kist in deze wereld, verder dan RANGE van het begin (timon 23-12: 12.600 oak logs bij zijn tree farm op 750 blokken). */
+    private boolean far(Memory.Chest ch) {
+        return base != null && ch.dim().equals(dim) && Math.max(Math.abs(ch.x() - base.getX()), Math.abs(ch.z() - base.getZ())) > RANGE;
     }
     /** Een kist in de nether, ik ben in de overworld en ken een portaal, en de kist ligt binnen 2000 blokken van waar dat uitkomt. */
     private boolean netherSource(Memory.Chest ch) {
@@ -169,7 +175,7 @@ final class Gather implements Skills.Task {
     private Map<String, Integer> available(Minecraft c, boolean nether) {
         var m = inventory(c);
         for (var ch : memory.chests()) {
-            if (!source(ch) || !nether && netherSource(ch)) continue;
+            if (!source(ch) || !nether && (netherSource(ch) || far(ch))) continue;
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
             ch.items().forEach((k, v) -> {
                 // Een lege shulker die zelf op de lijst staat (shulker_box als materiaal) telt wel mee.
@@ -806,7 +812,7 @@ final class Gather implements Skills.Task {
                 if (memory.shulkerStock(ch, id) > 0) nether.add(new Src(ch, true, 24));
                 continue;
             }
-            double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())));
+            double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()))) + (far(ch) ? 100_000 : 0); // ver weg pas als laatste
             if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, d));
             if (memory.shulkerStock(ch, id) > 0) srcs.add(new Src(ch, true, d + 24));
         }
@@ -815,6 +821,7 @@ final class Gather implements Skills.Task {
             if (need <= 0) return;
             var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
             int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
+            if (far(s.ch())) tasks.add(Resources.cruise(at, "je kist op afstand"));
             tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
         }

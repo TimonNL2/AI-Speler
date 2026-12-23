@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.49
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Chests op afstand:** ligt iets niet in de chests binnen 300 blocks, dan haalt hij het uit je chests tot 2000 blocks ver, bijvoorbeeld de oak logs bij je tree farm. Hij vliegt er hoog heen en gaat dan weer verder. Chests dichtbij gaan altijd voor.
+
 ## 0.9.48
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 36 op Stonehaven: hij werd in het birch forest aangevallen.

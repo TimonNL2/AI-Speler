@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.49 chests op afstand
+
+- **Door** Claude
+- **Aanleiding** In ronde 37 opende timon zijn chests met logs bij zijn tree farm. Daar liggen ongeveer 12.600 oak logs, op ongeveer 750 blocks. Gather gebruikte alleen chests binnen 300 blocks.
+- **Wat veranderde** `Gather.far()`: een chest in dezelfde dimensie, verder dan `RANGE` en hooguit `FAR` (2000) weg.
+  - Die telt alleen mee in `available(c, true)`, dus pas als het lokale plan iets mist.
+  - In `fetch` komt hij als laatste aan de beurt, met eerst `Resources.cruise`.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen: een tocht naar de tree farm voor oak logs.
+
 ## 2026-12-23 · KLAAR · 0.9.48 terugvechten, bomen overslaan, silk touch
 
 - **Door** Claude
