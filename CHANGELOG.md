@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.33
+
+Voor Minecraft 26.3 met Fabric API. Na de 25e ronde op Stonehaven: de auto sorter is gelukt, 321 van 325 items, zonder pauze. Ook na het slapen kon hij weer rondkijken.
+
+- Iets dat hij zelf moet halen en nergens vindt, zoekt hij één keer, niet drie keer. Bij bomen deed hij dat al.
+- Staat zelf graven uit, dan zegt hij bij "niets gevonden" dat hij alleen in je MiniHUD-box zocht.
+
 ## 0.9.32
 
 Voor Minecraft 26.3 met Fabric API. Na de 24e ronde op Stonehaven: na het slapen draaide hij zijn hoofd niet meer, en daardoor kreeg hij geen kist meer open.

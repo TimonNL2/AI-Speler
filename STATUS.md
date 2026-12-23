@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.33 25e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 25 met 0.9.32. "auto sorter v8 x4" leverde 321 van 325 items in 3 min. Alleen 4 comparators ontbraken, omdat er geen quartz was. Na het slapen draaide hij gewoon mee, zonder herstart. "stone farm storage" stopte de bewaking op 198 van 668 items, toen hij uit een shulker wilde pakken die de bewaking niet mocht. Terracotta zocht hij 3 keer, met "niet bij je basis" in de melding, terwijl hij alleen in de box zocht.
+- **Wat veranderde** `Gather` haalt iets maar één keer zelf (`tries >= 1`). `Resources.Dig` noemt de box in de melding als er een gebied is.
+- **Getest** `java Build.java`, 355 controles. In het spel: "stone farm storage" afmaken.
+
 ## 2026-12-23 · KLAAR · 0.9.32 24e ronde op Stonehaven
 
 - **Door** Claude

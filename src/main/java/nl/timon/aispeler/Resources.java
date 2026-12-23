@@ -57,7 +57,7 @@ final class Resources {
             if (mine == null || mine.empty()) {
                 var found = find(c, goal * per(item) - got);
                 if (found.isEmpty()) {
-                    if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden (niet bij je basis). " + got + " gehaald.");
+                    if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
                     return Skills.Status.BUSY;
                 }
                 searches = 0; tried.addAll(found);
