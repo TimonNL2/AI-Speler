@@ -101,7 +101,10 @@ final class Resources {
             var me = Minecraft.getInstance().player.blockPosition();
             if (Math.max(Math.abs(me.getX() - to.getX()), Math.abs(me.getZ() - to.getZ())) < 64) return new Skills.Go(to, title);
             // Op het netherdak (boven het bedrock) blijf ik op het dak.
-            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : 95;
+            // In de nether onder het dak: hoog (y 118), boven de reuzenpaddenstoelen uit (gezien: op y 95 steeds vast onder
+            // een fungus-boom); in de overworld y 95.
+            boolean nether = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:the_nether");
+            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : nether ? 118 : 95;
             return new Skills.Seq(List.of(new Leg(new BlockPos(me.getX(), y, me.getZ()), title + " (omhoog)"),
                 new Leg(new BlockPos(to.getX(), y, to.getZ()), title), new Skills.Go(to, title)));
         });
@@ -144,6 +147,7 @@ final class Resources {
     /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
     static final class Nether implements Skills.Task {
         final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what; Boolean roof;
+        private Skills.Task stepOut; private long portalT, stepOutT;
         private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
         Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
         /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
@@ -202,7 +206,24 @@ final class Resources {
         private Skills.Status enter(Minecraft c, Hands h, BlockPos at, boolean toNether) {
             if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
             if (System.currentTimeMillis() - waitT > 20_000) { Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
-            if (inPortal(c)) { Skills.Walk.stop(c, h); return Skills.Status.BUSY; } // erin: wachten
+            // Uitstappen en opnieuw in: na 6 s in het portaal zonder dat er iets gebeurt (gezien: ruim 3 minuten stil
+            // in het portaal; er even uit en weer in hielp meteen, net als bij jou).
+            if (stepOut != null) {
+                var so = stepOut.tick(c, h);
+                if (so.state() == Skills.State.BEZIG && System.currentTimeMillis() - stepOutT < 4000) return so;
+                Skills.Walk.stop(c, h); stepOut = null; sub = null; portalT = 0; return Skills.Status.BUSY;
+            }
+            if (inPortal(c)) {
+                Skills.Walk.stop(c, h);
+                if (portalT == 0) portalT = System.currentTimeMillis();
+                else if (System.currentTimeMillis() - portalT > 6000) {
+                    var out = outside(c);
+                    if (out != null) { Log.d("NETHER", "staat 6 s in het portaal zonder iets; even eruit en weer in"); stepOut = new Skills.Walk(out, 0.3, "even uit het portaal"); stepOutT = System.currentTimeMillis(); waitT += 6000; }
+                    portalT = 0;
+                }
+                return Skills.Status.BUSY; // erin: wachten
+            }
+            portalT = 0;
             if (sub == null || sub.tick(c, h).state() != Skills.State.BEZIG) sub = new Skills.Walk(at, 0.1, "het portaal in");
             return Skills.Status.BUSY;
         }

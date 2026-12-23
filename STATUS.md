@@ -2,6 +2,23 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.55 uit het portaal en weer in, hoger door de nether
+
+- **Door** Claude
+- **Aanleiding** Ronde 40 (0.9.54): birch_trapdoor, shulker_box en wither_rose zijn klaar, dus 33 van de 51. De portaalkeuze in de nether was steeds goed en hij sliep 4 keer.
+  - Vast: 4 keer onder een fungus-boom op y 96 (nether bricks), en 3 minuten in een portaal.
+  - Quartz-ore op y 61-62 zonder pad, naast fire.
+  - Dirt: het dakportaal bracht hem 5 keer niet naar de nether.
+- **Wat veranderde**
+  - `Nether.enter`: na 6 s in het portaal zonder dimensiewissel loopt hij met `outside()` uit het portaal en daarna weer in.
+  - `cruise` vliegt in de nether onder het dak op y 118.
+- **Getest** `java Build.java`, 357 controles. Nog open:
+  - quartz alleen met een looproute;
+  - vast onder leaves: leaves boven zich weghakken;
+  - losse shulker_boxes in de doelkist meetellen (er werden er 4 te veel gemaakt);
+  - "geen vrije plek": verderop zoeken;
+  - de eigen crafting table in het birch-bos opruimen.
+
 ## 2026-12-23 · KLAAR · 0.9.54 portaal terug aan de goede kant
 
 - **Door** Claude

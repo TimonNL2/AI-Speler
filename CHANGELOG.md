@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.55
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 40 op Stonehaven: 33 van de 51 soorten klaar.
+
+- **Portaal:** staat hij 6 seconden in een portaal zonder dat er iets gebeurt, dan stapt hij er even uit en daarna weer in. In ronde 40 stond hij ruim 3 minuten stil in het portaal.
+- **Nether:** voor lange stukken vliegt hij op y 118 in plaats van y 95. Zo komt hij boven de grote fungus-bomen uit, waar hij steeds onder vast bleef zitten.
+
 ## 0.9.54
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 39 op Stonehaven (4 soorten erbij: 30 van de 51).
