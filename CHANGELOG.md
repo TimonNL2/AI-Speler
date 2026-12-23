@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.20
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de elfde ronde op Stonehaven, samen met de haperingen uit ronde 8 tot 10.
+
+- **Werkbank gaat niet open:** na 2 seconden gaat hij dichterbij staan (tot 3 keer) en zegt hij waarop hij richtte, in plaats van 10 seconden klikken vanaf de rand van zijn bereik.
+- **Echte reden bij een mislukte shulker:** lukt het maken van een shulker niet, dan zegt hij waarom ("de werkbank ging niet open") en probeert hij het niet vier keer hetzelfde.
+- **Vast bij lopen:** kan hij vliegen, dan vliegt hij al na 2 keer vastzitten verder (was 7 keer, 19 seconden voor 6 blokken).
+- **Geen rondjes meer draaien** als hij recht boven of onder het mikpunt staat.
+
 ## 0.9.19
 
 Voor Minecraft 26.3 met Fabric API. Na de tiende ronde op Stonehaven (shulker in de kist met label "ai test" gelegd).

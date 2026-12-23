@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked; private Skills.Task sub;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked; private Skills.Task sub; private int approach;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -88,6 +88,13 @@ final class Workbench {
             // Alleen klikken als ik echt op de werkbank richt, anders gaat er een kist ernaast open.
             boolean onTable = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(table);
             if (++idle % 10 == 0 && onTable) h.tap(c, Hands.Key.GEBRUIK);
+            // Na 2 s zonder menu: dichterbij gaan staan (gezien: 40 s klikken vanaf 4,5 blok, net buiten bereik).
+            if (idle % 40 == 0 && approach < 3) {
+                approach++;
+                Log.d("CRAFT", "werkbank " + table.toShortString() + " gaat niet open (" + (onTable ? "klik kwam niet aan" : "ik richt op " + (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b2 ? World.id(c.level.getBlockState(b2.getBlockPos())) + " " + b2.getBlockPos().toShortString() : "niets")) + ", afstand " + String.format(java.util.Locale.ROOT, "%.1f", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(table))) + "): dichterbij (" + approach + ")");
+                sub = new Skills.Walk(table, approach == 1 ? 1.8 : 1.2, null);
+                return Skills.Status.BUSY;
+            }
             if (idle > 200) return Skills.Status.fail("De werkbank ging niet open.");
             return Skills.Status.BUSY;
         }

@@ -45,8 +45,11 @@ final class Skills {
     static boolean look(Minecraft c, Vec3 point, double tolerance) {
         var p = c.player;
         Vec3 d = point.subtract(p.getEyePosition());
-        double yaw = Math.toDegrees(Math.atan2(-d.x, d.z));
-        double pitch = Math.toDegrees(-Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        // Recht boven of onder het mikpunt: de richting springt dan bij elke kleine beweging rond ("draait rondjes",
+        // 740 graden in 10 s bij een kist onder je). Dan alleen omhoog/omlaag kijken.
+        double flat = Math.hypot(d.x, d.z);
+        double yaw = flat < 0.35 ? p.getYRot() : Math.toDegrees(Math.atan2(-d.x, d.z));
+        double pitch = Math.toDegrees(-Math.atan2(d.y, flat));
         return turn(c, yaw, pitch, tolerance);
     }
     static boolean turn(Minecraft c, double yaw, double pitch, double tolerance) {
@@ -227,7 +230,7 @@ final class Skills {
             boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() >= p.getY();
             h.hold(c, Hands.Key.SPRING, up);
             if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
-            else if (++stuck > 50) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > 6) { stop(c, h); return Status.fail("Vast komen te zitten."); } }
+            else if (++stuck > 50) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > (Fly.canFly(c) ? 2 : 6)) { stop(c, h); return Status.fail("Vast komen te zitten."); } } // kan ik vliegen, dan vliegt Go daarna
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {

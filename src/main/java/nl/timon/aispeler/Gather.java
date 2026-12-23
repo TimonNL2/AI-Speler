@@ -183,6 +183,7 @@ final class Gather implements Skills.Task {
                 if (total() <= 0) { finished = true; return Skills.Status.fail(s.info()); }
                 say.accept(s.info()); return Skills.Status.done(summary());
             }
+            if (craftingShulker) { craftingShulker = false; if (s.state() == Skills.State.MISLUKT) { shulkerFail = s.info(); shulkerCraftFails++; Log.d("GATHER", "shulker maken mislukt (" + shulkerCraftFails + "x): " + s.info()); } }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
             if (fetching) {
                 // Ophalen: kwam er echt iets bij? Twee keer niets: dit item lukt niet, door naar het volgende.
@@ -346,7 +347,7 @@ final class Gather implements Skills.Task {
             var from = memory.chests().stream().filter(ch -> source(ch)
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
-            if (from == null && label.isEmpty() && shulkerCrafts < 4) {
+            if (from == null && label.isEmpty() && shulkerCrafts < 4 && shulkerCraftFails < 2) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
                 var noBoxes = new HashMap<>(have); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
                 var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
@@ -357,10 +358,11 @@ final class Gather implements Skills.Task {
                     var inv2 = inventory(c);
                     for (var r : sp.raw().entrySet()) { int nd = r.getValue() - inv2.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, tasks); }
                     for (var st : sp.steps()) tasks.add(Stations.step(st));
-                    batch = new Skills.Seq(tasks); batchItem = null; fetching = false;
+                    batch = new Skills.Seq(tasks); batchItem = null; fetching = false; craftingShulker = true;
                     return Skills.Status.BUSY;
                 }
             }
+            if (from == null && label.isEmpty() && shulkerFail != null) return stop("ik kon geen nieuwe shulkerbox maken: " + shulkerFail.replaceAll("[.]$", ""));
             if (from == null) return stop(label.isEmpty() ? "geen lege shulkerbox meer (niet bij me en niet in een kist die ik ken, en ik kan er geen maken). Er moet nog ongeveer "
                     + shulkersNeeded() + " shulker" + (shulkersNeeded() == 1 ? "" : "s") + " vol"
                 : "geen shulker \"" + label + "\" met ruimte (niet neergezet, niet bij me en niet in een kist die ik ken)");
@@ -504,6 +506,7 @@ final class Gather implements Skills.Task {
     }
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
+    private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
         problems.add(why);
         if (total() <= 0) { finished = true; return Skills.Status.fail("Ik stop: " + why + "."); }

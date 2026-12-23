@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.20 elfde ronde op Stonehaven, haperingen gebundeld
+
+- **Door** Claude
+- **Aanleiding** Ronde 11: de opdracht werd goed gelezen ("kist ai test"), maar een shulker craften mislukte vier keer: "De werkbank ging niet open". Hij stond ongeveer 4,5 blok van de werkbank. Daarna stopte hij met de verkeerde reden "geen lege shulkerbox". Lopen naar base1: 7 keer vast. Uit ronde 8 tot 10: twee keer "draait rondjes" bij een kist, en mikken mislukt als er iets voor stond (dat liep vanzelf goed).
+- **Wat veranderde** `Workbench.Craft`: elke 2 s zonder menu `Walk` dichterbij (1,8 en daarna 1,2 blok, tot 3 keer), met een logregel over waar hij op richt en op welke afstand. `Gather`: na een mislukte shulker-craft de reden onthouden, na 2 keer stoppen met die reden. `Skills.Walk`: geeft op na 2 keer vast als vliegen kan (Go vliegt dan). `Skills.look`: houdt de richting vast als het mikpunt recht boven of onder hem is.
+- **Getest** `java Build.java`, 353 controles. In het spel: ronde 12.
+
 ## 2026-12-23 · KLAAR · 0.9.19 tiende ronde op Stonehaven
 
 - **Door** Claude
