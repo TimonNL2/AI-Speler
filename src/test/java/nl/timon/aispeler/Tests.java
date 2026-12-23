@@ -152,6 +152,9 @@ public class Tests {
             ok("sh1 tot sh5".equals(Plan.storeChest("doe het in shulkers en dan in de kist sh1 tot sh5")[0]), "reeks blijft een reeks");
             ok(pm.shulkerStock(ch, "minecraft:comparator") == 5, "pakket telt niet als voorraad");
             ok(Memory.fromJson(pm.toJson()).packet(recs.get(0).id()), "pakket blijft na herstart");
+            pm.packetOf(recs.get(1).id(), "Hoglin farm");
+            var again = Memory.fromJson(pm.toJson());
+            ok(again.packetsFor("hoglin farm").size() == 1 && Memory.contents(again.packetsFor("hoglin farm").get(0).print()).getOrDefault("minecraft:comparator", 0) == 5, "pakket hoort bij een schematic (hervatten)");
             var placed = pm.observeShulkers("neergezet", "minecraft:overworld", 20, 64, 20, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3))));
             ok(!placed.getFirst().id().equals(recs.get(0).id()), "nieuwe shulker met dezelfde inhoud krijgt een eigen nummer");
         }

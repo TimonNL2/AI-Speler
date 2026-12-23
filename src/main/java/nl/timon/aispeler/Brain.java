@@ -595,7 +595,16 @@ public final class Brain {
                 }
                 if (box == null) box = chestNear(c, "opslag");
                 if (box == null) { pause("Ik weet geen kist voor shulker " + sid + "."); yield null; }
-                yield new Skills.Chest(box, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + box.toShortString()).strict();
+                var put = new Skills.Chest(box, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + box.toShortString()).strict();
+                // Staat hij neergezet en heb ik hem niet bij me: eerst oppakken (gezien: "Ik had niets om weg te leggen" bij shulker 94).
+                var rec = memory.shulkers().get(sid);
+                boolean carrying = false;
+                for (var q : c.player.getInventory().getNonEquipmentItems()) carrying |= Skills.shulker(q) && Memory.labelIn(Skills.shulkerLabel(q, memory), sid);
+                if (!carrying && rec != null && rec.plek().equals("neergezet") && rec.dim().equals(dim)) {
+                    var at = new BlockPos(rec.x(), rec.y(), rec.z());
+                    yield new Skills.Seq(List.of(Skills.pickUpShulker(at, "Shulker " + sid + " oppakken"), new Skills.Later("Shulker in de kist", () -> put)));
+                }
+                yield put;
             }
             case Plan.Leg l -> {
                 var pos0 = l.plek() == null ? null : Plan.coords(l.plek());

@@ -25,6 +25,9 @@ final class Config {
     boolean stapVoorStap = false;
     /** Naambordjes boven kisten met een label tonen in de wereld. */
     boolean kistlabelsTonen = true;
+    /** Ontbreekt er iets voor een schematic of craftopdracht: mag hij het zelf uit de wereld halen (graven, hakken)?
+     * Standaard uit: op een server bij je basis wil je niet dat hij grond afgraaft. */
+    boolean zelfGraven = false;
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;

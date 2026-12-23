@@ -296,7 +296,7 @@ final class Gather implements Skills.Task {
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
-            for (var m : toObtain(p).entrySet()) {
+            for (var m : (AiSpeler.digAllowed() ? toObtain(p) : Map.<String, Integer>of()).entrySet()) {
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 3 || room <= 0) continue;
                 int amount = Math.min(m.getValue(), room);
@@ -691,6 +691,23 @@ final class Gather implements Skills.Task {
             already.put(e.getKey(), got);
             items.set(i, Map.entry(e.getKey(), e.getValue() - got));
         }
+        // Hervatten: shulkers die ik eerder voor deze schematic vulde, tellen als al gedaan (gezien: na een stop begon hij
+        // helemaal opnieuw, terwijl shulker 94 al 1416 items had). Staat er een neergezet, dan gaat die straks mee in de kist.
+        if (shulkers && label.isEmpty()) {
+            var prev = new HashMap<String, Integer>(); var ids0 = new ArrayList<String>();
+            for (var r : memory.packetsFor(name)) {
+                if (!r.dim().equals(dim)) continue;
+                Memory.contents(r.print()).forEach((k, v) -> prev.merge(k, v, Integer::sum)); ids0.add(r.id());
+                if (r.plek().equals("neergezet") && !storeIn.isEmpty()) { var at = new BlockPos(r.x(), r.y(), r.z()); ours.add(at); placed.add(at); full.add(at); }
+            }
+            for (int i = 0; i < items.size(); i++) {
+                var e = items.get(i); int got = Math.min(e.getValue(), prev.getOrDefault(e.getKey(), 0));
+                if (got <= 0) continue;
+                already.merge(e.getKey(), got, Integer::sum);
+                items.set(i, Map.entry(e.getKey(), e.getValue() - got));
+            }
+            if (!ids0.isEmpty()) say.accept("Van een eerdere poging ligt al klaar in shulker " + String.join(", ", ids0) + ". Dat doe ik niet opnieuw.");
+        }
         items.removeIf(e -> e.getValue() <= 0);
         // Kisten, vaten en shulkers binnen 32 blokken die ik nog niet ken: eerst even in kijken (dichtstbij eerst, als een route).
         var found = new ArrayList<BlockPos>();
@@ -832,7 +849,7 @@ final class Gather implements Skills.Task {
         if (!stored.isEmpty()) sb.append(" Shulker").append(stored.size() == 1 ? " " : "s ").append(String.join(", ", stored)).append(" in kist \"").append(storeIn).append("\" gelegd.");
         // Zelf gevulde shulkers (geen doel-label van jou) zijn een pakket: niet als voorraad voor een volgende opdracht gebruiken
         // (gezien: de comparators voor de auto crafter kwamen uit het pakket van de vorige keer).
-        if (shulkers && label.isEmpty()) { for (var id : ids) memory.packet(id, true); for (var id : stored) memory.packet(id, true); }
+        if (shulkers && label.isEmpty()) { for (var id : ids) memory.packetOf(id, name); for (var id : stored) memory.packetOf(id, name); }
         ids.removeAll(stored);
         if (shulkers && !ids.isEmpty()) sb.append(" In shulker").append(ids.size() == 1 ? " " : "s ").append(String.join(", ", ids)).append('.');
         if (!already.isEmpty()) sb.append(" Zat al in shulkers in je inventaris: ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');

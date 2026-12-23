@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.24
+
+Voor Minecraft 26.3 met Fabric API. Na de zeventiende ronde op Stonehaven (de drie zoekgeraakte shulkers teruggevonden en opgepakt).
+
+- **Niet zelf graven:** mist er iets voor een schematic, dan meldt hij dat en gaat hij door. Hij graaft of hakt niet meer zelf. Wil je dat wel, zeg dan "@ai zelf graven aan" ("uit" zet het weer uit). Hij wilde 17 dirt afgraven bij je basis.
+- **"leg shulker 94 terug in de kist bij …"** pakt een neergezette shulker eerst op.
+- **Hervatten:** shulkers die hij eerder voor dezelfde schematic vulde, tellen als al gedaan. Een neergezette shulker gaat mee naar je kist. Voor oudere shulkers zeg je "@ai pakket 94 en 95 voor hoglin farm".
+
 ## 0.9.23
 
 Voor Minecraft 26.3 met Fabric API. Na de zestiende ronde op Stonehaven (Hoglin farm, 2255 items: smelten met wachten werkte, maar 3 nieuwe shulkers raakten zoek).

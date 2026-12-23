@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.23";
+    static final String VERSION = "0.9.24";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -67,6 +67,7 @@ public final class AiSpeler implements ClientModInitializer {
     private int externalLeft;
     private final Map<String, Boolean> externalKeys = new HashMap<>();
 
+    static boolean digAllowed() { return self != null && self.cfg.zelfGraven; }
     static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
     static void question(String q) { lastQuestion = q; }
     /** Meekijken bij klussen: elk blok dat jij breekt of neerzet (ook zonder opname). */
@@ -814,6 +815,11 @@ public final class AiSpeler implements ClientModInitializer {
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
             return;
         }
+        if (low.strip().matches("zelf (graven|halen|hakken) (aan|uit)")) {
+            cfg.zelfGraven = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
+            tell(cfg.zelfGraven ? "Wat ontbreekt mag ik nu zelf uit de wereld halen (graven, hakken)." : "Ik haal niets meer zelf uit de wereld; wat ontbreekt meld ik.");
+            return;
+        }
         if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }
         if (low.strip().startsWith("label") && labelCommand(c, text)) return;
         // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
@@ -943,7 +949,7 @@ public final class AiSpeler implements ClientModInitializer {
                 if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
             }
             // "pakket 84 tot 87": deze shulkers zijn klaargezette sets, geen voorraad voor een volgende opdracht ("geen pakket 85" haalt het weg).
-            var pk = java.util.regex.Pattern.compile("(?i)^(geen\\s+)?pakket(?:ten)?\\s+(.+)$").matcher(text.strip());
+            var pk = java.util.regex.Pattern.compile("(?i)^(geen\\s+)?pakket(?:ten)?\\s+(.+?)(?:\\s+(?:is|zijn)?\\s*(?:voor|van)\\s+(?:de\\s+)?(?:schematic\\s+)?(.+))?$").matcher(text.strip());
             if (pk.matches()) {
                 var ids = new ArrayList<String>();
                 for (var part : pk.group(2).split("\\s*(?:,|\\ben\\b)\\s*")) {
@@ -951,7 +957,7 @@ public final class AiSpeler implements ClientModInitializer {
                     if (r.matches()) for (int k = Integer.parseInt(r.group(1)); k <= Math.min(Integer.parseInt(r.group(2)), Integer.parseInt(r.group(1)) + 200); k++) ids.add(String.valueOf(k));
                     else if (!part.isBlank()) ids.add(part.strip().toLowerCase(java.util.Locale.ROOT));
                 }
-                for (var id : ids) memory.packet(id, pk.group(1) == null);
+                for (var id : ids) { if (pk.group(1) == null && pk.group(3) != null) memory.packetOf(id, pk.group(3).strip()); else memory.packet(id, pk.group(1) == null); }
                 tell((pk.group(1) == null ? "Pakket (geen voorraad): shulker " : "Weer gewone voorraad: shulker ") + String.join(", ", ids) + ".");
                 return;
             }

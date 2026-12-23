@@ -51,6 +51,8 @@ final class Memory {
         Set<String> shulkerNiet = new TreeSet<>();
         /** Shulkers (ID) die de AI als pakket voor een opdracht vulde: geen voorraad voor een volgende opdracht. */
         Set<String> pakketten = new TreeSet<>();
+        /** Pakket-shulker (ID) → naam van de schematic waarvoor hij gevuld is (om een onafgemaakte opdracht te hervatten). */
+        Map<String, String> pakketVan = new TreeMap<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
         int shulkerTeller;
         int shulkerVersie;
@@ -432,6 +434,20 @@ final class Memory {
     static volatile Memory current;
     boolean packet(String id) { return id != null && !id.isBlank() && data.pakketten.contains(id); }
     void packet(String id, boolean on) { if (on ? data.pakketten.add(id) : data.pakketten.remove(id)) dirty = true; }
+    void packetOf(String id, String naam) { if (id == null || naam == null || naam.isBlank()) return; data.pakketten.add(id); if (!naam.equals(data.pakketVan.put(id, naam))) dirty = true; }
+    /** Pakketten die voor deze schematic gevuld zijn. */
+    List<Shulkers.Rec> packetsFor(String naam) {
+        var out = new ArrayList<Shulkers.Rec>();
+        for (var e : data.pakketVan.entrySet()) if (e.getValue().equalsIgnoreCase(naam) && data.pakketten.contains(e.getKey()) && data.shulkers.containsKey(e.getKey())) out.add(data.shulkers.get(e.getKey()));
+        return out;
+    }
+    /** Inhoud uit een print: "minecraft:x" → aantal. */
+    static Map<String, Integer> contents(String print) {
+        var m = new HashMap<String, Integer>();
+        var parts = print.split("\\|");
+        for (int i = 1; i < parts.length; i++) { int e = parts[i].lastIndexOf('='); if (e > 0) try { m.merge("minecraft:" + parts[i].substring(0, e), Integer.parseInt(parts[i].substring(e + 1)), Integer::sum); } catch (NumberFormatException ignored) {} }
+        return m;
+    }
     /** Wat in pakket-shulkers in deze kist (of de andere helft) ligt, volgens wat ik van die shulkers weet: "minecraft:x" → aantal. */
     Map<String, Integer> packetsIn(String dim, int x, int y, int z) {
         var m = new HashMap<String, Integer>();
@@ -473,6 +489,7 @@ final class Memory {
                 if (d.shulkers != null) m.data.shulkers.putAll(d.shulkers);
                 if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
                 if (d.pakketten != null) m.data.pakketten.addAll(d.pakketten);
+                if (d.pakketVan != null) m.data.pakketVan.putAll(d.pakketVan);
                 m.data.shulkerTeller = d.shulkerTeller;
                 // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
                 if (d.shulkerVersie < 2) {

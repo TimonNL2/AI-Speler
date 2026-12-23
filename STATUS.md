@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.24 zeventiende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 17: "lege shulkers in de buurt" vond de drie zoekgeraakte shulkers, elk één blok naast de bedoelde plek, en "ruim lege shulkers op" pakte ze op. "leg shulker 94 terug in de kist bij ..." probeerde weg te leggen zonder hem eerst op te pakken. De Hoglin farm begon opnieuw en wilde 17 dirt afgraven (gestopt voor het eerste blok).
+- **Wat veranderde** `Config.zelfGraven` (standaard uit, chat "zelf graven aan/uit"): `Gather` haalt niets zelf uit de wereld als het uit staat. Brain `Leg shulker#X`: is de shulker neergezet en heb ik hem niet bij me, dan eerst `pickUpShulker`. `Memory.pakketVan` + `packetsFor` + `contents`: `Gather.start` telt pakketten van dezelfde schematic als al gedaan en neemt neergezette mee naar de kist met label. Commando "pakket <ids> voor <schematic>".
+- **Getest** `java Build.java`, 355 controles. In het spel: ronde 18.
+
 ## 2026-12-23 · KLAAR · 0.9.23 zestiende ronde op Stonehaven
 
 - **Door** Claude
