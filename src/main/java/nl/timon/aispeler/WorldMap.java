@@ -158,7 +158,15 @@ final class WorldMap {
         var out = new ArrayList<BlockPos>(); for (var q : r) out.add(new BlockPos(q[0], q[1], q[2]));
         return out;
     }
-    static boolean clear(String dim, BlockPos a, BlockPos b) { return clear(dim, new int[] { a.getX(), a.getY(), a.getZ() }, new int[] { b.getX(), b.getY(), b.getZ() }); }
+    static boolean clear(String dim, BlockPos a, BlockPos b) { return clear(dim, new int[] { a.getX(), a.getY(), a.getZ() }, new int[] { b.getX(), b.getY(), b.getZ() }, true); }
+    /** Live gezien gevaar meteen op de kaart zetten (zonder te wachten op de volgende ronde langs dat stuk). */
+    static void markDanger(String dim, int x, int y, int z) {
+        var m = map(dim); long k = key(x >> 4, y >> 4, z >> 4); var old = m.get(k);
+        var sol = old == null ? new long[64] : old.solid().clone(); var dan = old == null ? new long[64] : old.danger().clone();
+        int i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+        dan[i >> 6] |= 1L << (i & 63);
+        m.put(k, new Section(sol, dan)); dirty = true;
+    }
     /** Zuiver Java (te testen zonder Minecraft): punten als {x, y, z}. */
     static List<int[]> plan(String dim, int[] from, int[] to, int maxNodes, int minY, int maxY) {
         record N(int x, int y, int z) {}
@@ -202,8 +210,8 @@ final class WorldMap {
         var cells = new ArrayList<N>();
         for (var n = best; n != null; n = prev.get(n)) cells.add(n);
         Collections.reverse(cells);
-        var pts = new ArrayList<int[]>();
-        for (var n : cells) pts.add(new int[] { n.x * S + 1, n.y * S, n.z * S + 1 });
+        var pts = new ArrayList<int[]>(); pts.add(from); // vanaf waar ik echt ben (niet het midden van mijn cel)
+        for (var n : cells.subList(1, cells.size())) pts.add(new int[] { n.x * S + 1, n.y * S, n.z * S + 1 });
         pts.add(to);
         // Uitdunnen: zo ver mogelijk rechtdoor zolang de lijn vrij is.
         var out = new ArrayList<int[]>(); int i = 0;
@@ -223,12 +231,17 @@ final class WorldMap {
             if (so == null) { unknown = true; continue; }
             if (so || danger(dim, x, y, z)) return -1;
         }
+        // Een blok afstand van lava en vuur, ook van een lavafall naast de route (gezien 23-12: dwars erdoor, dood in het lavameer).
+        for (int x = x0 - 1; x <= x0 + s; x++) for (int y = y0 - 1; y <= y0 + s; y++) for (int z = z0 - 1; z <= z0 + s; z++)
+            if (danger(dim, x, y, z)) return -1;
         // Lava of vuur vlak onder of naast: liever niet.
         for (int dy = -3; dy < 0; dy++) if (danger(dim, x0, y0 + dy, z0) || danger(dim, x0 + 1, y0 + dy, z0 + 1)) return 4;
         return unknown ? 2.5 : 1;
     }
     /** Is de rechte lijn tussen twee punten vrij (op de kaart, met een marge voor het lichaam)? Onbekend telt als vrij. */
-    static boolean clear(String dim, int[] a, int[] b) {
+    static boolean clear(String dim, int[] a, int[] b) { return clear(dim, a, b, false); }
+    /** unknownBlocks: onbekend telt als niet vrij (zo vliegt hij niet blind rechtdoor door een stuk dat hij niet kent). */
+    static boolean clear(String dim, int[] a, int[] b, boolean unknownBlocks) {
         double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
         double len = Math.sqrt(dx * dx + dy * dy + dz * dz); int steps = (int) Math.ceil(len * 2);
         for (int i = 0; i <= steps; i++) {
@@ -237,8 +250,13 @@ final class WorldMap {
             for (int oy = 0; oy <= 1; oy++) {
                 int bx = (int) Math.floor(x), by = (int) Math.floor(y) + oy, bz = (int) Math.floor(z);
                 var so = solid(dim, bx, by, bz);
-                if (so != null && (so || danger(dim, bx, by, bz))) return false;
+                if (so == null && unknownBlocks) return false;
+                if (so != null && so) return false;
             }
+            // Gevaar met een blok marge rondom.
+            int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
+            for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++)
+                if (danger(dim, bx + ox, by + oy, bz + oz)) return false;
         }
         return true;
     }

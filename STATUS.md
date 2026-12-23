@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.66 niet meer door lava vliegen
+
+- **Door** Claude
+- **Aanleiding** Ronde 45: de vliegroute ging dwars door een lavafall. Hij viel in het lavameer eronder en ging dood, met verlies van timons uitrusting. De lijn telde als vrij, omdat onbekend als vrij gold en er geen marge rond lava was.
+- **Wat veranderde**
+  - `Fly.hotAhead` kijkt elke tik in de echte wereld vooruit langs de lijn naar het doel, over remweg + 2,5 blocks (minstens 3), met een marge van 1 block rond het lichaam. Wat al naast hem ligt, telt niet mee. Vindt hij iets, dan stopt hij, roept hij `WorldMap.markDanger` aan en mislukt de vlucht, zodat `FlyRoute` opnieuw plant.
+  - `WorldMap.cellCost`: gevaar binnen 1 block van een cel maakt die cel verboden.
+  - `WorldMap.clear`: gevaar met een marge rondom. Vanuit `FlyRoute.of` telt onbekend als niet vrij.
+  - De route begint bij de echte startplek, niet bij het midden van de cel.
+  - `Fly.escaping` voor het vliegen uit de lava.
+- **Getest** `java Build.java`, 360 controles, waaronder een route die afstand houdt van een lavafall. In het spel nog testen, eerst in de overworld.
+
 ## 2026-12-23 · KLAAR · 0.9.65 uit een lavameer vliegen
 
 - **Door** Claude

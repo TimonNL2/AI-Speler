@@ -1408,6 +1408,8 @@ final class Skills {
         private Vec3 target; private int toggle, blockedUp, blockedDown, noProgress;
         private double best = Double.MAX_VALUE;
         Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
+        /** Uit de lava vluchten: dan niet remmen voor lava (die is overal om me heen). */
+        boolean escaping;
         /** Naar een vast punt. */
         static Fly to(Minecraft c, int x, int y, int z, String title) {
             var p = c.player;
@@ -1450,6 +1452,17 @@ final class Skills {
             }
             if (toggle > 0) { toggle = 0; h.hold(c, Hands.Key.SPRING, false); }
             double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
+            // Vooruitkijken: lava of vuur op de weg (ook een lavafall)? Remmen en niet verder (gezien 23-12: dwars door een
+            // lavafall gevlogen, in het lavameer eronder gevallen en dood). Niet als ik er al in zit: dan moet ik er juist uit.
+            if (!p.isInLava() && !escaping) {
+                var hot = hotAhead(c, new Vec3(ex, ey, ez), Math.max(3, brakeDistance(p.getDeltaMovement().horizontalDistance(), glide) + 2.5));
+                if (hot != null) {
+                    stop(c, h);
+                    WorldMap.markDanger(c.level.dimension().identifier().toString(), hot.getX(), hot.getY(), hot.getZ());
+                    Log.d("VEILIG", "lava of vuur voor me bij " + hot.toShortString() + ": ik vlieg er niet door");
+                    return Status.fail("Lava of vuur op mijn vliegroute; ik zoek een andere weg.");
+                }
+            }
             // Hoger of lager kan niet (plafond of grond): dan is de juiste plek horizontaal goed genoeg.
             if (ey > .3 && p.verticalCollision && p.getDeltaMovement().y >= -0.01) blockedUp++; else if (ey <= .3) blockedUp = 0;
             if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
@@ -1488,6 +1501,25 @@ final class Skills {
         }
         static void stop(Minecraft c, Hands h) {
             for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+        }
+        /** Eerste lava of vuur op de lijn naar het doel (tot dist blokken ver), met een blok marge rond mijn lichaam. */
+        static BlockPos hotAhead(Minecraft c, Vec3 toTarget, double dist) {
+            double len = toTarget.length(); if (len < .5) return null;
+            var dir = toTarget.scale(1 / len); var p = c.player.position(); var lvl = c.level;
+            var mp = new BlockPos.MutableBlockPos();
+            for (double t = .5; t <= Math.min(dist, len + 1); t += .5) {
+                var q = p.add(dir.scale(t));
+                int bx = (int) Math.floor(q.x), by = (int) Math.floor(q.y), bz = (int) Math.floor(q.z);
+                for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++) {
+                    mp.set(bx + ox, by + oy, bz + oz);
+                    // Wat al naast me is, telt niet (anders kom ik nooit weg van een plek vlak boven lava): alleen wat vóór me ligt.
+                    if (Vec3.atCenterOf(mp).distanceToSqr(p.add(0, .9, 0)) < 2.2 * 2.2) continue;
+                    if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return mp.immutable();
+                    String id = World.id(lvl.getBlockState(mp));
+                    if (id.endsWith(":fire") || id.endsWith("soul_fire")) return mp.immutable();
+                }
+            }
+            return null;
         }
     }
 

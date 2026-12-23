@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.66
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 45, waarin hij door een lavafall vloog en in het lavameer van de nether doodging.
+
+- **Vooruitkijken tijdens het vliegen:** bij elke vlucht kijkt hij op de echte wereld een paar blocks vooruit, verder naarmate hij harder gaat. Ligt er lava of fire op zijn weg of een block ernaast, ook een lavafall, dan remt hij. Hij zet die plek op de kaart en plant een andere route.
+- **Afstand van lava op de kaart:** de vliegroute houdt minstens een block afstand van lava en fire. Een stuk dat nog niet op de kaart staat, telt niet meer als vrij om blind rechtdoor te vliegen. Daar plant hij nu eerst.
+- **Uit de lava vliegen:** het vliegen uit de lava (0.9.65) remt niet voor de lava om hem heen.
+
 ## 0.9.65
 
 Voor Minecraft 26.3 met Fabric API.

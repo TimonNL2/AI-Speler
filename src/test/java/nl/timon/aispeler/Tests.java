@@ -898,6 +898,18 @@ public class Tests {
             var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:muur", prev, q); prev = q; }
             ok(ok, "vliegroute om een muur heen op de kaart: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
         }
+        {   // Kaart: een lavafall naast de lijn (één blok ernaast) telt als niet vrij; de route houdt afstand.
+            long[] dan = new long[64];
+            for (int y = 0; y < 16; y++) { int i = (y << 8) | (7 << 4) | 8; dan[i >> 6] |= 1L << (i & 63); }
+            WorldMap.map("test:lava").put(WorldMap.key(0, 0, 0), new WorldMap.Section(new long[64], dan));
+            for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++)
+                if (sx != 0 || sy != 0 || sz != 0) WorldMap.map("test:lava").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
+            int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            var r = WorldMap.plan("test:lava", a, b, 50_000, -64, 200);
+            boolean ok = !WorldMap.clear("test:lava", a, b) && r != null;
+            var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:lava", prev, q); prev = q; }
+            ok(ok, "vliegroute houdt een blok afstand van een lavafall: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
+        }
         p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
         ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")

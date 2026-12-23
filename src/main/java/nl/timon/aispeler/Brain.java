@@ -144,7 +144,7 @@ public final class Brain {
             if (escape == null) {
                 var me = p.blockPosition();
                 var to = lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(2) : me.above(8);
-                escape = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen");
+                var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen"); f.escaping = true; escape = f;
                 Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
             }
             var st = escape.tick(c, hands);
