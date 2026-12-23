@@ -53,6 +53,8 @@ final class Memory {
         Set<String> pakketten = new TreeSet<>();
         /** Pakket-shulker (ID) → naam van de schematic waarvoor hij gevuld is (om een onafgemaakte opdracht te hervatten). */
         Map<String, String> pakketVan = new TreeMap<>();
+        /** Labels van kisten waar ik resultaten in leg ("ai test"): daar haal ik voor een volgende opdracht niets uit. */
+        Set<String> doelLabels = new TreeSet<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
         int shulkerTeller;
         int shulkerVersie;
@@ -274,8 +276,13 @@ final class Memory {
         dirty = true;
     }
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
+    /** Onthoudt dat in kisten met dit label resultaten komen. */
+    void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
     boolean mayTake(Chest ch) {
-        var r = role(label(ch.dim(), ch.x(), ch.y(), ch.z()));
+        String lb = label(ch.dim(), ch.x(), ch.y(), ch.z());
+        // Een kist waar ik resultaten in leg is geen voorraad (gezien: de 32 acacia planks in "ai test" werden chests).
+        if (lb != null && !lb.isBlank() && data.doelLabels.contains(lb.strip().toLowerCase(Locale.ROOT))) return false;
+        var r = role(lb);
         var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
         return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()) && !packet(sh.id())); // ook een neergezet pakket blijft heel
     }
@@ -490,6 +497,7 @@ final class Memory {
                 if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
                 if (d.pakketten != null) m.data.pakketten.addAll(d.pakketten);
                 if (d.pakketVan != null) m.data.pakketVan.putAll(d.pakketVan);
+                if (d.doelLabels != null) m.data.doelLabels.addAll(d.doelLabels);
                 m.data.shulkerTeller = d.shulkerTeller;
                 // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
                 if (d.shulkerVersie < 2) {

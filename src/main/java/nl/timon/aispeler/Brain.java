@@ -712,6 +712,7 @@ public final class Brain {
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Materialen m -> {
+                if (m.kist() != null && !m.kist().isBlank()) memory.target(m.kist());
                 var list = ClientMods.litematicaMaterials(m.naam());
                 if (list == null && !m.naam().isEmpty()) yield Skills.failing("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam.");
                 if (list == null) yield Skills.failing("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\".");
@@ -724,6 +725,7 @@ public final class Brain {
                 yield withStore(c, new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
             }
             case Plan.Wegleggen w -> {
+                if (w.kist() != null && !w.kist().isBlank()) memory.target(w.kist());
                 var want = new LinkedHashMap<String, Integer>();
                 w.items().forEach((k, v) -> want.merge(k.contains(":") ? k : "minecraft:" + k, v, Integer::sum));
                 say.accept("Nu leg ik " + String.join(", ", w.items().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList()) + " in "

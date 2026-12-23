@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.31 23e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 23 (0.9.30) liep zonder pauze of mislukte stap. A: 4 chests in 10 s. B: 16 zand smelten in 19 s. C: 8 acacia planks in 6 s, uit acacia_wood in de kisten, dus zonder hakken. D: de auto crafter, met 11 van 16 items in een nieuwe gecrafte shulker. Er ontbrak quartz en koper. Voor A gebruikte hij de acacia planks uit de doelkist "ai test".
+- **Wat veranderde** `Memory.doelLabels`: `Brain` onthoudt het label van elke Materialen- en Wegleggen-bestemming. `mayTake` weigert kisten met zo'n label.
+- **Getest** `java Build.java`, 355 controles.
+
 ## 2026-12-23 · KLAAR · 0.9.30 22e ronde op Stonehaven
 
 - **Door** Claude

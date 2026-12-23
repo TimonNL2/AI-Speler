@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.31
+
+Voor Minecraft 26.3 met Fabric API. Na de 23e ronde op Stonehaven: chests, zand smelten, acacia planks en de auto crafter liepen achter elkaar door, zonder pauze of mislukte stap.
+
+- **Je doelkist blijft heel:** uit een kist waar hij resultaten in legt (zoals "ai test"), haalt hij voor een volgende opdracht niets meer. Eerder gebruikte hij de klaargelegde acacia planks daaruit om chests te maken.
+
 ## 0.9.30
 
 Voor Minecraft 26.3 met Fabric API. Na de 22e ronde op Stonehaven: hij hakte zelf acacia in je MiniHUD-box (alleen binnen de box) en legde 32 acacia planks in de kist "ai test".
