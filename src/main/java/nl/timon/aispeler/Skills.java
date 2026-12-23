@@ -1518,6 +1518,12 @@ final class Skills {
                     String id = World.id(lvl.getBlockState(mp));
                     if (id.endsWith(":fire") || id.endsWith("soul_fire")) return mp.immutable();
                 }
+                // Lava tot 12 blokken onder dit punt, zonder vloer ertussen: daar niet overheen (Meteor Flight zet je soms omlaag).
+                if (t >= 2.2) for (int dy = 1; dy <= 12; dy++) {
+                    mp.set(bx, by - dy, bz);
+                    if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return mp.immutable();
+                    if (!lvl.getBlockState(mp).getCollisionShape(lvl, mp).isEmpty()) break;
+                }
             }
             return null;
         }
@@ -2140,13 +2146,22 @@ final class Skills {
         Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; this.armor = null; }
         /** Armor repareren: hij draagt het al, en slaat met zijn wapen. */
         Repair(net.minecraft.world.entity.EquipmentSlot armor, Memory.Spot spot) { this.item = null; this.spot = spot; this.armor = armor; }
-        public String titel() { return "Repareren in de xp-farm (" + (armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
+        /** Levels halen in de xp-farm (voor enchanten): slaan tot ik dit level heb. */
+        private int levels = -1;
+        static Repair levels(int lv, Memory.Spot spot) { var r = new Repair((Item) null, spot); r.levels = lv; return r; }
+        public String titel() { return levels > 0 ? "Levels halen in de xp-farm (" + Minecraft.getInstance().player.experienceLevel + "/" + levels + ")" : "Repareren in de xp-farm (" + (armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
         public void reset() { fetch = null; idle = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
             var inv = p.getInventory();
             int slot = -1;
+            if (levels > 0) {
+                if (p.experienceLevel >= levels) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Level " + p.experienceLevel + " gehaald in de xp-farm."); }
+                int w = weapon(c);
+                if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
+                return hit(c, h);
+            }
             if (armor != null) {
                 var a = p.getItemBySlot(armor);
                 if (a.isEmpty()) return Status.fail("De armor is weg.");
@@ -2166,7 +2181,7 @@ final class Skills {
         /** De dichtstbijzijnde mob in slagbereik slaan als de slag vol is. */
         private Status hit(Minecraft c, Hands h) {
             var p = c.player;
-            if (++ticks > 20 * 60 * 6) return Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
+            if (++ticks > 20 * 60 * (levels > 0 ? 20 : 6)) return levels > 0 ? Status.fail("20 minuten in de xp-farm en nog geen level " + levels + ".") : Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
             // Dichtstbijzijnde vijandige mob binnen slagbereik.
             LivingEntity best = null; double bd = 3.2 * 3.2;
             for (var e : c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(4), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive())) {

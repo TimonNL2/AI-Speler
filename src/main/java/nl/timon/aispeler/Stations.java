@@ -325,6 +325,197 @@ final class Stations {
         }
     }
 
+    // ------------------------------------------------------------------ enchanten (timon 23-12: "full gear, fully enchanted")
+    /** Enchant-niveau van een item (of van een boek) voor een enchant-id als "minecraft:mending". */
+    static int level(ItemStack s, String ench) {
+        int best = 0;
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) if (en.getKey().getRegisteredName().equals(ench)) best = Math.max(best, en.getIntValue());
+        }
+        return best;
+    }
+    static String enchants(ItemStack s) {
+        var out = new ArrayList<String>();
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) out.add(en.getKey().getRegisteredName().replace("minecraft:", "") + " " + en.getIntValue());
+        }
+        return String.join(", ", out);
+    }
+    static Slot invMatch(Minecraft c, AbstractContainerScreen<?> s, java.util.function.Predicate<ItemStack> what) {
+        for (var sl : s.getMenu().slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && what.test(sl.getItem())) return sl;
+        return null;
+    }
+
+    /** Enchantment table: het item erin, lapis erbij, de bovenste (duurste) optie aanklikken, item eruit. */
+    static final class Enchant extends Station {
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited, clicks; boolean clicked;
+        Enchant(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:enchanting_table", "enchantment table"); this.what = what; this.nice = nice; }
+        public String titel() { return "Enchanten: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.EnchantmentMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (net.minecraft.world.inventory.EnchantmentMenu) s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var item = m.slots.get(0); var lapis = m.slots.get(1);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (!item.getItem().isEmpty() && item.getItem().isEnchanted()) {
+                String got = enchants(item.getItem());
+                Hands.click(c, item, true);
+                if (!lapis.getItem().isEmpty()) Hands.click(c, lapis, true);
+                Hands.closeScreen(c);
+                Log.d("ENCHANT", nice + ": " + got);
+                return Skills.Status.done(nice + " enchant: " + got);
+            }
+            if (item.getItem().isEmpty()) {
+                var from = invMatch(c, s, st -> what.test(st) && !st.isEnchanted());
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " zonder enchants bij me."); }
+                Hands.click(c, from, true); return Skills.Status.BUSY; // shift-klik: gaat in het item-vak
+            }
+            if (lapis.getItem().getCount() < 3) {
+                var from = invSlot(c, s, "minecraft:lapis_lazuli");
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen lapis lazuli bij me."); }
+                Hands.click(c, from, true); return Skills.Status.BUSY;
+            }
+            // Duurste optie die ik kan betalen (meestal de onderste, 30 levels met 15 boekenkasten).
+            int pick = -1;
+            for (int k = 2; k >= 0; k--) if (m.costs[k] > 0 && c.player.experienceLevel >= m.costs[k]) { pick = k; break; }
+            if (pick < 0 || m.costs[2] > 0 && pick < 2 && c.player.experienceLevel < m.costs[2]) {
+                if (++waited > 40) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor de enchantment table (" + c.player.experienceLevel + ", nodig " + m.costs[2] + ")."); }
+                return Skills.Status.BUSY;
+            }
+            if (m.costs[pick] < 20 && waited++ < 10) return Skills.Status.BUSY; // eerst even wachten tot de opties binnen zijn
+            if (++clicks > 6) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Enchanten lukte niet."); }
+            Log.d("ENCHANT", nice + ": optie " + (pick + 1) + " voor " + m.costs[pick] + " levels");
+            Hands.clickAt(c, Access.left(s) + 60 + 54, Access.top(s) + 14 + 19 * pick + 9);
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Aambeeld: item links, boek (of tweede item) rechts, resultaat eruit als ik de levels heb. */
+    static final class Anvil extends Station {
+        final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited;
+        Anvil(java.util.function.Predicate<ItemStack> what, java.util.function.Predicate<ItemStack> book, String nice) { super("minecraft:anvil", "anvil"); this.what = what; this.book = book; this.nice = nice; }
+        public String titel() { return "Anvil: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (at == null) for (var b : List.of("minecraft:chipped_anvil", "minecraft:damaged_anvil")) { var f = find(c, b, 24); if (f != null && find(c, block, 24) == null) { at = f; break; } }
+            var r = reachAny(c, h);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (net.minecraft.world.inventory.AnvilMenu) s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var a = m.slots.get(0); var b = m.slots.get(1); var out = m.slots.get(2);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            if (b.getItem().isEmpty()) { var f = invMatch(c, s, book); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            int cost = m.getCost();
+            if (out.getItem().isEmpty() || cost <= 0) {
+                if (++waited > 15) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil geeft niets voor " + nice + "."); }
+                return Skills.Status.BUSY;
+            }
+            if (cost >= 40) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
+            if (c.player.experienceLevel < cost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor het anvil (" + c.player.experienceLevel + " van " + cost + ")."); }
+            String got = enchants(out.getItem());
+            Hands.click(c, out, true);
+            Hands.closeScreen(c);
+            Log.d("ENCHANT", nice + " op het anvil (" + cost + " levels): " + got);
+            return Skills.Status.done(nice + ": " + got);
+        }
+        private Skills.Status reachAny(Minecraft c, Hands h) {
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.AnvilMenu) return null;
+            if (at != null && World.id(c.level.getBlockState(at)).endsWith("anvil")) {
+                if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; if (st.state() == Skills.State.MISLUKT) return st; }
+                if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+                if (open == null) open = new Skills.Open(at);
+                var st = open.tick(c, h);
+                return st.state() == Skills.State.MISLUKT ? st : Skills.Status.BUSY;
+            }
+            return reach(c, h, net.minecraft.world.inventory.AnvilMenu.class);
+        }
+    }
+
+    /** Grindstone: alle enchants eraf (bv. Fire Aspect op het zwaard, dat wil timon niet). */
+    static final class Grind extends Station {
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited;
+        Grind(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:grindstone", "grindstone"); this.what = what; this.nice = nice; }
+        public String titel() { return "Grindstone: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.GrindstoneMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var a = m.slots.get(0); var out = m.slots.get(2);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY; }
+            if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("De grindstone geeft niets."); } return Skills.Status.BUSY; }
+            Hands.click(c, out, true); Hands.closeScreen(c);
+            return Skills.Status.done(nice + ": enchants eraf.");
+        }
+    }
+
+    /** Ruilen met een villager: de librarian zoeken die dit boek verkoopt, de ruil aanklikken en het boek pakken. */
+    static final class Trade implements Skills.Task {
+        final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT; Skills.Task sub;
+        net.minecraft.world.entity.npc.villager.Villager target; final Set<Integer> checked = new HashSet<>();
+        Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
+        public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", ""); }
+        public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
+        public void reset() { sub = null; target = null; }
+        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return !o.isOutOfStock() && level(o.getResult(), ench) > 0; }
+        int books(Minecraft c) { return Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) > 0); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (start < 0) start = books(c);
+            got = books(c) - start;
+            if (got >= want) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
+            if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
+                if (++ticks % 4 != 0) return Skills.Status.BUSY;
+                var offers = m.getOffers();
+                if (offers.isEmpty()) { if (++waitT > 15) { Hands.closeScreen(c); if (target != null) checked.add(target.getId()); target = null; } return Skills.Status.BUSY; }
+                int idx = -1;
+                for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench)) { idx = i; break; }
+                var result = m.slots.get(2);
+                if (!result.getItem().isEmpty() && level(result.getItem(), ench) > 0) { Hands.click(c, result, true); clicks = 0; return Skills.Status.BUSY; }
+                if (idx < 0 || ++clicks > 8) {
+                    if (target != null) { checked.add(target.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? " (of ik kan het niet betalen)" : "")); }
+                    target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
+                }
+                int left = Access.left(cs), top = Access.top(cs);
+                int need = Math.max(0, idx - 6);
+                if (scrolled < need) { Hands.scroll(c, left + 50, top + 60, -1); scrolled++; return Skills.Status.BUSY; }
+                Hands.clickAt(c, left + 5 + 44, top + 18 + (idx - scrolled) * 20 + 10);
+                return Skills.Status.BUSY;
+            }
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            scrolled = 0; waitT = 0; clicks = 0;
+            var p = c.player;
+            if (target == null || !target.isAlive() || checked.contains(target.getId())) {
+                target = null;
+                double bd = 1e9;
+                var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
+                if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
+                        v -> v.isAlive() && !v.isBaby() && v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN) && !checked.contains(v.getId()))) {
+                    double d = v.distanceToSqr(p); if (d < bd) { bd = d; target = v; }
+                }
+                if (target == null) return Skills.Status.fail("Geen librarian (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
+                ticks = 0;
+            }
+            var eye = target.getEyePosition();
+            if (p.getEyePosition().distanceTo(eye) > Skills.REACH - .7) {
+                if (++ticks > 20 * 40) { checked.add(target.getId()); target = null; return Skills.Status.BUSY; }
+                if (sub == null) sub = new Skills.Walk(target.blockPosition(), 2.2, null);
+                return Skills.Status.BUSY;
+            }
+            Skills.Walk.stop(c, h);
+            if (Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target) h.tap(c, Hands.Key.GEBRUIK);
+            else if (++ticks > 20 * 50) { checked.add(target.getId()); target = null; }
+            return Skills.Status.BUSY;
+        }
+    }
+
     static void putBack(Minecraft c, net.minecraft.world.inventory.AbstractContainerMenu m) {
         var carried = m.getCarried(); Slot empty = null;
         for (var s : m.slots) {

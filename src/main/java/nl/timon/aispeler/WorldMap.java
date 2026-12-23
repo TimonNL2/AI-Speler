@@ -234,8 +234,15 @@ final class WorldMap {
         // Een blok afstand van lava en vuur, ook van een lavafall naast de route (gezien 23-12: dwars erdoor, dood in het lavameer).
         for (int x = x0 - 1; x <= x0 + s; x++) for (int y = y0 - 1; y <= y0 + s; y++) for (int z = z0 - 1; z <= z0 + s; z++)
             if (danger(dim, x, y, z)) return -1;
-        // Lava of vuur vlak onder of naast: liever niet.
-        for (int dy = -3; dy < 0; dy++) if (danger(dim, x0, y0 + dy, z0) || danger(dim, x0 + 1, y0 + dy, z0 + 1)) return 4;
+        // Lava onder de cel (timon 23-12: "als je boven lava vliegt blijf er ver boven", Meteor Flight zet je soms ineens
+        // omlaag): tot 12 blokken eronder verboden, tot 24 duur. Dicht blok ertussen = vloer, dan is het goed.
+        for (int[] q : new int[][] { { x0, z0 }, { x0 + 1, z0 + 1 }, { x0 + 1, z0 }, { x0, z0 + 1 } }) {
+            for (int dy = 1; dy <= 24; dy++) {
+                var so = solid(dim, q[0], y0 - dy, q[1]);
+                if (so != null && so) break;
+                if (danger(dim, q[0], y0 - dy, q[1])) { if (dy <= 12) return -1; return 4; }
+            }
+        }
         return unknown ? 2.5 : 1;
     }
     /** Is de rechte lijn tussen twee punten vrij (op de kaart, met een marge voor het lichaam)? Onbekend telt als vrij. */

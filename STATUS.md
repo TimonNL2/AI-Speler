@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.67 gear maken, enchanten, ruilen
+
+- **Door** Claude
+- **Aanleiding** timon (23:09-23:18): na de dood in de lava wil hij morgenochtend volledig enchanted gear hebben, en daarna netherite. Hij geeft toestemming voor alles, zonder vragen. Geen Fire Aspect. Eerst de complete set aan, ancient debris als laatste. Blijf uit de buurt van lava.
+- **Wat veranderde**
+  - Nieuw `Gear`, met `Plan.Uitrusting` en de opdracht "@ai gear": per stuk halen of craften, dan grindstone als er een slechte enchant op zit, enchanten (lapis en levels ≥ 30), een Mending-boek kopen en dat op het anvil zetten. Daarna `Gear.Wear`. Na 3 mislukte pogingen gaat hij door naar het volgende stuk.
+  - `Stations.Enchant`, `Anvil`, `Grind` en `Trade`. Trade zoekt librarians binnen 40 blocks van de plek met "villager" in de naam.
+  - `Skills.Repair.levels(n)` slaat in de xp farm tot level n.
+  - `Brain.fetchTask`, `levelsTask` en `placeLike`.
+  - `WorldMap.cellCost`: lava tot 12 blocks onder een cel is verboden, tot 24 blocks is duur. `Fly.hotAhead` kijkt ook 12 blocks naar beneden.
+  - Lava-ontsnapping: eerst naar de kant (binnen 24 blocks).
+- **Getest** `java Build.java`, 360 controles. In het spel nog testen: alles van Gear. De posities op het scherm (enchant-knoppen en ruillijst) zijn nog niet nagemeten.
+
 ## 2026-12-23 · KLAAR · 0.9.66 niet meer door lava vliegen
 
 - **Door** Claude

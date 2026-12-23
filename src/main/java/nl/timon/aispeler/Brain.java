@@ -143,9 +143,12 @@ public final class Brain {
         if (safe == null && Skills.Fly.canFly(c)) {
             if (escape == null) {
                 var me = p.blockPosition();
-                var to = lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(2) : me.above(8);
+                // Opzij naar de kant, niet omhoog: brandend in de nether zak je elke tik, ook als je snel omhoog gaat (timon 23-12).
+                var shore = dry(c, 24);
+                var to = shore != null ? shore.above(1)
+                    : lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(1) : me.above(8);
                 var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen"); f.escaping = true; escape = f;
-                Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
+                Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (shore != null ? "de kant" : to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
             }
             var st = escape.tick(c, hands);
             if (st.state() != Skills.State.BEZIG) escape = null;
@@ -164,9 +167,10 @@ public final class Brain {
         return false;
     }
     /** Dichtstbijzijnde plek binnen 6 blokken om op te staan: vaste grond, twee blokken vrij, geen lava of vuur. */
-    private static BlockPos dry(Minecraft c) {
+    private static BlockPos dry(Minecraft c) { return dry(c, 6); }
+    private static BlockPos dry(Minecraft c, int r) {
         var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
-        for (var q : BlockPos.betweenClosed(me.offset(-6, -1, -6), me.offset(6, 3, 6))) {
+        for (var q : BlockPos.betweenClosed(me.offset(-r, -1, -r), me.offset(r, Math.max(3, r / 3), r))) {
             var lv = c.level;
             if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) || lv.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.LAVA)) continue;
             if (!lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() || !lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty()) continue;
@@ -629,6 +633,45 @@ public final class Brain {
         } else { x = c.player.getBlockX(); z = c.player.getBlockZ(); }
         return nearest(x, z, place != null ? 16 : 64, null);
     }
+    // ------------------------------------------------------------------ hulp voor Gear (timon 23-12: nieuwe gear)
+    void sayGear(String m) { say.accept(m); }
+    Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
+    /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
+    Skills.Task fetchTask(Minecraft c, String id, int n) {
+        var tasks = new ArrayList<Skills.Task>(); int left = n;
+        for (var src : sources(c, id, 3000)) {
+            if (left <= 0) break;
+            int take = Math.min(left, src.getValue());
+            tasks.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, Skills.item(id), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));
+            left -= take;
+        }
+        return tasks.isEmpty() ? null : new Skills.Seq(tasks);
+    }
+    /** Naar de xp-farm en daar slaan tot ik dit level heb; null als ik geen xp-farm ken. */
+    Skills.Task levelsTask(Minecraft c, int lv) {
+        Memory.Place farm = null; String farmName = null;
+        for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
+        if (farm == null) return null;
+        var spot = memory.spot(farmName);
+        var tasks = new ArrayList<Skills.Task>();
+        tasks.add(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
+        if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
+        tasks.add(Skills.Repair.levels(lv, spot));
+        return new Skills.Seq(tasks);
+    }
+    BlockPos xpFarm() {
+        for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+        return null;
+    }
+    /** Een plek uit het geheugen waarvan de naam een van deze woorden bevat (bv. "villagers"). */
+    BlockPos placeLike(String... words) {
+        for (var e : memory.places().entrySet()) {
+            String n = e.getKey().toLowerCase(Locale.ROOT);
+            if (!e.getValue().dim().equals(dim)) continue;
+            for (var w : words) if (n.contains(w)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+        }
+        return null;
+    }
     record Source(BlockPos getKey, int getValue, boolean shulker) {}
     /** Kisten (en shulkers in kisten) met dit item, dichtstbijzijnde eerst. Losse items vóór die in een shulker. */
     private List<Source> sources(Minecraft c, String item, int within) {
@@ -960,6 +1003,7 @@ public final class Brain {
                 yield new Skills.Seq(vt);
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
+            case Plan.Uitrusting u -> new Gear(this);
             case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());

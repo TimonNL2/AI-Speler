@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.67
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek: nieuwe gear na de dood in de lava.
+
+- **"@ai gear":** maakt een complete diamond set: helmet, chestplate, leggings, boots, sword, 2 pickaxes, axe en shovel. Per stuk pakt hij het uit een chest of craft hij het. Daarna enchant hij het op de enchantment table bij de xp farm, waar hij eerst levels haalt. Mending koopt hij bij een librarian, met emeralds en een book, en zet hij erop met het anvil. Fire Aspect en curses haalt hij eraf met de grindstone. Tot slot trekt hij alles aan.
+- **Nieuw te bedienen:** enchantment table, anvil, grindstone en ruilen met villagers.
+- **Vliegen boven lava:** hij blijft minstens 12 blocks boven lava. Meteor Flight zet je soms ineens omlaag (timon). Valt hij er toch in, dan vliegt hij opzij naar de kant en niet omhoog, want brandend zak je in de nether elke tik.
+
 ## 0.9.66
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 45, waarin hij door een lavafall vloog en in het lavameer van de nether doodging.
