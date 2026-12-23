@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.62
+
+Voor Minecraft 26.3 met Fabric API. Een algemene aanpak van vastlopen en traagheid, voor elke schematic.
+
+- **Vastzitten sneller zien:** hangt hij 10 seconden binnen 2 blocks van dezelfde plek zonder dat er iets bij komt, dan zit hij vast. Dat geldt ook als hij heen en weer schuift, tegen een plafond duwt of tegen een wandje springt. Eerst stopte hij pas na 25 seconden echt stilstaan.
+  - Hij komt dan zelf los: zit er iets boven hem, dan gaat hij opzij naar een plek met ruimte erboven, en anders omhoog. Daarna probeert hij het opnieuw.
+  - Hangt hij binnen 90 seconden weer op dezelfde plek, dan slaat hij die stap over.
+- **Eerst wat al kan:** bij een schematic doet hij eerst alles wat hij met de voorraad in de buurt kan craften. Pas daarna gaat hij op reis (nether, verre chests, zelf graven of hakken). Wat kort geleden mislukte, komt als laatste.
+
 ## 0.9.61
 
 Voor Minecraft 26.3 met Fabric API. Op timons verzoek.

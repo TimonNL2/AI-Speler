@@ -2246,6 +2246,51 @@ final class Skills {
         }
     }
 
+    /** Los komen als ik al een tijd op dezelfde plek hang (tegen een plafond duwen, heen en weer schuiven, tegen een wandje
+     * springen). Zit er iets boven me: opzij naar een plek met ruimte erboven. Anders: omhoog. Hooguit 5 seconden. */
+    static final class Unstuck implements Task {
+        private BlockPos to; private boolean up; private int ticks; private Vec3 from;
+        public String titel() { return "Los komen (ik hing vast)"; }
+        public void reset() { ticks = 0; to = null; }
+        static boolean free(Minecraft c, BlockPos q) {
+            var l = c.level;
+            return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty()
+                && l.getFluidState(q).isEmpty() && l.getFluidState(q.above()).isEmpty() && !World.hot(l, q);
+        }
+        static int headroom(Minecraft c, BlockPos q) { int n = 0; while (n < 6 && free(c, q.above(n))) n++; return n; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player; var me = p.blockPosition();
+            if (from == null) {
+                from = p.position();
+                up = headroom(c, me) >= 4;
+                if (!up) {
+                    double bd = -1e9;
+                    for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = -2; dy <= 2; dy++) {
+                        if (dx * dx + dz * dz < 4) continue;
+                        var q = me.offset(dx, dy, dz);
+                        if (!free(c, q)) continue;
+                        double sc = headroom(c, q) * 3 - Math.sqrt(dx * dx + dz * dz) * .5 - Math.abs(dy);
+                        if (sc > bd) { bd = sc; to = q; }
+                    }
+                }
+                Log.d("LOSKOMEN", up ? "ruimte boven me: omhoog" : to == null ? "geen plek gevonden" : "opzij naar " + to.toShortString());
+            }
+            if (++ticks > 100 || !up && to == null) { h.releaseAll(c); return Status.done(""); }
+            if (up) {
+                h.hold(c, Hands.Key.SPRING, true);
+                if (p.getY() - from.y > 3) { h.releaseAll(c); return Status.done(""); }
+                return Status.BUSY;
+            }
+            var target = Vec3.atBottomCenterOf(to);
+            if (p.position().distanceToSqr(target) < .6 * .6) { h.releaseAll(c); return Status.done(""); }
+            look(c, target.add(0, p.getEyeHeight(), 0), 10);
+            h.hold(c, Hands.Key.VOORUIT, true);
+            h.hold(c, Hands.Key.SPRING, to.getY() > me.getY() || p.horizontalCollision);
+            h.hold(c, Hands.Key.SNEAK, to.getY() < me.getY() && Fly.flying(c));
+            return Status.BUSY;
+        }
+    }
+
     static final class Wait implements Task {
         private final int ticks; private int left;
         Wait(int seconds) { ticks = left = seconds * 20; }

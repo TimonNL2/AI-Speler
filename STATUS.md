@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.62 algemeen: vastzitten sneller zien, eerst wat al kan
+
+- **Door** Claude
+- **Aanleiding** timon (22:31) wil dat hij nooit meer vastloopt, sneller is en straks ook andere schematics automatisch doet. In de logboeken van rondes 36 tot en met 43 kost vastlopen bij bewegen de meeste tijd, zoals tegen een plafond duwen, heen en weer schuiven of tegen een wandje springen. Dat zag de watchdog niet, want die keek alleen of hij bewoog.
+- **Wat veranderde**
+  - `Brain.boxed`: hij zit vast als hij 10 s binnen 2 blocks blijft, zonder verandering in de inventaris en zonder voortgang in titel en `doing()`.
+    - Eerste keer: `Skills.Unstuck`. Met ruimte boven zich gaat hij omhoog, anders opzij naar het vrije vak in de buurt met de meeste ruimte erboven. Daarna `reset` van de taak.
+    - Opnieuw op dezelfde plek binnen 90 s: `unstick` of mislukken.
+    - Uitgezonderd zijn wachttaken, taken met een open menu en taken met "wacht" in `doing()`.
+  - `Gather.start` sorteert de items: eerst wat met de lokale voorraad helemaal kan, dan de rest, en wat kort geleden mislukte als laatste.
+- **Getest** `java Build.java`, 358 controles. In het spel nog testen: losschieten bij plafonds en de nieuwe volgorde.
+
 ## 2026-12-23 · KLAAR · 0.9.61 blijven eten
 
 - **Door** Claude

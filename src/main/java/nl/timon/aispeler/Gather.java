@@ -970,6 +970,16 @@ final class Gather implements Skills.Task {
             }
         }
         items.removeIf(e -> e.getValue() <= 0);
+        // Eerst alles wat met de voorraad hier (binnen 300 blokken) kan, dan pas wat een reis vraagt (nether, verre kisten,
+        // zelf graven of hakken). Gezien: hij ging eerst op reis en craftte pas daarna wat in seconden uit de kisten kon.
+        // Wat kort geleden mislukte blijft achteraan.
+        try {
+            var local = available(c, false); var easy = new HashSet<String>();
+            for (var e : items) if (Crafting.plan(Map.of(e.getKey(), e.getValue()), local, recipes).missing().isEmpty()) easy.add(e.getKey());
+            long now = System.currentTimeMillis();
+            items.sort(Comparator.comparingInt((Map.Entry<String, Integer> e) -> now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000 ? 2 : easy.contains(e.getKey()) ? 0 : 1));
+            Log.d("GATHER", easy.size() + " van " + items.size() + " items kan ik meteen uit de voorraad hier; die eerst");
+        } catch (RuntimeException ex) { Log.d("GATHER", "volgorde bepalen lukte niet: " + ex); }
         // Kisten, vaten en shulkers binnen 32 blokken die ik nog niet ken: eerst even in kijken (dichtstbij eerst, als een route).
         var found = new ArrayList<BlockPos>();
         int cx = base.getX() >> 4, cz = base.getZ() >> 4;

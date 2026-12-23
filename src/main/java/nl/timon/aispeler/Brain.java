@@ -186,6 +186,18 @@ public final class Brain {
     static final java.util.Deque<String> pauses = new java.util.ArrayDeque<>();
     /** Meet voortgang (bewegen, inventaris, taaktitel met tellers, menu). Geeft true als hij nu stilstaat. */
     private Float lastYaw; private double spinYaw; private int spinTicks; private net.minecraft.world.phys.Vec3 spinFrom;
+    private net.minecraft.world.phys.Vec3 anchor; private long anchorT; private int anchorInv; private String anchorTitle;
+    private BlockPos lastStuckAt; private long lastStuckT;
+    /** Al 10 s binnen 2 blokken van hetzelfde punt, zonder iets erbij in de inventaris en zonder voortgang in de titel. */
+    private boolean boxed(Minecraft c, Skills.Task run) {
+        var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+        String t = run.titel() + "|" + run.doing();
+        long now = System.currentTimeMillis();
+        if (anchor == null || p.position().distanceToSqr(anchor) > 2 * 2 || inv != anchorInv || !t.equals(anchorTitle)) {
+            anchor = p.position(); anchorT = now; anchorInv = inv; anchorTitle = t; return false;
+        }
+        return now - anchorT > 10_000;
+    }
     private boolean progress(Minecraft c, Skills.Task run) {
         var p = c.player;
         int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
@@ -376,6 +388,23 @@ public final class Brain {
                 stillTicks = 0;
                 if (run.unstick("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".")) { hands.releaseAll(c); return; }
                 s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
+            }
+        }
+        // Vast op één plek (binnen 2 blokken, niets erbij, de taak meldt geen voortgang) terwijl ik wel beweeg: heen en weer,
+        // tegen een plafond, tegen een wandje springen. Na 10 s: los komen en dan opnieuw. Nog eens op dezelfde plek binnen
+        // 90 s: dan pas opgeven (zoals na 25 s stilstand).
+        if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && boxed(c, run)) {
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null;
+            if (!exempt) {
+                var here = c.player.blockPosition();
+                boolean again = lastStuckAt != null && lastStuckAt.distSqr(here) < 4 * 4 && System.currentTimeMillis() - lastStuckT < 90_000;
+                lastStuckAt = here; lastStuckT = System.currentTimeMillis(); anchor = null;
+                String why = "Ik hang al 10 seconden op dezelfde plek" + (run.doing().isEmpty() ? "" : " (" + run.doing() + ")") + ".";
+                note(why + " " + run.titel());
+                if (!again) { hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); return; }
+                if (run.unstick(why)) { hands.releaseAll(c); return; }
+                s = Skills.Status.fail(why);
             }
         }
         if (s.state() == Skills.State.KLAAR && s.info() != null && (s.info().startsWith("Deels") || s.info().contains("Ik stop"))) partial = true;
