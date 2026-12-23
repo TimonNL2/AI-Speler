@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.52
+
+Voor Minecraft 26.3 met Fabric API. Naar aanleiding van timons video over de xp farm.
+
+- **Armor repareren:** is je armor (met Mending) bijna kapot, dan gaat hij naar je xp farm. Daar slaat hij de mobs met zijn sword tot de armor weer heel is, en daarna gaat hij terug aan het werk. Tot nu toe deed hij dat alleen voor tools.
+
 ## 0.9.51
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 38: hij kwam in de lava bij je iron farm terecht.

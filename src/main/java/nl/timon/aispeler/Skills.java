@@ -2014,20 +2014,36 @@ final class Skills {
      * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
     static final class Repair implements Task {
         private final Item item; private final Memory.Spot spot; private int ticks, idle; private ToHotbar fetch;
-        Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; }
-        public String titel() { return "Repareren in de xp-farm (" + BuiltInRegistries.ITEM.getKey(item).getPath() + ")"; }
+        private final net.minecraft.world.entity.EquipmentSlot armor;
+        Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; this.armor = null; }
+        /** Armor repareren: hij draagt het al, en slaat met zijn wapen. */
+        Repair(net.minecraft.world.entity.EquipmentSlot armor, Memory.Spot spot) { this.item = null; this.spot = spot; this.armor = armor; }
+        public String titel() { return "Repareren in de xp-farm (" + (armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
         public void reset() { fetch = null; idle = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
             var inv = p.getInventory();
             int slot = -1;
+            if (armor != null) {
+                var a = p.getItemBySlot(armor);
+                if (a.isEmpty()) return Status.fail("De armor is weg.");
+                if (repaired(a.getMaxDamage(), a.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Armor gerepareerd in de xp-farm."); }
+                int w = weapon(c);
+                if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
+                return hit(c, h);
+            }
             for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (s.is(item) && s.isDamageableItem() && (slot < 0 || s.getDamageValue() > inv.getItem(slot).getDamageValue())) slot = i; }
             if (slot < 0) return Status.fail("Het gereedschap is weg.");
             var stack = inv.getItem(slot);
             if (repaired(stack.getMaxDamage(), stack.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Gereedschap gerepareerd in de xp-farm."); }
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            return hit(c, h);
+        }
+        /** De dichtstbijzijnde mob in slagbereik slaan als de slag vol is. */
+        private Status hit(Minecraft c, Hands h) {
+            var p = c.player;
             if (++ticks > 20 * 60 * 6) return Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
             // Dichtstbijzijnde vijandige mob binnen slagbereik.
             LivingEntity best = null; double bd = 3.2 * 3.2;

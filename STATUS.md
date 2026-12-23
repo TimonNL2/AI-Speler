@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.52 armor repareren in de xp farm
+
+- **Door** Claude
+- **Aanleiding** timon (18:51) zag dat zijn armor bijna kapot was. Hij maakte een video van hoe hij de xp farm gebruikt: op een platform hoog in de lucht, vlak bij de farm, met zijn sword de mobs slaan die onder het hout uitkomen. Hij liet ook weten dat de chest naast de lava al vol zat.
+- **Wat veranderde**
+  - `Brain.repair` kijkt nu ook naar de vier armor-slots.
+  - `Skills.Repair(EquipmentSlot, spot)` houdt het wapen vast en slaat tot de armor weer gerepareerd is. Het slaan zelf zit in `hit()`, dat gereedschap en armor delen.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen: plek "xp farm" opslaan en de reparatie zelf.
+
 ## 2026-12-23 · KLAAR · 0.9.51 uit de lava, wegleggen veilig
 
 - **Door** Claude

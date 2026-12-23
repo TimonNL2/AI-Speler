@@ -404,7 +404,18 @@ public final class Brain {
             }
             if (worst == null || (double) s.getDamageValue() / s.getMaxDamage() > (double) worst.getDamageValue() / worst.getMaxDamage()) worst = s;
         }
-        if (worst == null) { if (asked) say.accept("Niets te repareren: geen beschadigd gereedschap met Mending."); return false; }
+        // Ook je armor (timon 23-12: "mijn armor was low"). Mending verdeelt de xp over wat je draagt en vasthoudt.
+        net.minecraft.world.entity.EquipmentSlot worstArmor = null;
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[] { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET }) {
+            var s = c.player.getItemBySlot(slot);
+            if (s.isEmpty() || !s.isDamageableItem() || s.getDamageValue() == 0) continue;
+            boolean need = asked ? !Skills.repaired(s.getMaxDamage(), s.getDamageValue()) : Skills.worn(s.getMaxDamage(), s.getDamageValue());
+            if (!need) continue;
+            if (!Skills.mending(s)) { if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren."); continue; }
+            if (worstArmor == null || (double) s.getDamageValue() / s.getMaxDamage() > (double) c.player.getItemBySlot(worstArmor).getDamageValue() / c.player.getItemBySlot(worstArmor).getMaxDamage()) worstArmor = slot;
+        }
+        if (worst == null && worstArmor != null) worst = c.player.getItemBySlot(worstArmor);
+        if (worst == null) { if (asked) say.accept("Niets te repareren: geen beschadigd gereedschap of armor met Mending."); return false; }
         Memory.Place farm = null; String farmName = null;
         for (var e : memory.places().entrySet())
             if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
@@ -420,7 +431,7 @@ public final class Brain {
         var back = c.player.blockPosition();
         if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
         var spot = memory.spot(farmName);
-        extra.push(new Skills.Repair(worst.getItem(), spot));
+        extra.push(worstArmor != null && c.player.getItemBySlot(worstArmor) == worst ? new Skills.Repair(worstArmor, spot) : new Skills.Repair(worst.getItem(), spot));
         if (spot != null && spot.dim().equals(dim)) extra.push(new Skills.Assume(spot));
         extra.push(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
         say.accept(worst.getHoverName().getString() + " is bijna op. Ik ga naar " + farmName + " om te repareren" + (asked ? "." : " en kom daarna terug."));
