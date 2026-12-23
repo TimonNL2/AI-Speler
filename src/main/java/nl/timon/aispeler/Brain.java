@@ -673,6 +673,16 @@ public final class Brain {
         tasks.add(Skills.Repair.levels(lv, spot));
         return new Skills.Seq(tasks);
     }
+    /** De dichtstbijzijnde kist die ik ken binnen r blokken waar ik in mag (om rommel in te leggen). */
+    BlockPos chestNear(Minecraft c, int r) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = (double) r * r;
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+            var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me);
+            if (d < bd) { bd = d; best = q; }
+        }
+        return best;
+    }
     BlockPos xpFarm() {
         for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
         return null;

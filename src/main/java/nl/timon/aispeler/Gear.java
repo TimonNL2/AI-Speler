@@ -130,7 +130,12 @@ final class Gear implements Skills.Task {
     private boolean unwear(Minecraft c, ItemStack work) {
         // Het resultaat van tafel, anvil en grindstone moet ergens heen: minstens één vrij vak.
         boolean free = false; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) free = true;
-        if (!free) { start("ruimte maken", new Unwear(null)); return true; }
+        if (!free) {
+            // Liefst in een kist vlakbij (de kist naast de tafel); weggooien raapt hij meteen weer op.
+            var box = b.chestNear(c, 10);
+            if (box != null && fails.getOrDefault("rommel wegleggen", 0) < 2) { start("rommel wegleggen", new Skills.Chest(box, false, Gear::junk, 64 * 4, "Rommel in de kist leggen")); return true; }
+            start("ruimte maken", new Unwear(null)); return true;
+        }
         for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
             if (sl.isArmor() && c.player.getItemBySlot(sl) == work) { start("uittrekken", new Unwear(sl)); return true; }
         return false;
@@ -273,7 +278,9 @@ final class Gear implements Skills.Task {
             if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, Access.left(inv) - 30, Access.top(inv) + 40); return Skills.Status.BUSY; }
             boolean free = false; for (int k = 0; k < 36; k++) if (p.getInventory().getItem(k).isEmpty()) free = true;
             if (!free) {
-                for (var sl : inv.getMenu().slots) {
+                var order = new ArrayList<>(inv.getMenu().slots);
+                order.sort(Comparator.comparingInt((net.minecraft.world.inventory.Slot sl) -> -sl.getItem().getCount()));
+                for (var sl : order) {
                     if (sl.container != p.getInventory() || sl.getContainerSlot() >= 36 || sl.getItem().isEmpty()) continue;
                     if (junk(sl.getItem())) { Log.d("GEAR", "inventaris vol: " + sl.getItem().getCount() + "x " + id(sl.getItem()).replace("minecraft:", "") + " weggooien"); Hands.click(c, sl, false); return Skills.Status.BUSY; }
                 }

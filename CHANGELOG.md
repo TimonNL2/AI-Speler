@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.76
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ruimte maken:** is de inventaris vol, dan legt hij eerst rommel in een chest die hij kent binnen 10 blocks, zoals de chest naast de enchantment table. Alleen als dat niet lukt, gooit hij iets weg, en dan eerst de grootste stapel vulsel. Weggegooide prismarine pakte hij namelijk meteen weer op.
+
 ## 0.9.75
 
 Voor Minecraft 26.3 met Fabric API.

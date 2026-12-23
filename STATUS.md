@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.76 rommel in de kist
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.74: "ruimte maken" gooide 17 prismarine crystals weg en raapte ze meteen weer op, 3 keer per seconde.
+- **Wat veranderde** `Brain.chestNear(r)`. `Gear.unwear` doet eerst `Skills.Chest(put, junk)` naar een kist binnen 10 blocks, met hooguit 2 pogingen. Bij het weggooien gaan de grootste stapels voor.
+- **Getest** `java Build.java`. In het spel nog testen. Al getest in het spel (0.9.74): enchanten van helmet, chestplate en leggings.
+
 ## 2026-12-24 · KLAAR · 0.9.75 ingangen en ruilen
 
 - **Door** Claude
