@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.27
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Hij pauzeert niet meer bij een fout:** lukt een stap niet, dan probeert hij die nog een keer. Lukt het dan nog niet, dan slaat hij de stap over en gaat hij door met de rest. Een menu dat een minuut openstaat, sluit hij en hij gaat verder. Alleen voor je veiligheid stopt hij nog: weinig levens, lava of vuur, geen lucht, of als jij zelf toetsen indrukt.
+- **Hakken in je MiniHUD-box:** staat zelf halen uit, dan hakt en graaft hij toch binnen je MiniHUD-box in de overworld, maar alleen daar.
+- De eindmelding na een deels gelukte opdracht is nu "Klaar, maar niet alles lukte".
+
 ## 0.9.26
 
 Voor Minecraft 26.3 met Fabric API. Na de achttiende ronde op Stonehaven: de Hoglin farm ging verder waar hij gebleven was, en 2220 van de 2255 items liggen in de kist "ai test".

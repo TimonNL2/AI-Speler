@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.27 doorlopen in plaats van pauzeren, hakken in de MiniHUD-box
+
+- **Door** Claude
+- **Aanleiding** Ronde 19 (720k sand duper, 977 items): 767 items kwamen in 2 shulkers in "ai test", in 6,5 minuut. Er mislukte geen stap en er bleef geen shulker achter. timon dacht dat hij gepauzeerd was, maar hij was klaar en het spel stond nog open. timon wil dat hij altijd doorloopt ("het maakt niet uit hoe lang hij erover doet") en mag in zijn MiniHUD-box hakken.
+- **Wat veranderde** `Brain`: een mislukte stap wordt één keer opnieuw opgebouwd en geprobeerd, en daarna overgeslagen in plaats van `pause`. `unhelped` gaat ook door. Een menu dat een minuut openstaat wordt gesloten. Pauzeren blijft voor veiligheid en jouw toetsen. `Chop.in(area)` en `Dig.area`: `Gather` haalt zelf binnen de eerste MiniHUD-box (overworld) als zelfGraven uit staat.
+- **Getest** `java Build.java`, 355 controles. In het spel: hakken in de box nog te testen.
+
 ## 2026-12-23 · KLAAR · 0.9.26 achttiende ronde op Stonehaven
 
 - **Door** Claude

@@ -296,11 +296,15 @@ final class Gather implements Skills.Task {
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
-            for (var m : (AiSpeler.digAllowed() ? toObtain(p) : Map.<String, Integer>of()).entrySet()) {
+            // Zelf halen mag (instelling), of alleen binnen je MiniHUD-box als die er is (timon 23-12: "mag in de minihud
+            // select box in de overworld hakken").
+            var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
+            boolean mayObtain = AiSpeler.digAllowed() || box != null;
+            for (var m : (mayObtain ? toObtain(p) : Map.<String, Integer>of()).entrySet()) {
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 3 || room <= 0) continue;
                 int amount = Math.min(m.getValue(), room);
-                var t = Resources.obtain(m.getKey(), amount, bases);
+                var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;
                 obtainTries.merge(m.getKey(), 1, Integer::sum);
                 room -= amount; get.add(t);

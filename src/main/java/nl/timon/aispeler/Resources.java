@@ -30,17 +30,20 @@ final class Resources {
     static boolean log(String item) { var b = blockFor(item); return b != null && b.endsWith("_log"); }
 
     /** Een taak die n stuks van dit item haalt, of null als dat niet kan. */
-    static Skills.Task obtain(String item, int n, Collection<BlockPos> base) {
+    static Skills.Task obtain(String item, int n, Collection<BlockPos> base) { return obtain(item, n, base, null); }
+    /** Met area: alleen daarbinnen (je MiniHUD-box). Graven doe ik dan ook alleen daar. */
+    static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
         String block = blockFor(item);
         if (block == null || n <= 0) return null;
-        if (block.endsWith("_log")) return new Skills.Chop(n, 64, block);
+        if (block.endsWith("_log")) return new Skills.Chop(n, 64, block).in(area);
+        if (area != null) { var d = new Dig(item, block, (n + per(item) - 1) / per(item), List.of()); d.area = area; return d; }
         return new Dig(item, block, (n + per(item) - 1) / per(item), base);
     }
 
     /** Vrijliggende blokken van één soort afgraven, telkens de dichtstbijzijnde plek. Nooit binnen 20 blokken van een kist
      * of label die ik ken (je basis, je machines) en niet hoger dan waar het natuurlijk ligt. */
     static final class Dig implements Skills.Task {
-        final String item, block; final int goal; final Collection<BlockPos> base;
+        final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
         private int start = -1, searches; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
@@ -77,7 +80,7 @@ final class Resources {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !World.id(lvl.getBlockState(mp)).equals(block)) continue;
                 double d = x * x + z * z + y * y * 3;
-                if (d >= bd || nearBase(mp)) continue;
+                if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
                 if (!open || !safe(c, mp) || built(lvl, mp)) continue;
@@ -90,12 +93,13 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && World.id(lvl.getBlockState(n)).equals(block) && !nearBase(n) && safe(c, n) && !built(lvl, n)) q.add(n);
+                    if (seen.add(n) && World.id(lvl.getBlockState(n)).equals(block) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
             return out;
         }
+        private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
         private boolean nearBase(BlockPos p) {
             // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
             for (var b : base) if (b.distSqr(p) < 48 * 48) return true;

@@ -822,6 +822,9 @@ final class Skills {
         final String logId; private final Set<BlockPos> rejected = new HashSet<>();
         Chop(int goal, int radius) { this(goal, radius, null); }
         Chop(int goal, int radius, String logId) { this.goal = goal; this.radius = radius; this.logId = logId; }
+        /** Alleen bomen waarvan de stam in dit gebied staat (bijvoorbeeld je MiniHUD-box), of null. */
+        ClientMods.Area area;
+        Chop in(ClientMods.Area a) { area = a; return this; }
         int logs(Minecraft c) { return logId == null ? count(c, s -> s.is(ItemTags.LOGS)) : count(c, item(logId)); }
         String kind() { return logId == null ? "" : " " + logId.replace("minecraft:", "").replace("_log", "").replace("_stem", ""); }
         public String titel() { return "Bomen hakken" + kind() + " (" + Math.max(0, logs(Minecraft.getInstance()) - Math.max(start, 0)) + "/" + goal + " stammen)"; }
@@ -855,7 +858,8 @@ final class Skills {
             var mp = new BlockPos.MutableBlockPos();
             var bottoms = new ArrayList<BlockPos>();
             for (int y = -12; y <= 24; y++) for (int z = -radius; z <= radius; z++) for (int x = -radius; x <= radius; x++) {
-                mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
+                if (area != null) { if (x + radius > area.x2() - area.x1() || z + radius > area.z2() - area.z1() || y + 12 > area.y2() - area.y1()) continue; mp.set(area.x1() + x + radius, area.y1() + y + 12, area.z1() + z + radius); }
+                else mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!c.level.hasChunkAt(mp)) continue;
                 var s = c.level.getBlockState(mp);
                 if (!match(s) || rejected.contains(mp)) continue;

@@ -50,7 +50,9 @@ public final class Brain {
     void unhelped(String extraInfo) {
         if (!waitingHelp) return;
         waitingHelp = false;
-        pause(failedMsg + (extraInfo == null || extraInfo.isBlank() ? "" : " " + extraInfo));
+        // Niet pauzeren maar doorgaan (timon 23-12): deze stap overslaan, de rest van het plan wel doen.
+        partial = true; task = null; extra.clear(); step++; stepRetries = 0; hands.settle();
+        say.accept(failedMsg.replaceAll(" Zeg \".*$", "") + (extraInfo == null || extraInfo.isBlank() ? "" : " " + extraInfo) + (plan != null && step < plan.steps().size() ? " Ik ga door met de volgende stap." : ""));
     }
 
     boolean active() { return plan != null; }
@@ -86,7 +88,7 @@ public final class Brain {
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
-        plan = p; step = 0; partial = false; task = null; paused = false; memory = m; info = ""; hands.settle();
+        plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
     void pause(String why) {
@@ -220,7 +222,7 @@ public final class Brain {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
             hands.releaseAll(c); playing = false; Recorder.botActive = false;
             if (screen instanceof ChatScreen) return;
-            if (++idle > 20 * 60) pause("Er staat al een minuut een menu open. Ik pauzeer.");
+            if (++idle > 20 * 60) { Hands.closeScreen(c); idle = 0; Log.d("BRAIN", "menu stond een minuut open, ik sluit het en ga door"); }
             return;
         }
         idle = 0;
@@ -265,7 +267,7 @@ public final class Brain {
             case KLAAR -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) extra.pop();
-                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; if (recovering > 0) recovering--; else rethinks = 0; }
+                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; stepRetries = 0; if (recovering > 0) recovering--; else rethinks = 0; }
             }
             case MISLUKT -> {
                 hands.releaseAll(c);
@@ -277,7 +279,18 @@ public final class Brain {
                     if (!s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
                         say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
-                    } else pause(failedMsg);
+                    } else if (stepRetries < 1 && !s.info().startsWith("Ik stop:")) {
+                        // Niet pauzeren (timon 23-12: "zorg dat hij doorloopt en niet stopt, het maakt niet uit hoe lang hij
+                        // erover doet"): eerst dezelfde stap nog een keer, opnieuw opgebouwd vanaf waar ik nu sta.
+                        stepRetries++; task = null; partial = true;
+                        say.accept("Dat lukte niet (" + s.info() + "). Ik probeer het nog een keer.");
+                    } else if (step + 1 < plan.steps().size()) {
+                        stepRetries = 0; task = null; step++; partial = true;
+                        say.accept("Dit lukte niet: " + s.info() + " Ik sla deze stap over en ga door met de volgende.");
+                    } else {
+                        partial = true; task = null; step++;
+                        say.accept("Dit lukte niet: " + s.info());
+                    }
                 }
             }
             case OPSLAG_NODIG -> storage(c);
@@ -471,7 +484,7 @@ public final class Brain {
         return best == null ? null : new BlockPos(best.x(), best.y(), best.z());
     }
 
-    private boolean partial;
+    private boolean partial; private int stepRetries;
     private Skills.Task current(Minecraft c) {
         while (task == null) {
             if (step >= plan.steps().size()) {
@@ -479,7 +492,7 @@ public final class Brain {
                 stopQuiet(c);
                 // Na "Deels gelukt" of "Ik stop" geen los "Klaar." erachter (dat leek alsof alles gelukt was).
                 if (!partial) say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
-                else say.accept("Ik ben gestopt; wat niet lukte staat hierboven.");
+                else say.accept("Klaar, maar niet alles lukte (zie hierboven).");
                 partial = false;
                 return null;
             }
