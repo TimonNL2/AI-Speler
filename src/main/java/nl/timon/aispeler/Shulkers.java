@@ -62,7 +62,9 @@ final class Shulkers {
             Rec m = pick(cands, "inventaris");
             if (m == null) m = pick(cands, "onbekend");
             if (m == null && plek.equals("inventaris")) m = pick(cands, "neergezet");
-            if (m == null) m = cands.stream().filter(r -> !r.plek().equals("inventaris")).findFirst().orElse(null);
+            // Neerzetten kan alleen vanuit je inventaris: een shulker die zeker nog in een kist ligt is het dan niet (gezien:
+            // een nieuwe shulker met toevallig dezelfde 3 zwart glas kreeg het nummer van die in de kist, twee keer 88).
+            if (m == null) m = cands.stream().filter(r -> !r.plek().equals("inventaris") && !(plek.equals("neergezet") && r.zeker() && !r.plek().equals("onbekend"))).findFirst().orElse(null);
             Rec u;
             if (m == null) u = new Rec(nextId(all), color(p), p, plek, dim, x, y, z, true, now);
             else {

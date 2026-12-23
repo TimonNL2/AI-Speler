@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.18
+
+Voor Minecraft 26.3 met Fabric API. Na de negende ronde op Stonehaven (auto crafter gelukt: alles behalve waxed copper bulb in één shulker).
+
+- **Redder in nood:** onder water met weinig lucht zwemt hij zelf omhoog, ook zonder opdracht (behalve als jij zelf beweegt).
+- **Eigen nummer voor elke shulker:** een nieuwe shulker met toevallig dezelfde inhoud als een shulker in een kist kreeg diens nummer.
+
 ## 0.9.17
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de achtste ronde op Stonehaven.

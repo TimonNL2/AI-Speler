@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.18 negende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 9 (0.9.17): de auto crafter lukte in 39 s, 15 items in één gecrafte shulker, alleen waxed_copper_bulb mist (geen koper). Er werd niets uit pakketten of volle shulkers gehaald. Daarnaast: het personage stond stil onder water terwijl de client openstond, en de nieuwe shulker kreeg het nummer van een shulker met dezelfde inhoud in een kist.
+- **Wat veranderde** `Brain.lifeguard`: zonder opdracht en onder water met minder dan driekwart lucht houdt hij de springtoets vast, tenzij jij een bewegingstoets indrukt. `Shulkers.observe`: een neergezette shulker neemt geen nummer over van een shulker die zeker in een kist ligt.
+- **Getest** `java Build.java`, 350 controles. In het spel: nog te doen voor de redder.
+
 ## 2026-12-23 · KLAAR · 0.9.17 achtste ronde op Stonehaven
 
 - **Door** Claude

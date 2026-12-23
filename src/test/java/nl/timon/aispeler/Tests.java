@@ -146,6 +146,8 @@ public class Tests {
             pm.packet(recs.get(0).id(), true);
             ok(pm.shulkerStock(ch, "minecraft:comparator") == 5, "pakket telt niet als voorraad");
             ok(Memory.fromJson(pm.toJson()).packet(recs.get(0).id()), "pakket blijft na herstart");
+            var placed = pm.observeShulkers("neergezet", "minecraft:overworld", 20, 64, 20, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3))));
+            ok(!placed.getFirst().id().equals(recs.get(0).id()), "nieuwe shulker met dezelfde inhoud krijgt een eigen nummer");
         }
         try { for (int i = 0; i < Memory.MAX_PLACES + 1; i++) m.remember("p" + i, "d", 0, 0, 0, 0); ok(false, "maximum plekken"); }
         catch (IllegalArgumentException e) { ok(true, "maximum plekken"); }
