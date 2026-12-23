@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.78 ruilen netjes, naar buiten
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.77: de Mending-ruil werkte (6 books), en de route de hal in ook. Wel opende hij de verkeerde villager, kwam hij niet de hal uit, vloog hij voor vulsel naar base1 en legde hij rommel in een chest in de hal.
+- **Wat veranderde**
+  - `Trade`: `opened` komt uit het richtkruis bij het openen; klikken pas na 2 tikken op het doel.
+  - `chainFor(skip)`: eerst naar buiten (omgekeerd, vanaf het dichtstbijzijnde punt), dan opnieuw kiezen.
+  - `fetchTask(..., within)`: vulsel binnen 64 blocks. Rommel alleen binnen 16 blocks van de xp farm.
+- **Getest** `java Build.java`. Al getest in het spel: Mending kopen en de route de hal in (0.9.77).
+
 ## 2026-12-24 · KLAAR · 0.9.77 verder via de ingang
 
 - **Door** Claude

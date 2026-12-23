@@ -132,7 +132,8 @@ final class Gear implements Skills.Task {
         boolean free = false; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) free = true;
         if (!free) {
             // Liefst in een kist vlakbij (de kist naast de tafel); weggooien raapt hij meteen weer op.
-            var box = b.chestNear(c, 10);
+            var farm = b.xpFarm();
+            var box = farm != null && c.player.blockPosition().distSqr(farm) < 16 * 16 ? b.chestNear(c, 10) : null; // alleen de kist bij de farm, niet die van je villagers
             if (box != null && fails.getOrDefault("rommel wegleggen", 0) < 2) { start("rommel wegleggen", new Skills.Chest(box, false, Gear::junk, 64 * 4, "Rommel in de kist leggen")); return true; }
             start("ruimte maken", new Unwear(null)); return true;
         }
@@ -168,7 +169,7 @@ final class Gear implements Skills.Task {
                 int free = 0; for (int j = 0; j < 36; j++) if (c.player.getInventory().getItem(j).isEmpty()) free++;
                 free = Math.max(0, free - 3); // drie vakken vrij voor wat er bij het enchanten, ruilen en craften bijkomt
                 if (free > 0) for (var f : List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:netherrack", "minecraft:cobbled_deepslate")) {
-                    t = b.fetchTask(c, f, free * 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; }
+                    t = b.fetchTask(c, f, free * 64, 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; } // alleen vlakbij
                 }
             }
             if (t != null) { var tt = new Skills.Optional(t, key); start(key, tt); return tt; }

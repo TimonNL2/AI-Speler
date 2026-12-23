@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.78
+
+Voor Minecraft 26.3 met Fabric API. Mending kopen werkt nu (6 books in één keer).
+
+- **Ruilen:** hij klikt pas als de goede villager twee tikken achter elkaar in het richtkruis staat. Hij onthoudt de villager die hij echt opende. Eerder opende hij de buurman en sloeg hij daardoor de Mending-librarian over.
+- **Ingangen:** eerst gaat hij via de ene ingang naar buiten (uit de villager hall), en pas daarna via de andere naar binnen (de xp farm). Naar buiten begint hij bij het dichtstbijzijnde punt.
+- **Vulsel:** dirt of cobblestone pakt hij alleen uit een chest binnen 64 blocks; hij vliegt er niet meer voor naar huis. Rommel legt hij alleen in de chest bij de xp farm, niet in een chest in je villager hall.
+
 ## 0.9.77
 
 Voor Minecraft 26.3 met Fabric API.

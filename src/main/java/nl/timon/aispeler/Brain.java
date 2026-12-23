@@ -643,9 +643,10 @@ public final class Brain {
     void sayGear(String m) { say.accept(m); }
     Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
     /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
-    Skills.Task fetchTask(Minecraft c, String id, int n) {
+    Skills.Task fetchTask(Minecraft c, String id, int n) { return fetchTask(c, id, n, 3000); }
+    Skills.Task fetchTask(Minecraft c, String id, int n, int within) {
         var tasks = new ArrayList<Skills.Task>(); int left = n;
-        for (var src : sources(c, id, 3000)) {
+        for (var src : sources(c, id, within)) {
             if (left <= 0) break;
             int take = Math.min(left, src.getValue());
             tasks.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, Skills.item(id), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));

@@ -1581,20 +1581,31 @@ final class Skills {
         }
         return out;
     }
-    /** Naar binnen of naar buiten via een ingang, of null als er geen past. */
-    static Task chainFor(Minecraft c, BlockPos from, BlockPos to) {
-        for (var e : chains(c).entrySet()) {
-            var pts = e.getValue(); if (pts.isEmpty()) continue;
+    /** Naar binnen of naar buiten via een ingang, of null als er geen past. Eerst naar buiten (uit de hal), dan pas
+     * ergens anders naar binnen (gezien: van de villager hall naar de farm vloog hij recht tegen de muur van de hal). */
+    static Task chainFor(Minecraft c, BlockPos from, BlockPos to) { return chainFor(c, from, to, null); }
+    static Task chainFor(Minecraft c, BlockPos from, BlockPos to, String skip) {
+        var all = chains(c);
+        for (var e : all.entrySet()) {
+            var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
             var last = pts.getLast();
             boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
-            if (toIn && !fromIn) { // naar binnen
+            if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom, vanaf het dichtstbijzijnde punt
+                int k = 0; double bd = Double.MAX_VALUE;
+                for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
                 var tasks = new ArrayList<Task>();
-                var g = new Go(pts.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
-                for (var q : pts) tasks.add(new Later("Naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.2)));
-                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
-                Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
+                var rev = new ArrayList<>(pts.subList(0, k + 1)); java.util.Collections.reverse(rev);
+                for (var q : rev) tasks.add(new Later("Naar buiten", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar buiten: " + e.getKey()).precise(.3)));
+                String key = e.getKey();
+                tasks.add(new Later("Verder", () -> { var mc = Minecraft.getInstance(); var nx = chainFor(mc, mc.player.blockPosition(), to, key); if (nx != null) return nx; var g = new Go(to, null); g.noChain = true; return g; }));
+                Log.d("ROUTE", "naar buiten via " + e.getKey() + " vanaf punt " + (k + 1));
                 return new Seq(tasks);
             }
+        }
+        for (var e : all.entrySet()) {
+            var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
+            var last = pts.getLast();
+            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
             if (fromIn && toIn && to.distSqr(last) < 4 * 4 && from.distSqr(to) > 2 * 2) {
                 // Al binnen, maar nog niet op het eindpunt (bv. bij de tafel in de farm): vanaf het dichtstbijzijnde punt verder.
                 int k = 0; double bd = Double.MAX_VALUE;
@@ -1605,13 +1616,12 @@ final class Skills {
                 Log.d("ROUTE", "verder via " + e.getKey() + " vanaf punt " + (k + 1));
                 return new Seq(tasks);
             }
-            if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom
+            if (toIn && !fromIn) { // naar binnen
                 var tasks = new ArrayList<Task>();
-                var rev = new ArrayList<>(pts); java.util.Collections.reverse(rev);
-                var g = new Go(rev.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
-                for (var q : rev) tasks.add(new Later("Naar buiten", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar buiten: " + e.getKey()).precise(.3)));
+                var g = new Go(pts.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
+                for (var q : pts) tasks.add(new Later("Naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.2)));
                 var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
-                Log.d("ROUTE", "naar buiten via " + e.getKey() + " (" + pts.size() + " punten)");
+                Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
                 return new Seq(tasks);
             }
         }
