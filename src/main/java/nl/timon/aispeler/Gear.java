@@ -128,6 +128,9 @@ final class Gear implements Skills.Task {
     /** Draag ik dit stuk? Dan eerst uittrekken (pas vlak voor de tafel, het anvil of de grindstone: die pakken alleen uit
      * de inventaris). Gezien 23-12: eerder uittrekken en dan voor de levels weer aantrekken liep eindeloos rond. */
     private boolean unwear(Minecraft c, ItemStack work) {
+        // Het resultaat van tafel, anvil en grindstone moet ergens heen: minstens één vrij vak.
+        boolean free = false; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) free = true;
+        if (!free) { start("ruimte maken", new Unwear(null)); return true; }
         for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
             if (sl.isArmor() && c.player.getItemBySlot(sl) == work) { start("uittrekken", new Unwear(sl)); return true; }
         return false;
@@ -258,18 +261,35 @@ final class Gear implements Skills.Task {
     static final class Unwear implements Skills.Task {
         final net.minecraft.world.entity.EquipmentSlot slot; int t;
         Unwear(net.minecraft.world.entity.EquipmentSlot slot) { this.slot = slot; }
-        public String titel() { return "Uittrekken: " + slot.getName(); }
+        public String titel() { return slot == null ? "Ruimte maken in de inventaris" : "Uittrekken: " + slot.getName(); }
         public Skills.Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (p.getItemBySlot(slot).isEmpty()) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            boolean anyFree = false; for (int k = 0; k < 36; k++) if (p.getInventory().getItem(k).isEmpty()) anyFree = true;
+            if (slot == null ? anyFree : p.getItemBySlot(slot).isEmpty()) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.fail("Uittrekken lukte niet."); }
             if (!(c.gui.screen() instanceof InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
             if (t % 4 != 0) return Skills.Status.BUSY;
-            for (var sl : inv.getMenu().slots) if (sl.container == p.getInventory() && sl.getItem() == p.getItemBySlot(slot)) { Hands.click(c, sl, true); break; }
+            // Geen vrij vak (guardian drops vulden de laatste vakken): eerst een stapel rommel weggooien.
+            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, Access.left(inv) - 30, Access.top(inv) + 40); return Skills.Status.BUSY; }
+            boolean free = false; for (int k = 0; k < 36; k++) if (p.getInventory().getItem(k).isEmpty()) free = true;
+            if (!free) {
+                for (var sl : inv.getMenu().slots) {
+                    if (sl.container != p.getInventory() || sl.getContainerSlot() >= 36 || sl.getItem().isEmpty()) continue;
+                    if (junk(sl.getItem())) { Log.d("GEAR", "inventaris vol: " + sl.getItem().getCount() + "x " + id(sl.getItem()).replace("minecraft:", "") + " weggooien"); Hands.click(c, sl, false); return Skills.Status.BUSY; }
+                }
+                Hands.closeScreen(c); return Skills.Status.fail("Inventaris vol en niets om weg te gooien.");
+            }
+            if (slot != null) for (var sl : inv.getMenu().slots) if (sl.container == p.getInventory() && sl.getItem() == p.getItemBySlot(slot)) { Hands.click(c, sl, true); break; }
             return Skills.Status.BUSY;
         }
     }
 
+    /** Wat weg mag als de inventaris vol is: vulsel en guardian drops. */
+    static boolean junk(ItemStack s) {
+        String i = id(s);
+        return i.endsWith(":cod") || i.endsWith(":salmon") || i.contains("prismarine_") || i.endsWith(":dirt") || i.endsWith(":cobblestone") || i.endsWith(":netherrack")
+            || i.endsWith(":rotten_flesh") || i.endsWith(":cobbled_deepslate") || i.endsWith("tropical_fish") || i.endsWith("pufferfish");
+    }
     /** Armor aantrekken: inventaris open, shift-klik op elk stuk. */
     static final class Wear implements Skills.Task {
         int t;

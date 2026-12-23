@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.74
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Volle inventaris:** voordat iets naar de enchantment table, het anvil of de grindstone gaat, zorgt hij voor minstens één vrij vak. Is de inventaris vol, dan gooit hij een stapel weg die er niet toe doet: dirt, cobblestone, cod of prismarine van de guardians. In de vorige test mislukte het uittrekken van de helmet drie keer omdat de guardian drops alle vakken hadden gevuld.
+
 ## 0.9.73
 
 Voor Minecraft 26.3 met Fabric API.

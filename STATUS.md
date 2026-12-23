@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.74 ruimte maken
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.73: enchanten werkt (helmet: protection 4, unbreaking 3, respiration 3), maar uittrekken mislukte bij 36/36 vakken vol.
+- **Wat veranderde** `Gear.junk` en `Unwear(null)` (ruimte maken): de stapel oppakken en buiten het venster klikken. `Gear.unwear` maakt eerst ruimte.
+- **Getest** `java Build.java`. Enchant-knoppen getest in het spel (0.9.73). In het spel nog testen: ruilen, het anvil en het weggooien.
+
 ## 2026-12-23 · KLAAR · 0.9.73 precies vliegen, slaan door de kier
 
 - **Door** Claude
