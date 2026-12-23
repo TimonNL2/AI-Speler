@@ -222,6 +222,9 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         // Eerst: kisten in de buurt die ik nog niet ken, één keer openen om te zien wat erin ligt.
+        if (!toPeek.isEmpty() && items.stream().allMatch(e -> Skills.count(c, Skills.item(e.getKey().replace("minecraft:", ""))) + delivered.getOrDefault(e.getKey(), 0) >= e.getValue())) {
+            Log.d("GATHER", "alles al bij me, ik sla " + toPeek.size() + " onbekende kisten over"); toPeek.clear();
+        }
         if (!toPeek.isEmpty()) {
             var p = toPeek.poll();
             if (memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) == null && c.level.getBlockEntity(p) instanceof Container) { batch = new Peek(p); batchItem = null; fetching = false; }

@@ -289,8 +289,8 @@ final class Scenarios {
         }
         item(sp, X - 2, Y, -3, 0, "cobblestone 64"); item(sp, X - 2, Y, -3, 1, "cobblestone 1");
         item(sp, X - 4, Y, -3, 0, "cobblestone 15");
-        item(sp, X - 6, Y + 1, -3, 0, "sand 64"); item(sp, X - 6, Y + 1, -3, 1, "sand 32");
-        item(sp, X, Y + 1, -3, 0, "oak_planks 16");
+        item(sp, X - 6, Y + 1, -3, 0, "sand 64"); item(sp, X - 6, Y + 1, -3, 1, "sand 48");
+        item(sp, X, Y + 1, -3, 0, "oak_planks 64");
         // Lege shulkers.
         chestWith(sp, X + 4, Y, -3, "white_shulker_box", "white_shulker_box", "white_shulker_box", "white_shulker_box");
         cmd(sp, "setblock " + (X - 3) + " " + Y + " 2 crafting_table");
@@ -308,6 +308,14 @@ final class Scenarios {
             for (int dx : new int[] { 14, 15 }) { m.label(OW, sm.getX() + dx, Y + 5, sm.getZ() + 1, "smelter invoer"); m.label(OW, sm.getX() + dx, Y, sm.getZ() + 1, "smelter uitvoer"); }
             m.machine(new Machines.Link(OW, X + 10, Y, 3, X + 8, Y, 3, "smelter", new TreeMap<>(Map.of("minecraft:shulker_box", "minecraft:shulker_shell")), 2, System.currentTimeMillis()));
         } catch (Exception e) { throw new RuntimeException(e); }
+        // 0. "craft 4 chests" met al 4 op zak: er moeten er 4 bij komen. "smelt 16 sand" zonder bestemming: zand ophalen en glas terug.
+        cmd(sp, "give " + player(ctx) + " chest 4");
+        tp(ctx, sp, X - 0.5, Y, -0.6);
+        say(ctx, "@ai craft 4 chests"); untilIdle(ctx, 20 * 60 * 3);
+        check(count(ctx, "chest") >= 8, "basis: craft 4 chests met 4 op zak geeft er 4 bij (" + count(ctx, "chest") + ")");
+        say(ctx, "@ai smelt 16 sand"); untilIdle(ctx, 20 * 60 * 5);
+        check(count(ctx, "glass") >= 16, "basis: smelt 16 sand haalt zand en geeft glas (" + count(ctx, "glass") + ") | " + lastSaid(ctx, 3));
+        cmd(sp, "clear " + player(ctx));
         // 1. Craften met cobblestone uit twee kisten; schuin voor de muur, zoals jij stond.
         tp(ctx, sp, X - 0.5, Y, -0.6);
         say(ctx, "@ai craft 10 furnaces en doe ze in een shulker");

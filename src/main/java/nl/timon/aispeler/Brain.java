@@ -561,7 +561,22 @@ public final class Brain {
                 // Eerst wat ontbreekt uit de kisten halen die ik ken, dan craften (met de werkbank in de buurt of in je inventaris).
                 String id = "minecraft:" + mk.item();
                 var tasks = new ArrayList<Skills.Task>(); var lacking = new ArrayList<String>();
-                for (var e : Skills.missing(c, id, mk.aantal()).entrySet()) {
+                // Plannen met wat ik bij me heb plus wat in de kisten ligt die ik ken: dan pakt hij planken uit een kist in plaats
+                // van stammen die er niet zijn ("craft 4 chests" vroeg om 8 oak_log terwijl er planken in een kist lagen).
+                var inv = new HashMap<String, Integer>();
+                for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) inv.merge(itemId(s), s.getCount(), Integer::sum);
+                inv.remove(id);
+                var all = new HashMap<>(inv);
+                var me0 = c.player.blockPosition();
+                for (var ch : memory.chests()) {
+                    if (!ch.dim().equals(dim) || !memory.mayTake(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 256.0 * 256) continue;
+                    for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
+                }
+                var pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c));
+                var fetch = new LinkedHashMap<String, Integer>();
+                for (var r : pl.raw().entrySet()) { int need = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (need > 0) fetch.put(r.getKey(), need); }
+                pl.missing().forEach((k, v) -> fetch.merge(k, v, Integer::sum));
+                for (var e : fetch.entrySet()) {
                     // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
                     String it = e.getKey().replace("minecraft:", "");
                     int left = e.getValue();
@@ -570,7 +585,7 @@ public final class Brain {
                         int take = Math.min(left, src.getValue());
                         var at = src.getKey();
                         if (src.shulker()) tasks.add(Skills.fromShulker(at, e.getKey(), take));
-                        else tasks.add(new Skills.Chest(at, true, Skills.item(it), take, "Haal " + take + "x " + it + " uit een kist"));
+                        else tasks.add(new Skills.Chest(at, true, Skills.item(it), take, "Haal " + take + "x " + it + " uit een kist").strict());
                         left -= take;
                     }
                     if (left > 0) lacking.add(left + "x " + it);
@@ -580,15 +595,16 @@ public final class Brain {
                     yield null;
                 }
                 tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
-                // Na het craften nakijken of ze er echt zijn; zo niet, één keer opnieuw craften.
+                // Na het craften nakijken of ze er echt bij zijn gekomen; zo niet, één keer de rest craften.
+                int start = Skills.count(c, Skills.item(mk.item())), target = start + mk.aantal();
                 tasks.add(new Skills.Later("Nakijken: " + mk.aantal() + "x " + mk.item(), () -> {
                     int have = Skills.count(c, Skills.item(mk.item()));
-                    Log.d("MAAK", mk.item() + ": " + have + " van " + mk.aantal());
-                    if (have >= mk.aantal()) return new Skills.Wait(0);
-                    say.accept("Ik heb pas " + have + " van de " + mk.aantal() + " " + mk.item() + "; ik craft de rest nog een keer.");
-                    return new Skills.Seq(List.of(Skills.craft(c, id, mk.aantal()), new Skills.Later("Nakijken", () -> {
+                    Log.d("MAAK", mk.item() + ": " + (have - start) + " van " + mk.aantal() + " erbij (nu " + have + ")");
+                    if (have >= target) return new Skills.Wait(0);
+                    say.accept("Ik heb er pas " + (have - start) + " van de " + mk.aantal() + " " + mk.item() + " bij; ik craft de rest nog een keer.");
+                    return new Skills.Seq(List.of(Skills.craft(c, id, target - have), new Skills.Later("Nakijken", () -> {
                         int h2 = Skills.count(c, Skills.item(mk.item()));
-                        return h2 >= mk.aantal() ? new Skills.Wait(0) : Skills.failing("Na craften heb ik " + h2 + " van de " + mk.aantal() + " " + mk.item() + ".");
+                        return h2 >= target ? new Skills.Wait(0) : Skills.failing("Na craften heb ik er " + (h2 - start) + " van de " + mk.aantal() + " " + mk.item() + " bij.");
                     })));
                 }));
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
@@ -634,13 +650,32 @@ public final class Brain {
                 if (link == null) { pause("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband."); yield null; }
                 String id = "minecraft:" + v.item();
                 String product = link.recepten().get(id);
+                if (product == null && Plan.SMELT.containsKey(v.item().replace("minecraft:", ""))) product = "minecraft:" + Plan.SMELT.get(v.item().replace("minecraft:", ""));
                 var products = product != null ? Set.of(product) : new HashSet<>(link.recepten().values());
                 int wait = Math.max(10, Math.min(120, (int) (v.aantal() * 1.5)));
                 say.accept("Ik gebruik " + link.soort() + " (" + link.text() + ").");
-                yield new Skills.Seq(List.of(
-                    new Skills.Chest(new BlockPos(link.ix(), link.iy(), link.iz()), false, s -> itemId(s).equals(id), v.aantal(), "In de invoer: " + v.aantal() + "x " + v.item()),
-                    new Skills.Wait(wait),
-                    new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList()))));
+                // Eerst ophalen wat ik niet bij me heb ("smelt 16 sand" haalde geen zand en meldde toch "Klaar").
+                var vt = new ArrayList<Skills.Task>();
+                int vleft = v.aantal() - Skills.count(c, s -> itemId(s).equals(id));
+                for (var src : vleft > 0 ? sources(c, id, 256) : List.<Source>of()) {
+                    if (vleft <= 0) break;
+                    int take = Math.min(vleft, src.getValue());
+                    vt.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, s -> itemId(s).equals(id), take, "Haal " + take + "x " + v.item() + " uit een kist").strict());
+                    vleft -= take;
+                }
+                if (vleft > 0) { pause("Om " + v.aantal() + "x " + v.item() + " te smelten mis ik er " + vleft + ", en ik ken geen kist waar het in ligt."); yield null; }
+                String outName = products.isEmpty() ? "het resultaat" : String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList());
+                if (product != null) {
+                    // Zoals bij schematics: erin, wachten tot het eruit komt (bijvullen als het tegenvalt), ophalen.
+                    var rec = new Crafting.Recipe(product, 1, 1, 1, List.of(List.of(id)), Recipes.SMELT);
+                    vt.add(new Stations.MachineSmelt(new Crafting.Step(rec, v.aantal(), List.of(id)), new Stations.Machine(new BlockPos(link.ix(), link.iy(), link.iz()), new BlockPos(link.ox(), link.oy(), link.oz()), link.soort(), link.soort())));
+                    yield new Skills.Seq(vt);
+                }
+                vt.add(new Skills.Chest(new BlockPos(link.ix(), link.iy(), link.iz()), false, s -> itemId(s).equals(id), v.aantal(), "In de invoer: " + v.aantal() + "x " + v.item()).strict());
+                vt.add(new Skills.Wait(wait));
+                vt.add(products.isEmpty() ? new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> !s.isEmpty(), v.aantal(), "Uit de uitvoer: " + outName).strict()
+                    : new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + outName).strict());
+                yield new Skills.Seq(vt);
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Opruimen o -> storeTask(c);

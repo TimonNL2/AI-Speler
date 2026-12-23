@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.10 eerste ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Eerste test op Timons server in de instance "ai test" (met zijn toestemming, zijn account): "craft 10 furnaces en doe ze in shulker 10" lukte. "craft 4 chests" deed niets (telde de 4 in zijn inventaris mee) en "smelt 16 sand" haalde geen zand; beide zeiden "Klaar". Met de furnaces al op zak keek Gather eerst in 10 onbekende kisten.
+- **Wat veranderde** `Skills.craft`/`missing` en de Maak-stap maken N erbij (het item zelf telt niet als voorraad); de Maak-stap plant met inventaris plus bekende kisten (`Crafting.plan` raw), zodat hij planken uit een kist pakt in plaats van stammen te vragen. `Skills.Chest.strict()`: niets verplaatst = mislukt, gebruikt in Maak en Verwerk. Verwerk haalt eerst de invoer uit kisten en gebruikt `Stations.MachineSmelt` (wacht en vult bij) met het product uit `Plan.SMELT`. Gather slaat onbekende kisten over als alles al bij hem is.
+- **Getest** `java Build.java`, 344 controles. Clienttest "basis": 4 chests erbij met 4 op zak en planken in een kist; "smelt 16 sand" → 16 glas.
+- **Nog in het spel testen** Ronde 2 op Stonehaven.
+
 ## 2026-12-23 · KLAAR · 0.9.9 reparaties na Timons test op zijn server
 
 - **Door** Claude

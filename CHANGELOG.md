@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.10
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de eerste test op Stonehaven.
+
+- **"craft 4 chests" maakt er 4 bij.** Eerder telde hij de 4 die je al bij je had mee en deed hij niets.
+- **"smelt 16 sand" haalt eerst het zand** uit je kisten, stopt het in je smelter en haalt het glas eruit. Eerder liep hij zonder zand naar de smelter en zei hij "Klaar".
+- **Niets gepakt of niets weggelegd telt als mislukt** bij een opdracht met een vast aantal, in plaats van "Klaar".
+- **Geen onnodige rondgang:** heeft hij alles al bij zich, dan kijkt hij niet eerst in onbekende kisten in de buurt.
+
 ## 0.9.9
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na jouw test van 23 december op je server.

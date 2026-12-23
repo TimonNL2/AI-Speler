@@ -890,10 +890,12 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
+        /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
+        Chest strict() { strict = true; return this; }
         public String titel() { return titel; }
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
@@ -943,6 +945,7 @@ final class Skills {
                 Hands.closeScreen(c);
                 Log.d("KIST", (take ? "pakken" : "wegleggen") + " bij " + box.toShortString() + ": gevraagd " + (amount >= Integer.MAX_VALUE - 1 ? "alles" : amount) + ", geklikt " + moved + ", echt " + real + " (in inventaris " + base + " → " + count(c, what) + ", " + clicks + " klikken" + (direct ? ", direct" : "") + ") — " + titel);
                 if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
+                if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
@@ -1667,6 +1670,7 @@ final class Skills {
     static Task craft(Minecraft c, String item, int n) {
         var have = new HashMap<String, Integer>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        have.remove(item); // n erbij maken: wat je al hebt telt niet mee ("craft 4 chests" met 4 op zak deed niets)
         var plan = Crafting.plan(Map.of(item, n), have, Recipes.all(c));
         if (!plan.missing().isEmpty()) {
             String m = String.join(", ", plan.missing().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList());
@@ -1685,6 +1689,7 @@ final class Skills {
     static Map<String, Integer> missing(Minecraft c, String item, int n) {
         var have = new HashMap<String, Integer>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        have.remove(item);
         return Crafting.plan(Map.of(item, n), have, Recipes.all(c)).missing();
     }
 
