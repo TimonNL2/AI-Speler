@@ -112,7 +112,7 @@ final class Skills {
     }
     /** Blokken die je alleen heel krijgt met silk touch. */
     static boolean silkNeeded(String id) {
-        return switch (id.replace("minecraft:", "")) { case "ice", "packed_ice", "blue_ice", "grass_block", "glass" -> true; default -> false; };
+        return switch (id.replace("minecraft:", "")) { case "ice", "packed_ice", "blue_ice", "glass" -> true; default -> false; }; // grass_block niet: voor dirt juist de shovel (silk touch gaf grass_block)
     }
     static boolean needsTool(BlockState state) { return state.requiresCorrectToolForDrops(); }
 

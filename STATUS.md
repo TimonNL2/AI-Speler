@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.56 dode portalen, dirt met een shovel
+
+- **Door** Claude
+- **Aanleiding** Ronde 41 (0.9.55): 4 comparators en de eerste quartz. Het portaal in de box naar het netherdak stond uit (een leeg frame); het is niet zelf aangestoken.
+  - Dirt sloeg hij helemaal over: hij wilde 6 dirt van het dak halen en het portaal werkte niet.
+  - Grass_block groef hij met silk touch: traag, en het leverde grass_block op in plaats van dirt.
+  - Nether bricks: op y 118 bleef hij onder het plafond boven het portaal hangen.
+- **Wat veranderde**
+  - `Resources.DEAD`: een portaal dat niet naar de nether bracht, kiest hij deze sessie niet meer.
+  - `Gather.netherSource` eist een werkend portaal aan dezelfde kant van het bedrock als de chest.
+  - `silkNeeded` geldt niet meer voor grass_block.
+  - Nether-cruise op y 88.
+- **Getest** `java Build.java`, 357 controles. Nog open:
+  - slapen vóór de reis en niet bij het portaal;
+  - het slaaphutje uit via de deur;
+  - losse shulker boxes meetellen;
+  - quartz alleen waar een pad heen is.
+
 ## 2026-12-23 · KLAAR · 0.9.55 uit het portaal en weer in, hoger door de nether
 
 - **Door** Claude

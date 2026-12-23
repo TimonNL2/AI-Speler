@@ -101,10 +101,10 @@ final class Resources {
             var me = Minecraft.getInstance().player.blockPosition();
             if (Math.max(Math.abs(me.getX() - to.getX()), Math.abs(me.getZ() - to.getZ())) < 64) return new Skills.Go(to, title);
             // Op het netherdak (boven het bedrock) blijf ik op het dak.
-            // In de nether onder het dak: hoog (y 118), boven de reuzenpaddenstoelen uit (gezien: op y 95 steeds vast onder
-            // een fungus-boom); in de overworld y 95.
+            // In de nether onder het dak: y 88, onder de kruinen van de fungus-bomen door (op y 95 bleef hij onder een kruin
+            // hangen, en y 118 haalde hij niet door het plafond boven je portaal); in de overworld y 95.
             boolean nether = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:the_nether");
-            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : nether ? 118 : 95;
+            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : nether ? 88 : 95;
             return new Skills.Seq(List.of(new Leg(new BlockPos(me.getX(), y, me.getZ()), title + " (omhoog)"),
                 new Leg(new BlockPos(to.getX(), y, to.getZ()), title), new Skills.Go(to, title)));
         });
@@ -129,6 +129,8 @@ final class Resources {
         return out;
     }
     /** Het dichtstbijzijnde portaal hier dat naar de nether gaat (onthouden toen jij of ik erdoor ging). */
+    /** Portalen die deze sessie niet werkten (uit, of ze brachten me niet naar de nether). */
+    static final Set<BlockPos> DEAD = java.util.Collections.synchronizedSet(new HashSet<>());
     static Memory.Portal portal(Minecraft c) { return portal(c, null); }
     /** roof: true = een portaal dat op het netherdak uitkomt (boven het bedrock, y 128+), false = eronder, null = maakt niet uit.
      * Door het bedrock kan ik niet: kisten op het dak haal ik via een dakportaal, kisten eronder via een gewoon portaal. */
@@ -139,6 +141,7 @@ final class Resources {
         for (var q : m.portals()) {
             if (!q.fromDim().equals(here) || !q.toDim().equals("minecraft:the_nether")) continue;
             if (roof != null && (q.ty() >= 128) != roof) continue;
+            if (DEAD.contains(new BlockPos(q.fx(), q.fy(), q.fz()))) continue;
             double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
         }
         return best != null && bd < 1500.0 * 1500 ? best : null;
@@ -205,7 +208,11 @@ final class Resources {
         /** Het portaalblok in stappen tot de wereld wisselt (Walk is soms al "klaar" naast het portaal). */
         private Skills.Status enter(Minecraft c, Hands h, BlockPos at, boolean toNether) {
             if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
-            if (System.currentTimeMillis() - waitT > 20_000) { Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
+            if (System.currentTimeMillis() - waitT > 20_000) {
+                // Werkt dit portaal niet (gezien: het portaal in je box stond uit, een leeg frame), dan het deze sessie
+                // niet meer kiezen; dan haalt hij het ergens anders (dirt in je box in plaats van op het netherdak).
+                if (toNether && home != null) { DEAD.add(home.immutable()); Log.d("NETHER", "portaal bij " + home.toShortString() + " werkt niet; ik kies het niet meer"); }
+                Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
             // Uitstappen en opnieuw in: na 6 s in het portaal zonder dat er iets gebeurt (gezien: ruim 3 minuten stil
             // in het portaal; er even uit en weer in hielp meteen, net als bij jou).
             if (stepOut != null) {

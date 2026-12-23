@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.56
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 41 op Stonehaven.
+
+- **Portaal dat niet werkt:** brengt een portaal hem niet naar de nether, dan kiest hij het die sessie niet meer. Chests die alleen via dat portaal te bereiken zijn, tellen dan niet meer als voorraad. Hij haalt het dan ergens anders, bijvoorbeeld dirt uit je box in plaats van van je nether roof. Het portaal in je box stond uit.
+- **Dirt:** voor grass blocks gebruikt hij een shovel en geen silk touch, dus hij krijgt dirt en het gaat sneller.
+- **Nether:** lange stukken vliegt hij op y 88. Op y 118 kwam hij niet door het plafond boven je portaal heen, en op y 95 bleef hij onder de kruin van een fungus-boom hangen.
+
 ## 0.9.55
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 40 op Stonehaven: 33 van de 51 soorten klaar.

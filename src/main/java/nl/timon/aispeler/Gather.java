@@ -175,7 +175,8 @@ final class Gather implements Skills.Task {
     /** Een kist in de nether, ik ben in de overworld en ken een portaal, en de kist ligt binnen 2000 blokken van waar dat uitkomt. */
     private boolean netherSource(Memory.Chest ch) {
         if (!ch.dim().equals("minecraft:the_nether") || !dim.equals("minecraft:overworld")) return false;
-        var q = Resources.portal(Minecraft.getInstance());
+        // Een portaal aan dezelfde kant van het bedrock als de kist (dak of eronder), en dat werkt.
+        var q = Resources.portal(Minecraft.getInstance(), ch.y() >= 128);
         return q != null && Math.max(Math.abs(ch.x() - q.tx()), Math.abs(ch.z() - q.tz())) <= 2000;
     }
     private Map<String, Integer> available(Minecraft c) { return available(c, true); }
