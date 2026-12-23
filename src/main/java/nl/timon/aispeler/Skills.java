@@ -837,6 +837,15 @@ final class Skills {
             if (tree == null || tree.empty()) {
                 var found = findTree(c);
                 if (found.isEmpty()) {
+                    // Eerst de losse stammen oprapen die nog liggen (gezien: "2 van 4 gehakt" terwijl er nog 2 op de grond lagen).
+                    var drops = c.level.getEntitiesOfClass(ItemEntity.class, c.player.getBoundingBox().inflate(12), e -> logId == null ? e.getItem().is(ItemTags.LOGS) : Workbench.id(e.getItem()).equals(logId));
+                    if (!drops.isEmpty() && pickups < 20 * 15) {
+                        pickups++;
+                        var d = drops.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(c.player))).get();
+                        if (pickWalk == null || pickWalk.target.distSqr(d.blockPosition()) > 1) pickWalk = new Walk(d.blockPosition(), .2, null);
+                        if (pickWalk.tick(c, h).state() != State.BEZIG) pickWalk = null;
+                        return Status.BUSY;
+                    }
                     if (++searches > 3) return Status.fail("Geen" + kind() + " boom binnen " + radius + " blokken. " + have + " van " + goal + " gehakt.");
                     return Status.BUSY;
                 }
@@ -865,6 +874,7 @@ final class Skills {
             if (s.state() != State.BEZIG) tree = null;
             return Status.BUSY;
         }
+        private Walk pickWalk; private int pickups;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
         private List<BlockPos> findTree(Minecraft c) {

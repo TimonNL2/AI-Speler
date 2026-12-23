@@ -39,6 +39,9 @@ public final class Brain {
         if (plan == null || !waitingHelp) return;
         waitingHelp = false;
         var steps = new ArrayList<>(p.steps());
+        // Geen vragen tijdens een opdracht (timon wil dat hij doorloopt): een vraag uit de nieuwe aanpak laat ik weg.
+        steps.removeIf(st -> st instanceof Plan.Vraag);
+        if (steps.isEmpty()) { waitingHelp = true; unhelped(""); return; }
         // De mislukte stap daarna opnieuw: anders zei hij "Klaar" terwijl het eigenlijke werk nooit gebeurde.
         steps.addAll(plan.steps().subList(Math.min(step, plan.steps().size()), plan.steps().size()));
         recovering = p.steps().size();

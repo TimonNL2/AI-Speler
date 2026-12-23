@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.30 22e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 22: in 77 s 32 acacia planks in "ai test". Hij hakte alleen stammen binnen de box (y 84-89), zonder "geen pad". Daarna nog twee dingen. Hij meldde "2 van 4 gehakt" terwijl er nog stammen op de grond lagen. Daarop stelde het taalmodel een vraag, waardoor hij 20 s pauzeerde tot "verder".
+- **Wat veranderde** `Chop`: vindt hij geen boom meer, dan raapt hij eerst tot 15 s de losse stammen binnen 12 blokken op. `Brain.helped` laat `Vraag`-stappen weg; blijft er dan niets over, dan gaat hij door zoals bij geen hulp.
+- **Getest** `java Build.java`, 355 controles.
+
 ## 2026-12-23 · KLAAR · 0.9.29 21e ronde op Stonehaven
 
 - **Door** Claude

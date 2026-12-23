@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.30
+
+Voor Minecraft 26.3 met Fabric API. Na de 22e ronde op Stonehaven: hij hakte zelf acacia in je MiniHUD-box (alleen binnen de box) en legde 32 acacia planks in de kist "ai test".
+
+- **Eerst oprapen, dan tellen:** na de laatste stam raapt hij de stammen die nog op de grond liggen op, voordat hij zegt dat er te weinig zijn.
+- **Geen vragen midden in een opdracht:** bedenkt hij na een fout een andere aanpak met een vraag erin, dan laat hij die vraag weg en gaat hij door.
+
 ## 0.9.29
 
 Voor Minecraft 26.3 met Fabric API. Na de 21e ronde op Stonehaven: hij ziet je MiniHUD-box en vloog naar een acacia daarin, maar bleef bovenop de boom hangen.
