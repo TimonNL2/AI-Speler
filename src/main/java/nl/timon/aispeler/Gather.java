@@ -725,7 +725,7 @@ final class Gather implements Skills.Task {
     /** Wegzetten in de eigen kist en tellen hoeveel er echt in ging. Bleef er iets over, dan was de kist vol. */
     private final class Deposit implements Skills.Task {
         final String item; final BlockPos at; final Skills.Chest inner; int before = -1;
-        Deposit(String item, BlockPos at) { this.item = item; this.at = at; inner = new Skills.Chest(at, false, Skills.item(item), Integer.MAX_VALUE - 1, "In de kist: " + item.replace("minecraft:", "")); }
+        Deposit(String item, BlockPos at) { this.item = item; this.at = at; inner = new Skills.Chest(at, false, Skills.item(item), Math.max(1, want(item) - delivered.getOrDefault(item, 0)), "In de kist: " + item.replace("minecraft:", "")); } // niet meer dan gevraagd (82 glas waar 64 gevraagd was)
         public String titel() { return inner.titel(); }
         public void reset() { inner.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {

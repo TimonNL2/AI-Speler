@@ -254,7 +254,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (out == null) return null;
         var d = destination(text);
         if (d == null) return new Plan(List.of(new Verwerk(in, n)), "", null);
-        return new Plan(List.of(new Wegleggen(Map.of(out, n), d.shulkers(), d.label(), d.kist())), "", null);
+        // Eerst echt smelten, dan het resultaat wegleggen (anders pakt hij glas dat al in je kisten lag).
+        return new Plan(List.of(new Verwerk(in, n), new Wegleggen(Map.of(out, n), d.shulkers(), d.label(), d.kist())), "", null);
     }
     /** "haal het water weg in de minihud box": "water", "lava" of null. */
     static String fluidIn(String text) {

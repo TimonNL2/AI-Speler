@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.11
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de tweede ronde op Stonehaven.
+
+- **"smelt 64 sand en doe het glas in shulker 6" smelt nu echt.** Eerder pakte hij glas dat al in je kisten lag.
+- **Niet meer wegleggen dan gevraagd:** hij legt precies het gevraagde aantal in de shulker, en pakt uit een stapel alleen wat nodig is (ook als dat meer dan de helft is).
+- **Dubbele kist telt één keer**, en hij pakt liever alles uit één kist of shulker in de buurt dan 1 plank uit vier kisten.
+
 ## 0.9.10
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de eerste test op Stonehaven.

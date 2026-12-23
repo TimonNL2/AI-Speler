@@ -923,9 +923,18 @@ final class Skills {
                     // Pakken met een vast aantal: niet een hele stapel als je er maar een paar nodig hebt (zoals jij: stapel
                     // oppakken, met rechtsklik het aantal in een leeg vak leggen, de rest terug).
                     int rest = amount - moved;
-                    if (take && !direct && amount < Integer.MAX_VALUE - 1 && rest < slot.getItem().getCount() && rest <= 32 && menu.getCarried().isEmpty()) {
+                    if (take && !direct && amount < Integer.MAX_VALUE - 1 && rest < slot.getItem().getCount() && menu.getCarried().isEmpty()) {
                         Slot empty = null;
                         for (Slot q : menu.slots) if (q.container == c.player.getInventory() && q.getItem().isEmpty()) { empty = q; break; }
+                        int back = slot.getItem().getCount() - rest;
+                        if (empty != null && back < rest) {
+                            // Meer dan de helft nodig (46 van 64): hele stapel pakken, het overschot terug, de rest in een leeg vak.
+                            Hands.click(c, slot, false);
+                            for (int i = 0; i < back; i++) Hands.click(c, slot, 1, false);
+                            Hands.click(c, empty, false);
+                            moved += rest; clicks += 2; lastSlot = -1;
+                            return Status.BUSY;
+                        }
                         if (empty != null) {
                             Hands.click(c, slot, false);
                             for (int i = 0; i < rest; i++) Hands.click(c, empty, 1, false);

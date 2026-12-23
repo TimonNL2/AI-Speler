@@ -431,7 +431,15 @@ public final class Brain {
             here.sort(Comparator.comparingDouble(s -> s.getKey().distSqr(me)));
             out.addAll(here);
         }
-        return out;
+        // Dubbele kist: beide helften kunnen nog in het geheugen staan. Alleen de eerste nemen (anders telt hij dubbel).
+        var seen = new HashSet<BlockPos>(); var dedup = new ArrayList<Source>();
+        for (var src : out) {
+            var st = c.level.getBlockState(src.getKey());
+            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
+                && seen.contains(src.getKey().relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st))) && !src.shulker()) continue;
+            seen.add(src.getKey()); dedup.add(src);
+        }
+        return dedup;
     }
     private BlockPos nearest(int x, int z, int within, String item) {
         Memory.Chest best = null; long bd = (long) within * within;
@@ -580,7 +588,13 @@ public final class Brain {
                     // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
                     String it = e.getKey().replace("minecraft:", "");
                     int left = e.getValue();
-                    for (var src : sources(c, e.getKey(), 256)) {
+                    var srcs = new ArrayList<>(sources(c, e.getKey(), 256));
+                    // Eén kist (of shulker) waar genoeg in zit en die niet veel verder is: die eerst (niet 1 plank uit 4 kisten).
+                    if (!srcs.isEmpty()) {
+                        double near = Math.sqrt(srcs.getFirst().getKey().distSqr(c.player.blockPosition()));
+                        for (int i = 0; i < srcs.size(); i++) if (srcs.get(i).getValue() >= left && Math.sqrt(srcs.get(i).getKey().distSqr(c.player.blockPosition())) <= near + 16) { srcs.addFirst(srcs.remove(i)); break; }
+                    }
+                    for (var src : srcs) {
                         if (left <= 0) break;
                         int take = Math.min(left, src.getValue());
                         var at = src.getKey();

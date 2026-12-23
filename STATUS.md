@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.11 tweede ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 2 in "ai test": 4 chests, 16 zand smelten en 4 hoppers in shulker 10 lukten. "smelt 64 sand en doe het glas in shulker 6" smolt niets (pakte bestaand glas) en legde 82 in plaats van 64 weg. Planken kwamen 1 per kist uit vier kisten, en een dubbele kist telde dubbel.
+- **Wat veranderde** `Plan.quickSmelt` met bestemming = Verwerk + Wegleggen. Gather `Deposit` legt hoogstens het nog gevraagde aantal weg. `Skills.Chest` pakt bij meer dan de helft van een stapel de hele stapel en legt het overschot terug. `Brain.sources` telt een dubbele kist één keer en de Maak-stap neemt liever één bron met genoeg (tot 16 blokken verder).
+- **Getest** `java Build.java`, 344 controles. Verder direct in "ai test" op Stonehaven (Timon wil daar testen, niet in de eigen testclient).
+
 ## 2026-12-23 · KLAAR · 0.9.10 eerste ronde op Stonehaven
 
 - **Door** Claude
