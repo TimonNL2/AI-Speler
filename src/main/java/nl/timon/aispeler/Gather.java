@@ -150,12 +150,20 @@ final class Gather implements Skills.Task {
     static final int RANGE = Integer.getInteger("aispeler.bereik", 300);
     private boolean source(Memory.Chest ch) {
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
+        // Je kisten in de nether tellen ook mee, als ik een portaal ken (timon 23-12: nether bricks uit zijn kisten daar).
+        if (netherSource(ch)) return memory.mayTake(ch) && !Skills.Open.UNREACHABLE.contains(p);
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
         if (World.hot(Minecraft.getInstance().level, p)) return false;
         // Alleen voorraad in de buurt (standaard 300 blokken): niet 1400 blokken lopen voor 4 kisten die hij hier ook kan maken.
         if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > RANGE) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
+    }
+    /** Een kist in de nether, ik ben in de overworld en ken een portaal, en de kist ligt binnen 2000 blokken van waar dat uitkomt. */
+    private boolean netherSource(Memory.Chest ch) {
+        if (!ch.dim().equals("minecraft:the_nether") || !dim.equals("minecraft:overworld")) return false;
+        var q = Resources.portal(Minecraft.getInstance());
+        return q != null && Math.max(Math.abs(ch.x() - q.tx()), Math.abs(ch.z() - q.tz())) <= 2000;
     }
     private Map<String, Integer> available(Minecraft c) {
         var m = inventory(c);
@@ -648,8 +656,14 @@ final class Gather implements Skills.Task {
         var me = c.player.blockPosition();
         record Src(Memory.Chest ch, boolean sh, double cost) {}
         var srcs = new ArrayList<Src>();
+        var nether = new ArrayList<Src>();
         for (var ch : memory.chests()) {
             if (!source(ch)) continue;
+            if (netherSource(ch)) {
+                if (ch.items().getOrDefault(id, 0) > 0) nether.add(new Src(ch, false, 0));
+                if (memory.shulkerStock(ch, id) > 0) nether.add(new Src(ch, true, 24));
+                continue;
+            }
             double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())));
             if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, d));
             if (memory.shulkerStock(ch, id) > 0) srcs.add(new Src(ch, true, d + 24));
@@ -661,6 +675,21 @@ final class Gather implements Skills.Task {
             int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
             tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
+        }
+        // Wat hier niet ligt maar wel in je kisten in de nether: één reis door het portaal, daar ophalen, terug.
+        if (need > 0 && !nether.isEmpty()) {
+            nether.sort(Comparator.comparingDouble(Src::cost));
+            var there = new ArrayList<Skills.Task>(); int got = 0;
+            for (var s : nether) {
+                if (need <= 0) break;
+                var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
+                int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
+                there.add(new Skills.Go(at, "je kist in de nether"));
+                there.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen in de nether: " + take + "x " + id.replace("minecraft:", "")));
+                need -= take; got += take;
+            }
+            Log.d("GATHER", "uit de nether: " + got + "x " + id + " uit " + there.size() / 2 + " kist(en)");
+            tasks.add(Resources.Nether.doing(id, got + "x " + id.replace("minecraft:", "") + " uit je kisten", () -> new Skills.Seq(there)));
         }
     }
     /** Neergezette kist of shulker met jouw label (ook een reeks zoals "sh1 tot sh5"), dichtstbijzijnde eerst. */
@@ -770,7 +799,7 @@ final class Gather implements Skills.Task {
         if (!toPeek.isEmpty()) say.accept("Ik kijk eerst even in " + toPeek.size() + (toPeek.size() == 1 ? " kist" : " kisten") + " in de buurt die ik nog niet ken.");
     }
     /** Een kist openen, wachten tot de inhoud binnen is (dan onthoudt de mod hem), en weer dicht. */
-    private static final class Peek implements Skills.Task {
+    static final class Peek implements Skills.Task {
         final BlockPos at; Skills.Open open; int ticks; boolean marked;
         Peek(BlockPos at) { this.at = at; }
         public String titel() { return "In de kist kijken bij " + at.toShortString(); }

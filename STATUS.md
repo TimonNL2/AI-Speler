@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.38 nether-kisten als voorraad
+
+- **Door** Claude
+- **Aanleiding** timon (15:44): de nether bricks en netherrack in zijn nether-kisten bij de wither-skeleton-farm mag hij gebruiken. De mod kende die kisten al: samen ruim 2600 nether bricks en ongeveer 3900 netherrack. Gather telde alleen kisten in de dimensie waar hij zelf was.
+- **Wat veranderde**
+  - `Gather.netherSource`: een nether-kist telt als bron als ik in de overworld ben, een portaal ken en de kist binnen 2000 blokken van de uitgang ligt.
+  - `Gather.fetch`: wat niet in de overworld ligt, bundelt hij tot één `Resources.Nether.doing(...)`. Die doet Go naar de kist, dan Chest of fromShulker, en dat per kist.
+  - `Resources.Nether`: krijgt een werk-supplier, en gaat terug bij minder dan 12 levens.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: de reis van ongeveer 1400 blokken door de nether, ophalen in delen als de inventaris vol raakt, en de terugweg.
+
 ## 2026-12-23 · KLAAR · 0.9.37 quartz uit de nether
 
 - **Door** Claude

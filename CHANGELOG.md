@@ -2,6 +2,22 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.38
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek gebruikt hij nu ook je kisten in de nether.
+
+- **Kisten in de nether tellen mee als voorraad** voor schematics, net als je kisten in de overworld. Voorwaarden:
+  - hij kent een portaal;
+  - de kist staat binnen 2000 blokken van waar dat portaal in de nether uitkomt.
+- **Ophalen:** ligt iets niet in de overworld maar wel in de nether, dan:
+  - gaat hij door het portaal;
+  - vliegt naar die kisten;
+  - pakt wat in zijn inventaris past;
+  - komt terug.
+  Past het niet in één keer, dan gaat hij nog een keer.
+- **Geen onnodig graven:** netherrack en dergelijke graaft hij niet af zolang het in je kisten ligt.
+- **Veiligheid:** zakt zijn leven in de nether onder 6 hartjes, dan gaat hij meteen terug naar het portaal.
+
 ## 0.9.37
 
 Voor Minecraft 26.3 met Fabric API. Op jouw verzoek: hij haalt nu zelf spullen uit de nether.
