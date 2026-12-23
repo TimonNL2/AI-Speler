@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.58
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Flint and steel mee:** gaat hij door een portaal naar je chests in de nether en heeft hij geen flint and steel bij zich, dan pakt hij er eerst een uit een chest. Ligt er geen, dan craft hij er een van iron ingot en flint. Lukt dat niet, dan gaat hij toch.
+- Om een portaal aan te steken, haalt hij de flint and steel ook uit zijn inventaris naar de hotbar.
+
 ## 0.9.57
 
 Voor Minecraft 26.3 met Fabric API. Op timons verzoek.

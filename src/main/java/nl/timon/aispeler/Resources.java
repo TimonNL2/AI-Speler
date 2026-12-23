@@ -220,7 +220,7 @@ final class Resources {
         }
         /** Een uitgevallen portaal (gezien: waarschijnlijk door een creeper) opnieuw aansteken met flint and steel, alleen het
          * frame zelf: op de obsidian onderin het frame klikken. Geeft een melding terug als het niet kan, anders null. */
-        private int lightTries; private long lightT;
+        private int lightTries; private long lightT; private Skills.ToHotbar toHotbar;
         private String relight(Minecraft c, Hands h, BlockPos at) {
             var lvl = c.level;
             if (!lvl.hasChunkAt(at) || c.player.blockPosition().distSqr(at) > 6 * 6) return null; // eerst erheen
@@ -230,8 +230,14 @@ final class Resources {
             for (int dy = 0; dy >= -3 && floor == null; dy--) if (World.id(lvl.getBlockState(at.above(dy - 1))).endsWith(":obsidian") && lvl.getBlockState(at.above(dy)).isAir()) floor = at.above(dy - 1);
             if (floor == null) return "Het portaal staat uit en ik zie het obsidian frame niet compleet (mist er obsidian?).";
             int slot = -1; var inv = c.player.getInventory();
-            for (int i = 0; i < 9; i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.FLINT_AND_STEEL)) slot = i;
-            if (slot < 0) return "Het portaal staat uit en ik heb geen flint and steel in mijn hotbar om het aan te steken.";
+            for (int i = 0; i < 36; i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.FLINT_AND_STEEL) && (slot < 0 || slot >= 9)) slot = i;
+            if (slot < 0) return "Het portaal staat uit en ik heb geen flint and steel om het aan te steken.";
+            if (slot >= 9) {
+                if (toHotbar == null) toHotbar = new Skills.ToHotbar(slot);
+                var th = toHotbar.tick(c, h);
+                if (th.state() != Skills.State.BEZIG) toHotbar = null;
+                return "";
+            }
             if (lightTries >= 3) return "Het portaal staat uit en aansteken lukte 3 keer niet (mist er obsidian in het frame?).";
             if (System.currentTimeMillis() - lightT < 1500) return ""; // even wachten op het resultaat
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return ""; }

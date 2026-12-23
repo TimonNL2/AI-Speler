@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.58 flint and steel mee voor het portaal
+
+- **Door** Claude
+- **Aanleiding** Een uitgevallen portaal aansteken werkte alleen als er toevallig een flint and steel in de hotbar zat.
+- **Wat veranderde**
+  - `Gather.flintFirst` zet vóór elke tocht naar de nether een optionele stap (`Skills.Optional`): ophalen, of craften van iron_ingot en flint.
+  - `relight` haalt de flint and steel met `ToHotbar` uit de inventaris naar de hotbar.
+- **Getest** `java Build.java`, 358 controles, waaronder: flint and steel van iron ingot en flint. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.57 vuur uitslaan, portaal aansteken
 
 - **Door** Claude

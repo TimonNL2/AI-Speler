@@ -2212,6 +2212,19 @@ final class Skills {
         }
     }
 
+    /** Een bijzaak: lukt het niet, dan gewoon door (niet de hele stap laten mislukken). */
+    static final class Optional implements Task {
+        final Task inner; final String title;
+        Optional(Task inner, String title) { this.inner = inner; this.title = title; }
+        public String titel() { return title + ": " + inner.titel(); }
+        public void reset() { inner.reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            var s = inner.tick(c, h);
+            if (s.state() == State.MISLUKT) { Log.d("STAP", title + " lukte niet (" + s.info() + "), ik ga door"); return Status.done(""); }
+            return s;
+        }
+    }
+
     static final class Wait implements Task {
         private final int ticks; private int left;
         Wait(int seconds) { ticks = left = seconds * 20; }

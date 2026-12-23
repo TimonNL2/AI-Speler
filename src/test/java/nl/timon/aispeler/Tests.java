@@ -888,6 +888,8 @@ public class Tests {
             && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
         ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
             && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
+        p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
+        ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")
             && "minecraft:packed_ice".equals(Resources.blockFor("minecraft:packed_ice")), "ice alleen met silk touch, quartz ore juist zonder");
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);

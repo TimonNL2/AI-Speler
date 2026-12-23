@@ -863,9 +863,24 @@ final class Gather implements Skills.Task {
             }
             Log.d("GATHER", "uit de nether: " + got + "x " + id + " uit " + there.size() / 2 + " kist(en)");
             var trip = Resources.Nether.doing(id, got + "x " + id.replace("minecraft:", "") + " uit je kisten" + (roof ? " op het dak" : ""), () -> new Skills.Seq(there));
-            trip.roof = roof; tasks.add(trip);
+            trip.roof = roof; flintFirst(tasks); tasks.add(trip);
         }
         return need;
+    }
+    /** Een flint and steel mee voor de reis door een portaal, voor als dat uitgevallen is (timon 23-12: dan opnieuw
+     * aansteken). Uit een kist die ik ken, of craften van iron ingot en flint. Lukt dat niet, dan gewoon zonder. */
+    private void flintFirst(List<Skills.Task> tasks) {
+        var c = Minecraft.getInstance();
+        if (Skills.count(c, s -> s.is(net.minecraft.world.item.Items.FLINT_AND_STEEL)) > 0) return;
+        for (var t : tasks) if (t.titel().contains("flint_and_steel")) return;
+        var have = available(c, false);
+        var p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), have, recipes);
+        if (!p.missing().isEmpty()) { Log.d("GATHER", "geen flint and steel te krijgen: " + p.missing()); return; }
+        var inv = inventory(c); var sub = new ArrayList<Skills.Task>();
+        for (var r : p.raw().entrySet()) { int nd = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, sub); }
+        for (var st : p.steps()) sub.add(Stations.step(st));
+        Log.d("GATHER", "flint and steel mee voor het portaal (" + sub.size() + " stappen)");
+        tasks.add(new Skills.Optional(new Skills.Seq(sub), "flint_and_steel halen"));
     }
     /** Neergezette kist of shulker met jouw label (ook een reeks zoals "sh1 tot sh5"), dichtstbijzijnde eerst. */
     private BlockPos labelledTarget(Minecraft c) {
