@@ -163,7 +163,10 @@ final class Gather implements Skills.Task {
             ch.items().forEach((k, v) -> {
                 // Een lege shulker die zelf op de lijst staat (shulker_box als materiaal) telt wel mee.
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
-                if (!k.contains("#") && !k.contains(":leeg")) m.merge(k.endsWith("@shulker") ? k.substring(0, k.length() - 8) : k, v, Integer::sum); });
+                // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
+                if (k.endsWith("shulker_box")) return;
+                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); m.merge(id, memory.shulkerStock(ch, id), Integer::sum); return; }
+                if (!k.contains("#") && !k.contains(":leeg")) m.merge(k, v, Integer::sum); });
         }
         return m;
     }
@@ -345,8 +348,9 @@ final class Gather implements Skills.Task {
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
             if (from == null && label.isEmpty() && shulkerCrafts < 4) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
-                var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), have, recipes);
-                if (sp.missing().isEmpty()) {
+                var noBoxes = new HashMap<>(have); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
+                var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
+                if (sp.missing().isEmpty() && !sp.steps().isEmpty()) {
                     shulkerCrafts++;
                     Log.d("GATHER", "geen lege shulker meer: ik craft er een");
                     say.accept("Ik heb geen lege shulkerbox meer, dus ik maak er een.");
@@ -609,13 +613,13 @@ final class Gather implements Skills.Task {
             if (!source(ch)) continue;
             double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())));
             if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, d));
-            if (ch.items().getOrDefault(id + "@shulker", 0) > 0) srcs.add(new Src(ch, true, d + 24));
+            if (memory.shulkerStock(ch, id) > 0) srcs.add(new Src(ch, true, d + 24));
         }
         srcs.sort(Comparator.comparingDouble(Src::cost));
         for (var s : srcs) {
             if (need <= 0) return;
             var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
-            int take = Math.min(need, s.ch().items().get(s.sh() ? id + "@shulker" : id));
+            int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
             tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
         }
@@ -726,8 +730,8 @@ final class Gather implements Skills.Task {
     }
     /** Wegzetten in de eigen kist en tellen hoeveel er echt in ging. Bleef er iets over, dan was de kist vol. */
     private final class Deposit implements Skills.Task {
-        final String item; final BlockPos at; final Skills.Chest inner; int before = -1;
-        Deposit(String item, BlockPos at) { this.item = item; this.at = at; inner = new Skills.Chest(at, false, Skills.item(item), Math.max(1, want(item) - delivered.getOrDefault(item, 0)), "In de kist: " + item.replace("minecraft:", "")); } // niet meer dan gevraagd (82 glas waar 64 gevraagd was)
+        final String item; final BlockPos at; final Skills.Chest inner; final int asked; int before = -1;
+        Deposit(String item, BlockPos at) { this.item = item; this.at = at; asked = Math.max(1, want(item) - delivered.getOrDefault(item, 0)); inner = new Skills.Chest(at, false, Skills.item(item), asked, "In de kist: " + item.replace("minecraft:", "")); } // niet meer dan gevraagd (82 glas waar 64 gevraagd was)
         public String titel() { return inner.titel(); }
         public void reset() { inner.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -736,7 +740,8 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.BEZIG) return s;
             int after = Skills.count(c, Skills.item(item));
             delivered.merge(item, before - after, Integer::sum);
-            if (after > 0) { outChest.remove(fill() ? "*" : item); full.add(at); if (returnTo.containsKey(at)) toReturn.add(at); }
+            // Vol is hij alleen als er minder in ging dan gevraagd (5 zwart glas over na 3 gevraagd is geen volle shulker).
+            if (after > 0 && before - after < asked) { outChest.remove(fill() ? "*" : item); full.add(at); if (returnTo.containsKey(at)) toReturn.add(at); }
             return s.state() == Skills.State.MISLUKT ? s : Skills.Status.done("");
         }
     }

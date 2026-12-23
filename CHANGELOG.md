@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.17
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de achtste ronde op Stonehaven.
+
+- **Geen crash meer** bij "geen lege shulker meer: ik craft er een" (een lege stappenlijst liet het spel vastlopen).
+- **Een volle shulker is geen grondstof:** hij pakte jouw volle shulker als "1x shulker_box". Shulkers in kisten tellen niet meer als voorraad; voor een nieuwe shulker craft hij er een uit shells.
+- **Pakketten ook uit het plan:** wat in een pakket-shulker zit, telt niet meer mee bij het plannen (hij wilde zwart glas uit een pakket halen).
+- **Dezelfde shulker voor alle items:** een paar items over in de inventaris (8 gecraft, 3 gevraagd) betekent niet meer dat de shulker vol is.
+
 ## 0.9.16
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de zevende ronde op Stonehaven.

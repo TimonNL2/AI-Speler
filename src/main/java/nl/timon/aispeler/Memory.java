@@ -432,6 +432,22 @@ final class Memory {
     static volatile Memory current;
     boolean packet(String id) { return id != null && !id.isBlank() && data.pakketten.contains(id); }
     void packet(String id, boolean on) { if (on ? data.pakketten.add(id) : data.pakketten.remove(id)) dirty = true; }
+    /** Wat in pakket-shulkers in deze kist (of de andere helft) ligt, volgens wat ik van die shulkers weet: "minecraft:x" → aantal. */
+    Map<String, Integer> packetsIn(String dim, int x, int y, int z) {
+        var m = new HashMap<String, Integer>();
+        for (var r : data.shulkers.values()) {
+            if (!r.plek().equals("kist") || !r.dim().equals(dim) || r.y() != y || Math.abs(r.x() - x) + Math.abs(r.z() - z) > 1 || !packet(r.id())) continue;
+            var parts = r.print().split("\\|");
+            for (int i = 1; i < parts.length; i++) { int e = parts[i].lastIndexOf('='); if (e > 0) try { m.merge("minecraft:" + parts[i].substring(0, e), Integer.parseInt(parts[i].substring(e + 1)), Integer::sum); } catch (NumberFormatException ignored) {} }
+        }
+        return m;
+    }
+    /** Hoeveel van dit item in shulkers in deze kist ligt die geen pakket zijn (pakketten blijven heel). */
+    int shulkerStock(Chest ch, String id) {
+        int n = ch.items().getOrDefault(id + "@shulker", 0);
+        if (n <= 0 || data.pakketten.isEmpty()) return Math.max(0, n);
+        return Math.max(0, n - packetsIn(ch.dim(), ch.x(), ch.y(), ch.z()).getOrDefault(id, 0));
+    }
     /** Is deze shulker (item) een pakket van een eerdere opdracht? */
     static boolean packetItem(net.minecraft.world.item.ItemStack s) { var m = current; return m != null && Skills.shulker(s) && m.packet(Skills.shulkerLabel(s, m)); }
     void shulkerOff(String id, boolean off) { if (off ? data.shulkerNiet.add(id) : data.shulkerNiet.remove(id)) dirty = true; }

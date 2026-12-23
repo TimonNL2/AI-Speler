@@ -424,7 +424,7 @@ public final class Brain {
             var here = new ArrayList<Source>();
             for (var ch : memory.chests()) {
                 if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
-                int n = ch.items().getOrDefault(item + (sh ? "@shulker" : ""), 0);
+                int n = sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0);
                 var at = new BlockPos(ch.x(), ch.y(), ch.z());
                 if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
             }

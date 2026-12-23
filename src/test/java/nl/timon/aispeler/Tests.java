@@ -137,6 +137,16 @@ public class Tests {
         for (int i = 0; i < Memory.FREQUENT + 5; i++) nearBase |= m.visit("minecraft:overworld", 100, 100);
         ok(!nearBase, "geen voorstel bij een bekende plek");
         ok(Memory.fromJson("{kapot").places().isEmpty(), "kapot bestand geeft leeg geheugen");
+        {
+            var pm = new Memory();
+            var recs = pm.observeShulkers("kist", "minecraft:overworld", 10, 64, 10, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3)), Memory.shulkerPrint("blue_shulker_box", Map.of("minecraft:comparator", 5))));
+            pm.chest("minecraft:overworld", 10, 64, 10, "minecraft:chest", Map.of("minecraft:comparator@shulker", 8), 1);
+            var ch = pm.chestAt("minecraft:overworld", 10, 64, 10);
+            ok(pm.shulkerStock(ch, "minecraft:comparator") == 8, "shulkervoorraad zonder pakketten");
+            pm.packet(recs.get(0).id(), true);
+            ok(pm.shulkerStock(ch, "minecraft:comparator") == 5, "pakket telt niet als voorraad");
+            ok(Memory.fromJson(pm.toJson()).packet(recs.get(0).id()), "pakket blijft na herstart");
+        }
         try { for (int i = 0; i < Memory.MAX_PLACES + 1; i++) m.remember("p" + i, "d", 0, 0, 0, 0); ok(false, "maximum plekken"); }
         catch (IllegalArgumentException e) { ok(true, "maximum plekken"); }
     }

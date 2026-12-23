@@ -1840,11 +1840,12 @@ final class Skills {
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;
         Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
-        public String titel() { return tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
-        public String doing() { return tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
+        public String titel() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
+        public String doing() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
         public void reset() { if (i < tasks.size()) tasks.get(i).reset(); }
         private int logged = -1;
         public Status tick(Minecraft c, Hands h) {
+            if (tasks.isEmpty() || i >= tasks.size()) return Status.done("");
             if (logged != i) { logged = i; Log.d("STAP", (i + 1) + "/" + tasks.size() + " begint: " + tasks.get(i).titel()); }
             var s = tasks.get(i).tick(c, h);
             if (s.state() != State.BEZIG) Log.d("STAP", (i + 1) + "/" + tasks.get(i).getClass().getSimpleName() + " " + s.state() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()) + " (" + tasks.get(i).titel() + ")");

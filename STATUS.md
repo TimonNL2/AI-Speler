@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.17 achtste ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 8: "pakket 84 tot 87" werkte en precies 3 zwart glas ging in de shulker. Daarna: crash in `Seq.titel` (lege lijst), een volle shulker uit een kist gepakt als "shulker_box", een stap die zwart glas uit een pakket wilde halen, en de shulker die na één item terugging omdat er 5 glas over was.
+- **Wat veranderde** `Seq` veilig bij een lege lijst. `Gather.available` telt shulkers in kisten niet als grondstof; shulker craften plant zonder shulkers en alleen met stappen. `Memory.shulkerStock`/`packetsIn` trekken de inhoud van pakket-shulkers af (Gather.fetch, Brain.sources). `Deposit` meldt alleen vol als er minder in ging dan gevraagd.
+- **Getest** `java Build.java`, 349 controles (pakket telt niet als voorraad, blijft na herstart). In het spel: ronde 9.
+
 ## 2026-12-23 · KLAAR · 0.9.16 zevende ronde op Stonehaven
 
 - **Door** Claude
