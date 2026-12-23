@@ -662,24 +662,9 @@ public final class Brain {
         var tasks = new ArrayList<Skills.Task>();
         // De ingang (bv. "onthoud farm ingang op x y z"): eerst daarheen, dan naar binnen (gezien: anders onder de vloer
         // of achter het trapdoor). Op de ingang aankomen van boven: eerst erboven, dan omlaag.
-        // Meerdere punten ("farm ingang", "farm ingang 2", ...): op naam gesorteerd precies langs vliegen, zoals jij naar
-        // binnen gaat (gezien: recht van boven blokkeerde het glazen dak).
+        // De ingang ("farm ingang", "farm ingang 2" ...) regelt Go zelf (Skills.chainFor).
         var farmPos = new BlockPos(farm.x(), farm.y(), farm.z());
-        var way = new TreeMap<String, BlockPos>();
-        for (var e : memory.places().entrySet()) {
-            String n = e.getKey().toLowerCase(Locale.ROOT);
-            if (!(n.contains("ingang") || n.contains("entrance")) || !e.getValue().dim().equals(dim)) continue;
-            var q = new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
-            if (q.distSqr(farmPos) < 24 * 24) way.put(n, q);
-        }
-        if (!way.isEmpty()) {
-            boolean first = true;
-            for (var e : way.entrySet()) {
-                var q = e.getValue();
-                if (first) { tasks.add(Skills.travel(c, q, farmName + " (" + e.getKey() + ")")); first = false; }
-                tasks.add(new Skills.Later("Naar " + e.getKey(), () -> Skills.Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.15)));
-            }
-        } else tasks.add(Skills.travel(c, farmPos, farmName));
+        tasks.add(Skills.travel(c, farmPos, farmName));
         if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
         else { // geen opgenomen houding: dan precies op de plek zelf (gezien: hij hing 0,6 blok ernaast en sloeg niets)
             Log.d("GEAR", "geen houding voor " + farmName + " bekend; ik ga precies op de plek staan");

@@ -486,7 +486,7 @@ final class Stations {
 
     /** Ruilen met een villager: de librarian zoeken die dit boek verkoopt, de ruil aanklikken en het boek pakken. */
     static final class Trade implements Skills.Task {
-        final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT; Skills.Task sub;
+        final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT, aimT, aimTries; Skills.Task sub;
         net.minecraft.world.entity.npc.villager.Villager target; final Set<Integer> checked = new HashSet<>();
         Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
         public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", ""); }
@@ -503,7 +503,10 @@ final class Stations {
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
                 if (++ticks % 4 != 0) return Skills.Status.BUSY;
                 var offers = m.getOffers();
-                if (offers.isEmpty()) { if (++waitT > 15) { Hands.closeScreen(c); if (target != null) checked.add(target.getId()); target = null; } return Skills.Status.BUSY; }
+                // De ruilen komen pas na het openen binnen (gezien: na 0,5 s afgewezen terwijl hij Mending wél verkoopt).
+                // Altijd minstens 1,5 s wachten, en tot 4 s als de lijst nog leeg is.
+                if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (target != null) checked.add(target.getId()); target = null; } return Skills.Status.BUSY; }
+                if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench)) { idx = i; break; }
                 var result = m.slots.get(2);
@@ -540,8 +543,13 @@ final class Stations {
                 return Skills.Status.BUSY;
             }
             Skills.Walk.stop(c, h);
-            if (Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target) h.tap(c, Hands.Key.GEBRUIK);
-            else if (++ticks > 20 * 50) { checked.add(target.getId()); target = null; }
+            if (Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; }
+            else if (++aimT > 20 * 4) {
+                // Er zit iets tussen (muur, werkblok): dichterbij, recht ervoor. Na 3 keer: deze villager laten.
+                aimT = 0;
+                if (++aimTries > 3) { Log.d("RUILEN", "ik kan de librarian niet aanklikken; volgende"); checked.add(target.getId()); target = null; aimTries = 0; return Skills.Status.BUSY; }
+                sub = new Skills.Walk(target.blockPosition(), 1.2, null);
+            }
             return Skills.Status.BUSY;
         }
     }

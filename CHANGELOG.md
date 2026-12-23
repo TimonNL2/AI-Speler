@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.75
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ingangen voor elke plek:** plekken met "ingang" in de naam ("hal ingang 1", "hal ingang 2", ... of "farm ingang", "farm ingang 2", ...) vormen samen een route. Gaat hij naar een plek binnen 40 blocks van het laatste punt, dan vliegt hij die punten precies af. Gaat hij weer weg, dan vliegt hij ze in omgekeerde volgorde. Zo komt hij in en uit de villager hall en de xp farm zoals jij.
+- **Ruilen:** hij wacht na het openen minstens 1,5 s tot de ruilen binnen zijn. Eerder wees hij de Mending-librarian na 0,5 s af. Wat de villager aanbiedt, komt in het logboek. Lukt het aanklikken 4 s niet, dan loopt hij dichter naar de villager toe; na 3 keer probeert hij de volgende.
+
 ## 0.9.74
 
 Voor Minecraft 26.3 met Fabric API.

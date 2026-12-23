@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.75 ingangen en ruilen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.73: de librarian werd te vroeg afgewezen, hij bleef 45 s tegen een muur mikken, en de villager hall en de farmtafel waren niet te bereiken.
+- **Wat veranderde**
+  - `Skills.chains` en `chainFor`: ingang-ketens per naam zonder volgnummer. `Go` gebruikt ze naar binnen en naar buiten, met `Fly.precise` 0,2/0,3. `levelsTask` gebruikt gewoon `travel`.
+  - `Stations.Trade`: minimaal 10 checks (1,5 s) wachten, het aanbod loggen, en bij mislukt richten (4 s) `Walk(1,2)`. Na 3 keer de volgende villager.
+- **Getest** `java Build.java`. In het spel nog testen.
+
 ## 2026-12-24 · KLAAR · 0.9.74 ruimte maken
 
 - **Door** Claude

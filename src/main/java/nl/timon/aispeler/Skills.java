@@ -1568,6 +1568,45 @@ final class Skills {
     static Task travel(Minecraft c, BlockPos to, String title) { return new Go(to, title); }
     /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),
      * anders lopen. Vindt hij lopend geen pad, dan vliegt hij alsnog. */
+    /** Ingangen uit het geheugen: plekken met "ingang" of "entrance" in de naam, per naam zonder volgnummer, op volgorde. */
+    static Map<String, List<BlockPos>> chains(Minecraft c) {
+        var m = Memory.current; var out = new TreeMap<String, List<BlockPos>>();
+        if (m == null || c.level == null) return out;
+        String dim = c.level.dimension().identifier().toString();
+        var sorted = new TreeMap<String, Memory.Place>();
+        for (var e : m.places().entrySet()) { String n = e.getKey().toLowerCase(Locale.ROOT); if ((n.contains("ingang") || n.contains("entrance")) && e.getValue().dim().equals(dim)) sorted.put(n, e.getValue()); }
+        for (var e : sorted.entrySet()) {
+            String key = e.getKey().replaceAll("\\s*\\d+$", "");
+            out.computeIfAbsent(key, k -> new ArrayList<>()).add(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z()));
+        }
+        return out;
+    }
+    /** Naar binnen of naar buiten via een ingang, of null als er geen past. */
+    static Task chainFor(Minecraft c, BlockPos from, BlockPos to) {
+        for (var e : chains(c).entrySet()) {
+            var pts = e.getValue(); if (pts.isEmpty()) continue;
+            var last = pts.getLast();
+            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
+            if (toIn && !fromIn) { // naar binnen
+                var tasks = new ArrayList<Task>();
+                var g = new Go(pts.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
+                for (var q : pts) tasks.add(new Later("Naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.2)));
+                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
+                Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
+                return new Seq(tasks);
+            }
+            if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom
+                var tasks = new ArrayList<Task>();
+                var rev = new ArrayList<>(pts); java.util.Collections.reverse(rev);
+                var g = new Go(rev.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
+                for (var q : rev) tasks.add(new Later("Naar buiten", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar buiten: " + e.getKey()).precise(.3)));
+                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
+                Log.d("ROUTE", "naar buiten via " + e.getKey() + " (" + pts.size() + " punten)");
+                return new Seq(tasks);
+            }
+        }
+        return null;
+    }
     static final class Go implements Task {
         final BlockPos to; final String title; private Task inner; private boolean flew, triedRoute; boolean byRoute;
         Go(BlockPos to, String title) { this.to = to; this.title = title; }
@@ -1576,9 +1615,13 @@ final class Skills {
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
         public String doing() { return inner == null ? "route kiezen" : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
         public void reset() { if (inner != null) inner.reset(); }
+        boolean noChain;
         public Status tick(Minecraft c, Hands h) {
             if (inner == null) {
                 var feet = c.player.blockPosition();
+                // Een ingang die je onthield ("farm ingang", "farm ingang 2", "hal ingang 1" ...): precies langs die punten
+                // naar binnen, en andersom weer naar buiten (gezien: de villager hall en de xp farm zijn alleen zo te bereiken).
+                if (!noChain) { noChain = true; var ch = chainFor(c, feet, to); if (ch != null) { inner = ch; return Status.BUSY; } }
                 // Eerst: heb jij hier ooit een weg gelopen of gevlogen? Dan die volgen.
                 if (!triedRoute) {
                     triedRoute = true;
