@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.50";
+    static final String VERSION = "0.9.51";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1328,7 +1328,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "/invoer" -> {
                 if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");
                 if (brain.active() && !brain.paused()) throw new IllegalStateException("De AI voert zelf een plan uit. Stop of pauzeer dat eerst.");
-                if (c.player.getHealth() <= 6 || c.player.isInLava()) throw new IllegalStateException("Te gevaarlijk; neem het zelf over.");
+                // Ook in lava of met weinig levens: dan is bewegen juist nodig om weg te komen.
                 int hold = o.has("duur") ? Math.max(1, Math.min(100, o.get("duur").getAsInt())) : 40;
                 externalLeft = hold;
                 if (o.has("toetsen")) for (var e : o.getAsJsonObject("toetsen").entrySet()) {

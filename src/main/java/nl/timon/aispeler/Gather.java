@@ -440,6 +440,13 @@ final class Gather implements Skills.Task {
                     return Skills.Status.BUSY;
                 }
             }
+            if (from == null && label.isEmpty() && shulkerFail != null && shulkerCraftFails < 4) {
+                // Eén mislukte poging (bv. een portaal dat niet werkte) stopt niet de hele opdracht: dit item later nog eens.
+                Log.d("GATHER", "shulker maken mislukte (" + shulkerFail + "), " + item + " schuift naar achteren");
+                shulkerFail = null; FAILED.put(item, System.currentTimeMillis());
+                if (!revisit.contains(item)) revisit.add(item);
+                idx++; return Skills.Status.BUSY;
+            }
             if (from == null && label.isEmpty() && shulkerFail != null) return stop("ik kon geen nieuwe shulkerbox maken: " + shulkerFail.replaceAll("[.]$", ""));
             if (from == null) return stop(label.isEmpty() ? "geen lege shulkerbox meer (niet bij me en niet in een kist die ik ken, en ik kan er geen maken). Er moet nog ongeveer "
                     + shulkersNeeded() + " shulker" + (shulkersNeeded() == 1 ? "" : "s") + " vol"

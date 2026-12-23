@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.51
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 38: hij kwam in de lava bij je iron farm terecht.
+
+- **Uit de lava:** staat hij in lava, dan zoekt hij de dichtstbijzijnde droge plek en springt en loopt erheen. Dat doet hij ook zonder opdracht. Pas na 20 seconden volgt de noodstop. Eerst stopte hij meteen en bleef hij in de lava staan.
+  - Druk je zelf een looptoets in, dan laat hij jou.
+  - Toetsen via de koppeling worden in lava niet meer geweigerd.
+- **Wegleggen:** chests met lava of fire ernaast gebruikt hij nooit, ook niet om iets weg te leggen.
+- **Shulkers:** lukt het maken van een shulker box één keer niet, dan stopt niet de hele opdracht. Dat item komt dan later nog eens aan de beurt.
+- **Bomen:** een afgekeurde boom blijft afgekeurd, ook voor een nieuwe hak-taak. Eerst koos hij 18 keer dezelfde boom.
+
 ## 0.9.50
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 37 op Stonehaven.

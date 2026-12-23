@@ -114,6 +114,47 @@ public final class Brain {
     }
     private boolean rescuing;
     /** Houdt de springtoets vast zolang je onder water bent met minder dan driekwart lucht; laat hem los zodra je boven bent. */
+    private long lavaSince;
+    /** Uit de lava: naar de dichtstbijzijnde droge plek kijken, springen en vooruit (in lava zwem je zo omhoog en eruit).
+     * Gaat voor alles, ook zonder opdracht en ook als de opdracht net stopte (gezien: noodstop in lava, daarna weigerde
+     * alles en bleef hij erin staan). Niet als je zelf een looptoets indrukt. */
+    private boolean lavaEscape(Minecraft c) {
+        var p = c.player;
+        boolean in = p != null && p.isAlive() && (p.isInLava() || lavaSince != 0 && p.isOnFire() && System.currentTimeMillis() - lavaSince < 20_000 && nearLava(c));
+        if (!in || Hands.physicalMoveKey(c)) {
+            if (lavaSince != 0) { lavaSince = 0; hands.releaseAll(c); Log.d("VEILIG", "uit de lava"); }
+            return false;
+        }
+        if (lavaSince == 0) { lavaSince = System.currentTimeMillis(); Log.d("VEILIG", "in de lava" + hazard(c) + ": ik ga eruit"); }
+        if (c.gui.screen() != null) Hands.closeScreen(c);
+        var safe = dry(c);
+        if (safe != null) Skills.look(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(safe).add(0, 1, 0), 8);
+        hands.hold(c, Hands.Key.SPRING, true);
+        hands.hold(c, Hands.Key.VOORUIT, safe != null);
+        hands.hold(c, Hands.Key.SPRINT, safe != null);
+        return true;
+    }
+    private static boolean nearLava(Minecraft c) {
+        var b = c.player.blockPosition();
+        for (var q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 1, 1))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        return false;
+    }
+    /** Dichtstbijzijnde plek binnen 6 blokken om op te staan: vaste grond, twee blokken vrij, geen lava of vuur. */
+    private static BlockPos dry(Minecraft c) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
+        for (var q : BlockPos.betweenClosed(me.offset(-6, -1, -6), me.offset(6, 3, 6))) {
+            var lv = c.level;
+            if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) || lv.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            if (!lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() || !lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty()) continue;
+            var below = q.below(); var bs = lv.getBlockState(below);
+            if (bs.getCollisionShape(lv, below).isEmpty() || lv.getFluidState(below).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            String id = World.id(lv.getBlockState(q));
+            if (id.endsWith("fire") || World.id(bs).endsWith("magma_block")) continue;
+            double d = q.distSqr(me);
+            if (d < bd) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
     private boolean lifeguard(Minecraft c) {
         var p = c.player;
         boolean need = p != null && p.isAlive() && c.gui.screen() == null && p.isUnderWater()
@@ -227,6 +268,10 @@ public final class Brain {
         if (busy && !c.isWindowActive() && c.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) Hands.closeScreen(c);
         // Redder in nood, ook zonder opdracht: onder water en weinig lucht → springtoets vasthouden (omhoog zwemmen).
         // Gezien (23-12): het personage stond stil onder water terwijl de client openstond, en verdronk bijna.
+        if (lavaEscape(c)) {
+            if (plan != null && System.currentTimeMillis() - lavaSince > 20_000) stop("Noodstop: ik kom al 20 seconden niet uit de lava" + hazard(c) + ". Neem het over.");
+            return;
+        }
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
@@ -234,7 +279,7 @@ public final class Brain {
         // Veiligheid eerst.
         // Weinig levens: stoppen, behalve als ik nog word aangevallen. Dan verdedig ik me eerst, want stilstaan is erger.
         if (p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.attackers(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
-        if (p.isInLava()) { stop("Noodstop: ik sta in lava" + hazard(c) + "."); return; }
+
         // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
         // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
         if (p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) {

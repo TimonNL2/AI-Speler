@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.51 uit de lava, wegleggen veilig
+
+- **Door** Claude
+- **Aanleiding** Ronde 38: bij een volle inventaris koos `Store` de chest naast de lava van timons iron farm. De noodstop in lava stopte alles, en `/invoer` weigerde toetsen in lava, dus het personage bleef in de lava staan. Het spel is meteen gesloten. timon haalt het personage er zelf uit.
+- **Wat veranderde**
+  - `Brain.lavaEscape` gaat voor alles, ook zonder plan, en zoekt met `dry()` een droge plek binnen 6 blocks: kijken, springen, vooruit en sprinten. Pas na 20 s volgt de noodstop.
+  - `/invoer` weigert niet meer in lava of bij weinig levens.
+  - `Store.choose` slaat `World.hot` en `UNREACHABLE` over.
+  - Gather stopt niet als één poging om een shulker te maken mislukt.
+  - `Chop.rejected` en `treeMisses` zijn statisch.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen: uit lava komen (liefst niet echt), wegleggen, bomen.
+
 ## 2026-12-23 · KLAAR · 0.9.50 lava bij chests, bomen, mislukte items achteraan
 
 - **Door** Claude

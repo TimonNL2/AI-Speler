@@ -829,7 +829,9 @@ final class Skills {
     static final class Chop implements Task {
         final int goal, radius; private int start = -1; private Mine tree; private int searches;
         /** Alleen deze soort (bv. "minecraft:birch_log"), of null voor elke boom. */
-        final String logId; private final Set<BlockPos> rejected = new HashSet<>();
+        final String logId;
+        /** Afgekeurde stammen, voor alle hak-taken samen (gezien: elke nieuwe hak-taak koos dezelfde boom weer, 18 keer). */
+        static final Set<BlockPos> rejected = Collections.synchronizedSet(new HashSet<>());
         Chop(int goal, int radius) { this(goal, radius, null); }
         Chop(int goal, int radius, String logId) { this.goal = goal; this.radius = radius; this.logId = logId; }
         /** Alleen bomen waarvan de stam in dit gebied staat (bijvoorbeeld je MiniHUD-box), of null. */
@@ -893,7 +895,7 @@ final class Skills {
         private void rejectTree() {
             for (var q : treeBlocks) for (int dy = -6; dy <= 30; dy++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) rejected.add(q.offset(dx, dy, dz));
         }
-        private int treeStart; private final Map<BlockPos, Integer> treeMisses = new HashMap<>();
+        private int treeStart; private static final Map<BlockPos, Integer> treeMisses = new java.util.concurrent.ConcurrentHashMap<>();
         private Walk pickWalk; private int pickups;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
@@ -1200,6 +1202,9 @@ final class Skills {
                     if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
                     var pos = be.getBlockPos();
                     if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
+                    // Nooit een kist met lava of vuur ernaast (gezien op Stonehaven: wegleggen in de kist van je iron farm,
+                    // en hij belandde in de lava).
+                    if (Open.UNREACHABLE.contains(pos) || World.hot(c.level, pos)) { full.add(pos.immutable()); continue; }
                     double d2 = pos.distToCenterSqr(p.position());
                     if (d2 > r2) continue;
                     String lb = labelOf.apply(pos);
