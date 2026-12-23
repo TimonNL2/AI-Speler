@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.37
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek: hij haalt nu zelf spullen uit de nether.
+
+- **Quartz uit de nether:** mist hij quartz voor een schematic (voor comparators en observers), dan gaat hij door het dichtstbijzijnde bekende netherportaal. Daar graaft hij vrijliggend quartz-erts af en komt door hetzelfde portaal terug. Daarna gaat hij verder met de opdracht.
+- Ook netherrack, blackstone, basalt, soul sand en soul soil haalt hij daar.
+- In de nether graaft hij niet binnen 48 blokken van je kisten, en niet naast iets dat gebouwd is.
+- De MiniHUD-box geldt alleen in de overworld.
+- Een portaal kent hij als jij of hij er eens doorheen ging terwijl de mod draaide.
+
 ## 0.9.36
 
 Voor Minecraft 26.3 met Fabric API. Na de 28e ronde op Stonehaven: boven een kist van je iron farm ligt open lava. Daar kwam in ronde 27 de noodstop vandaan.

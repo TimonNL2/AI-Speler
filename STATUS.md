@@ -2,6 +2,20 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.37 quartz uit de nether
+
+- **Door** Claude
+- **Aanleiding** timon (14:33): "ik wil dat hij voortaan ook in de nether dan quartz enzo gaat halen", en "hij mag alle spullen in elke shulker gebruiken". Het doel is alle materialen voor pumpkin_version.
+- **Wat veranderde**
+  - `Resources.blockFor("quartz")` geeft nether_quartz_ore, en er is een `NETHER`-set.
+  - `Resources.obtain`:
+    - in de nether graaft hij direct met `Dig`, weg van de netherkisten;
+    - in de overworld gebruikt hij `Resources.Nether`: Go naar het dichtstbijzijnde portaal uit het geheugen, het portaal in, wachten op de nether, Dig, terug naar de aankomstplek, en wachten op de overworld.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen:
+  - de hele netherreis op Stonehaven;
+  - of de pathfinder het portaalblok in loopt;
+  - of er vrijliggend quartz is binnen 48 blokken van de aankomst.
+
 ## 2026-12-23 · KLAAR · 0.9.36 28e ronde op Stonehaven
 
 - **Door** Claude

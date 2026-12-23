@@ -886,6 +886,8 @@ public class Tests {
         ok("minecraft:birch_log".equals(Resources.blockFor("minecraft:birch_log")) && "minecraft:stone".equals(Resources.blockFor("minecraft:cobblestone"))
             && "minecraft:andesite".equals(Resources.blockFor("minecraft:andesite")) && Resources.blockFor("minecraft:iron_ingot") == null && Resources.blockFor("minecraft:stripped_oak_log") == null
             && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
+        ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
+            && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(p.missing().containsKey("minecraft:birch_log") && Resources.log("minecraft:birch_log"), "berken spullen zonder berkenhout: hij mist berkenstammen (die gaat hij hakken): " + p.missing());
         p = Crafting.plan(Map.of("minecraft:polished_andesite", 8), Map.of(), all);
