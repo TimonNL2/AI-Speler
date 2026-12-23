@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.50
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 37 op Stonehaven.
+
+- **Lava bij een chest:** ziet hij bij aankomst lava of fire bij de chest, dan gaat hij er niet heen en haalt hij het ergens anders. Dit kwam doordat hij voor iron ingots de put van je iron farm in vloog. Hij kijkt nu ook iets verder om de chest heen.
+- **Bomen:** keurt hij een boom af, dan keurt hij de hele boom af, ook de stammen erboven. Eerst koos hij 24 keer de bovenste 2 stammen van dezelfde boom.
+- **Mislukte items achteraan:** wat kort geleden mislukte, komt bij een nieuwe start achteraan. Zo loopt hij niet elke keer eerst 4 minuten vast op hetzelfde.
+
 ## 0.9.49
 
 Voor Minecraft 26.3 met Fabric API.

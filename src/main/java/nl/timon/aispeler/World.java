@@ -62,7 +62,7 @@ final class World implements Pathfinder.Grid {
      * Niet geladen telt als niet heet (ik kijk opnieuw als ik er ben). */
     static boolean hot(net.minecraft.world.level.Level lvl, net.minecraft.core.BlockPos p) {
         if (lvl == null || !lvl.hasChunkAt(p)) return false;
-        for (var q : net.minecraft.core.BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 3, 2))) {
+        for (var q : net.minecraft.core.BlockPos.betweenClosed(p.offset(-3, -2, -3), p.offset(3, 4, 3))) {
             if (!lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) {
                 String id = id(lvl.getBlockState(q));
                 if (!(id.endsWith(":fire") || id.endsWith("soul_fire") || id.endsWith("magma_block"))) continue;

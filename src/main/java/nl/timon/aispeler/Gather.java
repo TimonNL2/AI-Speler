@@ -44,7 +44,7 @@ final class Gather implements Skills.Task {
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label, String storeIn) {
         this.storeIn = storeIn == null ? "" : storeIn;
         this.label = label == null ? "" : label;
-        this.shulkers = shulkers; this.name = name; this.items = new ArrayList<>(want.entrySet()); this.memory = memory; this.dim = dim; this.say = say;
+        this.shulkers = shulkers; this.name = name; this.items = new ArrayList<>(want.entrySet()); laterFirst(this.items); this.memory = memory; this.dim = dim; this.say = say;
         this.orig.putAll(want);
         current = this;
     }
@@ -56,6 +56,13 @@ final class Gather implements Skills.Task {
     private final Set<String> retried = new HashSet<>();
     private final Set<BlockPos> badSpots = new HashSet<>();
     private String stuck;
+    /** Items die kort geleden mislukten (ook bij een vorige opdracht in deze sessie): die komen achteraan, zodat hij niet
+     * bij elke nieuwe start eerst 4 minuten aan hetzelfde vastloopt. */
+    static final Map<String, Long> FAILED = new java.util.concurrent.ConcurrentHashMap<>();
+    static void laterFirst(List<Map.Entry<String, Integer>> list) {
+        long now = System.currentTimeMillis();
+        list.sort(Comparator.comparingInt(e -> now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000 ? 1 : 0)); // stabiel: verder dezelfde volgorde
+    }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
     private int clears;
@@ -218,7 +225,7 @@ final class Gather implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) problems.add(batchItem.replace("minecraft:", "") + " ophalen: " + s.info());
                 fetchFails = gained ? 0 : fetchFails + 1;
                 if (fetchFails >= 2) {
-                    missing.put(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)));
+                    FAILED.put(batchItem, System.currentTimeMillis()); missing.put(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)));
                     say.accept("Ik kon de spullen voor " + batchItem.replace("minecraft:", "") + " niet uit de kisten halen. Ik ga door met het volgende item.");
                     Log.d("GATHER", "item " + batchItem + " overgeslagen: ophalen lukte 2x niet");
                     idx++; fetchFails = 0; noProgress = 0;
@@ -243,7 +250,7 @@ final class Gather implements Skills.Task {
                     idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
                 }
                 problems.add(batchItem.replace("minecraft:", "") + ": " + s.info());
-                missing.put(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)));
+                FAILED.put(batchItem, System.currentTimeMillis()); missing.put(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)));
                 say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging het twee keer mis (" + s.info() + "). " + delivered.getOrDefault(batchItem, 0) + " van " + want(batchItem) + " weggelegd. Ik ga door met het volgende item.");
                 idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
             }
@@ -325,7 +332,7 @@ final class Gather implements Skills.Task {
         if (skip.contains(item)) { Log.d("GATHER", "item " + item + " overgeslagen (door jou)"); idx++; return Skills.Status.BUSY; }
         int rest = e.getValue() - delivered.getOrDefault(item, 0);
         if (rest <= 0 || noProgress >= 3) {
-            if (rest > 0) { missing.put(item, rest); say.accept("Van " + item.replace("minecraft:", "") + " kwam er 3 keer niets bij (" + delivered.getOrDefault(item, 0) + " van " + e.getValue() + "). Ik ga door met het volgende item."); }
+            if (rest > 0) { FAILED.put(item, System.currentTimeMillis()); missing.put(item, rest); say.accept("Van " + item.replace("minecraft:", "") + " kwam er 3 keer niets bij (" + delivered.getOrDefault(item, 0) + " van " + e.getValue() + "). Ik ga door met het volgende item."); }
             Log.d("GATHER", "item " + item + " " + (rest <= 0 ? "compleet: " + delivered.getOrDefault(item, 0) : "gestopt, mist " + rest));
             idx++; makeFails = 0; noProgress = 0; fetchFails = 0; return Skills.Status.BUSY; }
         // Eerst alleen wat hier ligt: kan ik het daarmee maken, dan niet naar de nether (gezien: 46 cobblestone slabs uit je
@@ -389,7 +396,7 @@ final class Gather implements Skills.Task {
                 return Skills.Status.BUSY;
             }
             String why = p.missing().isEmpty() ? "past niet in mijn inventaris" : "ik mis " + String.join(", ", p.missing().entrySet().stream().map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList());
-            missing.put(item, rest);
+            FAILED.put(item, System.currentTimeMillis()); missing.put(item, rest);
             problems.add(item.replace("minecraft:", "") + ": " + why);
             Log.d("GATHER", "item " + item + " overgeslagen, nog " + rest + " nodig: " + why);
             say.accept("Van " + item.replace("minecraft:", "") + " heb ik er " + delivered.getOrDefault(item, 0) + " van " + want(item) + " weggelegd. De rest lukt niet: " + why + ". Ik ga door met het volgende item.");

@@ -2,6 +2,25 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.50 lava bij chests, bomen, mislukte items achteraan
+
+- **Door** Claude
+- **Aanleiding** Ronde 37 (0.9.48 en 0.9.49).
+  - Goed: 2 tochten naar de tree farm met 89 oak logs, 3 tochten naar het netherdak met 743 dirt, en 59 pistons.
+  - Fout: hij vloog de iron farm in, waar lava naast een chest zit; 24 keer dezelfde boom; quartz 0; nether bricks liepen vast tegen een muur op y 96; geen clay gevonden bij de rivierplek.
+  - Elke nieuwe start begon met wat eerder mislukte.
+- **Wat veranderde**
+  - `Skills.Chest`: lava of fire binnen 64 blocks gezien → `Open.UNREACHABLE`, en de taak mislukt.
+  - `World.hot`: ±3 opzij, van -2 tot +4 in hoogte.
+  - `Chop.rejectTree`: de kolom boven en onder de boom.
+  - Telt missers per onderste stam.
+  - `Gather.FAILED` en `laterFirst`: zetten wat de laatste 30 minuten mislukte achteraan.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen: al het bovenstaande. Nog open:
+  - de route naar de nether bricks;
+  - aankomen in het portaal (bleef op y 81 hangen);
+  - oak in één keer ophalen;
+  - na een mislukte tocht naar dirt graven in de box.
+
 ## 2026-12-23 · KLAAR · 0.9.49 chests op afstand
 
 - **Door** Claude

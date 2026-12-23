@@ -868,7 +868,7 @@ final class Skills {
                 }
                 // Onderaan beginnen, vanaf de grond naast de stam (niet op de bladeren landen: daar vond hij "geen pad").
                 var foot = found.getFirst();
-                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; if (!found.equals(treeBlocks)) treeMiss = 0; treeStart = logs(c); treeBlocks = found;
+                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeStart = logs(c); treeBlocks = found;
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
@@ -878,18 +878,22 @@ final class Skills {
             if (approach != null) { var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a; approach = null; }
             // 15 s geen stam erbij: deze boom laten en een andere zoeken.
             if (logs(c) > treeLogs) { treeLogs = logs(c); treeT = 0; }
-            else if (++treeT > 20 * 15) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejected.addAll(treeBlocks); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
+            else if (++treeT > 20 * 15) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejectTree(); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
             var s = tree.tick(c, h);
             if (s.state() == State.OPSLAG_NODIG) return s;
             if (s.state() != State.BEZIG) {
                 // Klaar of mislukt zonder dat er een stam bij kwam: deze boom niet meteen weer kiezen
                 // (gezien op Stonehaven: elke 3 s dezelfde 2 stammen, zwevend ernaast).
-                if (logs(c) <= treeStart && ++treeMiss >= 2) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " levert niets op, ik zoek een andere"); rejected.addAll(treeBlocks); treeMiss = 0; }
+                if (logs(c) <= treeStart && treeMisses.merge(treeBlocks.getFirst().immutable(), 1, Integer::sum) >= 2) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " levert niets op, ik zoek een andere"); rejectTree(); }
                 tree = null;
             }
             return Status.BUSY;
         }
-        private int treeStart, treeMiss;
+        /** De hele boom afkeuren, ook de stammen erboven (anders koos hij de bovenste 2 stammen steeds als "nieuwe" boom). */
+        private void rejectTree() {
+            for (var q : treeBlocks) for (int dy = -6; dy <= 30; dy++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) rejected.add(q.offset(dx, dy, dz));
+        }
+        private int treeStart; private final Map<BlockPos, Integer> treeMisses = new HashMap<>();
         private Walk pickWalk; private int pickups;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
@@ -947,6 +951,13 @@ final class Skills {
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
+            // Lava of vuur bij de kist, nu het stuk wereld geladen is: niet heen (gezien op Stonehaven: hij vloog voor iron
+            // ingots de put van je iron farm in, met lava naast de kist). Deze kist slaat hij daarna over.
+            if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && World.hot(c.level, box)) {
+                Open.UNREACHABLE.add(box.immutable());
+                Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
+                return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
+            }
             if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu)) {
                 if (opened < 0) opened = 0;
                 if (++opened < 6 || opened % 3 != 0) return Status.BUSY; // menu laten vullen en menselijk tempo
