@@ -1742,7 +1742,9 @@ final class Skills {
                 if (mine[0] == null) return new Fail("Ik kreeg geen shulker met " + nice + " uit de kist.");
                 spot[0] = freeSpot(Minecraft.getInstance());
                 if (spot[0] == null) return new Fail("Geen vrije plek om de shulker neer te zetten.");
-                return new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
+                var place = new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
+                // Plek buiten bereik ("te ver"): er eerst naartoe lopen.
+                return World.reachable(Minecraft.getInstance(), spot[0].below(), REACH) ? place : new Seq(List.of(new Walk(spot[0], 2.0, null), place));
             }),
             new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
             new Later("Shulker weer oppakken", () -> pickUpShulker(spot[0], "Shulker weer oppakken")),

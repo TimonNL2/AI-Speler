@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.14
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de vijfde ronde op Stonehaven.
+
+- **"leg shulker 19 terug in de kist (bij x y z)"** werkt nu direct: hij legt precies die shulker in de kist op die plek, of in de kist waar hij het laatst lag. Ook coördinaten als plek in andere opdrachten.
+- **Shulker uit een kist halen:** lag de vrije plek net buiten bereik, dan gaf hij meteen op ("te ver"). Nu loopt hij er eerst heen.
+- **Eerlijke samenvatting:** ontbreken er nog soorten, dan begint het bericht met "Deels gelukt".
+
 ## 0.9.13
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de vierde ronde op Stonehaven.

@@ -792,7 +792,8 @@ final class Gather implements Skills.Task {
         int types = 0, total = 0;
         for (var v : delivered.values()) if (v > 0) { types++; total += v; }
         String where = !label.isEmpty() ? (shulkers ? " shulkers" : " bakken") + " met label \"" + label + "\"" : shulkers ? " shulkerboxen bij " + base.toShortString() : " nieuwe kisten bij " + base.toShortString();
-        var sb = new StringBuilder("Materialen voor " + name + ": " + total + " items van " + types + " soorten in " + Math.max(placed.size(), ours.size()) + where + ".");
+        int short_ = 0; for (var e : items) if (delivered.getOrDefault(e.getKey(), 0) + already.getOrDefault(e.getKey(), 0) < e.getValue()) short_++;
+        var sb = new StringBuilder((short_ > 0 ? "Deels gelukt, " + short_ + " soorten ontbreken nog. " : "") + "Materialen voor " + name + ": " + total + " items van " + types + " soorten in " + Math.max(placed.size(), ours.size()) + where + ".");
         // Welke shulkers het werden (nummers die ze kregen toen er iets in ging).
         var ids = new ArrayList<String>();
         for (var q : ours) { var r = memory.shulkerAt(dim, q.getX(), q.getY(), q.getZ()); if (r != null) ids.add(r.id()); }

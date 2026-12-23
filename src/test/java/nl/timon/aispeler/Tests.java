@@ -637,6 +637,10 @@ public class Tests {
         ok(sm2 != null && sm2.steps().getFirst() instanceof Plan.Verwerk v && v.item().equals("raw_iron") && v.aantal() == 64, "smelt raw iron zonder bestemming");
         ok(Plan.quickSmelt("smelt de shulker") == null && Plan.quickSmelt("ga naar de smelter") == null, "geen smeltopdracht");
         ok(Machines.smeltInput("minecraft:sand") && !Machines.smeltInput("minecraft:shulker_box") && !Machines.smeltInput("minecraft:chest"), "shulker is geen smeltinvoer");
+        var lb = Plan.quickShulkerBack("leg shulker 19 terug in de kist bij -1776 64 -2987");
+        ok(lb != null && lb.item().equals("shulker#19") && "-1776 64 -2987".equals(lb.plek()), "shulker 19 terug in kist met coordinaten");
+        var lb2 = Plan.quickShulkerBack("leg shulker sh3 terug in de kist");
+        ok(lb2 != null && lb2.item().equals("shulker#sh3") && lb2.plek() == null, "shulker sh3 terug zonder plek");
         var mk = Plan.quickCraft("kan je een diamond pickaxe maken", c);
         ok(mk != null && mk.item().equals("diamond_pickaxe") && mk.aantal() == 1, "craft-opdracht herkennen");
         var mk2 = Plan.quickCraft("craft 16 breads", c);

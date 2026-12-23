@@ -562,8 +562,22 @@ public final class Brain {
                 if (n == 0) { pause("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen."); yield null; }
                 yield withStore(c, new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek()));
             }
+            case Plan.Leg l when l.item() != null && l.item().startsWith("shulker#") -> {
+                // Eén shulker op ID terug in een kist: de kist met coördinaten, anders de kist waar hij het laatst lag, anders opslag.
+                String sid = l.item().substring(8);
+                var pos = l.plek() == null ? null : Plan.coords(l.plek());
+                BlockPos box = pos != null ? new BlockPos(pos.x(), pos.y(), pos.z()) : null;
+                if (box == null) {
+                    var rec = memory.shulkers().get(sid);
+                    if (rec != null && rec.plek().equals("kist") && rec.dim().equals(dim)) box = new BlockPos(rec.x(), rec.y(), rec.z());
+                }
+                if (box == null) box = chestNear(c, "opslag");
+                if (box == null) { pause("Ik weet geen kist voor shulker " + sid + "."); yield null; }
+                yield new Skills.Chest(box, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + box.toShortString()).strict();
+            }
             case Plan.Leg l -> {
-                var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
+                var pos0 = l.plek() == null ? null : Plan.coords(l.plek());
+                var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
                 if (box == null) { pause("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken."); yield null; }
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }

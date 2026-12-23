@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.14 vijfde ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 5: "ga naar base1" landt nu. Shulker 19 terugleggen lukte niet ("Ik ken geen plek met de naam -1776 64 -2987"). De auto crafter haalde de wither rose dichtbij, maar het neerzetten van die shulker faalde direct ("te ver"); 9 van 16 items, samenvatting zei "7 van 7".
+- **Wat veranderde** `Plan.quickShulkerBack` + Leg met item "shulker#ID" (kist op coördinaten, anders laatst bekende kist, anders opslag). `leg_in_kist` accepteert coördinaten als plek. `fromShulker` loopt naar de vrije plek als die buiten bereik ligt. Gather-samenvatting begint met "Deels gelukt" als er soorten ontbreken.
+- **Getest** `java Build.java`, 346 controles. In het spel: ronde 6 op Stonehaven.
+
 ## 2026-12-23 · KLAAR · 0.9.13 vierde ronde op Stonehaven
 
 - **Door** Claude

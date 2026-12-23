@@ -257,6 +257,12 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         // Eerst echt smelten, dan het resultaat wegleggen (anders pakt hij glas dat al in je kisten lag).
         return new Plan(List.of(new Verwerk(in, n), new Wegleggen(Map.of(out, n), d.shulkers(), d.label(), d.kist())), "", null);
     }
+    /** "leg shulker 19 (terug) in de kist (bij -1776 64 -2987)": één shulker op ID wegleggen. Of null. */
+    static Leg quickShulkerBack(String text) {
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:leg|doe|stop|zet)\\s+shulker\\s+([a-z]*\\d+)\\s+(?:weer\\s+)?(?:terug\\s+)?in\\s+(?:de\\s+|een\\s+|zijn\\s+)?(?:kist|vat)(?:\\s+(?:bij|op)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+))?").matcher(text);
+        if (!m.find()) return null;
+        return new Leg("shulker#" + m.group(1).toLowerCase(Locale.ROOT), m.group(2) == null ? null : m.group(2) + " " + m.group(3) + " " + m.group(4));
+    }
     /** "haal het water weg in de minihud box": "water", "lava" of null. */
     static String fluidIn(String text) {
         String t = text.toLowerCase(Locale.ROOT);
@@ -365,7 +371,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 String item = s.has("item") ? string(s, "item", 48, false).replace("minecraft:", "") : "alles";
                 if (!item.equals("alles") && !ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
                 String plek = s.has("plek") ? name(string(s, "plek", 28, false)) : null;
-                if (plek != null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
+                if (plek != null && coords(plek) == null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
                 yield new Leg(item.equals("alles") ? null : item, plek);
             }
             case "eet" -> new Eet();
