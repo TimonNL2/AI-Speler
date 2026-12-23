@@ -2158,6 +2158,8 @@ final class Skills {
             int slot = -1;
             if (levels > 0) {
                 if (p.experienceLevel >= levels) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Level " + p.experienceLevel + " gehaald in de xp-farm."); }
+                // Het zwaard uit de inventaris naar de hotbar (timon slaat de guardians met zijn diamond sword).
+                if (weapon(c) < 0) for (int k = 9; k < 36; k++) { var st = inv.getItem(k); String sid = BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); if (sid.endsWith("_sword") || sid.endsWith("_axe")) { fetch = new ToHotbar(k); return Status.BUSY; } }
                 int w = weapon(c);
                 if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
                 return hit(c, h);

@@ -217,6 +217,12 @@ public final class Brain {
     private net.minecraft.world.phys.Vec3 anchor; private long anchorT; private int anchorInv; private String anchorTitle;
     private BlockPos lastStuckAt; private long lastStuckT;
     /** Al 10 s binnen 2 blokken van hetzelfde punt, zonder iets erbij in de inventaris en zonder voortgang in de titel. */
+    /** Taken waarbij ik juist stil hoor te staan (xp-farm, enchanten, anvil, ruilen), ook als ze in een grotere taak zitten
+     * (gezien 23-12: in de xp-farm tilde "loskomen" hem elke 10 s 4 blokken omhoog, weg van de mobs). */
+    static boolean stationary(Skills.Task run) {
+        String t = run.titel();
+        return t.contains("xp-farm") || t.contains("Enchanten") || t.contains("Anvil") || t.contains("Ruilen") || t.contains("Smithing") || t.contains("Grindstone") || t.contains("Op de plek gaan staan");
+    }
     private boolean boxed(Minecraft c, Skills.Task run) {
         var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String t = run.titel() + "|" + run.doing();
@@ -410,7 +416,7 @@ public final class Brain {
         // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
         // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
-            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep;
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep || stationary(run);
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
                 stillTicks = 0;
@@ -423,7 +429,7 @@ public final class Brain {
         // 90 s: dan pas opgeven (zoals na 25 s stilstand).
         if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && boxed(c, run)) {
             boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
-                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null;
+                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             if (!exempt) {
                 var here = c.player.blockPosition();
                 boolean again = lastStuckAt != null && lastStuckAt.distSqr(here) < 4 * 4 && System.currentTimeMillis() - lastStuckT < 90_000;

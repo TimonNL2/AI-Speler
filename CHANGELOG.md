@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.69
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Xp farm:** "loskomen" gaat niet meer af terwijl hij expres stilstaat. Dat geldt voor de xp farm, het enchanten, het anvil, het ruilen, de smithing table en de grindstone. Eerder tilde het hem elke 10 s 4 blocks omhoog, weg van de guardians.
+- **Zwaard:** ligt het zwaard niet in de hotbar, dan zet hij het daar eerst neer voordat hij levels gaat halen.
+
 ## 0.9.68
 
 Voor Minecraft 26.3 met Fabric API.

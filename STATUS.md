@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.69 stilstaan in de xp farm
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.67: in de xp farm bleef het op level 0. Elke 10 s tilde LOSKOMEN hem 4 blocks omhoog, en hij had geen zwaard in de hotbar.
+- **Wat veranderde** `Brain.stationary(run)` kijkt naar de titel (xp-farm, Enchanten, Anvil, Ruilen, Smithing, Grindstone, Op de plek gaan staan) en is uitgezonderd van boxed en de 25 s-stilstand. `Repair.levels` zet een zwaard of axe met ToHotbar in de hotbar.
+- **Getest** `java Build.java`, 361 controles. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.68 netherite, voorbereiden, omgeving
 
 - **Door** Claude
