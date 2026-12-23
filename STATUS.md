@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.61 blijven eten
+
+- **Door** Claude
+- **Aanleiding** timon (22:24): "zorg ook dat hij blijft eten als de hunger low is".
+- **Wat veranderde**
+  - Brain eet bij een honger van 14 of minder, of bij minder dan 18 levens als de honger niet vol is. Bij een honger van 6 of minder eet hij ook als er een bijzaak loopt.
+  - Heeft hij geen eten bij zich, dan haalt hij hooguit eens per 2 minuten 32 eten uit de dichtstbijzijnde bekende chest, binnen 300 blocks.
+  - `Skills.food` slaat eten over waar je ziek van wordt.
+- **Getest** `java Build.java`, 358 controles. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.60 plafonds bij minen, bed in de open lucht
 
 - **Door** Claude

@@ -22,7 +22,7 @@ public final class Brain {
     private int step;
     private Skills.Task task;
     private final Deque<Skills.Task> extra = new ArrayDeque<>();
-    private int defendWait, sleepCheck; private long lastSleep;
+    private int defendWait, sleepCheck; private long lastSleep, foodFetch;
     private boolean paused;
     private String info = "";
     private Memory memory;
@@ -330,8 +330,27 @@ public final class Brain {
         }
         // Bijzaken: eten.
         int food = p.getFoodData().getFoodLevel();
-        if (extra.isEmpty() && (food <= 6 || food <= 14 && p.getHealth() < 14) && Skills.count(c, Skills::food) > 0 && !(task instanceof Skills.Eat))
-            extra.push(new Skills.Eat());
+        // timon 23-12: "zorg dat hij blijft eten als de hunger low is". Bij 14 of minder (7 drumsticks) eten, steeds weer tot
+        // het weer vol genoeg is; bij 6 of minder ook midden in een bijzaak.
+        boolean hungry = food <= 14 || p.getHealth() < 18 && food < 20;
+        if (hungry && (extra.isEmpty() || food <= 6 && !(extra.peek() instanceof Skills.Eat)) && !(task instanceof Skills.Eat)) {
+            if (Skills.count(c, Skills::food) > 0) extra.push(new Skills.Eat());
+            else if (memory != null && System.currentTimeMillis() - foodFetch > 120_000) {
+                // Geen eten bij me: uit de dichtstbijzijnde kist die ik ken met eten erin.
+                foodFetch = System.currentTimeMillis();
+                Memory.Chest best = null; double bd = 1e18; var me = p.blockPosition();
+                for (var ch : memory.chests()) {
+                    if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+                    boolean has = ch.items().entrySet().stream().anyMatch(e -> e.getValue() > 0 && Skills.foodId(e.getKey()));
+                    double d = me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()));
+                    if (has && d < bd && d < 300 * 300) { bd = d; best = ch; }
+                }
+                if (best != null) {
+                    Log.d("ETEN", "honger en geen eten bij me: eten halen uit de kist bij " + best.x() + " " + best.y() + " " + best.z());
+                    extra.push(new Skills.Chest(new BlockPos(best.x(), best.y(), best.z()), true, Skills::food, 32, "Eten ophalen"));
+                } else if (food <= 6) say.accept("Ik heb honger en geen eten bij me, en ik ken geen kist met eten.");
+            }
+        }
 
         // Bijzaken: gereedschap bijna op en er is een xp-farm bekend: eerst repareren, daarna terug en verder.
         if (extra.isEmpty() && repairWait-- <= 0) { repairWait = 100; repair(c, false); }

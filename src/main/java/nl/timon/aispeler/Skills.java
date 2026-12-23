@@ -85,7 +85,16 @@ final class Skills {
         String full = id.contains(":") ? id : "minecraft:" + id;
         return s -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(full);
     }
-    static boolean food(ItemStack s) { return s.has(DataComponents.FOOD); }
+    /** Eten dat je gewoon kunt eten (geen rotten flesh, spider eye, rauwe kip of andere vergiftiging). */
+    static boolean food(ItemStack s) {
+        if (!s.has(DataComponents.FOOD)) return false;
+        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        return !(id.equals("rotten_flesh") || id.equals("spider_eye") || id.equals("poisonous_potato") || id.equals("pufferfish")
+            || id.equals("chicken") || id.equals("suspicious_stew") || id.equals("chorus_fruit"));
+    }
+    static boolean foodId(String id) {
+        try { return food(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)))); } catch (RuntimeException e) { return false; }
+    }
     static boolean tool(ItemStack s) { return s.isDamageableItem() || s.has(DataComponents.TOOL); }
 
     /** Kiest het beste gereedschap. Staat het in de hotbar, dan drukt hij de cijfertoets. Zo niet, dan geeft hij de

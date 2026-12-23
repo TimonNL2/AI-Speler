@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.61
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Eten:** hij eet al bij 7 drumsticks of minder, en blijft eten tot hij weer vol genoeg is. Heeft hij schade, dan eet hij ook bij een bijna volle balk, zodat hij sneller herstelt. Heeft hij geen eten bij zich, dan haalt hij het uit de dichtstbijzijnde chest die hij kent.
+- Rotten flesh, spider eye, rauwe kip, pufferfish en ander eten waar je ziek van wordt, eet hij niet.
+
 ## 0.9.60
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 43 op Stonehaven: 968 dirt erbij en geen enkele keer in brand.
