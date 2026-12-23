@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.35 27e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 27 met 0.9.34, met een bewuste onderbreking. Hij hervatte goed: "Van een eerdere poging ligt al klaar in shulker 104", en er werd niets dubbel gemaakt. Shulkers maken en neerzetten werkte. Daarna stopte "Noodstop: vuur of lava" de opdracht op 586 van 709 items, zonder levensverlies. Waar dat vuur vandaan kwam, is onbekend. Hakken onder bladeren lukte niet, want hij kwam niet hoger.
+- **Wat veranderde**
+  - `Brain`: bij brand (niet in lava) een `Walk` weg van het dichtstbijzijnde vuur, lava, magma of kampvuur, en dan door. Na 10 s, of na meer dan 4 levens verlies, alsnog de noodstop.
+  - `Brain.hazard` zet het blok en de plek in de melding en in het logboek (VEILIG).
+  - `Gather.start` maakt een neergezet pakket met ruimte weer de huidige shulker (`outChest "*"`).
+- **Getest** `java Build.java`, 355 controles. In het spel nog testen: brand ontwijken en dan verder, en een pakket aanvullen. Nog open: hakken als bladeren in de weg zitten.
+
 ## 2026-12-23 · KLAAR · 0.9.34 26e ronde op Stonehaven
 
 - **Door** Claude

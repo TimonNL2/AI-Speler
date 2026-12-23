@@ -720,7 +720,12 @@ final class Gather implements Skills.Task {
             for (var r : memory.packetsFor(name)) {
                 if (!r.dim().equals(dim)) continue;
                 Memory.contents(r.print()).forEach((k, v) -> prev.merge(k, v, Integer::sum)); ids0.add(r.id());
-                if (r.plek().equals("neergezet") && !storeIn.isEmpty()) { var at = new BlockPos(r.x(), r.y(), r.z()); ours.add(at); placed.add(at); full.add(at); }
+                if (r.plek().equals("neergezet") && !storeIn.isEmpty()) {
+                    var at = new BlockPos(r.x(), r.y(), r.z()); ours.add(at); placed.add(at);
+                    // Nog ruimte? Dan eerst die aanvullen in plaats van een nieuwe te maken (gezien: 104 had nog plek, 105 kwam erbij).
+                    int stacks = 0; for (var e : Memory.contents(r.print()).entrySet()) stacks += (e.getValue() + stackSize(e.getKey()) - 1) / stackSize(e.getKey());
+                    if (stacks < 26 && !outChest.containsKey("*")) outChest.put("*", at); else full.add(at);
+                }
             }
             for (int i = 0; i < items.size(); i++) {
                 var e = items.get(i); int got = Math.min(e.getValue(), prev.getOrDefault(e.getKey(), 0));
@@ -877,7 +882,7 @@ final class Gather implements Skills.Task {
         if (shulkers && label.isEmpty()) { for (var id : ids) memory.packetOf(id, name); for (var id : stored) memory.packetOf(id, name); }
         ids.removeAll(stored);
         if (shulkers && !ids.isEmpty()) sb.append(" In shulker").append(ids.size() == 1 ? " " : "s ").append(String.join(", ", ids)).append('.');
-        if (!already.isEmpty()) sb.append(" Zat al in shulkers in je inventaris: ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
+        if (!already.isEmpty()) sb.append(" Was al klaar (in shulkers bij je of van een eerdere poging): ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!missing.isEmpty()) sb.append(" Niet gelukt: ").append(String.join(", ", missing.entrySet().stream().limit(12).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!problems.isEmpty()) sb.append(" (").append(String.join("; ", problems.stream().limit(5).toList())).append(')');
         return sb.toString();

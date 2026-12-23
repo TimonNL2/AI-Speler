@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.35
+
+Voor Minecraft 26.3 met Fabric API. Na de 27e ronde op Stonehaven: verdergaan na een onderbreking werkt. Van "tree farm shulker loaders" haalde hij 586 van de 709 items.
+
+- **In brand:** als hij in brand staat, loopt hij weg van het vuur en gaat daarna gewoon verder. Eerst stopte de hele opdracht. Brandt hij na 10 seconden nog, of verliest hij meer dan 2 hartjes, dan volgt alsnog de noodstop. Bij lava stopt hij nog steeds meteen.
+- In de melding en in het logboek staat nu welk blok het was en waar.
+- **Verder na een onderbreking:** een shulker die van een eerdere poging nog op de grond staat en ruimte heeft, vult hij eerst verder aan. Eerst maakte hij een nieuwe.
+- De eindmelding noemt spullen uit een eerdere poging niet meer "in je inventaris".
+
 ## 0.9.34
 
 Voor Minecraft 26.3 met Fabric API. Na de 26e ronde op Stonehaven: "stone farm storage" kwam met 587 van 668 items in de kist "ai test".

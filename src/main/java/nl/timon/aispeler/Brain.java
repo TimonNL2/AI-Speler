@@ -199,6 +199,22 @@ public final class Brain {
                 java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (java.io.IOException | RuntimeException e) { }
     }
+    private long burnSince; private float burnHealth;
+    /** Het dichtstbijzijnde vuur-, lava- of magmablok binnen 3 blokken, of null. */
+    static BlockPos hazardAt(Minecraft c) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (var q : BlockPos.betweenClosed(me.offset(-3, -2, -3), me.offset(3, 2, 3))) {
+            String id = World.id(c.level.getBlockState(q));
+            if (!(id.endsWith("fire") || id.endsWith("lava") || id.endsWith("magma_block") || id.endsWith("campfire"))) continue;
+            double d = q.distSqr(me); if (d < bd) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
+    /** Voor de melding: welk blok en waar. */
+    static String hazard(Minecraft c) {
+        var q = hazardAt(c);
+        return q == null ? " (geen vuur of lava gezien binnen 3 blokken)" : " (" + World.id(c.level.getBlockState(q)).replace("minecraft:", "") + " bij " + q.toShortString() + ")";
+    }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
         // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
@@ -214,7 +230,21 @@ public final class Brain {
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
         if (p.getHealth() <= 6) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
-        if (p.isInLava() || p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) { stop("Noodstop: vuur of lava."); return; }
+        if (p.isInLava()) { stop("Noodstop: ik sta in lava" + hazard(c) + "."); return; }
+        // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
+        // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
+        if (p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) {
+            long now = System.currentTimeMillis();
+            if (burnSince == 0) {
+                burnSince = now; burnHealth = p.getHealth();
+                var hz = hazardAt(c); Log.d("VEILIG", "in brand" + hazard(c) + ", ik ga er weg");
+                if (hz != null) {
+                    var me = p.blockPosition(); int dx = Integer.signum(me.getX() - hz.getX()), dz = Integer.signum(me.getZ() - hz.getZ());
+                    if (dx == 0 && dz == 0) dx = 1;
+                    extra.push(new Skills.Walk(me.offset(dx * 4, 0, dz * 4), 1.0, "weg van het vuur"));
+                }
+            } else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
+        } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
         if (p.isUnderWater() && p.getAirSupply() < 90) { stop("Noodstop: bijna geen lucht meer."); return; }
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
