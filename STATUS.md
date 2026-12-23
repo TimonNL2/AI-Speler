@@ -2,6 +2,20 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.81 één book per klik, alles in één ronde
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.80: Efficiency 4 voor de shovel werd gekocht, maar 3 keer (shift-klik). Per book ging hij heen en weer. Verder vulsel gegooid in de hal, eten mislukt met een chest in het richtkruis, een hopper als "kist", en "geen pad" naar het anvil vanaf de kill-plek.
+- **Wat veranderde**
+  - `Trade`: gewone klik op het resultaat, dan in een leeg vak.
+  - `Gear.extras` en `extra`: eerst per (enchant, level) alle books kopen, dan alles op het anvil, met een anvil binnen 24 blocks als dat er is.
+  - Geen vulsel als alles Mending heeft.
+  - `Eat.opens`, en eten op voedingswaarde.
+  - `Anvil.GOOD` (plek waar het lukte), na "geen pad" opnieuw proberen.
+  - `chestNear` alleen voor chests en barrels.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** extra enchants in één ronde, één book per klik, eten bij een chest.
+
 ## 2026-12-24 · KLAAR · 0.9.80 extra enchants
 
 - **Door** Claude

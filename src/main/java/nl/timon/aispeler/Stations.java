@@ -418,20 +418,26 @@ final class Stations {
             String got = enchants(out.getItem());
             Hands.click(c, out, true);
             Hands.closeScreen(c);
+            if (at != null) GOOD.put(at.immutable(), c.player.position());
             Log.d("ENCHANT", nice + " op het anvil (" + cost + " levels): " + got);
             return Skills.Status.done(nice + ": " + got);
         }
         private int closer;
+        /** Waar ik stond toen het anvil lukte (per anvil), zodat ik daar de volgende keer meteen heen kan. */
+        static final Map<BlockPos, net.minecraft.world.phys.Vec3> GOOD = new java.util.concurrent.ConcurrentHashMap<>();
         private Skills.Status reachAny(Minecraft c, Hands h) {
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.AnvilMenu) return null;
             if (at != null && World.id(c.level.getBlockState(at)).endsWith("anvil")) {
-                if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; if (st.state() == Skills.State.MISLUKT) return st; }
+                if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; if (st.state() == Skills.State.MISLUKT && closer >= 3) return st; }
                 if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
                 if (open == null) open = new Skills.Open(at);
                 var st = open.tick(c, h);
-                if (st.state() == Skills.State.MISLUKT && closer++ < 2) { // gezien: vanaf de kill-plek niet te zien; vanaf de hoek bij de tafel wel
-                    Log.d("ANVIL", "niet te bereiken, dichterbij gaan staan"); open = null; sub = new Skills.Walk(at, 1.3, null); return Skills.Status.BUSY;
+                if (st.state() == Skills.State.MISLUKT && closer++ < 3) { // gezien: vanaf de kill-plek niet te zien en "geen pad"; vanaf de hoek bij de tafel wel
+                    open = null; var g = GOOD.get(at);
+                    if (g != null && closer == 1) { Log.d("ANVIL", "niet te bereiken, naar de plek waar het vorige keer lukte"); sub = Skills.Fly.to(c, (int) Math.floor(g.x), (int) Math.floor(g.y), (int) Math.floor(g.z), "Naar het anvil").precise(.3); }
+                    else { Log.d("ANVIL", "niet te bereiken, dichterbij gaan staan"); sub = new Skills.Walk(at, 1.3, null); }
+                    return Skills.Status.BUSY;
                 }
                 return st.state() == Skills.State.MISLUKT ? st : Skills.Status.BUSY;
             }
@@ -504,7 +510,7 @@ final class Stations {
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = books(c);
             got = books(c) - start;
-            if (got >= want) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
+            if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
             if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
@@ -520,7 +526,13 @@ final class Stations {
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench, minLv)) { idx = i; break; }
                 var result = m.slots.get(2);
-                if (!result.getItem().isEmpty() && level(result.getItem(), ench) > 0) { Hands.click(c, result, true); clicks = 0; return Skills.Status.BUSY; }
+                // Eén tegelijk: shift-klik koopt er zoveel als de emeralds toelaten (gezien: 1 gevraagd, 3 gekocht). Gewoon
+                // pakken en in een leeg vak leggen.
+                if (!m.getCarried().isEmpty()) {
+                    for (int k = 3; k < m.slots.size(); k++) if (m.slots.get(k).getItem().isEmpty()) { Hands.click(c, m.slots.get(k), false); return Skills.Status.BUSY; }
+                    Hands.closeScreen(c); return Skills.Status.fail("Geen vrij vak voor het boek.");
+                }
+                if (!result.getItem().isEmpty() && level(result.getItem(), ench) >= minLv) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {
                     if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? " (of ik kan het niet betalen)" : "")); }
                     if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;

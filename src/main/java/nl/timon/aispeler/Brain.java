@@ -685,7 +685,10 @@ public final class Brain {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me);
-            if (d < bd) { bd = d; best = q; }
+            if (d >= bd) continue;
+            String bid = World.id(c.level.getBlockState(q)); // geen hopper (gezien: een volle hopper als "kist")
+            if (c.level.hasChunkAt(q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
+            bd = d; best = q;
         }
         return best;
     }

@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.81
+
+Voor Minecraft 26.3 met Fabric API. Extra enchants zuiniger en sneller.
+
+- **Ruilen:** hij koopt één book per klik en legt het in een vrij vak. Eerder kocht hij met een shift-klik zoveel als zijn emeralds toelieten (1 gevraagd, 3 gekocht).
+- **Extra enchants in één keer:** eerst koopt hij alle ontbrekende books, daarna zet hij ze allemaal op het anvil. Staat er een anvil vlakbij, zoals in de villager hall, dan gebruikt hij dat. Ook Efficiency 4 op de tweede pickaxe.
+- **Geen vulsel** meer als alles al Mending heeft (eerder gooide hij 320 cobblestone op de vloer van de hal).
+- **Eten:** hij kijkt weg van een chest, deur of ander blok dat opengaat, want rechtsklikken opent dat in plaats van te eten. Hij eet het voedzaamste eten eerst (cooked porkchop voor potatoes).
+- **Anvil:** lukt openen niet, dan vliegt hij naar de plek waar het de vorige keer lukte, en anders loopt hij tot vlak bij het anvil.
+- **Rommel wegleggen:** alleen in echte chests en barrels, nooit in een hopper.
+
 ## 0.9.80
 
 Voor Minecraft 26.3 met Fabric API. Gear maakt nu alles "fully enchanted" voordat hij aan netherite begint.

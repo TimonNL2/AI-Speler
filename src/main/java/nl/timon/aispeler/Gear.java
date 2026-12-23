@@ -122,22 +122,24 @@ final class Gear implements Skills.Task {
     static final Map<String, List<Object[]>> WANT = Map.of(
         "minecraft:diamond_leggings", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_sword", List.<Object[]>of(new Object[] { "minecraft:sharpness", 5 }, new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_pickaxe", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_pickaxe", List.<Object[]>of(new Object[] { "minecraft:efficiency", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_shovel", List.<Object[]>of(new Object[] { "minecraft:efficiency", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_helmet", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_chestplate", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_boots", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_axe", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }));
     private final java.util.Set<String> extraSkip = new java.util.HashSet<>();
-    Extra nextExtra(Minecraft c) {
-        if (extraSkip.contains("*")) return null;
+    Extra nextExtra(Minecraft c) { var l = extras(c); return l.isEmpty() ? null : l.getFirst(); }
+    List<Extra> extras(Minecraft c) {
+        var out = new ArrayList<Extra>();
+        if (extraSkip.contains("*")) return out;
         var picks = new ArrayList<ItemStack>();
         for (var s : all(c)) {
             if (!PIECES.contains(id(s)) || !ready(s)) continue;
             if (id(s).equals("minecraft:diamond_pickaxe")) picks.add(s);
             for (var w : WANT.getOrDefault(id(s), List.of())) {
                 var e = new Extra(s, (String) w[0], (Integer) w[1]);
-                if (Stations.level(s, e.ench()) < e.lv() && !extraSkip.contains(e.key())) return e;
+                if (Stations.level(s, e.ench()) < e.lv() && !extraSkip.contains(e.key())) out.add(e);
             }
         }
         if (picks.size() >= 2) {
@@ -145,28 +147,55 @@ final class Gear implements Skills.Task {
             for (var p : picks) {
                 if (Stations.level(p, "minecraft:fortune") > 0 || Stations.level(p, "minecraft:silk_touch") > 0) continue;
                 var e = !fort ? new Extra(p, "minecraft:fortune", 3) : !silk ? new Extra(p, "minecraft:silk_touch", 1) : null;
-                if (e != null && !extraSkip.contains(e.key())) return e;
+                if (e == null) continue;
+                if (e.ench().endsWith("fortune")) fort = true; else silk = true;
+                if (!extraSkip.contains(e.key())) out.add(e);
             }
         }
-        return null;
+        return out;
     }
-    private void extra(Minecraft c, Extra ex) {
-        String key = ex.key();
-        if (fails.getOrDefault(key, 0) >= 2) { extraSkip.add(key); skipped.add(key.substring(6)); b.sayGear("'" + key.substring(6) + "' lukte niet; ik sla het over."); return; }
-        final String ench = ex.ench(); final int lv = ex.lv(); final String piece = id(ex.stack()); final String sig = Stations.enchants(ex.stack());
-        final String nice = piece.replace("minecraft:", "").replace('_', ' ') + " + " + ench.replace("minecraft:", "") + " " + lv;
-        if (Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv) == 0) {
-            if (count(c, "minecraft:emerald") < 40) { var f = b.fetchTask(c, "minecraft:emerald", 64); if (f != null && fails.getOrDefault("emeralds halen", 0) < 2) { start("emeralds halen", f); return; } }
-            if (count(c, "minecraft:book") < 1) { var f = b.fetchTask(c, "minecraft:book", 8); if (f != null && fails.getOrDefault("books halen", 0) < 2) { start("books halen", f); return; } }
-            subKey = key; sub = new Stations.Trade(ench, lv, 1, b.placeLike("villager", "librarian", "trading", "handel")); Log.d("GEAR", "start: " + key + " (boek kopen)");
+    private int bookCount(Minecraft c, String ench, int lv) { return Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv); }
+    /** Eerst alle books kopen in één keer bij de librarians, daarna alles op het anvil (gezien: per book heen en weer, 2 minuten per stuk). */
+    private void extra(Minecraft c, Extra ignored) {
+        var list = extras(c);
+        var groups = new java.util.LinkedHashMap<String, Integer>();
+        for (var e : list) groups.merge(e.ench() + "#" + e.lv(), 1, Integer::sum);
+        for (var g : groups.entrySet()) {
+            String ench = g.getKey().split("#")[0]; int lv = Integer.parseInt(g.getKey().split("#")[1]);
+            int miss = g.getValue() - bookCount(c, ench, lv);
+            if (miss <= 0) continue;
+            String gkey = "extra koop " + ench.replace("minecraft:", "") + " " + lv;
+            if (fails.getOrDefault(gkey, 0) >= 2) {
+                for (var e : list) if (e.ench().equals(ench) && e.lv() == lv && bookCount(c, ench, lv) == 0) { extraSkip.add(e.key()); skipped.add(e.key().substring(6) + " (geen book te koop)"); }
+                b.sayGear("Geen " + ench.replace("minecraft:", "") + " " + lv + " book te koop; ik sla het over.");
+                return;
+            }
+            int em = Math.min(64, 25 * miss);
+            if (count(c, "minecraft:emerald") < em && fails.getOrDefault("emeralds halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:emerald", em - count(c, "minecraft:emerald")); if (f != null) { start("emeralds halen", f); return; } }
+            if (count(c, "minecraft:book") < miss && fails.getOrDefault("books halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:book", miss - count(c, "minecraft:book")); if (f != null) { start("books halen", f); return; } }
+            subKey = gkey; sub = new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel"));
+            Log.d("GEAR", "start: " + gkey + " (" + miss + "x)");
             return;
         }
-        if (c.player.experienceLevel < 15) { toFarm(c, 30); return; }
-        if (unwear(c, ex.stack())) return;
-        subKey = key;
-        sub = new Skills.Seq(List.of(nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && Stations.enchants(s).equals(sig),
-            s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv, nice)));
-        Log.d("GEAR", "start: " + key + " (anvil)");
+        for (var ex : list) {
+            final String ench = ex.ench(); final int lv = ex.lv();
+            if (bookCount(c, ench, lv) == 0) continue;
+            String key = ex.key();
+            if (fails.getOrDefault(key, 0) >= 2) { extraSkip.add(key); skipped.add(key.substring(6)); b.sayGear("'" + key.substring(6) + "' lukte niet; ik sla het over."); return; }
+            final String piece = id(ex.stack()); final String sig = Stations.enchants(ex.stack());
+            final String nice = piece.replace("minecraft:", "").replace('_', ' ') + " + " + ench.replace("minecraft:", "") + " " + lv;
+            if (c.player.experienceLevel < 15) { toFarm(c, 30); return; }
+            if (unwear(c, ex.stack())) return;
+            subKey = key;
+            // Een anvil vlakbij (bv. in de hal) is ook goed; anders naar die bij de xp farm.
+            boolean near = Stations.find(c, "minecraft:anvil", 24) != null || Stations.find(c, "minecraft:chipped_anvil", 24) != null || Stations.find(c, "minecraft:damaged_anvil", 24) != null;
+            sub = new Skills.Seq(List.of(near ? new Skills.Wait(0) : nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && Stations.enchants(s).equals(sig),
+                s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv, nice)));
+            Log.d("GEAR", "start: " + key + " (anvil)");
+            return;
+        }
+        // Niets meer te doen met wat ik heb: de rest overslaan.
+        extraSkip.add("*");
     }
     /** Naar de xp-farm voor levels, maar eerst armor aan (gezien 23-12: zonder armor van 20 naar 5 levens door de guardians). */
     private void toFarm(Minecraft c, int lv) {
@@ -224,6 +253,10 @@ final class Gear implements Skills.Task {
             } else if (k == 60) {
                 int free = 0; for (int j = 0; j < 36; j++) if (c.player.getInventory().getItem(j).isEmpty()) free++;
                 free = Math.max(0, free - 3); // drie vakken vrij voor wat er bij het enchanten, ruilen en craften bijkomt
+                // Alles al Mending? Dan komen er books bij (ruilen) en hoeft hij niet lang in de farm: niet vullen
+                // (gezien: 320 cobblestone gepakt en daarna op de vloer van de hal gegooid).
+                boolean allReady = true; for (var pc : PIECES) if (all(c).stream().noneMatch(st -> id(st).equals(pc) && ready(st))) allReady = false;
+                if (allReady) free = 0;
                 if (free > 0) for (var f : List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:netherrack", "minecraft:cobbled_deepslate")) {
                     t = b.fetchTask(c, f, free * 64, 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; } // alleen vlakbij
                 }

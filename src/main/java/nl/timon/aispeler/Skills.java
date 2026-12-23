@@ -1360,8 +1360,14 @@ final class Skills {
 
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
-        private int ticks, startFood = -1; private ToHotbar fetch;
+        private int ticks, startFood = -1, dodge; private ToHotbar fetch;
         public String titel() { return "Eten"; }
+        static boolean opens(Minecraft c, BlockPos pos) {
+            var st = c.level.getBlockState(pos);
+            if (c.level.getBlockEntity(pos) != null || World.usable(st)) return true;
+            String id = World.id(st);
+            return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron).*");
+        }
         public void reset() { ticks = 0; fetch = null; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
@@ -1370,11 +1376,18 @@ final class Skills {
             if (!food(p.getMainHandItem())) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
                 var inv = p.getInventory();
-                for (int i = 0; i < 36; i++) if (food(inv.getItem(i))) {
-                    if (i < 9) h.hotbar(c, i); else fetch = new ToHotbar(i);
-                    return Status.BUSY;
-                }
+                // Het beste eten eerst (gezien: potatoes terwijl er cooked porkchop was).
+                int bi = -1, bn = -1;
+                for (int i = 0; i < 36; i++) if (food(inv.getItem(i))) { var fp = inv.getItem(i).get(DataComponents.FOOD); int n = fp == null ? 0 : fp.nutrition(); if (n > bn) { bn = n; bi = i; } }
+                if (bi >= 0) { if (bi < 9) h.hotbar(c, bi); else fetch = new ToHotbar(bi); return Status.BUSY; }
                 return Status.fail("Geen eten bij me.");
+            }
+            // Niet naar een kist, deur of ander blok kijken dat opengaat: dan opent rechtsklikken dat in plaats van eten
+            // (gezien: 3 keer mislukt met een kist in het richtkruis).
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && opens(c, bh.getBlockPos())) {
+                h.hold(c, Hands.Key.GEBRUIK, false);
+                var e = p.getEyePosition(); var v = p.getLookAngle(); look(c, e.add(-v.x * 3, ++dodge % 80 < 40 ? 4 : -4, -v.z * 3), 4);
+                return Status.BUSY;
             }
             h.hold(c, Hands.Key.GEBRUIK, true);
             if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 80) {
