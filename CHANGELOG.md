@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.40
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 31 op Stonehaven, de eerste netherreis.
+
+- **Eerst wat hier ligt:** kan hij iets maken met wat in de overworld ligt, dan gaat hij niet naar de nether. Eerst wilde hij 46 cobblestone slabs uit je netherkisten halen, terwijl er duizenden keien bij je basis lagen.
+- **Door het portaal:**
+  - hij stapt echt in het portaal en blijft dat proberen tot de wereld wisselt;
+  - in de nether stapt hij eerst uit het portaal. Hij bleef daar 25 seconden in staan;
+  - na terugkomst stapt hij er ook weer uit.
+- **Nooit in de verkeerde wereld verder:** staat hij in de nether terwijl de opdracht in de overworld is, dan gaat hij eerst terug door het dichtstbijzijnde portaal. Hij vloog in de nether naar de plek van een kist uit de overworld.
+- In het logboek staat nu hoeveel hij uit de nether gaat halen.
+
 ## 0.9.39
 
 Voor Minecraft 26.3 met Fabric API. Op jouw verzoek, na de pumpkin-ronde.

@@ -71,37 +71,78 @@ final class Resources {
     /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
     static final class Nether implements Skills.Task {
         final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what;
-        private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival; private String result;
-        Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = block.replace("minecraft:", ""); }
+        private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
+        Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
         /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
         static Nether doing(String item, String what, java.util.function.Supplier<Skills.Task> work) { var n = new Nether(item, "", 0, List.of()); n.work = work; n.what = what; return n; }
+        /** Ik sta in de nether terwijl de opdracht in de overworld is: terug door het dichtstbijzijnde portaal. */
+        static Nether back(Minecraft c) {
+            var m = Memory.current; if (m == null) return null; var me = c.player.blockPosition();
+            Memory.Portal best = null; double bd = Double.MAX_VALUE;
+            for (var q : m.portals()) {
+                if (!q.fromDim().equals("minecraft:the_nether")) continue;
+                double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
+            }
+            // Ook een portaal waar ik door de nether in kwam: daar sta ik bij aankomst in.
+            for (var q : m.portals()) {
+                if (!q.toDim().equals("minecraft:the_nether")) continue;
+                double d = me.distSqr(new BlockPos(q.tx(), q.ty(), q.tz())); if (d < bd) { bd = d; best = new Memory.Portal(q.toDim(), q.tx(), q.ty(), q.tz(), q.fromDim(), q.fx(), q.fy(), q.fz(), q.seen()); }
+            }
+            if (best == null) return null;
+            var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
+            n.sub = new Skills.Go(n.portalN, "het portaal terug"); n.phase = 3; return n;
+        }
         public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
         public void reset() { if (sub != null) sub.reset(); }
         private static boolean inPortal(Minecraft c) { var b = c.player.blockPosition(); return World.id(c.level.getBlockState(b)).endsWith("nether_portal") || World.id(c.level.getBlockState(b.above())).endsWith("nether_portal"); }
         private static String dim(Minecraft c) { return c.level.dimension().identifier().toString(); }
+        /** Een plek 2-3 blokken naast het portaal waar ik kan staan (niet in het portaal, niet in lava). */
+        private static BlockPos outside(Minecraft c) {
+            var lvl = c.level; var f = c.player.blockPosition();
+            for (int r = 2; r <= 4; r++) for (var d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy >= -1; dy--) {
+                var p = f.relative(d, r).above(dy);
+                var feet = lvl.getBlockState(p); var head = lvl.getBlockState(p.above()); var below = lvl.getBlockState(p.below());
+                if (World.id(feet).endsWith("nether_portal") || World.id(head).endsWith("nether_portal")) continue;
+                if (!feet.getCollisionShape(lvl, p).isEmpty() || !head.getCollisionShape(lvl, p.above()).isEmpty() || !feet.getFluidState().isEmpty()) continue;
+                if (below.getCollisionShape(lvl, p.below()).isEmpty() || World.lava(below)) continue;
+                return p;
+            }
+            return null;
+        }
+        /** Het portaalblok in stappen tot de wereld wisselt (Walk is soms al "klaar" naast het portaal). */
+        private Skills.Status enter(Minecraft c, Hands h, BlockPos at, boolean toNether) {
+            if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
+            if (System.currentTimeMillis() - waitT > 20_000) { Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
+            if (inPortal(c)) { Skills.Walk.stop(c, h); return Skills.Status.BUSY; } // erin: wachten
+            if (sub == null || sub.tick(c, h).state() != Skills.State.BEZIG) sub = new Skills.Walk(at, 0.1, "het portaal in");
+            return Skills.Status.BUSY;
+        }
         public Skills.Status tick(Minecraft c, Hands h) {
             switch (phase) {
-                case 0 -> { // naar het portaal en erin
+                case 0 -> { // naar het portaal
                     if (sub == null) {
                         var q = portal(c); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether.");
                         home = new BlockPos(q.fx(), q.fy(), q.fz());
-                        Log.d("NETHER", "naar het portaal voor " + goal + "x " + block);
-                        sub = new Skills.Seq(List.of(new Skills.Go(home, "het netherportaal"), new Skills.Walk(home, 0.3, "het portaal in")));
+                        Log.d("NETHER", "naar het portaal voor " + what);
+                        sub = new Skills.Go(home, "het netherportaal");
                     }
                     if (dim(c).equals("minecraft:the_nether")) { phase = 2; sub = null; return Skills.Status.BUSY; }
                     var s = sub.tick(c, h);
-                    if (s.state() == Skills.State.MISLUKT) return Skills.Status.fail("Ik kom niet bij het netherportaal: " + s.info());
-                    if (s.state() == Skills.State.KLAAR) { Skills.Walk.stop(c, h); phase = 1; waitT = System.currentTimeMillis(); sub = null; }
+                    if (s.state() == Skills.State.MISLUKT && home.distSqr(c.player.blockPosition()) > 25) return Skills.Status.fail("Ik kom niet bij het netherportaal: " + s.info());
+                    if (s.state() != Skills.State.BEZIG) { phase = 1; waitT = System.currentTimeMillis(); sub = null; }
                     return Skills.Status.BUSY;
                 }
-                case 1 -> { // in het portaal wachten
-                    if (dim(c).equals("minecraft:the_nether")) { phase = 2; return Skills.Status.BUSY; }
-                    if (System.currentTimeMillis() - waitT > 15_000) return Skills.Status.fail("Het portaal bracht me niet naar de nether.");
-                    return Skills.Status.BUSY;
-                }
-                case 2 -> { // in de nether: afgraven
+                case 1 -> { var s = enter(c, h, home, true); if (s != null) return s; phase = 2; return Skills.Status.BUSY; }
+                case 2 -> { // aangekomen: eerst uit het portaal stappen, dan het werk
                     if (arrival == null) {
-                        if (inPortal(c)) return Skills.Status.BUSY; // eerst helemaal aankomen
+                        if (portalN == null) portalN = c.player.blockPosition();
+                        if (inPortal(c)) {
+                            if (sub == null) { var out = outside(c); if (out == null) return Skills.Status.fail("Ik kan in de nether niet uit het portaal stappen."); sub = new Skills.Walk(out, 0.4, "uit het portaal"); }
+                            var s = sub.tick(c, h);
+                            if (s.state() == Skills.State.MISLUKT) sub = null;
+                            return Skills.Status.BUSY;
+                        }
+                        Skills.Walk.stop(c, h);
                         arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
                         sub = work != null ? work.get() : new Dig(item, block, goal, base);
                     }
@@ -110,25 +151,27 @@ final class Resources {
                     if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG) { Skills.Walk.stop(c, h); s = Skills.Status.fail("weinig levens, ik ga terug"); }
                     if (s.state() == Skills.State.OPSLAG_NODIG) s = Skills.Status.done("Mijn inventaris is vol.");
                     if (s.state() == Skills.State.BEZIG) return s;
-                    result = s.info(); Skills.Mine.release(c, h);
+                    result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h);
                     Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
-                    sub = new Skills.Seq(List.of(new Skills.Go(arrival, "het portaal terug"), new Skills.Walk(arrival, 0.3, "het portaal in")));
+                    sub = new Skills.Go(arrival, "het portaal terug");
                     phase = 3; return Skills.Status.BUSY;
                 }
-                case 3 -> { // terug door het portaal
-                    if (!dim(c).equals("minecraft:the_nether")) { phase = 5; return Skills.Status.BUSY; }
+                case 3 -> { // terug naar het portaal in de nether
+                    if (!dim(c).equals("minecraft:the_nether")) { phase = 5; sub = null; return Skills.Status.BUSY; }
                     var s = sub.tick(c, h);
-                    if (s.state() == Skills.State.MISLUKT) return Skills.Status.fail("Ik kom niet terug bij het portaal in de nether: " + s.info());
-                    if (s.state() == Skills.State.KLAAR) { Skills.Walk.stop(c, h); phase = 4; waitT = System.currentTimeMillis(); }
+                    if (s.state() == Skills.State.MISLUKT && arrival.distSqr(c.player.blockPosition()) > 25) return Skills.Status.fail("Ik kom niet terug bij het portaal in de nether: " + s.info());
+                    if (s.state() != Skills.State.BEZIG) { phase = 4; waitT = System.currentTimeMillis(); sub = null; }
                     return Skills.Status.BUSY;
                 }
-                case 4 -> {
-                    if (!dim(c).equals("minecraft:the_nether")) { phase = 5; return Skills.Status.BUSY; }
-                    if (System.currentTimeMillis() - waitT > 15_000) return Skills.Status.fail("Het portaal in de nether bracht me niet terug.");
-                    return Skills.Status.BUSY;
-                }
-                default -> {
-                    if (inPortal(c)) return Skills.Status.BUSY;
+                case 4 -> { var s = enter(c, h, portalN, false); if (s != null) return s; phase = 5; return Skills.Status.BUSY; }
+                default -> { // terug: uit het portaal stappen (anders ga ik meteen weer terug)
+                    if (inPortal(c)) {
+                        if (sub == null) { var out = outside(c); if (out == null) return Skills.Status.BUSY; sub = new Skills.Walk(out, 0.4, "uit het portaal"); }
+                        if (sub.tick(c, h).state() == Skills.State.MISLUKT) sub = null;
+                        return Skills.Status.BUSY;
+                    }
+                    Skills.Walk.stop(c, h);
+                    if (item.isEmpty()) return Skills.Status.done("Terug uit de nether.");
                     int have = Skills.count(c, Skills.item(item));
                     return have > 0 ? Skills.Status.done("Uit de nether: " + result) : Skills.Status.fail("In de nether niets gevonden: " + result);
                 }

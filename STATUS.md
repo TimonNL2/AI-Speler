@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.40 netherreis gerepareerd
+
+- **Door** Claude
+- **Aanleiding** Ronde 31 met 0.9.39. Gather koos 46 cobblestone_slab uit een netherkist, omdat `available` de netherkisten altijd meetelde. In de nether bleef hij in het portaal staan (`inPortal` wachtte eeuwig), en na 25 s greep de watchdog in. Daarna startte Gather "Ophalen: 126x cobblestone" in de nether en vloog naar overworld-coördinaten. De bewaking stopte hem, en er was geen schade. Bij het portaal stapte de Walk "klaar" naast het portaal in plaats van erin.
+- **Wat veranderde**
+  - `Gather.available(c, nether)`: de netherkisten tellen alleen mee als het plan met de lokale voorraad iets mist.
+  - `Gather.tick`: staat hij in de verkeerde dimensie, dan eerst `Resources.Nether.back`.
+  - `Resources.Nether`:
+    - `enter()` loopt met een Walk van 0,1 tot de dimensie wisselt, en geeft het na 20 s op;
+    - `outside()` stapt na aankomst, aan beide kanten, uit het portaal;
+    - na de Go zonder dichtbij-fout gaat hij gewoon door met binnengaan.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: de hele netherreis naar timons kisten.
+
 ## 2026-12-23 · KLAAR · 0.9.39 smelter rustiger, eigen kist "materials"
 
 - **Door** Claude

@@ -165,10 +165,11 @@ final class Gather implements Skills.Task {
         var q = Resources.portal(Minecraft.getInstance());
         return q != null && Math.max(Math.abs(ch.x() - q.tx()), Math.abs(ch.z() - q.tz())) <= 2000;
     }
-    private Map<String, Integer> available(Minecraft c) {
+    private Map<String, Integer> available(Minecraft c) { return available(c, true); }
+    private Map<String, Integer> available(Minecraft c, boolean nether) {
         var m = inventory(c);
         for (var ch : memory.chests()) {
-            if (!source(ch)) continue;
+            if (!source(ch) || !nether && netherSource(ch)) continue;
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
             ch.items().forEach((k, v) -> {
                 // Een lege shulker die zelf op de lijst staat (shulker_box als materiaal) telt wel mee.
@@ -183,6 +184,14 @@ final class Gather implements Skills.Task {
 
     public Skills.Status tick(Minecraft c, Hands h) {
         if (recipes == null) start(c);
+        // In een andere wereld dan de opdracht (bv. na een mislukte netherreis): eerst terug door het portaal, nergens
+        // anders heen (gezien: hij vloog in de nether naar de plek van een kist uit de overworld).
+        if (batch == null && !c.level.dimension().identifier().toString().equals(dim)) {
+            var back = Resources.Nether.back(c);
+            if (back == null) return stop("ik sta in een andere wereld en ken geen portaal terug");
+            Log.d("GATHER", "in de verkeerde wereld, eerst terug door het portaal");
+            batch = back; batchItem = null; fetching = false; return Skills.Status.BUSY;
+        }
         if (batch != null) {
             var s = stuck != null ? Skills.Status.fail(stuck) : batch.tick(c, h);
             if (stuck != null) { Skills.Walk.stop(c, h); Hands.closeScreen(c); stuck = null; }
@@ -276,7 +285,10 @@ final class Gather implements Skills.Task {
             if (rest > 0) { missing.put(item, rest); say.accept("Van " + item.replace("minecraft:", "") + " kwam er 3 keer niets bij (" + delivered.getOrDefault(item, 0) + " van " + e.getValue() + "). Ik ga door met het volgende item."); }
             Log.d("GATHER", "item " + item + " " + (rest <= 0 ? "compleet: " + delivered.getOrDefault(item, 0) : "gestopt, mist " + rest));
             idx++; makeFails = 0; noProgress = 0; fetchFails = 0; return Skills.Status.BUSY; }
-        var have = available(c);
+        // Eerst alleen wat hier ligt: kan ik het daarmee maken, dan niet naar de nether (gezien: 46 cobblestone slabs uit je
+        // netherkisten, terwijl er duizenden keien bij je basis lagen).
+        var have = available(c, false);
+        if (!Crafting.plan(Map.of(item, rest), have, recipes).missing().isEmpty()) have = available(c, true);
         String key = fill() ? "*" : item;
         // Een shulker als materiaal past niet in een shulker (dat staat Minecraft niet toe): los in de kist met jouw label.
         if (fill() && item.endsWith("shulker_box") && !outChest.containsKey(item)) {
