@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.46
+
+Voor Minecraft 26.3 met Fabric API. Met je portaal naar het netherdak.
+
+- **Netherdak:** chests op het dak, boven het bedrock, haalt hij via een portaal dat op het dak uitkomt. Chests eronder haalt hij via een gewoon portaal. Door het bedrock kan hij niet.
+- Op het dak vliegt hij ook op dakhoogte.
+- Erts graven doet hij nooit via het dakportaal.
+
 ## 0.9.45
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 35 op Stonehaven.

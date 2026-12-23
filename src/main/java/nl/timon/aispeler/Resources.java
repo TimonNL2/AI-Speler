@@ -42,7 +42,8 @@ final class Resources {
             var c = Minecraft.getInstance(); String here = c.level.dimension().identifier().toString();
             var nb = netherBases();
             if (here.equals("minecraft:the_nether")) return new Dig(item, block, (n + per(item) - 1) / per(item), nb);
-            return here.equals("minecraft:overworld") && portal(c) != null ? new Nether(item, block, (n + per(item) - 1) / per(item), nb) : null;
+            if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
+            var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
         }
         if (area != null) { var d = new Dig(item, block, (n + per(item) - 1) / per(item), List.of()); d.area = area; return d; }
         return new Dig(item, block, (n + per(item) - 1) / per(item), base);
@@ -54,7 +55,8 @@ final class Resources {
         return new Skills.Later(title, () -> {
             var me = Minecraft.getInstance().player.blockPosition();
             if (Math.max(Math.abs(me.getX() - to.getX()), Math.abs(me.getZ() - to.getZ())) < 64) return new Skills.Go(to, title);
-            int y = 95;
+            // Op het netherdak (boven het bedrock) blijf ik op het dak.
+            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : 95;
             return new Skills.Seq(List.of(new Leg(new BlockPos(me.getX(), y, me.getZ()), title + " (omhoog)"),
                 new Leg(new BlockPos(to.getX(), y, to.getZ()), title), new Skills.Go(to, title)));
         });
@@ -79,12 +81,16 @@ final class Resources {
         return out;
     }
     /** Het dichtstbijzijnde portaal hier dat naar de nether gaat (onthouden toen jij of ik erdoor ging). */
-    static Memory.Portal portal(Minecraft c) {
+    static Memory.Portal portal(Minecraft c) { return portal(c, null); }
+    /** roof: true = een portaal dat op het netherdak uitkomt (boven het bedrock, y 128+), false = eronder, null = maakt niet uit.
+     * Door het bedrock kan ik niet: kisten op het dak haal ik via een dakportaal, kisten eronder via een gewoon portaal. */
+    static Memory.Portal portal(Minecraft c, Boolean roof) {
         var m = Memory.current; if (m == null || c.player == null) return null;
         String here = c.level.dimension().identifier().toString(); var me = c.player.blockPosition();
         Memory.Portal best = null; double bd = Double.MAX_VALUE;
         for (var q : m.portals()) {
             if (!q.fromDim().equals(here) || !q.toDim().equals("minecraft:the_nether")) continue;
+            if (roof != null && (q.ty() >= 128) != roof) continue;
             double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
         }
         return best != null && bd < 1500.0 * 1500 ? best : null;
@@ -92,7 +98,7 @@ final class Resources {
 
     /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
     static final class Nether implements Skills.Task {
-        final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what;
+        final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what; Boolean roof;
         private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
         Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
         /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
@@ -154,7 +160,7 @@ final class Resources {
             switch (phase) {
                 case 0 -> { // naar het portaal
                     if (sub == null) {
-                        var q = portal(c); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether.");
+                        var q = portal(c, roof); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether" + (Boolean.TRUE.equals(roof) ? " dat op het dak uitkomt." : "."));
                         home = new BlockPos(q.fx(), q.fy(), q.fz());
                         Log.d("NETHER", "naar het portaal voor " + what);
                         // Naast het portaal landen, op dezelfde hoogte, niet erbovenop (gezien: bovenop het portaal, geen pad naar beneden).

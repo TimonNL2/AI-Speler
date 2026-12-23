@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.46 netherdak
+
+- **Door** Claude
+- **Aanleiding** timon (17:03) speelde zelf en ging door een tweede portaal naar het netherdak. Daar staan ook chests. De mod onthield het portaal en die chests. Er ligt daar niets van wat de pumpkin nog mist (alleen cobblestone, bottles, leather, porkchop).
+- **Wat veranderde**
+  - `Resources.portal(c, roof)` kiest tussen een portaal naar het dak (nether-y vanaf 128) en een gewoon portaal.
+  - `Gather.netherTrip` maakt per soort (dak of eronder) een aparte reis.
+  - `cruise` vliegt op het dak op y 132 of hoger.
+  - Erts graven gaat altijd via een gewoon portaal.
+- **Getest** `java Build.java`, 356 controles. In het spel nog niet getest.
+
 ## 2026-12-23 · KLAAR · 0.9.45 quartz verder van vuur
 
 - **Door** Claude

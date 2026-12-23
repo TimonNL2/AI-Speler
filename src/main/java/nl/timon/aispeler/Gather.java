@@ -754,11 +754,11 @@ final class Gather implements Skills.Task {
         return plan;
     }
     /** Ophaaltaken voor een grondstof: eerst losse items uit kisten, dan uit shulkers in kisten. */
+    private record Src(Memory.Chest ch, boolean sh, double cost) {}
     private void fetch(Minecraft c, String id, int need, List<Skills.Task> tasks) {
         // Dichtbij eerst, los én in shulkers samen; een shulker kost wat meer werk (telt als 24 blokken verder).
         // Eerder kwamen eerst alle losse items, ook 300 blokken ver, terwijl er een shulker vol lag op 10 blokken.
         var me = c.player.blockPosition();
-        record Src(Memory.Chest ch, boolean sh, double cost) {}
         var srcs = new ArrayList<Src>();
         var nether = new ArrayList<Src>();
         for (var ch : memory.chests()) {
@@ -781,7 +781,16 @@ final class Gather implements Skills.Task {
             need -= take;
         }
         // Wat hier niet ligt maar wel in je kisten in de nether: één reis door het portaal, daar ophalen, terug.
-        if (need > 0 && !nether.isEmpty()) {
+        // Kisten op het netherdak en eronder: elk via een eigen portaal (door het bedrock kan ik niet).
+        for (boolean roof : new boolean[] { false, true }) {
+            if (need <= 0) break;
+            var part = nether.stream().filter(s -> (s.ch().y() >= 128) == roof).toList();
+            if (part.isEmpty() || Resources.portal(c, roof) == null) continue;
+            need = netherTrip(id, need, new ArrayList<>(part), roof, tasks);
+        }
+    }
+    private int netherTrip(String id, int need, List<Src> nether, boolean roof, List<Skills.Task> tasks) {
+        {
             nether.sort(Comparator.comparingDouble(Src::cost));
             var there = new ArrayList<Skills.Task>(); int got = 0;
             for (var s : nether) {
@@ -793,8 +802,10 @@ final class Gather implements Skills.Task {
                 need -= take; got += take;
             }
             Log.d("GATHER", "uit de nether: " + got + "x " + id + " uit " + there.size() / 2 + " kist(en)");
-            tasks.add(Resources.Nether.doing(id, got + "x " + id.replace("minecraft:", "") + " uit je kisten", () -> new Skills.Seq(there)));
+            var trip = Resources.Nether.doing(id, got + "x " + id.replace("minecraft:", "") + " uit je kisten" + (roof ? " op het dak" : ""), () -> new Skills.Seq(there));
+            trip.roof = roof; tasks.add(trip);
         }
+        return need;
     }
     /** Neergezette kist of shulker met jouw label (ook een reeks zoals "sh1 tot sh5"), dichtstbijzijnde eerst. */
     private BlockPos labelledTarget(Minecraft c) {
