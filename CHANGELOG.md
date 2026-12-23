@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.80
+
+Voor Minecraft 26.3 met Fabric API. Gear maakt nu alles "fully enchanted" voordat hij aan netherite begint.
+
+- **Extra enchants:** als alle stukken Mending hebben, koopt hij de ontbrekende books bij de librarians en zet hij ze erop met het anvil.
+  - Unbreaking 3 op alles.
+  - Sharpness 5 op het sword.
+  - Efficiency 4 op de shovel.
+  - Fortune 3 op de ene pickaxe en Silk Touch op de andere.
+  - Lukt een enchant 2 keer niet (bijvoorbeeld als niemand het book verkoopt, of het te duur is op het anvil), dan slaat hij die over en meldt hij het.
+- **Ruilen:** hij kan nu een minimaal level eisen (bijvoorbeeld Efficiency 4, niet Efficiency 1).
+
 ## 0.9.79
 
 Voor Minecraft 26.3 met Fabric API. Het anvil werkt: Mending staat nu op 8 van de 9 stukken.

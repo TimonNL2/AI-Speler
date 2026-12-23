@@ -492,12 +492,15 @@ final class Stations {
     static final class Trade implements Skills.Task {
         final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT, aimT, aimTries; Skills.Task sub;
         net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
+        int minLv = 1;
         Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
-        public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", ""); }
+        Trade(String ench, int minLv, int want, BlockPos hall) { this(ench, want, hall); this.minLv = minLv; }
+        public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
         public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
         public void reset() { sub = null; target = null; }
-        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return !o.isOutOfStock() && level(o.getResult(), ench) > 0; }
-        int books(Minecraft c) { return Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) > 0); }
+        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return sells(o, ench, 1); }
+        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench, int lv) { return !o.isOutOfStock() && level(o.getResult(), ench) >= lv; }
+        int books(Minecraft c) { return Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) >= minLv); }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = books(c);
             got = books(c) - start;
@@ -515,7 +518,7 @@ final class Stations {
                 if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
-                for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench)) { idx = i; break; }
+                for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench, minLv)) { idx = i; break; }
                 var result = m.slots.get(2);
                 if (!result.getItem().isEmpty() && level(result.getItem(), ench) > 0) { Hands.click(c, result, true); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {

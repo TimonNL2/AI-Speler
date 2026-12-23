@@ -912,6 +912,8 @@ public class Tests {
         }
         p = Crafting.plan(Map.of("minecraft:netherite_ingot", 1), Map.of("minecraft:gold_ingot", 4), all);
         ok(p.missing().containsKey("minecraft:ancient_debris") && "minecraft:ancient_debris".equals(Resources.blockFor("minecraft:ancient_debris")), "netherite ingot: mist ancient debris (die gaat hij halen): " + p.missing() + " " + p.steps());
+        boolean noFire = Gear.WANT.values().stream().flatMap(List::stream).noneMatch(w -> "minecraft:fire_aspect".equals(w[0]));
+        ok(noFire && Gear.WANT.get("minecraft:diamond_shovel").size() == 2 && Gear.WANT.containsKey("minecraft:diamond_sword"), "extra enchants: shovel krijgt efficiency en unbreaking, nooit fire aspect");
         p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
         ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")

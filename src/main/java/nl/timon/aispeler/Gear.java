@@ -50,7 +50,9 @@ final class Gear implements Skills.Task {
             if (s.state() == Skills.State.MISLUKT) {
                 int f = fails.merge(subKey, 1, Integer::sum);
                 Log.d("GEAR", "stap " + subKey + " lukte niet (" + f + "x): " + s.info());
-                if (f >= (subKey.equals("levels halen") || subKey.equals("bijkomen") ? 8 : 3)) {
+                if (subKey.startsWith("extra ")) { /* extra() telt zelf en slaat over na 2 keer */ }
+                else if (i >= PIECES.size()) { if (f >= (subKey.equals("levels halen") || subKey.equals("bijkomen") ? 8 : 3)) { skipped.add(subKey); b.sayGear("'" + subKey + "' lukte niet; ik ga verder."); extraSkip.add("*"); } }
+                else if (f >= (subKey.equals("levels halen") || subKey.equals("bijkomen") ? 8 : 3)) {
                     String piece = i < PIECES.size() ? PIECES.get(i) : "";
                     b.sayGear("Bij " + piece.replace("minecraft:", "") + " lukte '" + subKey + "' drie keer niet (" + s.info() + "); ik ga door met het volgende stuk.");
                     skipped.add(piece + " (" + subKey + ")");
@@ -62,8 +64,10 @@ final class Gear implements Skills.Task {
         if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
         if (prep < 0) prep = 0;
         if (prep < 100) { var t = prep(c); if (t != null) return Skills.Status.BUSY; }
-        // Klaar met stukken: aantrekken.
+        // Klaar met stukken: eerst de extra enchants (timon wil alles "fully enchanted"), dan aantrekken.
         if (i >= PIECES.size()) {
+            var ex = nextExtra(c);
+            if (ex != null) { worn = false; extra(c, ex); return Skills.Status.BUSY; }
             if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
             var sb = new StringBuilder("Gear klaar:");
             for (var s : all(c)) if (s.isEnchanted() && PIECES.contains(id(s))) sb.append(" ").append(id(s).replace("minecraft:diamond_", "")).append(" [").append(Stations.enchants(s)).append("]");
@@ -111,6 +115,58 @@ final class Gear implements Skills.Task {
         start("anvil", new Skills.Seq(List.of(nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && s.isEnchanted() && !Skills.mending(s),
             s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, MENDING) > 0, nice + " + mending"))));
         return Skills.Status.BUSY;
+    }
+    /** Extra enchants per stuk, te koop bij de librarians in de hal (gezien: unbreaking 3, sharpness 5, efficiency 4,
+     * fortune 3, silk touch). Eén pickaxe krijgt Fortune, de andere Silk Touch. */
+    record Extra(ItemStack stack, String ench, int lv) { String key() { return "extra " + id(stack).replace("minecraft:diamond_", "") + " " + ench.replace("minecraft:", "") + " " + lv; } }
+    static final Map<String, List<Object[]>> WANT = Map.of(
+        "minecraft:diamond_leggings", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_sword", List.<Object[]>of(new Object[] { "minecraft:sharpness", 5 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_pickaxe", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_shovel", List.<Object[]>of(new Object[] { "minecraft:efficiency", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_helmet", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_chestplate", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_boots", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_axe", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }));
+    private final java.util.Set<String> extraSkip = new java.util.HashSet<>();
+    Extra nextExtra(Minecraft c) {
+        if (extraSkip.contains("*")) return null;
+        var picks = new ArrayList<ItemStack>();
+        for (var s : all(c)) {
+            if (!PIECES.contains(id(s)) || !ready(s)) continue;
+            if (id(s).equals("minecraft:diamond_pickaxe")) picks.add(s);
+            for (var w : WANT.getOrDefault(id(s), List.of())) {
+                var e = new Extra(s, (String) w[0], (Integer) w[1]);
+                if (Stations.level(s, e.ench()) < e.lv() && !extraSkip.contains(e.key())) return e;
+            }
+        }
+        if (picks.size() >= 2) {
+            boolean fort = picks.stream().anyMatch(p -> Stations.level(p, "minecraft:fortune") > 0), silk = picks.stream().anyMatch(p -> Stations.level(p, "minecraft:silk_touch") > 0);
+            for (var p : picks) {
+                if (Stations.level(p, "minecraft:fortune") > 0 || Stations.level(p, "minecraft:silk_touch") > 0) continue;
+                var e = !fort ? new Extra(p, "minecraft:fortune", 3) : !silk ? new Extra(p, "minecraft:silk_touch", 1) : null;
+                if (e != null && !extraSkip.contains(e.key())) return e;
+            }
+        }
+        return null;
+    }
+    private void extra(Minecraft c, Extra ex) {
+        String key = ex.key();
+        if (fails.getOrDefault(key, 0) >= 2) { extraSkip.add(key); skipped.add(key.substring(6)); b.sayGear("'" + key.substring(6) + "' lukte niet; ik sla het over."); return; }
+        final String ench = ex.ench(); final int lv = ex.lv(); final String piece = id(ex.stack()); final String sig = Stations.enchants(ex.stack());
+        final String nice = piece.replace("minecraft:", "").replace('_', ' ') + " + " + ench.replace("minecraft:", "") + " " + lv;
+        if (Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv) == 0) {
+            if (count(c, "minecraft:emerald") < 40) { var f = b.fetchTask(c, "minecraft:emerald", 64); if (f != null && fails.getOrDefault("emeralds halen", 0) < 2) { start("emeralds halen", f); return; } }
+            if (count(c, "minecraft:book") < 1) { var f = b.fetchTask(c, "minecraft:book", 8); if (f != null && fails.getOrDefault("books halen", 0) < 2) { start("books halen", f); return; } }
+            subKey = key; sub = new Stations.Trade(ench, lv, 1, b.placeLike("villager", "librarian", "trading", "handel")); Log.d("GEAR", "start: " + key + " (boek kopen)");
+            return;
+        }
+        if (c.player.experienceLevel < 15) { toFarm(c, 30); return; }
+        if (unwear(c, ex.stack())) return;
+        subKey = key;
+        sub = new Skills.Seq(List.of(nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && Stations.enchants(s).equals(sig),
+            s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv, nice)));
+        Log.d("GEAR", "start: " + key + " (anvil)");
     }
     /** Naar de xp-farm voor levels, maar eerst armor aan (gezien 23-12: zonder armor van 20 naar 5 levens door de guardians). */
     private void toFarm(Minecraft c, int lv) {

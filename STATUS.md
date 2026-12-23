@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.80 extra enchants
+
+- **Door** Claude
+- **Aanleiding** timon wil alles fully enchanted, en ancient debris pas als laatste. Na 0.9.79 had elk stuk Mending, maar het meeste miste nog Unbreaking, en de shovel had niets anders.
+- **Wat veranderde**
+  - `Gear.WANT`, `nextExtra` en `extra`: book kopen met `Trade(ench, minLv, 1, hal)`, dan het anvil met dat book. Het stuk herkent hij aan zijn huidige enchants.
+  - Na 2 mislukte pogingen slaat hij een enchant over.
+  - Daarna trekt hij alles weer aan.
+- **Getest** `java Build.java` (362 controles, met een nieuwe controle op `WANT`).
+- **Nog testen in het spel** books kopen en op het anvil zetten.
+
 ## 2026-12-24 · KLAAR · 0.9.79 anvil dichterbij, books tellen
 
 - **Door** Claude
