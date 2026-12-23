@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.63
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek: een kaart op de achtergrond.
+
+- **Kaart:** terwijl hij speelt, onthoudt de mod van alles wat geladen is welke blocks dicht zijn en waar lava, fire of magma ligt. Dat gebeurt per stuk van 16 bij 16 bij 16 blocks. De kaart wordt per server en per dimensie naast het geheugen bewaard, dus na een herstart weet hij het nog. Van het gebied rond je nether-portaal maakt hij de hele hoogte van de nether in kaart.
+- **Vliegroute plannen:** moet hij vliegen en zit er volgens de kaart iets in de weg, dan plant hij eerst een route eromheen. Dat werkt ook voor stukken die nu niet geladen zijn. Daarna vliegt hij die route stuk voor stuk. Lukt een stuk niet, dan plant hij opnieuw, tot drie keer. Is de lijn vrij, dan vliegt hij gewoon rechtdoor.
+
 ## 0.9.62
 
 Voor Minecraft 26.3 met Fabric API. Een algemene aanpak van vastlopen en traagheid, voor elke schematic.

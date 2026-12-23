@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.62";
+    static final String VERSION = "0.9.63";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -405,6 +405,7 @@ public final class AiSpeler implements ClientModInitializer {
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
         Memory.current = memory;
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
+        { var g = dataDir.resolve("geheugen"); var srv = server; Thread.ofVirtual().start(() -> WorldMap.use(g, srv)); }
         recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
@@ -413,6 +414,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
     }
     private void leave(String why) {
+        Thread.ofVirtual().start(WorldMap::save);
         brain.interrupted(server);
         brain.stop("Gestopt: " + why + ".");
         brain.release();
@@ -465,6 +467,7 @@ public final class AiSpeler implements ClientModInitializer {
         var r = Recorder.current();
         if (r != null) r.tick(c); else Recorder.watch(c);
         remember(c);
+        try { WorldMap.tick(c); } catch (RuntimeException e) { Log.d("KAART", "fout: " + e); }
         if (thinking != null && thinking.isDone()) finishThinking(c);
         brain.tick(c, memory, dim);
         if (agent != null && agent.running && !brain.active() && thinking == null && pendingPlan == null) {

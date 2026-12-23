@@ -888,6 +888,16 @@ public class Tests {
             && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
         ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
             && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
+        {   // Kaart: een muur in de weg, de vliegroute gaat eromheen.
+            long[] so = new long[64];
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) { int i = (y << 8) | (z << 4) | 8; so[i >> 6] |= 1L << (i & 63); }
+            WorldMap.map("test:muur").put(WorldMap.key(0, 0, 0), new WorldMap.Section(so, new long[64]));
+            int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            var r = WorldMap.plan("test:muur", a, b, 50_000, -64, 200);
+            boolean ok = r != null && !WorldMap.clear("test:muur", a, b);
+            var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:muur", prev, q); prev = q; }
+            ok(ok, "vliegroute om een muur heen op de kaart: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
+        }
         p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
         ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")

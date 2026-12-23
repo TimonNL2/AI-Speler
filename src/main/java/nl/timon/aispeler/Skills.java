@@ -1542,7 +1542,7 @@ final class Skills {
                     if (path != null && useRoute(straight, path.size(), Fly.canFly(c) && !byRoute)) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
                 }
                 flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
-                inner = flew ? Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()))
+                inner = flew ? FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()))
                     : new Walk(to, 1.2, title);
             }
             var s = inner.tick(c, h);
@@ -1550,10 +1550,62 @@ final class Skills {
             if (inner instanceof Follow && s.state() != State.BEZIG) { inner = null; return Status.BUSY; }
             if (s.state() == State.MISLUKT && !flew && Fly.canFly(c)) {
                 Walk.stop(c, h); flew = true;
-                inner = Fly.to(c, to.getX(), to.getY(), to.getZ(), "Vlieg naar " + (title != null ? title : to.toShortString()));
+                inner = FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()));
                 return Status.BUSY;
             }
             return s;
+        }
+    }
+    /** Vliegen met een route die vooraf op de kaart (WorldMap) is gepland: om plafonds, bomen en lava heen in plaats van
+     * rechtdoor ertegenaan. Is de rechte lijn vrij, dan gewoon rechtdoor. Mislukt een stuk, dan opnieuw plannen (3 keer). */
+    static final class FlyRoute implements Task {
+        final BlockPos to; final String title; private java.util.concurrent.CompletableFuture<List<BlockPos>> planning;
+        private List<BlockPos> legs; private int leg, replans; private Fly fly; private long planT;
+        private FlyRoute(BlockPos to, String title) { this.to = to; this.title = title; }
+        static Task of(Minecraft c, BlockPos to, String title) {
+            String dim = c.level.dimension().identifier().toString();
+            var from = c.player.blockPosition();
+            if (from.distSqr(to) < 12 * 12 || WorldMap.clear(dim, from, to)) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            return new FlyRoute(to, title);
+        }
+        public String titel() { return title; }
+        public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
+        public void reset() { fly = null; }
+        private void plan(Minecraft c) {
+            String dim = c.level.dimension().identifier().toString(); var from = c.player.blockPosition();
+            int minY = c.level.getMinY() + 1, maxY = dim.endsWith("the_nether") && from.getY() < 128 ? 125 : c.level.getMaxY() - 1;
+            planT = System.currentTimeMillis();
+            planning = java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.plan(dim, from, to, 150_000, minY, maxY));
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (legs == null && planning == null) plan(c);
+            if (planning != null) {
+                if (!planning.isDone()) {
+                    Walk.stop(c, h);
+                    if (System.currentTimeMillis() - planT > 4000) { planning.cancel(true); planning = null; legs = List.of(to); leg = 0; Log.d("VLIEGROUTE", "plannen duurde te lang, rechtdoor"); }
+                    return Status.BUSY;
+                }
+                List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
+                planning = null;
+                legs = r != null ? r : List.of(to); leg = 0; fly = null;
+                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString());
+            }
+            if (leg >= legs.size()) return Status.done("");
+            var wp = legs.get(leg);
+            if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title);
+            boolean last = leg == legs.size() - 1;
+            // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
+            if (!last && c.player.position().distanceToSqr(Vec3.atBottomCenterOf(wp)) < 1.5 * 1.5) { leg++; fly = null; return Status.BUSY; }
+            var s = fly.tick(c, h);
+            if (s.state() == State.BEZIG) return s;
+            fly = null;
+            if (s.state() == State.MISLUKT) {
+                if (++replans > 3) return s;
+                Log.d("VLIEGROUTE", "stuk " + (leg + 1) + " lukte niet (" + s.info() + "), opnieuw plannen");
+                legs = null; return Status.BUSY;
+            }
+            leg++;
+            return last ? s : Status.BUSY;
         }
     }
     /** Volgt jouw route langs waypoints, zoals jij liep of vloog: sturen, sprinten, springen bij een trede of muur,

@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.63 kaart en vliegroutes
+
+- **Door** Claude
+- **Aanleiding** timon (22:32): "zorg dat hij op de achtergrond iets heeft waarin elk blokje en dingetje in de wereld in kaart gebracht kan worden zodat hij ook alles beter begrijpt". Doel (22:34): alle materials van een schematic als pumpkin_dispensing_variant in ongeveer een half uur in een chest.
+- **Wat veranderde**
+  - Nieuw `WorldMap`: per sectie twee bitsets (dicht en gevaar), elke tik één chunk rond de speler. De directe omgeving om de 5 s opnieuw, de rest om de 60 s. In de overworld ±64 rond de speler, in de nether de hele hoogte.
+  - Opslag in `geheugen/<server>-kaart-<dim>.bin.gz`, om de 5 minuten en bij het verlaten.
+  - `WorldMap.plan`: A* in cellen van 2 blocks met 26 buren, zonder hoekjes af te snijden. Onbekend kost 2,5, vlak boven gevaar 4, dicht of gevaar is verboden. Daarna uitgedund tot rechte stukken.
+  - `Skills.FlyRoute`: `Go` gebruikt het bij vliegen als de rechte lijn volgens de kaart niet vrij is. Plannen gaat async (max 4 s), daarna vliegt hij stuk voor stuk en plant hij bij een mislukking opnieuw (3x).
+- **Getest** `java Build.java`, 359 controles, waaronder een vliegroute om een muur heen. In het spel nog testen: de opbouw van de kaart, hoeveel tijd een tik kost, en de route naar de nether bricks.
+
 ## 2026-12-23 · KLAAR · 0.9.62 algemeen: vastzitten sneller zien, eerst wat al kan
 
 - **Door** Claude

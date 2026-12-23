@@ -1,0 +1,245 @@
+package nl.timon.aispeler;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+
+/** Kaart op de achtergrond (timon 23-12: "iets waarin elk blokje in de wereld in kaart gebracht kan worden"): per stuk van
+ * 16x16x16 blokken onthoudt hij wat dicht is en wat gevaarlijk (lava, vuur, magma). Zo kan hij een vliegroute vooraf
+ * plannen, ook door stukken die nu niet geladen zijn. Wordt bewaard naast het geheugen, per server en per dimensie. */
+final class WorldMap {
+    private WorldMap() {}
+
+    /** Eén stuk van 16x16x16: twee bitsets van 4096 bits. Wordt nooit aangepast, alleen vervangen (veilig voor de planner-thread). */
+    record Section(long[] solid, long[] danger) {
+        static final Section AIR = new Section(new long[64], new long[64]);
+        boolean solid(int i) { return (solid[i >> 6] >>> (i & 63) & 1) != 0; }
+        boolean danger(int i) { return (danger[i >> 6] >>> (i & 63) & 1) != 0; }
+    }
+    private static final Map<String, Map<Long, Section>> MAPS = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> scanned = new HashMap<>();
+    private static Path dir; private static String server = ""; private static long lastSave; private static volatile boolean dirty;
+    private static final IdentityHashMap<BlockState, Byte> KIND = new IdentityHashMap<>();
+
+    static long key(int cx, int sy, int cz) { return ((long) (cx & 0x3FFFFF) << 42) | ((long) (cz & 0x3FFFFF) << 20) | (sy & 0xFFFFF); }
+    static Map<Long, Section> map(String dim) { return MAPS.computeIfAbsent(dim, d -> new ConcurrentHashMap<>()); }
+
+    /** null = onbekend, anders of het blok dicht is. */
+    static Boolean solid(String dim, int x, int y, int z) {
+        var s = map(dim).get(key(x >> 4, y >> 4, z >> 4));
+        return s == null ? null : s.solid(((y & 15) << 8) | ((z & 15) << 4) | (x & 15));
+    }
+    static boolean danger(String dim, int x, int y, int z) {
+        var s = map(dim).get(key(x >> 4, y >> 4, z >> 4));
+        return s != null && s.danger(((y & 15) << 8) | ((z & 15) << 4) | (x & 15));
+    }
+    static int sections(String dim) { return map(dim).size(); }
+
+    /** 0 = vrij, 1 = dicht, 2 = gevaarlijk (en vrij), 3 = gevaarlijk en dicht. */
+    private static byte kind(BlockState st) { // alleen op de client-thread
+        {
+            Byte k = KIND.get(st);
+            if (k != null) return k;
+            boolean solid = !st.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
+            String id = World.id(st);
+            boolean danger = st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || id.endsWith(":fire") || id.endsWith("soul_fire")
+                || id.endsWith("magma_block") || id.endsWith("cactus") || id.endsWith("powder_snow") || id.endsWith("sweet_berry_bush") || id.endsWith("wither_rose");
+            byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0));
+            KIND.put(st, b);
+            return b;
+        }
+    }
+
+    /** Elke tik één stuk wereld rond de speler in kaart brengen (dichtstbij eerst, hetzelfde stuk hooguit eens per minuut). */
+    static void tick(Minecraft c) {
+        if (c.level == null || c.player == null) return;
+        String dim = c.level.dimension().identifier().toString();
+        var me = c.player.blockPosition(); int pcx = me.getX() >> 4, pcz = me.getZ() >> 4;
+        long now = System.currentTimeMillis();
+        LevelChunk pick = null; long pickKey = 0;
+        outer:
+        for (int r = 0; r <= 8; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+            int cx = pcx + dx, cz = pcz + dz;
+            long k = key(cx, 0, cz) ^ dim.hashCode();
+            Long t = scanned.get(k);
+            if (t != null && now - t < (r <= 1 ? 5_000 : 60_000)) continue;
+            var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+            if (ch == null) continue;
+            pick = ch; pickKey = k; break outer;
+        }
+        if (pick == null) { maybeSave(); return; }
+        scanned.put(pickKey, now);
+        var m = map(dim); var secs = pick.getSections();
+        int minSy = c.level.getMinSectionY();
+        int from = Math.max(0, ((me.getY() - 64) >> 4) - minSy), to = Math.min(secs.length - 1, ((me.getY() + 64) >> 4) - minSy);
+        // In de nether de hele hoogte (128 + het dak), dat is maar 8-9 stukken.
+        if (dim.endsWith("the_nether")) { from = 0; to = Math.min(secs.length - 1, 8); }
+        int cx = pick.getPos().x(), cz = pick.getPos().z();
+        for (int i = from; i <= to; i++) {
+            var sec = secs[i]; int sy = i + minSy;
+            if (sec == null || sec.hasOnlyAir()) { m.put(key(cx, sy, cz), Section.AIR); continue; }
+            long[] so = new long[64], da = new long[64];
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+                byte k = kind(sec.getBlockState(x, y, z));
+                if (k == 0) continue;
+                int idx = (y << 8) | (z << 4) | x;
+                if ((k & 1) != 0) so[idx >> 6] |= 1L << (idx & 63);
+                if ((k & 2) != 0) da[idx >> 6] |= 1L << (idx & 63);
+            }
+            m.put(key(cx, sy, cz), new Section(so, da));
+        }
+        dirty = true;
+        maybeSave();
+    }
+
+    // ------------------------------------------------------------------ bewaren
+    static void use(Path geheugenDir, String srv) {
+        save();
+        MAPS.clear(); scanned.clear(); dir = geheugenDir; server = srv == null ? "" : srv;
+        if (dir == null || server.isEmpty()) return;
+        try (var files = Files.list(dir)) {
+            for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-kaart-")).toList()) {
+                String dim = f.getFileName().toString().substring((server + "-kaart-").length()).replace(".bin.gz", "").replace('_', ':');
+                try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f))))) {
+                    int n = in.readInt(); var m = map(dim);
+                    for (int i = 0; i < n; i++) {
+                        long k = in.readLong(); boolean air = in.readBoolean();
+                        if (air) { m.put(k, Section.AIR); continue; }
+                        long[] so = new long[64], da = new long[64];
+                        for (int j = 0; j < 64; j++) so[j] = in.readLong();
+                        for (int j = 0; j < 64; j++) da[j] = in.readLong();
+                        m.put(k, new Section(so, da));
+                    }
+                    Log.d("KAART", dim + ": " + n + " stukken geladen");
+                } catch (IOException | RuntimeException e) { Log.d("KAART", "lezen mislukt " + f.getFileName() + ": " + e); }
+            }
+        } catch (IOException ignored) {}
+    }
+    private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) save(); }
+    static synchronized void save() {
+        if (!dirty || dir == null || server.isEmpty()) return;
+        dirty = false; lastSave = System.currentTimeMillis();
+        for (var e : MAPS.entrySet()) {
+            var f = dir.resolve(server + "-kaart-" + e.getKey().replace(':', '_') + ".bin.gz");
+            var tmp = f.resolveSibling(f.getFileName() + ".tmp");
+            try {
+                Files.createDirectories(dir);
+                try (var out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(tmp))))) {
+                    var snap = new ArrayList<>(e.getValue().entrySet());
+                    out.writeInt(snap.size());
+                    for (var s : snap) {
+                        out.writeLong(s.getKey()); boolean air = s.getValue() == Section.AIR; out.writeBoolean(air);
+                        if (air) continue;
+                        for (long l : s.getValue().solid()) out.writeLong(l);
+                        for (long l : s.getValue().danger()) out.writeLong(l);
+                    }
+                }
+                Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (IOException ex) { Log.d("KAART", "bewaren mislukt: " + ex); }
+        }
+    }
+
+    // ------------------------------------------------------------------ vliegroute plannen
+    /** Een vliegroute in stappen van 2 blokken (A* over de kaart), uitgedund tot rechte stukken. Onbekend telt als vrij maar
+     * duurder; dicht en gevaarlijk (ook vlak boven lava) niet. null als er geen route is. Puur op de kaart: mag op een eigen thread. */
+    static List<BlockPos> plan(String dim, BlockPos from, BlockPos to, int maxNodes, int minY, int maxY) {
+        var r = plan(dim, new int[] { from.getX(), from.getY(), from.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() }, maxNodes, minY, maxY);
+        if (r == null) return null;
+        var out = new ArrayList<BlockPos>(); for (var q : r) out.add(new BlockPos(q[0], q[1], q[2]));
+        return out;
+    }
+    static boolean clear(String dim, BlockPos a, BlockPos b) { return clear(dim, new int[] { a.getX(), a.getY(), a.getZ() }, new int[] { b.getX(), b.getY(), b.getZ() }); }
+    /** Zuiver Java (te testen zonder Minecraft): punten als {x, y, z}. */
+    static List<int[]> plan(String dim, int[] from, int[] to, int maxNodes, int minY, int maxY) {
+        record N(int x, int y, int z) {}
+        record E(N n, double f) {}
+        final int S = 2;
+        var start = new N(Math.floorDiv(from[0], S), Math.floorDiv(from[1], S), Math.floorDiv(from[2], S));
+        var goal = new N(Math.floorDiv(to[0], S), Math.floorDiv(to[1], S), Math.floorDiv(to[2], S));
+        var open = new PriorityQueue<E>(Comparator.comparingDouble(E::f));
+        var g = new HashMap<N, Double>(); var prev = new HashMap<N, N>();
+        g.put(start, 0.0); open.add(new E(start, 0));
+        N best = start; double bestH = Double.MAX_VALUE; int expanded = 0;
+        while (!open.isEmpty() && expanded < maxNodes) {
+            var e = open.poll(); var n = e.n();
+            double gn = g.getOrDefault(n, Double.MAX_VALUE);
+            double h = Math.sqrt(sq(n.x - goal.x) + sq(n.y - goal.y) + sq(n.z - goal.z));
+            if (h < bestH) { bestH = h; best = n; }
+            if (h <= 1.5) { best = n; break; }
+            expanded++;
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dy == 0 && dz == 0) continue;
+                var m = new N(n.x + dx, n.y + dy, n.z + dz);
+                if (m.y * S < minY || m.y * S + 1 > maxY) continue;
+                double cell = cellCost(dim, m.x * S, m.y * S, m.z * S, S);
+                if (cell < 0 && !m.equals(goal)) continue;
+                // Schuin: geen hoekjes afsnijden (ook de rechte buren moeten vrij zijn).
+                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1) {
+                    boolean cut = dx != 0 && cellCost(dim, (n.x + dx) * S, n.y * S, n.z * S, S) < 0
+                        || dy != 0 && cellCost(dim, n.x * S, (n.y + dy) * S, n.z * S, S) < 0
+                        || dz != 0 && cellCost(dim, n.x * S, n.y * S, (n.z + dz) * S, S) < 0;
+                    if (cut) continue;
+                }
+                double step = Math.sqrt(dx * dx + dy * dy + dz * dz) * Math.max(1, cell);
+                double ng = gn + step;
+                if (ng < g.getOrDefault(m, Double.MAX_VALUE)) {
+                    g.put(m, ng); prev.put(m, n);
+                    open.add(new E(m, ng + 1.3 * Math.sqrt(sq(m.x - goal.x) + sq(m.y - goal.y) + sq(m.z - goal.z))));
+                }
+            }
+        }
+        if (bestH > 3) return null; // niet (bijna) bij het doel gekomen
+        var cells = new ArrayList<N>();
+        for (var n = best; n != null; n = prev.get(n)) cells.add(n);
+        Collections.reverse(cells);
+        var pts = new ArrayList<int[]>();
+        for (var n : cells) pts.add(new int[] { n.x * S + 1, n.y * S, n.z * S + 1 });
+        pts.add(to);
+        // Uitdunnen: zo ver mogelijk rechtdoor zolang de lijn vrij is.
+        var out = new ArrayList<int[]>(); int i = 0;
+        while (i < pts.size() - 1) {
+            int j = pts.size() - 1;
+            while (j > i + 1 && !clear(dim, pts.get(i), pts.get(j))) j--;
+            out.add(pts.get(j)); i = j;
+        }
+        return out;
+    }
+    private static double sq(double d) { return d * d; }
+    /** -1 = dicht of gevaarlijk; anders de kosten (1 = bekend vrij, 2.5 = onbekend, 4 = vlak boven of naast gevaar). */
+    private static double cellCost(String dim, int x0, int y0, int z0, int s) {
+        boolean unknown = false;
+        for (int x = x0; x < x0 + s; x++) for (int y = y0; y < y0 + s; y++) for (int z = z0; z < z0 + s; z++) {
+            var so = solid(dim, x, y, z);
+            if (so == null) { unknown = true; continue; }
+            if (so || danger(dim, x, y, z)) return -1;
+        }
+        // Lava of vuur vlak onder of naast: liever niet.
+        for (int dy = -3; dy < 0; dy++) if (danger(dim, x0, y0 + dy, z0) || danger(dim, x0 + 1, y0 + dy, z0 + 1)) return 4;
+        return unknown ? 2.5 : 1;
+    }
+    /** Is de rechte lijn tussen twee punten vrij (op de kaart, met een marge voor het lichaam)? Onbekend telt als vrij. */
+    static boolean clear(String dim, int[] a, int[] b) {
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+        double len = Math.sqrt(dx * dx + dy * dy + dz * dz); int steps = (int) Math.ceil(len * 2);
+        for (int i = 0; i <= steps; i++) {
+            double t = steps == 0 ? 0 : (double) i / steps;
+            double x = a[0] + .5 + dx * t, y = a[1] + dy * t, z = a[2] + .5 + dz * t;
+            for (int oy = 0; oy <= 1; oy++) {
+                int bx = (int) Math.floor(x), by = (int) Math.floor(y) + oy, bz = (int) Math.floor(z);
+                var so = solid(dim, bx, by, bz);
+                if (so != null && (so || danger(dim, bx, by, bz))) return false;
+            }
+        }
+        return true;
+    }
+}
