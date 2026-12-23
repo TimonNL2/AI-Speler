@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.72 farm-ingang als route
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.71: hij daalde recht omlaag en bleef op het dak staan, boven de guardians.
+- **Wat veranderde** `Brain.levelsTask`: alle plekken met "ingang" binnen 24 blocks van de farm, gesorteerd op naam. Naar de eerste reist hij met Go, de rest vliegt hij met `Fly.to`.
+- **Getest** `java Build.java`. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.71 geen uit-aan-lus
 
 - **Door** Claude

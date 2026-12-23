@@ -662,11 +662,24 @@ public final class Brain {
         var tasks = new ArrayList<Skills.Task>();
         // De ingang (bv. "onthoud farm ingang op x y z"): eerst daarheen, dan naar binnen (gezien: anders onder de vloer
         // of achter het trapdoor). Op de ingang aankomen van boven: eerst erboven, dan omlaag.
-        var in = placeLike("ingang", "entrance");
-        if (in != null && in.distSqr(new BlockPos(farm.x(), farm.y(), farm.z())) < 24 * 24) {
-            tasks.add(Skills.travel(c, in.above(8), farmName + " (boven de ingang)"));
-            tasks.add(new Skills.Later("Omlaag naar de ingang", () -> { var mc = Minecraft.getInstance(); return Skills.Fly.to(mc, in.getX(), in.getY(), in.getZ(), "Omlaag naar de ingang"); }));
-        } else tasks.add(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
+        // Meerdere punten ("farm ingang", "farm ingang 2", ...): op naam gesorteerd precies langs vliegen, zoals jij naar
+        // binnen gaat (gezien: recht van boven blokkeerde het glazen dak).
+        var farmPos = new BlockPos(farm.x(), farm.y(), farm.z());
+        var way = new TreeMap<String, BlockPos>();
+        for (var e : memory.places().entrySet()) {
+            String n = e.getKey().toLowerCase(Locale.ROOT);
+            if (!(n.contains("ingang") || n.contains("entrance")) || !e.getValue().dim().equals(dim)) continue;
+            var q = new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+            if (q.distSqr(farmPos) < 24 * 24) way.put(n, q);
+        }
+        if (!way.isEmpty()) {
+            boolean first = true;
+            for (var e : way.entrySet()) {
+                var q = e.getValue();
+                if (first) { tasks.add(Skills.travel(c, q, farmName + " (" + e.getKey() + ")")); first = false; }
+                tasks.add(new Skills.Later("Naar " + e.getKey(), () -> Skills.Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey())));
+            }
+        } else tasks.add(Skills.travel(c, farmPos, farmName));
         if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
         tasks.add(Skills.Repair.levels(lv, spot));
         return new Skills.Seq(tasks);
