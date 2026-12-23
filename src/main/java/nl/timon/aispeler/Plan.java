@@ -82,7 +82,15 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static String[] storeChest(String text) {
         String t = norm(text);
         int sh = t.toLowerCase(Locale.ROOT).indexOf("shulker");
-        var m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?[\"']?([\\w\\-]+(?:\\s+tot\\s+[\\w\\-]+)?)[\"']?\\s*[.!]?").matcher(t);
+        var m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?(?:[\"']([^\"']+)[\"']|([\\w\\-]+(?:\\s+(?!(?:en|daarna|dan|voor|hier|daar)\\b)[\\w\\-]+){0,4}))(?=\\s*(?:$|[.!,]|en\\b|daarna\\b|dan\\b))\\s*[.!]?").matcher(t);
+        // Een label van meer woorden ("ai test", met of zonder aanhalingstekens) blijft heel; gezien: "kist met tag ai test" werd kist "ai" + shulkers "test".
+        while (m.find()) {
+            if (sh < 0 || m.start() < sh) continue;
+            String name = (m.group(1) != null ? m.group(1) : m.group(2)).strip();
+            if (name.matches("(?i)met|die|genaamd|en|in|hier|daar|ernaast|van|bij|leggen|stoppen|zetten|doen")) continue;
+            return new String[] { name, (t.substring(0, m.start()) + " " + t.substring(m.end())).strip() };
+        }
+        m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?[\"']?([\\w\\-]+(?:\\s+tot\\s+[\\w\\-]+)?)[\"']?\\s*[.!]?").matcher(t);
         while (m.find()) {
             if (sh < 0 || m.start() < sh) continue;
             String name = m.group(1);

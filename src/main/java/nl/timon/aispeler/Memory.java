@@ -275,7 +275,7 @@ final class Memory {
     boolean mayTake(Chest ch) {
         var r = role(label(ch.dim(), ch.x(), ch.y(), ch.z()));
         var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
-        return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()));
+        return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()) && !packet(sh.id())); // ook een neergezet pakket blijft heel
     }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
     /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte

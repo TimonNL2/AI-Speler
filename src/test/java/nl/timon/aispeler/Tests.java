@@ -144,6 +144,11 @@ public class Tests {
             var ch = pm.chestAt("minecraft:overworld", 10, 64, 10);
             ok(pm.shulkerStock(ch, "minecraft:comparator") == 8, "shulkervoorraad zonder pakketten");
             pm.packet(recs.get(0).id(), true);
+            var tagged = Plan.materials("haal en craft al deze items van de schematic met de naam tilable auto crafter stop alles in shulkerboxes en doe ze in de kist met tag ai test");
+            ok("ai test".equals(tagged.kist()) && tagged.shulkerLabel().isEmpty() && tagged.shulkers(), "label van twee woorden: " + tagged);
+            var quoted = Plan.storeChest("craft de schematic pumpkin in shulkers en leg de shulkers daarna in de kist met label \"ai test\"");
+            ok("ai test".equals(quoted[0]), "label tussen aanhalingstekens: " + quoted[0]);
+            ok("sh1 tot sh5".equals(Plan.storeChest("doe het in shulkers en dan in de kist sh1 tot sh5")[0]), "reeks blijft een reeks");
             ok(pm.shulkerStock(ch, "minecraft:comparator") == 5, "pakket telt niet als voorraad");
             ok(Memory.fromJson(pm.toJson()).packet(recs.get(0).id()), "pakket blijft na herstart");
             var placed = pm.observeShulkers("neergezet", "minecraft:overworld", 20, 64, 20, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3))));

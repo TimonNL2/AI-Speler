@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.19
+
+Voor Minecraft 26.3 met Fabric API. Na de tiende ronde op Stonehaven (shulker in de kist met label "ai test" gelegd).
+
+- **Labels van meer woorden:** "doe ze in de kist met tag ai test" (ook met aanhalingstekens) leest hij nu als kist "ai test", niet als kist "ai" en shulkers "test".
+- **Neergezette pakketten blijven heel:** hij haalde spullen uit de shulker van de vorige opdracht die nog op de grond stond.
+
 ## 0.9.18
 
 Voor Minecraft 26.3 met Fabric API. Na de negende ronde op Stonehaven (auto crafter gelukt: alles behalve waxed copper bulb in één shulker).

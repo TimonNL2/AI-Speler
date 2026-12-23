@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.19 tiende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 10: zelf een kist met label "ai test" neergezet. De opdracht in gewone woorden werd verkeerd gelezen: kist "ai", shulkerlabel "test". Met een rechtstreeks plan lukte het in 37 s: 15 items in shulker 89, in de kist "ai test". Wel haalde hij items uit shulker 88, een pakket dat nog op de grond stond.
+- **Wat veranderde** `Plan.storeChest` neemt een label van meer woorden of tussen aanhalingstekens heel (tot het einde, een leesteken of "en/daarna/dan"). `Memory.mayTake` weigert ook een neergezet pakket.
+- **Getest** `java Build.java`, 353 controles (twee woorden, aanhalingstekens, reeks sh1 tot sh5). In het spel: ronde 11.
+
 ## 2026-12-23 · KLAAR · 0.9.18 negende ronde op Stonehaven
 
 - **Door** Claude
