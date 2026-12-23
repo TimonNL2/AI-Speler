@@ -36,6 +36,8 @@ final class Skills {
         Status tick(Minecraft c, Hands h);
         /** Na een pauze of onderbreking opnieuw beginnen vanaf de huidige toestand. */
         default void reset() {}
+        /** Vastgelopen (25 s geen voortgang): kan de taak zelf verder (alleen het huidige onderdeel opgeven)? */
+        default boolean unstick(String why) { return false; }
     }
 
     // ------------------------------------------------------------------ kijken
@@ -113,7 +115,13 @@ final class Skills {
             if (c.gui.screen() instanceof AbstractContainerScreen<?> s && s.getMenu() instanceof InventoryMenu menu) {
                 // Inventarisplek 9..35 staat in het menu op dezelfde index.
                 Slot slot = menu.slots.get(from);
-                Hands.click(c, slot, true);
+                // Met een cijfertoets naar de hotbar wisselen: werkt ook als de hotbar vol is (shift-klik doet dan niets,
+                // en dan bleef hij eindeloos proberen, gezien met 80 slime blocks in een volle inventaris).
+                var inv = c.player.getInventory(); int to = -1;
+                for (int i = 0; i < 9 && to < 0; i++) if (inv.getItem(i).isEmpty()) to = i;
+                for (int i = 8; i >= 0 && to < 0; i--) if (!tool(inv.getItem(i)) && !food(inv.getItem(i)) && !shulker(inv.getItem(i))) to = i;
+                if (to < 0) to = inv.getSelectedSlot();
+                Hands.swap(c, slot, to);
                 Hands.closeScreen(c);
                 return Status.done("");
             }
@@ -967,14 +975,34 @@ final class Skills {
             }
         };
     }
+    /** Dichterbij gaan (binnen 3 blokken) tot een plek waar de kist recht te zien is: als mikken van verder weg niet lukt
+     * (iets ervoor, zoals hoppers naast de uitvoerkist van een smelter). */
+    static Walk closer(BlockPos box) {
+        return new Walk(box, 3, null) {
+            @Override boolean arrived(Minecraft c2) { return c2.player.getEyePosition().distanceTo(Vec3.atCenterOf(box)) <= 3.2 && World.aim(c2, box, 3.5) != null; }
+            @Override boolean goal(Pathfinder.Node n) {
+                var eye = new Vec3(n.x() + .5, n.y() + 1.62, n.z() + .5);
+                if (eye.distanceTo(Vec3.atCenterOf(box)) > 3.2) return false;
+                return World.aimFrom(Minecraft.getInstance(), eye, box, 3.5) != null;
+            }
+        };
+    }
+    /** Hetzelfde blok, of de andere helft van dezelfde dubbele kist. */
+    static boolean sameBox(Minecraft c, BlockPos hit, BlockPos box) {
+        if (hit.equals(box)) return true;
+        var st = c.level.getBlockState(box);
+        if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE)
+            return hit.equals(box.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)));
+        return false;
+    }
     /** Een kist (of ander blok met een menu) openen zoals jij: erheen (ver weg: vliegend of jouw route), dan lopend naar
      * een plek waar je hem ziet, ernaar kijken en rechtsklikken. Ziet hij hem niet of zit er iets tussen: andere plek. */
     static final class Open {
         /** Kisten waar hij deze klus niet bij kon komen: niet steeds opnieuw proberen (Gather slaat ze over). */
         static final Set<BlockPos> UNREACHABLE = Collections.synchronizedSet(new HashSet<>());
-        final BlockPos box; private Task move; private int wait, miss, moves, total;
+        final BlockPos box; private Task move, forced; private int wait, miss, moves, total;
         Open(BlockPos box) { this.box = box; }
-        void reset() { move = null; wait = 0; miss = 0; }
+        void reset() { move = null; forced = null; wait = 0; miss = 0; }
         Status tick(Minecraft c, Hands h) {
             var st = tick0(c, h);
             if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
@@ -982,8 +1010,16 @@ final class Skills {
         }
         private Status tick0(Minecraft c, Hands h) {
             // Dichtbij (binnen 24 blokken) en na 30 s nog niet open: niet blijven duwen, deze kist overslaan.
-            if (++total > 20 * 30 && box.distSqr(c.player.blockPosition()) < 24 * 24 && c.gui.screen() == null)
+            // Alleen de tijd dichtbij telt (eerst 200 blokken lopen duurt zelf al langer dan 30 s).
+            if (box.distSqr(c.player.blockPosition()) < 24 * 24) total++;
+            if (total > 20 * 30 && box.distSqr(c.player.blockPosition()) < 24 * 24 && c.gui.screen() == null)
                 return Status.fail("Ik kom na 30 s nog niet bij de kist bij " + box.toShortString() + ".");
+            // Mikken lukte niet: eerst dichterbij lopen, ook al "ziet" hij hem van hier.
+            if (forced != null) {
+                var s = forced.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                forced = null;
+            }
             Vec3 aim = World.aimUse(c, box, REACH);
             if (aim == null) {
                 if (move == null) {
@@ -1001,11 +1037,17 @@ final class Skills {
             if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
             look(c, aim, 2);
             if (World.softInWay(c, box)) { if (wait++ % 4 == 0) h.tap(c, Hands.Key.AANVAL); return Status.BUSY; } // gras ervoor: wegslaan
-            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(box)) {
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && sameBox(c, b.getBlockPos(), box)) {
                 miss = 0;
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
                 if (wait > 100) return Status.fail("Kist ging niet open.");
-            } else if (++miss > 60) { miss = 0; move = toSee(box); moves++; } // iets in de weg: een andere plek
+            } else if (++miss > 40) {
+                // Iets in de weg: dichterbij of een andere plek.
+                miss = 0; moves++;
+                Log.d("OPENEN", "mikken op " + box.toShortString() + " lukt niet (" + why(c, box) + "), ik ga dichterbij");
+                if (moves > 6) return Status.fail("Ik krijg de kist bij " + box.toShortString() + " niet in het vizier.");
+                Walk.stop(c, h); forced = closer(box);
+            }
             return Status.BUSY;
         }
     }
@@ -1529,22 +1571,49 @@ final class Skills {
                 var s = lvl.getBlockState(p);
                 if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
                 if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;
+                // Niet bovenop iets wat opengaat bij rechtsklikken (hopper, kist, oven, werkbank): dan opent het menu in plaats van neerzetten.
+                if (lvl.getBlockEntity(p.below()) != null || World.usable(lvl.getBlockState(p.below()))) continue;
+                // Niet pal naast een kist, hopper of oven: dan staat hij voor jouw kist (zag ik bij de uitvoerkist van een smelter).
+                boolean nextTo = false;
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) nextTo |= lvl.getBlockEntity(p.relative(d)) != null;
+                if (nextTo) continue;
                 if (!lvl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(p)).isEmpty()) continue;
                 return p;
             }
         return null;
     }
+    /** Wat de mikstralen naar de plek raken (voor het logboek). */
+    static String clipInfo(Minecraft c, BlockPos at) {
+        var p = c.player; Vec3 eye = p.getEyePosition(); var sb = new StringBuilder();
+        int n = 0;
+        for (Vec3 v : World.candidates(eye, at)) {
+            if (n++ >= 3) break;
+            Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            sb.append(hit.getType()).append(' ').append(World.id(c.level.getBlockState(hit.getBlockPos()))).append(' ').append(hit.getBlockPos().toShortString()).append(' ').append(hit.getDirection())
+              .append(String.format(java.util.Locale.ROOT, " %.1f; ", eye.distanceTo(hit.getLocation())));
+        }
+        return sb.toString();
+    }
+    /** Waarom neerzetten niet lukt: voor het logboek. */
+    static String why(Minecraft c, BlockPos at) {
+        var p = c.player; String hit = c.hitResult instanceof BlockHitResult b ? World.id(c.level.getBlockState(b.getBlockPos())) + " " + b.getBlockPos().toShortString() + " " + b.getDirection() : String.valueOf(c.hitResult == null ? null : c.hitResult.getType());
+        return "lukt niet bij " + at.toShortString() + ": daar " + World.id(c.level.getBlockState(at)) + ", eronder " + World.id(c.level.getBlockState(at.below()))
+            + ", ik sta op " + p.blockPosition().toShortString() + " (oog " + String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", p.getEyePosition().x, p.getEyePosition().y, p.getEyePosition().z) + "), vast " + Workbench.id(p.getMainHandItem())
+            + ", mik " + hit + ", entiteiten op de plek " + c.level.getEntities(p, new AABB(at)).stream().map(e -> e.getType().toShortString()).toList() + ", menu " + (c.gui.screen() == null ? "-" : c.gui.screen().getClass().getSimpleName());
+    }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim; private ToHotbar fetch; private net.minecraft.world.item.Item held;
+        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
-        public void reset() { t = 0; fetch = null; }
+        public void reset() { t = 0; fetch = null; move = null; }
         public Status tick(Minecraft c, Hands h) {
             var st = c.level.getBlockState(at);
             // Staat er nu het blok van het item dat ik vasthield (een shulker met inhoud past niet meer op "what", die kijkt ook naar de inhoud): gelukt.
             if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) || held != null && st.getBlock().asItem() == held ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            if (move != null) { var s = move.tick(c, h); if (s.state() == State.BEZIG) return s; move = null; Walk.stop(c, h); }
             var inv = c.player.getInventory();
             int slot = -1;
             for (int i = 0; i < 36; i++) if (!inv.getItem(i).isEmpty() && what.test(inv.getItem(i))) { slot = i; if (i < 9) break; }
@@ -1552,11 +1621,13 @@ final class Skills {
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
             held = inv.getItem(slot).getItem();
-            if (++t > 80) return Status.fail("Kon de " + name + " niet neerzetten.");
+            if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
             Vec3 aim = placeAim(c, at);
             if (aim == null) {
                 if (!World.reachable(c, at.below(), REACH)) return Status.fail("De plek voor de " + name + " is te ver.");
-                if (++noAim > 60) return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken.");
+                if (++noAim > 60) { Log.d("PLAATS", why(c, at) + " | " + clipInfo(c, at)); return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken."); }
+                // Na een seconde nog geen goede mikplek: een stukje dichterbij lopen (naast de plek, niet erop).
+                if (noAim % 20 == 0 && steps++ < 2) { Log.d("PLAATS", "geen mikpunt naar " + at.toShortString() + ", dichterbij: " + clipInfo(c, at)); move = new Walk(at, 2.0, null); t = Math.max(0, t - 30); }
                 return Status.BUSY;
             }
             noAim = 0;

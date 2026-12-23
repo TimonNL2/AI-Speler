@@ -31,6 +31,14 @@ final class World implements Pathfinder.Grid {
         return (s.is(BlockTags.DOORS) || s.is(BlockTags.FENCE_GATES)) && !s.is(Blocks.IRON_DOOR)
             && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
     }
+    /** Blokken die iets doen bij rechtsklikken (menu, deur, knop, hendel, composter): daar zet je niets op neer. */
+    static boolean usable(BlockState s) {
+        var b = s.getBlock();
+        return door(s) || s.hasBlockEntity() || b instanceof net.minecraft.world.level.block.CraftingTableBlock
+            || b instanceof net.minecraft.world.level.block.ButtonBlock || b instanceof net.minecraft.world.level.block.LeverBlock
+            || b instanceof net.minecraft.world.level.block.ComposterBlock || b instanceof net.minecraft.world.level.block.DiodeBlock
+            || b instanceof net.minecraft.world.level.block.NoteBlock || b instanceof net.minecraft.world.level.block.BedBlock;
+    }
     static boolean closedDoor(BlockState s) { return door(s) && !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN); }
     @Override public boolean solid(int x, int y, int z) {
         var s = at(x, y, z);

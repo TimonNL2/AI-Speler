@@ -225,7 +225,8 @@ final class Workbench {
             var carried = m.getCarried(); var inv = c.player.getInventory();
             Slot empty = null;
             for (var s : m.slots) {
-                if (s.container != inv) continue;
+                // Alleen gewone vakken (niet harnas of tweede hand: daar past het niet en dan blijft het aan de muis hangen).
+                if (s.container != inv || s.getContainerSlot() >= 36 || !s.mayPlace(carried)) continue;
                 if (!s.getItem().isEmpty() && ItemStack.isSameItemSameComponents(s.getItem(), carried) && s.getItem().getCount() < s.getItem().getMaxStackSize()) { Hands.click(c, s, false); return; }
                 if (s.getItem().isEmpty() && empty == null) empty = s;
             }

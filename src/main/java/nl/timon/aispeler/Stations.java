@@ -238,7 +238,7 @@ final class Stations {
             if (got > lastGot) { lastGot = got; idle = 0; }
             else if (polls > 0) idle++;
             // Lang niets nieuws: bijvullen als ik nog invoer heb, anders stoppen met wat er is.
-            if (idle >= 8) {
+            if (idle >= (got > 0 ? 10 : 25)) {
                 if (inInv > 0 && puts < 4) {
                     int n = Math.min(inInv, want - got + margin(want - got));
                     puts++; idle = 0;
@@ -261,7 +261,7 @@ final class Stations {
     static void putBack(Minecraft c, net.minecraft.world.inventory.AbstractContainerMenu m) {
         var carried = m.getCarried(); Slot empty = null;
         for (var s : m.slots) {
-            if (s.container != c.player.getInventory()) continue;
+            if (s.container != c.player.getInventory() || s.getContainerSlot() >= 36 || !s.mayPlace(carried)) continue;
             if (!s.getItem().isEmpty() && ItemStack.isSameItemSameComponents(s.getItem(), carried) && s.getItem().getCount() < s.getItem().getMaxStackSize()) { Hands.click(c, s, false); return; }
             if (s.getItem().isEmpty() && empty == null) empty = s;
         }

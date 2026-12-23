@@ -195,6 +195,11 @@ public final class Hands {
         screen.mouseReleased(e);
         return true;
     }
+    /** Cijfertoets boven een vak (zoals jij 1-9 indrukt met de muis op een item): wisselt dat vak met hotbarvak 'hotbar'. */
+    static void swap(Minecraft c, Slot slot, int hotbar) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen) || c.gameMode == null) return;
+        c.gameMode.handleContainerInput(screen.getMenu().containerId, slot.index, hotbar, net.minecraft.world.inventory.ContainerInput.SWAP, c.player);
+    }
     /** Klik met links op een plek in het menu (bv. een receptknop van de steenzaag), in schermpixels. */
     static boolean clickAt(Minecraft c, double x, double y) {
         if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen)) return false;

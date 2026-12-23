@@ -2,6 +2,6 @@
   "required": true,
   "package": "nl.timon.aispeler.mixin",
   "compatibilityLevel": "JAVA_21",
-  "client": ["NoSrgbMixin"],
+  "client": ["NoSrgbMixin", "LagMixin"],
   "injectors": { "defaultRequire": 1 }
 }

@@ -97,8 +97,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         String t = sc[1].trim();
         String naam = "";
         t = t.replaceAll("(?i)\\bsch[ae]m[ae]?t?i[ck]\\w*", "schematic").replaceAll("(?i)\\blitemati[ck]\\b", "litematic");
-        var m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic|bouwwerk)\\s+(?:met\\s+(?:de\\s+|als\\s+)?naam|genaamd|die\\s+heet|named|called)\\s+[\"']?([\\w.\\-]+)").matcher(t);
-        if (m.find()) naam = m.group(1);
+        // "met de naam X": X mag spaties, punten en plussen hebben ("2025.11.23 cobblestone farm 128.2k"); het loopt tot
+        // het volgende stukje opdracht (stop/doe/leg alles in ..., en daarna ...) of het einde. Tussen aanhalingstekens kan ook.
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic|bouwwerk)\\s+(?:met\\s+(?:de\\s+|als\\s+)?naam|genaamd|die\\s+heet|named|called)\\s+(?:[\"'“]([^\"'”]+)[\"'”]|(.+?)(?=\\s+(?:en\\s+)?(?:stop|doe|leg|zet|stopt|daarna|dan|in\\s+(?:de\\s+|een\\s+|mijn\\s+)?shulker\\w*|in\\s+(?:de\\s+)?kist)\\b|\\s*[,;!?]|\\s*$))").matcher(t);
+        if (m.find()) naam = (m.group(1) != null ? m.group(1) : m.group(2)).strip();
         else if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find()) naam = m.group(1);
         else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";

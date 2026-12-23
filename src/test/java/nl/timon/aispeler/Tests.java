@@ -903,6 +903,12 @@ public class Tests {
             {"verzamel de materialen van de pumpkin schematic en doe ze in shulkerboxen", "pumpkin", "", ""},
             {"haal en craft al deze items van deze schemetic met de naam Pumpkin_Dispensing_Variant stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag schematics", "Pumpkin_Dispensing_Variant", "", "schematics"},
             {"verzamel de materialen van de pumpkin schematic in shulker 3, 8 en 12", "pumpkin", "3, 8 en 12", ""},
+            // Rare bestandsnamen (spaties, punten, plus, cijfers), zoals timons schematics.
+            {"haal en craft al deze items van deze schematic met de naam 2025.11.23 cobblestone farm 128.2k stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag farm", "2025.11.23 cobblestone farm 128.2k", "", "farm"},
+            {"haal en craft al deze items van deze schematic met de naam Encryptd Dirt Farm 1.20.5+ stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag dirt", "Encryptd Dirt Farm 1.20.5+", "", "dirt"},
+            {"craft alles van de schematic met de naam MWWE 272 en doe het in shulkers", "MWWE 272", "", ""},
+            {"craft alles van de schematic genaamd \"simple world eater\", doe het in shulkerboxen en leg ze in de kist met tag eater", "simple world eater", "", "eater"},
+            {"verzamel alles van de schematic met de naam MH004_Sorting_precision_hybrid_box_loader.litematic in shulkers", "MH004_Sorting_precision_hybrid_box_loader", "", ""},
         };
         for (var z : zinnen) {
             var mz = Plan.materials(z[0]);

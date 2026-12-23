@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.7";
+    static final String VERSION = "0.9.8";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -406,9 +406,12 @@ public final class AiSpeler implements ClientModInitializer {
         recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
+        String lostTask = brain.lost(server);
+        if (lostTask != null && allowed()) tell("De verbinding viel weg tijdens: " + lostTask + ". Zeg \"" + prefix() + " verder\" of druk op F10 om verder te gaan.");
         if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
     }
     private void leave(String why) {
+        brain.interrupted(server);
         brain.stop("Gestopt: " + why + ".");
         brain.release();
         endExternal(Minecraft.getInstance());
@@ -501,6 +504,7 @@ public final class AiSpeler implements ClientModInitializer {
             return;
         }
         if (thinking != null || agent != null) { stopAll(c, "Gestopt."); return; }
+        if (brain.resumeLost(server, memory)) return;
         tell("Er loopt geen taak. Geef een opdracht met \"" + prefix() + " ...\"; daarna start en pauzeer je hem met F10.");
     }
     private void keys(Minecraft c) {
@@ -839,7 +843,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
             case "stop" -> stopAll(c, "Gestopt.");
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
-            case "verder" -> brain.resume();
+            case "verder" -> { if (brain.active() || !brain.resumeLost(server, memory)) brain.resume(); }
             case "overslaan" -> brain.skip();
             case "ja" -> {
                 if (pendingPlan == null) { tell("Er wacht geen plan op bevestiging."); return; }

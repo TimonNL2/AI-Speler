@@ -134,6 +134,7 @@ Vereist JDK 25. GitHub Actions doet hetzelfde bij elke pull request, en maakt bi
 | [docs/TAALMODEL.md](docs/TAALMODEL.md) | Het taalmodel: llama.cpp, Ollama of LM Studio |
 | [docs/KOPPELING.md](docs/KOPPELING.md) | Een eigen programma koppelen |
 | [docs/TESTEN.md](docs/TESTEN.md) | Testen in het spel |
+| [docs/CLIENTTEST.md](docs/CLIENTTEST.md) | Automatische test in een echte Minecraft-client |
 | [CHANGELOG.md](CHANGELOG.md) | Wat er per versie veranderde |
 
 ## Een nieuwe versie uitbrengen

@@ -2,6 +2,24 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.8
+
+Voor Minecraft 26.3 met Fabric API. Deze versie is getest in een echte Minecraft-client, ook op een losse server met 150 ms vertraging (zie docs/CLIENTTEST.md).
+
+- **Craften klopt nu op een server.** Klikken in een menu gaan als één klik naar de server, en na het vullen van het raster wacht hij tot de server bijgewerkt is. Eerder kwamen er soms dubbel zoveel items in een vak, of in het verkeerde vak. Hij telt een craft pas als het aantal in zijn inventaris een paar tikken gelijk blijft.
+- **Werkbank:** hij mikt op het midden van de werkbank, zodat hij hem echt opent. Een nieuwe werkbank zet hij niet meer op een hopper of kist, en niet pal voor een kist of oven.
+- **Item bleef aan de muis hangen** bij craften: hij probeerde het terug te leggen in een harnasvak. Nu alleen in gewone vakken.
+- **Hout:** voordat hij gaat hakken kijkt hij of er hout in je kisten of in shulkers in kisten zit, en haalt hij dat eerst.
+- **Shulkers:** een kapotgeslagen shulker raapt hij altijd op (hij loopt erheen). Een neergezette shulker met inhoud telt als gelukt. Een shulker neerzetten met een volle hotbar lukt nu (cijfertoets in plaats van shift-klik). Lukt een plek niet, dan kiest hij een andere.
+- **Smelten met jouw smelter:** invoer in de invoerkist, resultaat uit de uitvoerkist. Hij wacht langer als de smelter nog bezig is. Bij de uitvoerkist tussen hoppers loopt hij dichterbij als mikken van verder weg niet lukt.
+- **Volle inventaris:** past een item niet meer, dan legt hij eerst weg wat hij voor deze opdracht niet nodig heeft (in een opslagkist).
+- **Vastlopen:** loopt één item 25 seconden vast, dan slaat hij dat item over en gaat hij door met de rest. Items die mislukten krijgen aan het eind nog één poging.
+- **Schematicnamen met spaties, punten en plus** worden helemaal gelezen: "met de naam 2025.11.23 cobblestone farm 128.2k", "Encryptd Dirt Farm 1.20.5+", of tussen aanhalingstekens.
+- **Shulkerbox als materiaal:** een shulker past niet in een shulker, dus die legt hij los in de kist met jouw label.
+- **Verbinding weg:** valt de verbinding weg midden in een opdracht, dan zegt hij na opnieuw verbinden waar hij was. Met "@ai verder" of F10 gaat hij door.
+- **Alleen voorraad in de buurt:** hij haalt spullen uit kisten binnen 300 blokken van waar je de opdracht geeft, niet meer uit een kist 1400 blokken verderop.
+- De samenvatting telt ontbrekende items niet meer dubbel en noemt het echte aantal gebruikte shulkers.
+
 ## 0.9.7
 
 Voor Minecraft 26.3 met Fabric API.

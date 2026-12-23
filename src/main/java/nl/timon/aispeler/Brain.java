@@ -64,8 +64,28 @@ public final class Brain {
     Plan plan() { return plan; }
     int step() { return step; }
 
+    // Verbinding weggevallen midden in een opdracht: onthouden, zodat "verder" (of F10) na opnieuw verbinden doorgaat.
+    private Plan lostPlan; private Skills.Task lostTask; private int lostStep; private String lostWhere = ""; private long lostAt;
+    void interrupted(String where) {
+        if (plan == null) return;
+        lostPlan = plan; lostTask = task; lostStep = step; lostWhere = where; lostAt = System.currentTimeMillis();
+    }
+    /** De opdracht die wegviel op deze server/wereld (binnen een uur), of null. */
+    String lost(String where) {
+        if (lostPlan == null || !where.equals(lostWhere) || System.currentTimeMillis() - lostAt > 3_600_000L) return null;
+        return lostTask != null ? lostTask.titel() : lostPlan.steps().isEmpty() ? "opdracht" : lostPlan.steps().get(Math.min(lostStep, lostPlan.steps().size() - 1)).titel();
+    }
+    boolean resumeLost(String where, Memory m) {
+        if (lost(where) == null || plan != null) return false;
+        plan = lostPlan; step = lostStep; task = lostTask; memory = m; paused = false; idle = 0; extra.clear(); hands.settle();
+        if (task instanceof Gather g) g.reconnected(m); else if (task != null) task.reset();
+        lostPlan = null; lostTask = null;
+        say.accept("Ik ga verder waar ik was voordat de verbinding wegviel.");
+        return true;
+    }
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
+        lostPlan = null; lostTask = null;
         plan = p; step = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
@@ -217,6 +237,7 @@ public final class Brain {
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
                 stillTicks = 0;
+                if (run.unstick("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".")) { hands.releaseAll(c); return; }
                 s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
             }
         }
@@ -331,9 +352,15 @@ public final class Brain {
         return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
             new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen")));
     }
+    /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
+    Gather withStore(Minecraft c, Gather g) {
+        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
+        return g;
+    }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
-    Skills.Task storeTask(Minecraft c) {
-        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s), 200, pos -> {
+    Skills.Task storeTask(Minecraft c) { return storeTask(c, s -> true); }
+    Skills.Task storeTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> also) {
+        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && also.test(s), 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
@@ -499,7 +526,7 @@ public final class Brain {
                 int n = 0;
                 for (var q : c.player.getInventory().getNonEquipmentItems()) if (!q.isEmpty() && Workbench.id(q).equals(id)) n += q.getCount();
                 if (n == 0) { pause("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen."); yield null; }
-                yield new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek());
+                yield withStore(c, new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek()));
             }
             case Plan.Leg l -> {
                 var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
@@ -554,14 +581,14 @@ public final class Brain {
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
                        : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt.")
                     + (m.kist().isEmpty() ? "" : " Daarna leg ik de gevulde shulkers in de kist \"" + m.kist() + "\"."));
-                yield new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist());
+                yield withStore(c, new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
             }
             case Plan.Wegleggen w -> {
                 var want = new LinkedHashMap<String, Integer>();
                 w.items().forEach((k, v) -> want.merge(k.contains(":") ? k : "minecraft:" + k, v, Integer::sum));
                 say.accept("Nu leg ik " + String.join(", ", w.items().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList()) + " in "
                     + (w.label().isEmpty() ? "shulkerboxen hier in de buurt" : (w.shulkers() ? "shulker " : "kist ") + w.label()) + ".");
-                yield new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label(), w.kist());
+                yield withStore(c, new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label(), w.kist()));
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());
