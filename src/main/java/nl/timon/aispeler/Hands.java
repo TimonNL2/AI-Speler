@@ -59,6 +59,13 @@ public final class Hands {
     }
     /** Eén keer kort drukken (indrukken en loslaten in dezelfde tick telt voor Minecraft als één klik). */
     void tap(Minecraft c, Key k) {
+        // Rechtsklik op een werkbank, kist of oven terwijl ik sluip (ook: omlaag vliegen = sluiptoets) zet het blok in mijn
+        // hand erop in plaats van het menu te openen. Gezien op Stonehaven: een kei bovenop je werkbank. Dan eerst loslaten.
+        if (k == Key.GEBRUIK && c.player != null && c.level != null && (Boolean.TRUE.equals(held.get(Key.SNEAK)) || c.player.isShiftKeyDown())
+                && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && c.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && (c.level.getBlockEntity(b.getBlockPos()) != null || World.usable(c.level.getBlockState(b.getBlockPos())))) {
+            hold(c, Key.SNEAK, false); return;
+        }
         var key = key(mapping(c, k));
         if (key.equals(InputConstants.UNKNOWN)) return;
         KeyMapping.click(key);

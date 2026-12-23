@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.42
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 32 op Stonehaven, met de pumpkin-schematic.
+
+- **Geen blokken meer op je werkbank of kisten:**
+  - Rechtsklikken terwijl hij sluipt of omlaag vliegt, zet het blok uit zijn hand neer in plaats van het menu te openen. Zo kwam er een kei op je werkbank. Nu laat hij eerst de sluiptoets los.
+  - Is een werkbank niet te bereiken, dan neemt hij een andere.
+  - Is er geen andere, dan maakt hij er zelf een van planken.
+- **Portaal:** hij landt naast het portaal en stapt er van opzij in. Eerst landde hij er bovenop.
+- **Dirt uit gras:** onder het gras ligt dirt. Hij graaft nu ook grasblokken af, want die geven dirt.
+- **Kist "materials" meteen neerzetten:** de kist met het label komt er nu aan het begin, niet pas aan het eind.
+
 ## 0.9.41
 
 Voor Minecraft 26.3 met Fabric API. Op jouw uitleg over de smelter.

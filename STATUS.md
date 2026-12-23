@@ -2,6 +2,22 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.42 werkbank, portaal, dirt, doelkist
+
+- **Door** Claude
+- **Aanleiding** Ronde 32 met 0.9.40: 9 van de 51 soorten klaar.
+  - De AI zette een kei op timons ingebouwde werkbank en kon daarna niet meer craften. Waarschijnlijk drukte hij op rechtsklik terwijl hij de sluiptoets vasthield om omlaag te vliegen.
+  - Hij landde bovenop het portaal en vond geen pad.
+  - In de box vond hij geen "vrijliggende dirt", want daar ligt gras.
+  - Er was geen kist "materials", dus shulker 107 bleef staan.
+- **Wat veranderde**
+  - `Hands.tap(GEBRUIK)` laat SNEAK los als het doel een blok-entity of een bruikbaar blok is, en klikt dan niet.
+  - `Workbench`: een werkbank die je niet kunt bereiken komt in `BAD`. Zonder werkbank maakt hij er zelf een in de 2x2.
+  - `Resources.Nether.beside`: hij gaat naar een plek naast het portaal.
+  - `Dig.is`: dirt mag ook grass_block zijn.
+  - `Gather`: `newChest` en `labelChestWithRoom`; hij zet de doelkist meteen aan het begin neer.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: al het bovenstaande, in de volgende pumpkin-ronde.
+
 ## 2026-12-23 · KLAAR · 0.9.41 smelter doorspoelen
 
 - **Door** Claude

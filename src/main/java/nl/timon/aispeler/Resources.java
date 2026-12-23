@@ -90,7 +90,7 @@ final class Resources {
             }
             if (best == null) return null;
             var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
-            n.sub = new Skills.Go(n.portalN, "het portaal terug"); n.phase = 3; return n;
+            n.sub = new Skills.Go(beside(c, n.portalN), "het portaal terug"); n.phase = 3; return n;
         }
         public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
         public void reset() { if (sub != null) sub.reset(); }
@@ -109,6 +109,17 @@ final class Resources {
             }
             return null;
         }
+        /** Een plek naast het portaal op dezelfde hoogte om heen te gaan (als de wereld daar geladen is), anders het portaal zelf. */
+        static BlockPos beside(Minecraft c, BlockPos portal) {
+            var lvl = c.level; if (!lvl.hasChunkAt(portal)) return portal;
+            for (int r = 1; r <= 3; r++) for (var d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy >= -1; dy--) {
+                var p = portal.relative(d, r).above(dy);
+                if (World.id(lvl.getBlockState(p)).endsWith("nether_portal") || !lvl.getBlockState(p).getCollisionShape(lvl, p).isEmpty() || !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+                if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() || World.lava(lvl.getBlockState(p.below()))) continue;
+                return p;
+            }
+            return portal;
+        }
         /** Het portaalblok in stappen tot de wereld wisselt (Walk is soms al "klaar" naast het portaal). */
         private Skills.Status enter(Minecraft c, Hands h, BlockPos at, boolean toNether) {
             if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
@@ -124,7 +135,8 @@ final class Resources {
                         var q = portal(c); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether.");
                         home = new BlockPos(q.fx(), q.fy(), q.fz());
                         Log.d("NETHER", "naar het portaal voor " + what);
-                        sub = new Skills.Go(home, "het netherportaal");
+                        // Naast het portaal landen, op dezelfde hoogte, niet erbovenop (gezien: bovenop het portaal, geen pad naar beneden).
+                        sub = new Skills.Go(beside(c, home), "het netherportaal");
                     }
                     if (dim(c).equals("minecraft:the_nether")) { phase = 2; sub = null; return Skills.Status.BUSY; }
                     var s = sub.tick(c, h);
@@ -186,6 +198,8 @@ final class Resources {
         private int start = -1, searches; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
+        boolean is(String id) { return id.equals(block) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         public String doing() { return mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
@@ -203,7 +217,7 @@ final class Resources {
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("GRAVEN", block + " bij " + found.getFirst().toShortString() + ": " + found.size() + " blokken");
-                mine = new Skills.Mine(found, st -> World.id(st).equals(block), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+                mine = new Skills.Mine(found, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
             }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return s;
@@ -217,7 +231,7 @@ final class Resources {
             var mp = new BlockPos.MutableBlockPos();
             for (int y = -24; y <= 16; y++) for (int z = -r; z <= r; z++) for (int x = -r; x <= r; x++) {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
-                if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !World.id(lvl.getBlockState(mp)).equals(block)) continue;
+                if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 double d = x * x + z * z + y * y * 3;
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
@@ -232,7 +246,7 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && World.id(lvl.getBlockState(n)).equals(block) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n)) q.add(n);
+                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));

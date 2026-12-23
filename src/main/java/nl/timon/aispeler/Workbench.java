@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable; private Skills.Task sub; private int approach;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -76,14 +76,33 @@ final class Workbench {
             // Een werkbank: binnen bereik openen, anders erheen, anders er een neerzetten.
             var table = findTable(c, 24);
             if (table == null) {
-                if (Skills.count(c, Skills.item("crafting_table")) == 0) return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
+                if (Skills.count(c, Skills.item("crafting_table")) == 0) {
+                    // Zelf een werkbank maken uit planken of stammen die ik bij me heb (in de 2x2 van de inventaris).
+                    if (!madeTable) {
+                        madeTable = true;
+                        var inv = new HashMap<String, Integer>();
+                        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty()) inv.merge(id(st), st.getCount(), Integer::sum);
+                        var tp = Crafting.plan(Map.of("minecraft:crafting_table", 1), inv, Recipes.all(c));
+                        if (tp.missing().isEmpty() && !tp.steps().isEmpty() && tp.steps().stream().allMatch(st -> st.recipe().small())) {
+                            Log.d("CRAFT", "geen bruikbare werkbank: ik maak er zelf een");
+                            sub = new Skills.Seq(tp.steps().stream().map(st -> (Skills.Task) new Craft(st)).toList());
+                            return Skills.Status.BUSY;
+                        }
+                    }
+                    return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
+                }
                 var spot = Skills.freeSpot(c);
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
                 return Skills.Status.BUSY;
             }
             Vec3 aim = World.aimUse(c, table, Skills.REACH);
-            if (aim == null) { sub = new Skills.Go(table, "de werkbank"); if (++wait > 3) return Skills.Status.fail("Ik kan de werkbank niet bereiken."); return Skills.Status.BUSY; }
+            if (aim == null) {
+                sub = new Skills.Go(table, "de werkbank");
+                // Deze werkbank is niet te bereiken (bv. ingebouwd met een blok erop): een andere nemen, of er zelf een neerzetten.
+                if (++wait > 3) { BAD.add(table); wait = 0; Log.d("CRAFT", "werkbank " + table.toShortString() + " is niet te bereiken, ik neem een andere"); sub = null; return Skills.Status.BUSY; }
+                return Skills.Status.BUSY;
+            }
             Skills.look(c, aim, 2);
             // Alleen klikken als ik echt op de werkbank richt, anders gaat er een kist ernaast open.
             boolean onTable = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(table);
@@ -98,11 +117,12 @@ final class Workbench {
             if (idle > 200) return Skills.Status.fail("De werkbank ging niet open.");
             return Skills.Status.BUSY;
         }
+        static final Set<BlockPos> BAD = java.util.concurrent.ConcurrentHashMap.newKeySet();
         static BlockPos findTable(Minecraft c, int r) {
             var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
             var m = new BlockPos.MutableBlockPos();
             for (int dx = -r; dx <= r; dx++) for (int dy = -6; dy <= 6; dy++) for (int dz = -r; dz <= r; dz++) {
-                if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals("minecraft:crafting_table")) continue;
+                if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals("minecraft:crafting_table") || BAD.contains(m)) continue;
                 double d = m.distSqr(p);
                 if (d < bd) { bd = d; best = m.immutable(); }
             }

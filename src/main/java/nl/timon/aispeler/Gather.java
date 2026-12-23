@@ -255,7 +255,15 @@ final class Gather implements Skills.Task {
             if (memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) == null && c.level.getBlockEntity(p) instanceof Container) { batch = new Peek(p); batchItem = null; fetching = false; }
             return Skills.Status.BUSY;
         }
-        if (!told) { told = true; overview(c); }
+        if (!told) {
+            told = true; overview(c);
+            // De doelkist meteen neerzetten als die er niet is (timon: "plaats de kist zelf ergens"), nu craften nog lukt en
+            // er nog plek is; niet pas aan het eind.
+            if (!storeIn.isEmpty() && labelChestWithRoom(c, base) == null) {
+                var t = newChest(c, new ArrayList<>());
+                if (t != null) { batch = new Skills.Seq(t); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+            }
+        }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
@@ -483,11 +491,9 @@ final class Gather implements Skills.Task {
         }
         return best;
     }
-    private Skills.Task putAway(Minecraft c, BlockPos at) {
-        var rec = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ());
-        String id = rec == null ? "" : rec.id();
+    /** Kist met het doellabel en nog plek, dichtst bij at. */
+    private BlockPos labelChestWithRoom(Minecraft c, BlockPos at) {
         BlockPos best = null; double bd = Double.MAX_VALUE;
-        // Alle kisten die ik ken met dat label ("opslag" is ook het label van een kist zonder label).
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
@@ -496,36 +502,54 @@ final class Gather implements Skills.Task {
             double d = q.distSqr(at);
             if (d < bd) { bd = d; best = q; }
         }
+        // Net zelf neergezet en nog niet geopend: die telt ook.
+        for (var q : newChestSpots) if (best == null && World.id(c.level.getBlockState(q)).endsWith("chest") && planned.getOrDefault(q, 0) < 26) best = q;
+        return best;
+    }
+    private final List<BlockPos> newChestSpots = new ArrayList<>();
+    /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
+    private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
+        if (newChests >= 4) return null;
+        var spot = spot(c);
+        if (spot == null) return null;
+        if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
+        if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) return null;
+        newChests++; ours.add(spot); badSpots.add(spot); newChestSpots.add(spot);
+        memory.label(dim, spot.getX(), spot.getY(), spot.getZ(), storeIn);
+        say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");
+        Log.d("GATHER", "nieuwe kist " + storeIn + " op " + spot.toShortString());
+        get.add(new Skills.Go(spot.offset(0, 0, -2), "de plek voor de kist"));
+        get.add(new Skills.PlaceAt(spot, Skills.item("chest"), "kist \"" + storeIn + "\""));
+        final var sp = spot;
+        get.add(new Skills.Later("klaar", () -> { ours.remove(sp); return new Skills.Wait(0); }));
+        return get;
+    }
+    private Skills.Task putAway(Minecraft c, BlockPos at) {
+        var rec = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ());
+        String id = rec == null ? "" : rec.id();
+        // Kisten met dat label met plek (ook een die ik net zelf neerzette).
+        BlockPos best = labelChestWithRoom(c, at);
         // Geen kist met dat label (of allemaal vol): zelf een kist neerzetten en hem dat label geven (timon 23-12: "alle items
         // van die schematic in een kist die materials heet, plaats de kist zelf ergens").
-        if (best == null && newChests < 4) {
-            var spot = spot(c);
-            if (spot != null) {
-                var get = new ArrayList<Skills.Task>();
-                if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
-                if (Skills.count(c, Skills.item("chest")) > 0 || !get.isEmpty()) {
-                    newChests++; ours.add(spot); badSpots.add(spot); // niet ook voor een shulker gebruiken
-                    memory.label(dim, spot.getX(), spot.getY(), spot.getZ(), storeIn);
-                    say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");
-                    Log.d("GATHER", "nieuwe kist " + storeIn + " op " + spot.toShortString());
-                    get.add(new Skills.Go(spot.offset(0, 0, -2), "de plek voor de kist"));
-                    get.add(new Skills.PlaceAt(spot, Skills.item("chest"), "kist \"" + storeIn + "\""));
-                    get.add(Skills.pickUpShulker(at, "Shulker " + id + " oppakken"));
-                    get.add(new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(spot, false,
-                        st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn).strict()));
-                    planned.merge(spot, 1, Integer::sum);
-                    final var seq = new Skills.Seq(get);
-                    return new Skills.Task() {
-                        public String titel() { return seq.titel(); }
-                        public void reset() { seq.reset(); }
-                        public Skills.Status tick(Minecraft c2, Hands h2) {
-                            var s = seq.tick(c2, h2);
-                            if (s.state() == Skills.State.KLAAR) { ours.remove(at); ours.remove(spot); if (!id.isEmpty()) stored.add(id); }
-                            if (s.state() == Skills.State.MISLUKT) { ours.remove(spot); problems.add("nieuwe kist " + storeIn + ": " + s.info()); say.accept("De nieuwe kist \"" + storeIn + "\" lukte niet: " + s.info()); return Skills.Status.done(""); }
-                            return s;
-                        }
-                    };
-                }
+        if (best == null) {
+            var get = newChest(c, new ArrayList<>());
+            if (get != null) {
+                final var spot = newChestSpots.getLast();
+                get.add(Skills.pickUpShulker(at, "Shulker " + id + " oppakken"));
+                get.add(new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(spot, false,
+                    st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn).strict()));
+                planned.merge(spot, 1, Integer::sum);
+                final var seq = new Skills.Seq(get);
+                return new Skills.Task() {
+                    public String titel() { return seq.titel(); }
+                    public void reset() { seq.reset(); }
+                    public Skills.Status tick(Minecraft c2, Hands h2) {
+                        var s = seq.tick(c2, h2);
+                        if (s.state() == Skills.State.KLAAR) { ours.remove(at); ours.remove(spot); if (!id.isEmpty()) stored.add(id); }
+                        if (s.state() == Skills.State.MISLUKT) { ours.remove(spot); problems.add("nieuwe kist " + storeIn + ": " + s.info()); say.accept("De nieuwe kist \"" + storeIn + "\" lukte niet: " + s.info()); return Skills.Status.done(""); }
+                        return s;
+                    }
+                };
             }
         }
         if (best == null) {
