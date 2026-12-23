@@ -421,6 +421,7 @@ final class Stations {
             Log.d("ENCHANT", nice + " op het anvil (" + cost + " levels): " + got);
             return Skills.Status.done(nice + ": " + got);
         }
+        private int closer;
         private Skills.Status reachAny(Minecraft c, Hands h) {
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.AnvilMenu) return null;
@@ -429,6 +430,9 @@ final class Stations {
                 if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
                 if (open == null) open = new Skills.Open(at);
                 var st = open.tick(c, h);
+                if (st.state() == Skills.State.MISLUKT && closer++ < 2) { // gezien: vanaf de kill-plek niet te zien; vanaf de hoek bij de tafel wel
+                    Log.d("ANVIL", "niet te bereiken, dichterbij gaan staan"); open = null; sub = new Skills.Walk(at, 1.3, null); return Skills.Status.BUSY;
+                }
                 return st.state() == Skills.State.MISLUKT ? st : Skills.Status.BUSY;
             }
             return reach(c, h, net.minecraft.world.inventory.AnvilMenu.class);

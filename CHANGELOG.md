@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.79
+
+Voor Minecraft 26.3 met Fabric API. Het anvil werkt: Mending staat nu op 8 van de 9 stukken.
+
+- **Anvil:** als hij het anvil niet kan zien of bereiken, loopt hij eerst tot vlak bij het anvil en probeert hij het nog eens.
+- **Voorbereiden:** Mending-books die hij al bij zich heeft tellen mee. Hij haalt dan geen emeralds en books meer om nieuwe te kopen.
+
 ## 0.9.78
 
 Voor Minecraft 26.3 met Fabric API. Mending kopen werkt nu (6 books in één keer).

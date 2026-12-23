@@ -153,8 +153,8 @@ final class Gear implements Skills.Task {
                 int need = 0; for (int j = 0; j <= k; j++) if (PIECES.get(j).equals(piece)) need++;
                 if (count(c, piece) + worn(c, piece) < need) { t = b.fetchTask(c, piece, 1); key = "halen"; }
             } else if (k == 20) { if (count(c, "minecraft:lapis_lazuli") < 32) { t = b.fetchTask(c, "minecraft:lapis_lazuli", 64 - count(c, "minecraft:lapis_lazuli")); key = "lapis halen"; } }
-            else if (k == 21) { int e = 20 * remaining(c) - count(c, "minecraft:emerald"); if (e > 0) { t = b.fetchTask(c, "minecraft:emerald", e); key = "emeralds halen"; } }
-            else if (k == 22) { int n = remaining(c) + 1 - count(c, "minecraft:book"); if (n > 0) { t = b.fetchTask(c, "minecraft:book", n); key = "books halen"; } }
+            else if (k == 21) { int e = 20 * toBuy(c) - count(c, "minecraft:emerald"); if (e > 0) { t = b.fetchTask(c, "minecraft:emerald", e); key = "emeralds halen"; } }
+            else if (k == 22) { int n = toBuy(c) == 0 ? 0 : toBuy(c) + 1 - count(c, "minecraft:book"); if (n > 0) { t = b.fetchTask(c, "minecraft:book", n); key = "books halen"; } }
             else if (k == 23) {
                 if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken",
                         "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:pumpkin_pie", "minecraft:apple", "minecraft:carrot", "minecraft:potato", "minecraft:melon_slice", "minecraft:sweet_berries")) {
@@ -177,6 +177,13 @@ final class Gear implements Skills.Task {
         return null;
     }
     private int worn(Minecraft c, String id) { int n = 0; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() && id(c.player.getItemBySlot(sl)).equals(id)) n++; return n; }
+    /** Hoeveel Mending-books ik nog moet kopen: Mending-books die ik al bij me heb tellen mee (gezien: hij ging met 6 op zak naar de hal). */
+    private int toBuy(Minecraft c) {
+        int n = 0; var have = new HashMap<String, Integer>();
+        for (var s : all(c)) if (Skills.mending(s)) have.merge(id(s), 1, Integer::sum);
+        for (int k = i; k < PIECES.size(); k++) { var p = PIECES.get(k); if (have.getOrDefault(p, 0) > 0) have.merge(p, -1, Integer::sum); else n++; }
+        return Math.max(0, n - books(c, MENDING));
+    }
     /** Hoeveel stukken nog Mending nodig hebben (zoveel boeken in één keer kopen). */
     private int remaining(Minecraft c) {
         int n = 0; var have = new HashMap<String, Integer>();

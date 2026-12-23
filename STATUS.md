@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.79 anvil dichterbij, books tellen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.78: anvil bij de eerste poging goed (6 books op 6 stukken), en de route de hal in en uit ook. Vanaf de kill-plek kon hij het anvil niet openen, en hij ging met 6 Mending-books op zak toch nog books kopen.
+- **Wat veranderde** `Anvil.reachAny`: na een mislukte Open loopt hij tot 1,3 blok van het anvil (maximaal 2 keer). `Gear.toBuy`: Mending-books die hij al heeft tellen mee.
+- **Getest** `java Build.java`. Al getest in het spel: anvil, alle armor aan, en de route de hal in en uit (0.9.78).
+- **Nog testen in het spel** anvil vanaf de kill-plek.
+
 ## 2026-12-24 · KLAAR · 0.9.78 ruilen netjes, naar buiten
 
 - **Door** Claude
