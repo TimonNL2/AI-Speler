@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.73 precies vliegen, slaan door de kier
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.71: de schacht is één block breed en hij hing 0,1 block ernaast. Daarna zweefde hij 0,6 block naast de plek en sloeg hij 60 s niets.
+- **Wat veranderde**
+  - `Fly.precise(p)`; de ingang-punten gebruiken 0,15.
+  - `Brain.levelsTask` zonder spot: `Fly.to` naar de farmplek met 0,2.
+  - `Repair.hit`: kandidaten ook zonder zichtlijn (+4 in de afstand). Hij slaat bij elke Enemy in het richtkruis en kijkt anders afwisselend in de richting uit de spot.
+- **Getest** `java Build.java`. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.72 farm-ingang als route
 
 - **Door** Claude

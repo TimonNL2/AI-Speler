@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.73
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Xp farm:** de punten van de ingang vliegt hij precies, tot op 0,15 block, want de schacht is één block breed. Kent hij geen houding voor de farm, dan gaat hij precies op de plek van de farm staan.
+- **Slaan:** elke mob in het richtkruis telt. Lukt richten 2 seconden niet, bijvoorbeeld door glas of een randje, dan kijkt hij een tijdje in jouw richting uit de farm en slaat hij door de kier.
+
 ## 0.9.72
 
 Voor Minecraft 26.3 met Fabric API.

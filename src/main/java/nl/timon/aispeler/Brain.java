@@ -677,10 +677,14 @@ public final class Brain {
             for (var e : way.entrySet()) {
                 var q = e.getValue();
                 if (first) { tasks.add(Skills.travel(c, q, farmName + " (" + e.getKey() + ")")); first = false; }
-                tasks.add(new Skills.Later("Naar " + e.getKey(), () -> Skills.Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey())));
+                tasks.add(new Skills.Later("Naar " + e.getKey(), () -> Skills.Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.15)));
             }
         } else tasks.add(Skills.travel(c, farmPos, farmName));
         if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
+        else { // geen opgenomen houding: dan precies op de plek zelf (gezien: hij hing 0,6 blok ernaast en sloeg niets)
+            Log.d("GEAR", "geen houding voor " + farmName + " bekend; ik ga precies op de plek staan");
+            tasks.add(new Skills.Later("Op de plek", () -> Skills.Fly.to(Minecraft.getInstance(), farmPos.getX(), farmPos.getY(), farmPos.getZ(), "Op de plek in de xp farm").precise(.2)));
+        }
         tasks.add(Skills.Repair.levels(lv, spot));
         return new Skills.Seq(tasks);
     }

@@ -1410,6 +1410,9 @@ final class Skills {
         Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
         /** Uit de lava vluchten: dan niet remmen voor lava (die is overal om me heen). */
         boolean escaping;
+        /** Hoe precies (horizontaal) ik er moet zijn: standaard 0,6; in een schacht van één blok 0,15. */
+        double precision = .6;
+        Fly precise(double p) { precision = p; return this; }
         /** Naar een vast punt. */
         static Fly to(Minecraft c, int x, int y, int z, String title) {
             var p = c.player;
@@ -1467,7 +1470,7 @@ final class Skills {
             if (ey > .3 && p.verticalCollision && p.getDeltaMovement().y >= -0.01) blockedUp++; else if (ey <= .3) blockedUp = 0;
             if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
             boolean yOk = Math.abs(ey) < .4 || blockedUp > 10 || blockedDown > 10;
-            if (hd < .6 && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
+            if (hd < precision && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
             double dist = Math.hypot(hd, yOk ? 0 : ey);
             if (dist < best - .3) { best = dist; noProgress = 0; }
             else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
@@ -1485,7 +1488,7 @@ final class Skills {
             // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
             double yr = Math.toRadians(p.getYRot());
             double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
-            boolean go = hd > Math.max(.35, brake);
+            boolean go = hd > Math.max(Math.min(.35, precision), brake);
             h.hold(c, Hands.Key.VOORUIT, go && fwd > .3 * hd && fwd > .25);
             h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -.3 * hd && fwd < -.25);
             h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
@@ -2141,7 +2144,7 @@ final class Skills {
     /** Staat in de xp-farm met het versleten gereedschap in de hand en slaat de mobs, zoals jij: richten, wachten tot de
      * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
     static final class Repair implements Task {
-        private final Item item; private final Memory.Spot spot; private int ticks, idle; private ToHotbar fetch;
+        private final Item item; private final Memory.Spot spot; private int ticks, idle, blind; private ToHotbar fetch;
         private final net.minecraft.world.entity.EquipmentSlot armor;
         Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; this.armor = null; }
         /** Armor repareren: hij draagt het al, en slaat met zijn wapen. */
@@ -2191,9 +2194,11 @@ final class Skills {
             if (++ticks > 20 * 60 * (levels > 0 ? 20 : 6)) return levels > 0 ? Status.fail("20 minuten in de xp-farm en nog geen level " + levels + ".") : Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
             // Dichtstbijzijnde vijandige mob binnen slagbereik.
             LivingEntity best = null; double bd = 3.2 * 3.2;
+            // Ook zonder vrije zichtlijn meenemen (gezien: de guardians zitten achter een randje; door de kier raak je ze wel).
+            // Of de klap raakt, beslist het richtkruis hieronder. Met zichtlijn gaat voor.
             for (var e : c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(4), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive())) {
-                double d = e.distanceToSqr(p.getEyePosition());
-                if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; }
+                double d = e.distanceToSqr(p.getEyePosition()) + (p.hasLineOfSight(e) ? 0 : 4);
+                if (d < bd + 4) { if (d < bd) { bd = d; best = e; } }
             }
             if (best == null && spot != null && c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && eh.getEntity() instanceof LivingEntity le) best = le;
             if (best == null) {
@@ -2203,9 +2208,13 @@ final class Skills {
                 return Status.BUSY;
             }
             idle = 0;
-            look(c, best.getBoundingBox().getCenter(), 4);
-            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
-            if (onMob && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+            // Elke mob in het richtkruis telt. Lukt richten op de dichtstbijzijnde 2 s niet (glas of een randje ertussen):
+            // dan een tijdje jouw kijkrichting uit de farm, door de kier waar jij slaat.
+            boolean onAny = c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof net.minecraft.world.entity.monster.Enemy;
+            if (onAny) blind = 0; else blind++;
+            if (spot != null && blind % 120 > 40) turn(c, spot.yaw(), spot.pitch(), 1.5);
+            else look(c, best.getBoundingBox().getCenter(), 4);
+            if (onAny && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
             return Status.BUSY;
         }
     }
