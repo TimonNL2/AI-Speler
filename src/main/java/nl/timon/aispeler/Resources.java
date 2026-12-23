@@ -23,10 +23,17 @@ final class Resources {
                  "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
             case "clay_ball" -> "minecraft:clay";
             case "bamboo" -> "minecraft:bamboo";
+            case "ice", "packed_ice", "blue_ice" -> "minecraft:" + id; // alleen met silk touch
             case "quartz" -> "minecraft:nether_quartz_ore";
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
             default -> null;
         };
+    }
+    static boolean hasSilk() {
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p == null) return false;
+        for (int i = 0; i < 36; i++) if (Skills.silk(p.getInventory().getItem(i))) return true;
+        return false;
     }
     /** Hoeveel items één blok oplevert. */
     static int per(String item) { return item.endsWith("clay_ball") ? 4 : 1; }
@@ -38,6 +45,7 @@ final class Resources {
     static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
         String block = blockFor(item);
         if (block == null || n <= 0) return null;
+        if (Skills.silkNeeded(block) && !hasSilk()) return null;
         // Eerst hier (of in je box), dan bij een plek die je voor dit materiaal noemde ("onthoud birch op x y z"). Die plek is je
         // toestemming om daar te hakken of te graven, ook buiten de box (wel nooit bij je basis of naast iets gebouwds).
         if (block.endsWith("_log")) return Seek.of(item, block, () -> new Skills.Chop(n, 64, block).in(area), () -> new Skills.Chop(n, 64, block));

@@ -22,6 +22,7 @@ public final class Brain {
     private int step;
     private Skills.Task task;
     private final Deque<Skills.Task> extra = new ArrayDeque<>();
+    private int defendWait;
     private boolean paused;
     private String info = "";
     private Memory memory;
@@ -231,7 +232,8 @@ public final class Brain {
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
-        if (p.getHealth() <= 6) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
+        // Weinig levens: stoppen, behalve als ik nog word aangevallen. Dan verdedig ik me eerst, want stilstaan is erger.
+        if (p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.attackers(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
         if (p.isInLava()) { stop("Noodstop: ik sta in lava" + hazard(c) + "."); return; }
         // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
         // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
@@ -264,6 +266,12 @@ public final class Brain {
         playing = true; Recorder.botActive = true;
         Hands.fallback(c);
 
+        // Bijzaken: mobs die mij aanvallen eerst verjagen (timon 23-12: hij werd aangevallen en deed niets terug).
+        if (!(extra.peek() instanceof Skills.Defend) && defendWait-- <= 0) {
+            defendWait = 5;
+            var a = Skills.attackers(c, 5);
+            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend()); }
+        }
         // Bijzaken: eten.
         int food = p.getFoodData().getFoodLevel();
         if (extra.isEmpty() && (food <= 6 || food <= 14 && p.getHealth() < 14) && Skills.count(c, Skills::food) > 0 && !(task instanceof Skills.Eat))
@@ -287,7 +295,7 @@ public final class Brain {
         // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
         // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
-            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat;
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend;
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
                 stillTicks = 0;

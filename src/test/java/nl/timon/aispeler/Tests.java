@@ -888,6 +888,8 @@ public class Tests {
             && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
         ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
             && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
+        ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")
+            && "minecraft:packed_ice".equals(Resources.blockFor("minecraft:packed_ice")), "ice alleen met silk touch, quartz ore juist zonder");
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(p.missing().containsKey("minecraft:birch_log") && Resources.log("minecraft:birch_log"), "berken spullen zonder berkenhout: hij mist berkenstammen (die gaat hij hakken): " + p.missing());
         p = Crafting.plan(Map.of("minecraft:polished_andesite", 8), Map.of(), all);

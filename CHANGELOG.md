@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.48
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 36 op Stonehaven: hij werd in het birch forest aangevallen.
+
+- **Terugvechten:** valt een vijandige mob hem aan, dan pakt hij zijn sword (of axe) en slaat terug tot het rustig is. Daarna gaat hij verder met zijn taak.
+  - Villagers, dieren, tamme dieren en mobs met een naam laat hij met rust.
+  - Neutrale mobs (zombified piglins, endermen) slaat hij alleen als ze hem al aanvallen.
+  - Bij weinig levens stopt hij niet meer als hij nog wordt aangevallen; dan verdedigt hij zich eerst.
+- **Bomen hakken:** een boom die twee keer niets oplevert, slaat hij over (hij koos steeds dezelfde twee logs).
+- **Silk touch:** voor ice, packed ice en blue ice pakt hij de pickaxe met silk touch, en voor ores juist niet. Ice haalt hij alleen als hij een silk touch pickaxe heeft.
+
 ## 0.9.47
 
 Voor Minecraft 26.3 met Fabric API. Na je seed en je verzoek om een dubbele chest "materials".

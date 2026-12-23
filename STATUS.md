@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.48 terugvechten, bomen overslaan, silk touch
+
+- **Door** Claude
+- **Aanleiding** In ronde 36 werd hij in het birch forest aangevallen. Hij deed niets terug en koos daarna steeds dezelfde 2 logs. timon heeft een silk touch pickaxe voor ice.
+- **Wat veranderde**
+  - `Skills.attacker` en `Skills.attackers` vinden vijandige mobs die mij als doel hebben of mij net raakten. Ze slaan geen mobs met een naam en geen tamme dieren over het hoofd.
+  - `Skills.Defend` kiest een wapen in de hotbar, richt met Hands en slaat bij een volle slag.
+  - `Brain` zet Defend vooraan. Bij levens ≤ 6 stopt hij alleen als niemand meer aanvalt (of bij levens ≤ 2).
+  - `Chop` keurt een boom af die twee keer niets opleverde.
+  - `bestTool` geeft silk touch voorrang bij `silkNeeded`-blokken en niet bij andere blokken.
+  - `Resources` geeft ice, packed ice en blue ice, maar alleen met silk touch.
+  - Ronde 36 maakte de chest "materials" een double chest.
+  - Hij hakte oak omdat hij timons oak logs niet kent: hij kent alleen chests die ooit geopend zijn.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen:
+  - terugvechten;
+  - het overslaan van bomen;
+  - ice met silk touch.
+
 ## 2026-12-23 · KLAAR · 0.9.47 plekken voor materialen, double chest
 
 - **Door** Claude

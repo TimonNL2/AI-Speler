@@ -100,9 +100,19 @@ final class Skills {
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
+            // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
+            if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             if (right && score > bestScore) { bestScore = score; best = i; }
         }
         return best;
+    }
+    static boolean silk(ItemStack s) {
+        for (var e : s.getEnchantments().keySet()) if (e.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) return true;
+        return false;
+    }
+    /** Blokken die je alleen heel krijgt met silk touch. */
+    static boolean silkNeeded(String id) {
+        return switch (id.replace("minecraft:", "")) { case "ice", "packed_ice", "blue_ice", "grass_block", "glass" -> true; default -> false; };
     }
     static boolean needsTool(BlockState state) { return state.requiresCorrectToolForDrops(); }
 
@@ -858,7 +868,7 @@ final class Skills {
                 }
                 // Onderaan beginnen, vanaf de grond naast de stam (niet op de bladeren landen: daar vond hij "geen pad").
                 var foot = found.getFirst();
-                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeBlocks = found;
+                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; if (!found.equals(treeBlocks)) treeMiss = 0; treeStart = logs(c); treeBlocks = found;
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
@@ -871,9 +881,15 @@ final class Skills {
             else if (++treeT > 20 * 15) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejected.addAll(treeBlocks); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
             var s = tree.tick(c, h);
             if (s.state() == State.OPSLAG_NODIG) return s;
-            if (s.state() != State.BEZIG) tree = null;
+            if (s.state() != State.BEZIG) {
+                // Klaar of mislukt zonder dat er een stam bij kwam: deze boom niet meteen weer kiezen
+                // (gezien op Stonehaven: elke 3 s dezelfde 2 stammen, zwevend ernaast).
+                if (logs(c) <= treeStart && ++treeMiss >= 2) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " levert niets op, ik zoek een andere"); rejected.addAll(treeBlocks); treeMiss = 0; }
+                tree = null;
+            }
             return Status.BUSY;
         }
+        private int treeStart, treeMiss;
         private Walk pickWalk; private int pickups;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
@@ -2014,6 +2030,56 @@ final class Skills {
             look(c, best.getBoundingBox().getCenter(), 4);
             boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
             if (onMob && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+            return Status.BUSY;
+        }
+    }
+
+    // ------------------------------------------------------------------ verdedigen
+    /** Een vijandige mob die mij aanvalt of op mij afkomt: geen villagers, dieren, tamme dieren of mobs met een naam,
+     * en neutrale mobs (zombified piglins, endermen) alleen als ze mij al als doel hebben. */
+    static boolean attacker(net.minecraft.world.entity.player.Player p, net.minecraft.world.entity.Entity e) {
+        if (!(e instanceof LivingEntity le) || !le.isAlive() || !(e instanceof net.minecraft.world.entity.monster.Enemy)) return false;
+        if (e.hasCustomName()) return false;
+        if (e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerReference() != null) return false;
+        boolean targets = e instanceof net.minecraft.world.entity.Mob m && m.getTarget() == p;
+        return targets || p.getLastHurtByMob() == le;
+    }
+    static List<LivingEntity> attackers(Minecraft c, double r) {
+        var p = c.player;
+        return c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> attacker(p, e));
+    }
+    /** Beste wapen in de hotbar: zwaard, anders bijl, anders wat ik vasthoud. */
+    static int weapon(Minecraft c) {
+        var inv = c.player.getInventory(); int best = -1; double bs = 0;
+        for (int i = 0; i < 9; i++) {
+            var s = inv.getItem(i); if (s.isEmpty()) continue;
+            String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+            double sc = id.endsWith("_sword") ? 10 : id.endsWith("_axe") ? 8 : id.equals("trident") || id.equals("mace") ? 9 : 0;
+            if (sc == 0) continue;
+            sc += id.startsWith("netherite") ? .5 : id.startsWith("diamond") ? .4 : id.startsWith("iron") ? .3 : 0;
+            if (sc > bs) { bs = sc; best = i; }
+        }
+        return best;
+    }
+    /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
+     * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
+    static final class Defend implements Task {
+        private int ticks, calm, switched = -1;
+        public String titel() { return "Mobs verjagen die mij aanvallen"; }
+        public void reset() { ticks = 0; calm = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++ticks > 20 * 40) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            LivingEntity best = null; double bd = 1e9;
+            for (var e : attackers(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
+            if (best == null) { if (++calm > 40) return Status.done(""); return Status.BUSY; }
+            calm = 0;
+            int w = weapon(c);
+            if (w >= 0 && w != switched && p.getInventory().getSelectedSlot() != w) { h.hotbar(c, w); switched = w; return Status.BUSY; }
+            look(c, best.getBoundingBox().getCenter(), 4);
+            if (bd > 3.0 * 3.0) return Status.BUSY; // wacht tot hij dichtbij is, niet achter hem aan rennen
+            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
+            if (onMob && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
             return Status.BUSY;
         }
     }
