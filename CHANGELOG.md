@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.13
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de vierde ronde op Stonehaven.
+
+- **Dichtbij eerst, ook in shulkers:** voor 1 wither rose vloog hij 300 blokken weg naar een losse stapel, terwijl er een shulker vol lag op 10 blokken. Nu telt een shulker in een kist mee op afstand (een beetje extra werk).
+- **Shulker gaat altijd terug:** lukte het neerzetten van een opgehaalde shulker niet, dan bleef jouw shulker (met 118 ijzerblokken) in je inventaris. Nu legt hij hem terug in zijn kist.
+- **Niet op een steenzaag, aambeeld of slijpsteen neerzetten** (daar ging het neerzetten mis).
+- **Vliegend naar een kist op een verhoging:** hij landt niet meer eerst (dan zakte hij eronder en sprong hij rondjes), maar gaat boven de kist hangen.
+- **"ga naar …" landt echt:** bleef hij hoog hangen, dan vliegt hij eerst omlaag en landt hij vlak boven de grond.
+
 ## 0.9.12
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de derde ronde op Stonehaven.

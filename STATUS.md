@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.13 vierde ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 4 in "ai test": 32 zand smelten in shulker 6 lukte (na 30 s rondjes bij de invoerkist), de steenbrikkentoren (482 items) lukte maar liet een opgehaalde shulker in de inventaris, de auto crafter vloog 300 blokken weg voor 1 wither rose (gestopt). "ga naar base1" bleef 27 blokken boven de plek hangen.
+- **Wat veranderde** `Gather.fetch` sorteert losse bronnen en shulkers samen op afstand (+24 voor een shulker). `Skills.fromShulker` in `OnFail`: bij een fout gaat de shulker terug. `World.usable` met steenzaag, slijpsteen, aambeeld, weefgetouw, kartografie- en smeedtafel. `Open` vliegt direct boven de kist als hij al vliegt. `GaNaar` vliegt na aankomst omlaag en landt alleen vlak boven vaste grond.
+- **Getest** `java Build.java`, 344 controles. In het spel: ronde 5 op Stonehaven.
+
 ## 2026-12-23 · KLAAR · 0.9.12 derde ronde op Stonehaven
 
 - **Door** Claude

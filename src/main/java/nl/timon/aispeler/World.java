@@ -37,7 +37,10 @@ final class World implements Pathfinder.Grid {
         return door(s) || s.hasBlockEntity() || b instanceof net.minecraft.world.level.block.CraftingTableBlock
             || b instanceof net.minecraft.world.level.block.ButtonBlock || b instanceof net.minecraft.world.level.block.LeverBlock
             || b instanceof net.minecraft.world.level.block.ComposterBlock || b instanceof net.minecraft.world.level.block.DiodeBlock
-            || b instanceof net.minecraft.world.level.block.NoteBlock || b instanceof net.minecraft.world.level.block.BedBlock;
+            || b instanceof net.minecraft.world.level.block.NoteBlock || b instanceof net.minecraft.world.level.block.BedBlock
+            || b instanceof net.minecraft.world.level.block.StonecutterBlock || b instanceof net.minecraft.world.level.block.GrindstoneBlock
+            || b instanceof net.minecraft.world.level.block.AnvilBlock || b instanceof net.minecraft.world.level.block.LoomBlock
+            || b instanceof net.minecraft.world.level.block.CartographyTableBlock || b instanceof net.minecraft.world.level.block.SmithingTableBlock;
     }
     static boolean closedDoor(BlockState s) { return door(s) && !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN); }
     @Override public boolean solid(int x, int y, int z) {

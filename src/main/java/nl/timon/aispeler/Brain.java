@@ -472,7 +472,16 @@ public final class Brain {
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
-            case Plan.GaNaar g -> new Skills.Go(Skills.standNear(c, new BlockPos(g.doel().x(), g.doel().y(), g.doel().z())), g.plek());
+            case Plan.GaNaar g -> {
+                // Vliegend aankomen bleef soms 27 blokken boven de plek hangen: dan nog omlaag vliegen en pas landen vlak boven de grond.
+                var stand = Skills.standNear(c, new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()));
+                yield new Skills.Seq(List.of(new Skills.Go(stand, g.plek()), new Skills.Later("Omlaag naar " + (g.plek() == null ? "de plek" : g.plek()), () -> {
+                    var mc = Minecraft.getInstance();
+                    if (!Skills.Fly.flying(mc) || mc.player.getY() - stand.getY() < 3) return Skills.Land.groundBelow(mc) ? new Skills.Land() : new Skills.Wait(0);
+                    return new Skills.Seq(List.of(Skills.Fly.to(mc, stand.getX(), stand.getY() + 1, stand.getZ(), "Omlaag"),
+                        new Skills.Later("Landen", () -> Skills.Land.groundBelow(Minecraft.getInstance()) ? new Skills.Land() : new Skills.Wait(0))));
+                })));
+            }
             case Plan.Graaf g -> {
                 var a = new BlockPos(g.van().x(), g.van().y(), g.van().z()); var b = new BlockPos(g.tot().x(), g.tot().y(), g.tot().z());
                 if (g.blok().equals("water") || g.blok().equals("lava")) {

@@ -1041,7 +1041,9 @@ final class Skills {
                 if (move == null) {
                     if (++moves > 4) return Status.fail("Ik kan de kist bij " + box.toShortString() + " niet zien of bereiken.");
                     double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
-                    move = d > 24 ? new Go(box.above(), "de kist", true) : toSee(box);
+                    // Vliegt hij al (Meteor): eerst landen en lopen zakte hij onder de verhoging van je smelter en sprong hij
+                    // 30 s rondjes. Dan direct boven de kist gaan hangen.
+                    move = d > 24 ? new Go(box.above(), "de kist", true) : Fly.flying(c) ? Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist") : toSee(box);
                 }
                 var s = move.tick(c, h);
                 if (s.state() == State.MISLUKT) {
@@ -1721,7 +1723,15 @@ final class Skills {
         BlockPos[] spot = new BlockPos[1];
         // Welke shulkers had ik al (bv. jouw shulkers met wither roses)? Die blijven waar ze zijn; alleen de opgehaalde gaat terug.
         Set<String> before = new HashSet<>(); String[] mine = new String[1];
-        return new Seq(List.of(
+        // Mislukt er onderweg iets (neerzetten lukt niet), dan gaat de shulker toch terug in zijn kist: niet met jouw
+        // shulker (118 ijzerblokken) in de inventaris blijven zitten.
+        java.util.function.Supplier<Task> putBack = () -> {
+            var back = new HashSet<String>();
+            for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+            if (back.isEmpty()) return new Wait(0);
+            return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+        };
+        return new OnFail(new Seq(List.of(
             new Later("Shulker met " + nice + " uit de kist pakken", () -> {
                 before.clear();
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st)) before.add(shulkerPrint(st));
@@ -1741,7 +1751,26 @@ final class Skills {
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
                 if (back.isEmpty()) return new Wait(0);
                 return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
-            })));
+            }))), putBack);
+    }
+    /** Doet main; mislukt die, dan eerst opruimen (cleanup) en daarna toch de fout van main teruggeven. */
+    static final class OnFail implements Task {
+        final Task main; final java.util.function.Supplier<Task> cleanup; private Task clean; private Status failed;
+        OnFail(Task main, java.util.function.Supplier<Task> cleanup) { this.main = main; this.cleanup = cleanup; }
+        public String titel() { return clean != null ? clean.titel() : main.titel(); }
+        public void reset() { if (clean != null) clean.reset(); else main.reset(); }
+        @Override public boolean unstick(String why) { return clean == null && main.unstick(why); }
+        public Status tick(Minecraft c, Hands h) {
+            if (clean == null) {
+                var s = main.tick(c, h);
+                if (s.state() != State.MISLUKT) return s;
+                failed = s; Walk.stop(c, h); Hands.closeScreen(c); clean = cleanup.get();
+                Log.d("SHULKER", "mislukt (" + s.info() + "), shulker terug in de kist");
+                return Status.BUSY;
+            }
+            var s = clean.tick(c, h);
+            return s.state() == State.BEZIG ? s : failed;
+        }
     }
     /** Een neergezette shulker oppakken: breken, en dan echt wachten (en erheen lopen) tot hij in mijn inventaris zit.
      * Het item verschijnt pas een paar tikken na het breken; zonder wachten bleef hij op de grond liggen. */

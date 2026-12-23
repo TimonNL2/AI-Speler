@@ -600,21 +600,23 @@ final class Gather implements Skills.Task {
     }
     /** Ophaaltaken voor een grondstof: eerst losse items uit kisten, dan uit shulkers in kisten. */
     private void fetch(Minecraft c, String id, int need, List<Skills.Task> tasks) {
+        // Dichtbij eerst, los én in shulkers samen; een shulker kost wat meer werk (telt als 24 blokken verder).
+        // Eerder kwamen eerst alle losse items, ook 300 blokken ver, terwijl er een shulker vol lag op 10 blokken.
         var me = c.player.blockPosition();
-        var direct = memory.chests().stream().filter(ch -> source(ch) && ch.items().getOrDefault(id, 0) > 0)
-            .sorted(Comparator.comparingDouble(ch -> me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
-        for (var ch : direct) {
-            if (need <= 0) return;
-            int take = Math.min(need, ch.items().get(id));
-            tasks.add(new Skills.Chest(new BlockPos(ch.x(), ch.y(), ch.z()), true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
-            need -= take;
+        record Src(Memory.Chest ch, boolean sh, double cost) {}
+        var srcs = new ArrayList<Src>();
+        for (var ch : memory.chests()) {
+            if (!source(ch)) continue;
+            double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())));
+            if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, d));
+            if (ch.items().getOrDefault(id + "@shulker", 0) > 0) srcs.add(new Src(ch, true, d + 24));
         }
-        var inShulkers = memory.chests().stream().filter(ch -> source(ch) && ch.items().getOrDefault(id + "@shulker", 0) > 0)
-            .sorted(Comparator.comparingDouble(ch -> me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).toList();
-        for (var ch : inShulkers) {
+        srcs.sort(Comparator.comparingDouble(Src::cost));
+        for (var s : srcs) {
             if (need <= 0) return;
-            int take = Math.min(need, ch.items().get(id + "@shulker"));
-            tasks.add(Skills.fromShulker(new BlockPos(ch.x(), ch.y(), ch.z()), id, take));
+            var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
+            int take = Math.min(need, s.ch().items().get(s.sh() ? id + "@shulker" : id));
+            tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
         }
     }
