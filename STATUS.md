@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.25 zelf halen weer standaard aan, ver van de basis
+
+- **Door** Claude
+- **Aanleiding** In 0.9.24 stond zelf graven standaard uit. Dat botst met timon (22-12): ontbrekend birch hout zelf hakken en steensoorten zelf halen.
+- **Wat veranderde** `Config.zelfGraven` staat standaard aan. `Resources.Dig.nearBase` gebruikt nu 48 blokken (was 20). Nieuw is `Resources.Dig.built`: geen blok met iets gebouwds binnen 2 blokken. `Chop` hakt al alleen bomen met niet-persistente bladeren. In de testinstantie "ai test" blijft het uit.
+- **Getest** `java Build.java`, 355 controles. In het spel: hakken en graven ver van de basis nog niet getest op Stonehaven (eerst een plek van timon).
+
 ## 2026-12-23 · KLAAR · 0.9.24 zeventiende ronde op Stonehaven
 
 - **Door** Claude

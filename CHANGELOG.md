@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.25
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf halen staat weer standaard aan:** mist er hout of steen dat hij niet kan craften, dan hakt of graaft hij het zelf, zoals je eerder vroeg. Hij graaft nooit binnen 48 blokken van je basis, kisten of gelabelde plekken (eerst was dat 20), en nooit naast iets gebouwds zoals planken, glas, rails of redstone. Bomen hakt hij alleen als ze echte, gegroeide bladeren hebben. Met "@ai zelf graven uit" zet je het uit.
+
 ## 0.9.24
 
 Voor Minecraft 26.3 met Fabric API. Na de zeventiende ronde op Stonehaven (de drie zoekgeraakte shulkers teruggevonden en opgepakt).

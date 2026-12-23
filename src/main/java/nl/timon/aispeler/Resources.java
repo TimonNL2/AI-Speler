@@ -80,7 +80,7 @@ final class Resources {
                 if (d >= bd || nearBase(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
-                if (!open || !safe(c, mp)) continue;
+                if (!open || !safe(c, mp) || built(lvl, mp)) continue;
                 bd = d; best = mp.immutable();
             }
             if (best == null) return List.of();
@@ -90,14 +90,23 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && World.id(lvl.getBlockState(n)).equals(block) && !nearBase(n) && safe(c, n)) q.add(n);
+                    if (seen.add(n) && World.id(lvl.getBlockState(n)).equals(block) && !nearBase(n) && safe(c, n) && !built(lvl, n)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
             return out;
         }
         private boolean nearBase(BlockPos p) {
-            for (var b : base) if (b.distSqr(p) < 20 * 20) return true;
+            // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
+            for (var b : base) if (b.distSqr(p) < 48 * 48) return true;
+            return false;
+        }
+        /** Staat er iets gebouwds vlakbij (planken, glas, steen­bewerkingen, rails, redstone, wol...)? Dan niet: dat is van jou. */
+        static boolean built(net.minecraft.world.level.Level lvl, BlockPos p) {
+            for (var q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*") && !id.endsWith("grass_block") && !id.endsWith("snow_block")) return true;
+            }
             return false;
         }
         /** Geen lava of water ernaast. */
