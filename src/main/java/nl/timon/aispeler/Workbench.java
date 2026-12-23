@@ -93,6 +93,8 @@ final class Workbench {
                 }
                 var spot = Skills.freeSpot(c);
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
+                Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
+                Brain.note("Eigen werkbank neergezet op " + spot.toShortString() + ".");
                 sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
                 return Skills.Status.BUSY;
             }

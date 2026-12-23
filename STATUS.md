@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.43 vergeten wat er niet ligt
+
+- **Door** Claude
+- **Aanleiding** Ronde 33 met 0.9.42. Shulker 107 was vol en hij moest een nieuwe maken. Zijn eigen werkbank maken lukte, zoals bedoeld. Daarna wilde hij 4 spruce planks voor de chest halen uit een kist die er volgens het geheugen 56 had. Hij pakte er 0. Dat ging vier keer zo, en toen kwam de stop "kon geen nieuwe shulkerbox maken". De kist "materials" kwam er niet, en het logboek zei niet waarom.
+- **Wat veranderde**
+  - `Memory.forget` en `Skills.Chest`: pakt hij niets terwijl er niets passends in de kist zat, dan haalt hij die items voor die kist uit het geheugen.
+  - `Gather.newChest` maakt een chest als er geen te halen is, en logt waarom het mislukt.
+  - `Workbench` meldt waar de eigen werkbank staat.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: de pumpkin-ronde.
+
 ## 2026-12-23 · KLAAR · 0.9.42 werkbank, portaal, dirt, doelkist
 
 - **Door** Claude

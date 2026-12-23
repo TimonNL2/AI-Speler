@@ -297,6 +297,12 @@ final class Memory {
             if (!r.plek().equals("inventaris") && !r.plek().equals("onbekend") && r.dim().equals(dim) && r.x() == x && r.y() == y && r.z() == z) { data.shulkers.put(r.id(), r.at("onbekend", dim, x, y, z, false, r.gezien())); a = true; }
         if (a || b) dirty = true;
     }
+    /** Ik keek in deze kist en dit lag er niet (meer): uit het geheugen halen, anders blijf ik het daar zoeken. */
+    void forget(String dim, int x, int y, int z, java.util.function.Predicate<String> id) {
+        var ch = data.kisten.get(key(dim, x, y, z)); if (ch == null) return;
+        var items = new java.util.TreeMap<>(ch.items());
+        if (items.keySet().removeIf(k -> !k.contains("@") && !k.contains("#") && !k.contains(":leeg") && id.test(k))) { data.kisten.put(key(dim, x, y, z), new Chest(ch.dim(), ch.x(), ch.y(), ch.z(), ch.type(), items, ch.seen())); dirty = true; }
+    }
     Chest chestAt(String dim, int x, int y, int z) { return data.kisten.get(key(dim, x, y, z)); }
     /** Alle plekken met een label in deze dimensie (ook zonder bekende inhoud). */
     List<int[]> labelledSpots(String dim) {

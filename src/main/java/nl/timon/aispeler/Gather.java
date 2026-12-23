@@ -511,9 +511,16 @@ final class Gather implements Skills.Task {
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 4) return null;
         var spot = spot(c);
-        if (spot == null) return null;
+        if (spot == null) { Log.d("GATHER", "geen plek voor een nieuwe kist \"" + storeIn + "\""); return null; }
         if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
-        if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) return null;
+        if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) {
+            // Geen kist te halen: er een maken (planken uit stammen als het moet).
+            var cp = Crafting.plan(Map.of("minecraft:chest", 1), available(c, false), recipes);
+            if (!cp.missing().isEmpty() || cp.steps().isEmpty()) { Log.d("GATHER", "geen kist voor \"" + storeIn + "\": niet te halen of te maken (mist " + Log.items(cp.missing()) + ")"); return null; }
+            var inv = inventory(c);
+            for (var r : cp.raw().entrySet()) { int nd = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, get); }
+            for (var st : cp.steps()) get.add(Stations.step(st));
+        }
         newChests++; ours.add(spot); badSpots.add(spot); newChestSpots.add(spot);
         memory.label(dim, spot.getX(), spot.getY(), spot.getZ(), storeIn);
         say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");

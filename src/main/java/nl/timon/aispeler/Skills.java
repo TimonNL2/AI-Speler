@@ -989,6 +989,12 @@ final class Skills {
                 Hands.closeScreen(c);
                 Log.d("KIST", (take ? "pakken" : "wegleggen") + " bij " + box.toShortString() + ": gevraagd " + (amount >= Integer.MAX_VALUE - 1 ? "alles" : amount) + ", geklikt " + moved + ", echt " + real + " (in inventaris " + base + " → " + count(c, what) + ", " + clicks + " klikken" + (direct ? ", direct" : "") + ") — " + titel);
                 if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
+                // Niets om te pakken terwijl ik dacht dat het er lag: vergeten (gezien: vier keer "4x spruce planks ophalen" uit
+                // een kist waar ze niet meer lagen, en dan stoppen).
+                if (take && real == 0 && moved == 0 && Memory.current != null) {
+                    Memory.current.forget(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ(), k -> {
+                        try { return what.test(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(k)))); } catch (RuntimeException e) { return false; } });
+                }
                 if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }

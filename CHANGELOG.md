@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.43
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 33 op Stonehaven.
+
+- **Geen spoken in het geheugen:** opent hij een kist en ligt wat hij zocht er niet (meer), dan vergeet hij het voor die kist. Eerst probeerde hij vier keer 4 spruce planks te halen uit een kist waar ze niet lagen, en daarna stopte hij. Nu neemt hij een andere bron, bijvoorbeeld stammen om planken van te maken.
+- **Kist "materials":** is er geen kist om neer te zetten, dan maakt hij er zelf een. In het logboek staat waarom het niet lukt, als het niet lukt.
+- Zet hij zelf een werkbank neer, dan meldt hij waar.
+
 ## 0.9.42
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 32 op Stonehaven, met de pumpkin-schematic.
