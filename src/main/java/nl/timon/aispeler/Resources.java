@@ -396,7 +396,11 @@ final class Resources {
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("GRAVEN", block + " bij " + found.getFirst().toShortString() + ": " + found.size() + " blokken");
-                mine = new Skills.Mine(found, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+                var all = new ArrayList<BlockPos>(way); all.addAll(found);
+                for (var q : way) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
+                if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
+                mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+                mine.tunnel.addAll(way);
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
                 if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
             }
@@ -423,7 +427,7 @@ final class Resources {
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
         private List<BlockPos> find(Minecraft c, int want) {
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
-            BlockPos best = null; double bd = Double.MAX_VALUE;
+            BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of();
             var mp = new BlockPos.MutableBlockPos();
             // Met een gebied (je MiniHUD-box): het hele gebied doorzoeken, niet alleen 48 blokken om mij heen (gezien: vanaf
             // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
@@ -438,10 +442,16 @@ final class Resources {
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
-                if (!open || !safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
-                bd = d; best = mp.immutable();
+                // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
+                List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp) : null;
+                if (way == null) continue;
+                d += way.size() * 40;
+                if (d >= bd) continue;
+                if (!safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                bd = d; best = mp.immutable(); bestWay = way;
             }
             if (best == null) return List.of();
+            way = bestWay;
             var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
             q.add(best); seen.add(best);
             while (!q.isEmpty() && out.size() < Math.min(64, Math.max(4, want))) {
@@ -453,6 +463,28 @@ final class Resources {
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
             return out;
+        }
+        /** Het gangetje voor de laatst gevonden ore (van de lucht naar de ore toe, de ore zelf niet). */
+        List<BlockPos> way = List.of();
+        /** Ores mogen in de muur zitten; dirt en dergelijke niet (daar is genoeg van aan de oppervlakte). */
+        boolean buried() { return block.endsWith("_ore") || block.endsWith("ancient_debris"); }
+        /** Kortste rechte gang (max 3 blokken) van lucht naar p, door blokken die je gewoon kunt breken. Null: geen. */
+        static List<BlockPos> tunnel(Minecraft c, BlockPos p) {
+            var lvl = c.level; List<BlockPos> best = null;
+            for (var dir : Direction.values()) {
+                if (dir == Direction.DOWN) continue; // niet van bovenaf naar beneden graven: dan val je erin
+                var way = new ArrayList<BlockPos>(); var q = p;
+                for (int i = 0; i < 4; i++) {
+                    q = q.relative(dir);
+                    var st = lvl.getBlockState(q);
+                    if (st.isAir()) { if (best == null || way.size() < best.size()) best = way; break; }
+                    if (!st.getFluidState().isEmpty() || st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || !safe(c, q)
+                        || World.id(st).matches(".*(gravel|sand|concrete_powder)$")) break;
+                    way.add(q.immutable());
+                }
+            }
+            if (best == null) return null;
+            var out = new ArrayList<>(best); java.util.Collections.reverse(out); return out;
         }
         private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
         private boolean nearBase(BlockPos p) {

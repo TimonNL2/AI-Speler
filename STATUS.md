@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.64 gangetje naar ore in een muur
+
+- **Door** Claude
+- **Aanleiding** timon (22:41): "als quartz in een muur zit moet hij er ook naartoe hakken om er te komen".
+- **Wat veranderde**
+  - `Dig.find` neemt nu ook ore die niet aan de lucht grenst, als `Dig.tunnel` een rechte gang van hoogstens 3 blocks vindt. Die gang gaat niet naar beneden en niet door vloeistof, gravel, sand, onbreekbare of erg harde blocks. Elk block in de gang telt 40 mee in de afstand.
+  - Nieuw `Skills.Mine.tunnel`: die blocks breekt hij wat ze ook zijn, van buiten naar binnen, en vóór de rest.
+- **Getest** `java Build.java`, 359 controles. In het spel nog testen: quartz in de nether.
+
 ## 2026-12-23 · KLAAR · 0.9.63 kaart en vliegroutes
 
 - **Door** Claude

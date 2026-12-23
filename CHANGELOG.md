@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.64
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ore in een muur:** zit quartz (of een andere ore) in een muur, dan hakt hij er een kort gangetje naartoe van hoogstens drie blocks. Eerder pakte hij alleen ore die aan de lucht grensde. Hij graaft niet van bovenaf naar beneden, niet door gravel of sand, en niet naast lava of water. Een ore met een kortere weg erheen gaat voor.
+
 ## 0.9.63
 
 Voor Minecraft 26.3 met Fabric API. Op timons verzoek: een kaart op de achtergrond.

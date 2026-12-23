@@ -275,6 +275,9 @@ final class Skills {
         Mine(List<BlockPos> targets, Predicate<BlockState> wanted, String titel, AABB area) {
             this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
+        /** Blokken die ik ook moet breken om ergens bij te komen (een gangetje naar quartz in een muur), wat ze ook zijn. */
+        final Set<BlockPos> tunnel = new HashSet<>();
+        private boolean want(BlockPos p, BlockState st) { return wanted.test(st) || tunnel.contains(p) && !st.isAir() && st.getFluidState().isEmpty(); }
         public String titel() { return titel + " (" + broken + " gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" : "") + ")"; }
         public String doing() {
             if (fetch != null) return "gereedschap pakken";
@@ -336,7 +339,7 @@ final class Skills {
             }
             var lvl = c.level;
             var state = lvl.getBlockState(current);
-            if (state.isAir() || !wanted.test(state)) {
+            if (state.isAir() || !want(current, state)) {
                 // Kwam er lava of water vrij? Dan dichtmaken zoals jij dat doet, voor hij verder hakt.
                 boolean water = Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
                 for (var q : List.of(current, current.above(), current.below(), current.north(), current.south(), current.east(), current.west())) {
@@ -510,10 +513,12 @@ final class Skills {
                 if (!c.level.hasChunkAt(p)) { skipped++; return true; }
                 var s = c.level.getBlockState(p);
                 if (s.isAir()) { empty++; return true; }
-                return !wanted.test(s);
+                return !want(p, s);
             });
             recheck(c);
             if (todo.isEmpty()) return null;
+            // Eerst het gangetje, van buiten naar binnen: anders staat hij voor een ore die hij niet kan zien.
+            for (var t : todo) if (tunnel.contains(t)) { todo.remove(t); return t; }
             var p = c.player; Vec3 eye = p.getEyePosition();
             var slice = slice(todo);
             if (rowCheck(c, slice)) slice = slice(todo);
