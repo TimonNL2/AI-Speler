@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.9 reparaties na Timons test op zijn server
+
+- **Door** Claude
+- **Aanleiding** Timon testte 0.9.8 op zijn server: "craft 10 furnaces in shulker 10" lukte pas de tweede keer, en smelten stopte zijn zand in een verkeerde kist. Logboek en twee video's bekeken.
+- **Oorzaken** (1) `Plan.Maak` haalde alles uit de dichtstbijzijnde kist met het item, ook als daar te weinig lag (65 van 80). (2) `World.aimUse` koos een mikpunt vlak bij de rand van de kist, zodat een kleine afwijking de buurkist raakte. (3) `Machines.match` leerde naast een oven elk "erin, eruit" als smelter (shulkerbox erin, shells eruit), en `Plan.Verwerk` koos die boven de kisten met label "smelter invoer/uitvoer".
+- **Wat veranderde** `Brain.sources` verdeelt over meer kisten. `aimUse` geeft voorkeur aan een mikpunt waar ±0,1 blok afwijking nog op hetzelfde blok valt. `Machines.smeltInput` (alleen wat in een oven kan) voor leren en kiezen; Verwerk neemt eerst de gelabelde smelter als geen machine het recept kent. Nieuw snelpad `Plan.quickSmelt`: "smelt N X (en doe het in …)" → met bestemming Gather met het smeltproduct, anders Verwerk. `withDestination` legt bij Verwerk het product weg, niet de invoer.
+- **Getest** `java Build.java`, 344 controles. Clienttest "basis" (server, 150 ms): kistenmuur van dubbele kisten met 65 + 15 cobblestone → 10 furnaces in een shulker; "smelt 64 sand en doe het in een shulker" → 64 glas via de gelabelde smelter, niets in de verkeerde kist; menu's dicht.
+- **Nog in het spel testen** Op zijn server in de instance "ai test".
+
 ## 2026-12-23 · KLAAR · 0.9.8 getest in een echte Minecraft-client op een server
 
 - **Door** Claude

@@ -137,7 +137,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         for (var x : p.steps()) {
             if (x instanceof Maak m) items.merge(m.item(), m.aantal(), Integer::sum);
             else if (x instanceof Pak m) items.merge(m.item(), m.aantal(), Integer::sum);
-            else if (x instanceof Verwerk m) items.merge(m.item(), m.aantal(), Integer::sum);
+            else if (x instanceof Verwerk m) items.merge(SMELT.getOrDefault(m.item().replace("minecraft:", ""), m.item()), m.aantal(), Integer::sum);
         }
         if (items.isEmpty()) return p;
         var steps = new ArrayList<>(p.steps()); steps.add(new Wegleggen(items, d.shulkers(), d.label(), d.kist()));
@@ -234,6 +234,27 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                     if (cand.length() > 2 && ctx.item(cand)) return new Maak(cand, Math.max(1, Math.min(n, 64 * 36)));
             }
         return null;
+    }
+    /** Wat er uit de oven komt (de gewone dingen). */
+    static final Map<String, String> SMELT = Map.ofEntries(Map.entry("sand", "glass"), Map.entry("red_sand", "glass"), Map.entry("cobblestone", "stone"),
+        Map.entry("stone", "smooth_stone"), Map.entry("raw_iron", "iron_ingot"), Map.entry("raw_gold", "gold_ingot"), Map.entry("raw_copper", "copper_ingot"),
+        Map.entry("clay_ball", "brick"), Map.entry("netherrack", "nether_brick"), Map.entry("cactus", "green_dye"), Map.entry("kelp", "dried_kelp"),
+        Map.entry("wet_sponge", "sponge"), Map.entry("sandstone", "smooth_sandstone"), Map.entry("quartz_block", "smooth_quartz"), Map.entry("oak_log", "charcoal"),
+        Map.entry("cobbled_deepslate", "deepslate"), Map.entry("clay", "terracotta"), Map.entry("stone_bricks", "cracked_stone_bricks"), Map.entry("basalt", "smooth_basalt"));
+    /** "smelt 192 sand (en doe het in shulker 6)": met bestemming haalt Gather het zand, smelt het in jouw smelter en legt
+     * het glas weg; zonder bestemming alleen smelten. Of null. */
+    static Plan quickSmelt(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        var m = java.util.regex.Pattern.compile("\\b(?:smelt\\w*|bak|bakken)\\s+(?:(\\d{1,5})x?\\s+)?(?:stuks?\\s+)?([a-z_ ]+?)(?=$|[.,!]|\\s+(?:en|in|naar|tot|om|doe|leg|zet|stop)\\b)").matcher(t);
+        if (!m.find()) return null;
+        int n = m.group(1) == null ? 64 : Integer.parseInt(m.group(1));
+        String in = m.group(2).strip().replace(' ', '_');
+        if (!SMELT.containsKey(in) && in.endsWith("s") && SMELT.containsKey(in.substring(0, in.length() - 1))) in = in.substring(0, in.length() - 1);
+        String out = SMELT.get(in);
+        if (out == null) return null;
+        var d = destination(text);
+        if (d == null) return new Plan(List.of(new Verwerk(in, n)), "", null);
+        return new Plan(List.of(new Wegleggen(Map.of(out, n), d.shulkers(), d.label(), d.kist())), "", null);
     }
     /** "haal het water weg in de minihud box": "water", "lava" of null. */
     static String fluidIn(String text) {

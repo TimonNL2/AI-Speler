@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.9
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na jouw test van 23 december op je server.
+
+- **Craften met spullen uit meer kisten:** lag er in één kist te weinig (65 van de 80 cobblestone), dan ging hij toch craften en liep het mis. Nu haalt hij de rest uit de volgende kist.
+- **Kist naast een andere kist openen:** hij mikte op de rand en opende dan de kist ernaast. Nu kiest hij een mikpunt waar een klein beetje mis nog op de goede kist valt.
+- **Smelten met jouw smelter:** hij had van een kist naast een oven (shulker erin, shells eruit) een "smelter" geleerd en stopte je zand daarin. Zo'n verband leert hij niet meer, en smelten gaat eerst naar je kisten met label "smelter invoer" en "smelter uitvoer".
+- **"smelt 192 sand en doe het in shulker 6"** begrijpt hij nu zelf, zonder taalmodel: zand halen, smelten in jouw smelter, glas in shulker 6.
+
 ## 0.9.8
 
 Voor Minecraft 26.3 met Fabric API. Deze versie is getest in een echte Minecraft-client, ook op een losse server met 150 ms vertraging (zie docs/CLIENTTEST.md).

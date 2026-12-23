@@ -416,6 +416,23 @@ public final class Brain {
         } else { x = c.player.getBlockX(); z = c.player.getBlockZ(); }
         return nearest(x, z, place != null ? 16 : 64, null);
     }
+    record Source(BlockPos getKey, int getValue, boolean shulker) {}
+    /** Kisten (en shulkers in kisten) met dit item, dichtstbijzijnde eerst. Losse items vóór die in een shulker. */
+    private List<Source> sources(Minecraft c, String item, int within) {
+        var me = c.player.blockPosition(); var out = new ArrayList<Source>();
+        for (boolean sh : new boolean[]{false, true}) {
+            var here = new ArrayList<Source>();
+            for (var ch : memory.chests()) {
+                if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+                int n = ch.items().getOrDefault(item + (sh ? "@shulker" : ""), 0);
+                var at = new BlockPos(ch.x(), ch.y(), ch.z());
+                if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
+            }
+            here.sort(Comparator.comparingDouble(s -> s.getKey().distSqr(me)));
+            out.addAll(here);
+        }
+        return out;
+    }
     private BlockPos nearest(int x, int z, int within, String item) {
         Memory.Chest best = null; long bd = (long) within * within;
         for (var ch : memory.chests()) {
@@ -545,12 +562,18 @@ public final class Brain {
                 String id = "minecraft:" + mk.item();
                 var tasks = new ArrayList<Skills.Task>(); var lacking = new ArrayList<String>();
                 for (var e : Skills.missing(c, id, mk.aantal()).entrySet()) {
+                    // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
                     String it = e.getKey().replace("minecraft:", "");
-                    var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, e.getKey());
-                    var sh = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, e.getKey() + "@shulker") : null;
-                    if (sh != null) tasks.add(Skills.fromShulker(sh, e.getKey(), e.getValue()));
-                    else if (box == null) lacking.add(e.getValue() + "x " + it);
-                    else tasks.add(new Skills.Chest(box, true, Skills.item(it), e.getValue(), "Haal " + e.getValue() + "x " + it + " uit een kist"));
+                    int left = e.getValue();
+                    for (var src : sources(c, e.getKey(), 256)) {
+                        if (left <= 0) break;
+                        int take = Math.min(left, src.getValue());
+                        var at = src.getKey();
+                        if (src.shulker()) tasks.add(Skills.fromShulker(at, e.getKey(), take));
+                        else tasks.add(new Skills.Chest(at, true, Skills.item(it), take, "Haal " + take + "x " + it + " uit een kist"));
+                        left -= take;
+                    }
+                    if (left > 0) lacking.add(left + "x " + it);
                 }
                 if (!lacking.isEmpty()) {
                     pause("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit. Open je kisten een keer, dan onthoud ik wat erin zit.");
@@ -597,6 +620,17 @@ public final class Brain {
             }
             case Plan.Verwerk v -> {
                 var link = Machines.forItem(memory.machines(), dim, v.item());
+                // Kent geen machine dit recept, dan eerst jouw kisten met label "smelter invoer"/"smelter uitvoer" (de dichtstbijzijnde).
+                String vid = v.item().contains(":") ? v.item() : "minecraft:" + v.item();
+                if (link == null || !link.recepten().containsKey(vid)) {
+                    var me = c.player.blockPosition(); double bd = 256.0 * 256;
+                    for (var mm : memory.labelledMachines(dim)) {
+                        var in = new BlockPos(mm[0], mm[1], mm[2]);
+                        if (in.distSqr(me) >= bd) continue;
+                        bd = in.distSqr(me);
+                        link = new Machines.Link(dim, mm[0], mm[1], mm[2], mm[3], mm[4], mm[5], Memory.machineName(memory.label(dim, mm[0], mm[1], mm[2])), Map.of(), 0, 0);
+                    }
+                }
                 if (link == null) { pause("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband."); yield null; }
                 String id = "minecraft:" + v.item();
                 String product = link.recepten().get(id);

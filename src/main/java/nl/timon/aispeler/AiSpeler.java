@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.8";
+    static final String VERSION = "0.9.9";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -941,6 +941,8 @@ public final class AiSpeler implements ClientModInitializer {
                 var pos = context(c).place(go);
                 if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
             }
+            var sm = Plan.quickSmelt(text);
+            if (sm != null) { start(c, sm); return; }
             var mk = Plan.quickCraft(text, context(c));
             if (mk != null) { start(c, Plan.withDestination(new Plan(List.of(mk), "", null), text)); return; }
         }

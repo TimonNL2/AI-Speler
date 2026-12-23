@@ -43,6 +43,20 @@ final class Machines {
         for (String a : x.split("_")) if (a.length() >= 4 && !COMMON.contains(a)) for (String b : y.split("_")) if (a.equals(b)) return true;
         return false;
     }
+    /** Kan dit in een oven? Ruwe ertsen, zand, steen, eten, hout, klei… Geen shulkers, kisten of gereedschap zonder metaal.
+     * Zo wordt "shulker in de ene kist, shells uit de andere" naast een oven geen smelter (gezien op Timons server). */
+    static boolean smeltInput(String item) {
+        String x = item.replace("minecraft:", "");
+        if (x.contains("shulker") || x.endsWith("chest") || x.endsWith("barrel") || x.endsWith("_box")) return false;
+        if (x.startsWith("raw_") || x.endsWith("_ore") || x.equals("ancient_debris")) return true;
+        if (x.endsWith("sand") || x.endsWith("cobblestone") || x.equals("stone") || x.endsWith("cobbled_deepslate") || x.equals("netherrack") || x.equals("clay") || x.equals("clay_ball")
+            || x.endsWith("_log") || x.endsWith("_wood") || x.endsWith("_stem") || x.endsWith("_hyphae") || x.equals("cactus") || x.equals("kelp") || x.equals("sea_pickle")
+            || x.equals("wet_sponge") || x.equals("chorus_fruit") || x.endsWith("terracotta") || x.endsWith("sandstone") || x.endsWith("stone_bricks") || x.equals("basalt")
+            || x.endsWith("quartz_block") || x.equals("potato") || x.equals("beef") || x.equals("porkchop") || x.equals("chicken") || x.equals("mutton") || x.equals("rabbit")
+            || x.equals("cod") || x.equals("salmon") || x.endsWith("deepslate_bricks") || x.endsWith("deepslate_tiles") || x.endsWith("nether_bricks") || x.equals("polished_blackstone_bricks")) return true;
+        return (x.startsWith("iron_") || x.startsWith("golden_") || x.startsWith("chainmail_")) && (x.endsWith("_sword") || x.endsWith("_pickaxe") || x.endsWith("_axe") || x.endsWith("_shovel") || x.endsWith("_hoe")
+            || x.endsWith("_helmet") || x.endsWith("_chestplate") || x.endsWith("_leggings") || x.endsWith("_boots"));
+    }
     /** Soort machine aan de hand van de blokken in de buurt. */
     static String kind(Collection<String> nearbyBlocks) {
         if (nearbyBlocks.stream().anyMatch(b -> b.endsWith("blast_furnace"))) return "hoogoven";
@@ -56,7 +70,7 @@ final class Machines {
         for (var d : recent) {
             if (!d.dim().equals(dim) || now - d.time() > 30 * 60_000L || d.x() == x && d.y() == y && d.z() == z) continue;
             if (Math.abs(d.x() - x) > 16 || Math.abs(d.y() - y) > 16 || Math.abs(d.z() - z) > 16) continue;
-            boolean furnace = !kind(nearbyBlocks).equals("machine");
+            boolean furnace = !kind(nearbyBlocks).equals("machine") && smeltInput(d.item());
             if (!related(d.item(), taken) && !furnace) continue;
             if (!related(d.item(), taken) && d.item().equals(taken)) continue;
             if (best == null || d.time() > best.time()) best = d;
@@ -83,7 +97,7 @@ final class Machines {
         Link best = null;
         for (var l : links) if (l.dim().equals(dim) && l.recepten().containsKey(id) && (best == null || l.gezien() > best.gezien())) best = l;
         if (best != null) return best;
-        for (var l : links) if (l.dim().equals(dim) && !l.soort().equals("machine") && (best == null || l.gezien() > best.gezien())) best = l;
+        for (var l : links) if (l.dim().equals(dim) && !l.soort().equals("machine") && l.recepten().keySet().stream().anyMatch(Machines::smeltInput) && (best == null || l.gezien() > best.gezien())) best = l;
         return best;
     }
 }

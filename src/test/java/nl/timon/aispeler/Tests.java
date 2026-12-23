@@ -630,6 +630,12 @@ public class Tests {
         ok("xp farm".equals(Plan.quickGo("ga naar de xp farm")) && "nether portal".equals(Plan.quickGo("vlieg naar de nether portal")), "ga naar herkennen");
         ok("basis".equals(Plan.quickGo("kan je naar mijn basis gaan?")) && Plan.quickGo("mine het gebied uit") == null, "ga naar met kan je, en niet bij minen");
         ok(new Plan.Pos(100, 64, -20).equals(Plan.coords(Plan.quickGo("ga naar 100 64 -20"))) && Plan.coords("basis") == null, "ga naar coordinaten");
+        var sm = Plan.quickSmelt("smelt 192 sand en doe het glas in shulker 6");
+        ok(sm != null && sm.steps().getFirst() instanceof Plan.Wegleggen w && w.items().equals(Map.of("glass", 192)) && w.label().equals("6") && w.shulkers(), "smelt zand naar shulker 6: " + (sm == null ? null : sm.steps()));
+        var sm2 = Plan.quickSmelt("smelt 64 raw iron");
+        ok(sm2 != null && sm2.steps().getFirst() instanceof Plan.Verwerk v && v.item().equals("raw_iron") && v.aantal() == 64, "smelt raw iron zonder bestemming");
+        ok(Plan.quickSmelt("smelt de shulker") == null && Plan.quickSmelt("ga naar de smelter") == null, "geen smeltopdracht");
+        ok(Machines.smeltInput("minecraft:sand") && !Machines.smeltInput("minecraft:shulker_box") && !Machines.smeltInput("minecraft:chest"), "shulker is geen smeltinvoer");
         var mk = Plan.quickCraft("kan je een diamond pickaxe maken", c);
         ok(mk != null && mk.item().equals("diamond_pickaxe") && mk.aantal() == 1, "craft-opdracht herkennen");
         var mk2 = Plan.quickCraft("craft 16 breads", c);

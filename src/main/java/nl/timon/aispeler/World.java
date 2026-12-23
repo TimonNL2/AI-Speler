@@ -78,11 +78,19 @@ final class World implements Pathfinder.Grid {
         var cand = new ArrayList<>(candidates(c, eye, pos));
         var center = Vec3.atCenterOf(pos);
         cand.sort(java.util.Comparator.comparingDouble(center::distanceTo));
+        // Liefst een punt waar een klein beetje mis nog steeds op dit blok valt (een kist achter de rand van een andere kist:
+        // het midden is net te zien, maar een paar tiende graad mis en je opent de kist ernaast).
+        Vec3 first = null;
         for (Vec3 v : cand) {
-            if (eye.distanceTo(v) > reach) continue;
-            if (sees(c, eye, v, pos, c.player)) return v;
+            if (eye.distanceTo(v) > reach || !sees(c, eye, v, pos, c.player)) continue;
+            if (first == null) first = v;
+            boolean robust = true;
+            double far = eye.distanceTo(v) + 1;
+            for (double[] d : new double[][]{{.1, 0, 0}, {-.1, 0, 0}, {0, .1, 0}, {0, -.1, 0}, {0, 0, .1}, {0, 0, -.1}})
+                if (!sees(c, eye, eye.add(v.add(d[0], d[1], d[2]).subtract(eye).normalize().scale(far)), pos, c.player)) { robust = false; break; }
+            if (robust) return v;
         }
-        return null;
+        return first;
     }
     /** Zacht spul zonder botsing (gras, bloemen, varens): je vizier blijft erop hangen, één klik slaat het weg. */
     static boolean soft(Minecraft c, BlockPos q) {

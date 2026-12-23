@@ -18,6 +18,7 @@ final class Scenarios {
         if (only.contains("doelvol")) targetFull(ctx, sp);
         if (only.contains("mix")) mixed(ctx, sp);
         if (only.contains("verbinding")) reconnect(ctx, sp);
+        if (only.contains("basis")) base(ctx, sp);
     }
 
     static Map<String, Integer> list(String file, int div, int maxTypes) {
@@ -252,5 +253,81 @@ final class Scenarios {
         check(complete("verbinding", want, got) == want.size(), "verbinding: na wegvallen en opnieuw verbinden is de opdracht af te maken");
         check(ctx.computeOnClient(c -> c.player.getInventory().getNonEquipmentItems().stream().noneMatch(s -> s.getItem() instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock && !s.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) && Skills.shulkerRoom(s) < 27)),
             "verbinding: geen gevulde shulker in mijn inventaris blijven hangen");
+    }
+
+    /** Wat er in neergezette shulkers in dit gebied zit. */
+    static Map<String, Integer> inPlacedShulkers(TestServerContext sp, BlockPos a, BlockPos b) {
+        return sp.computeOnServer(sv -> {
+            var out = new TreeMap<String, Integer>(); var lv = sv.overworld();
+            // Neergezette shulkers, en shulkers die (terug) in een kist liggen.
+            for (var q : BlockPos.betweenClosed(a, b)) {
+                var be = lv.getBlockEntity(q);
+                if (be instanceof net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity sh)
+                    for (int i = 0; i < sh.getContainerSize(); i++) { var st = sh.getItem(i); if (!st.isEmpty()) out.merge(Workbench.id(st), st.getCount(), Integer::sum); }
+                else if (be instanceof net.minecraft.world.Container ct)
+                    for (int i = 0; i < ct.getContainerSize(); i++) { var cc = ct.getItem(i).get(net.minecraft.core.component.DataComponents.CONTAINER); if (cc != null) cc.nonEmptyItemCopyStream().forEach(x -> out.merge(Workbench.id(x), x.getCount(), Integer::sum)); }
+            }
+            return out;
+        });
+    }
+    // 7. Zoals bij jou in de basis (test van 23 december): een muur van dubbele kisten, 2 hoog, de cobblestone verdeeld
+    // over twee kisten (65 + 15), een kist schuin achter de rand van een andere, een oven naast twee losse kisten waar de AI
+    // een verkeerde "smelter" van leerde (shulker erin, shells eruit), en jouw smelter met labels verderop.
+    static void base(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 1800, Y = -60; area(ctx, sp, X + 20, 0, 70); clear(sp, X - 30, -30, X + 60, 40); cmd(sp, "clear " + player(ctx));
+        var sm = new BlockPos(X + 25, Y, 10);
+        smelter(ctx, sp, sm);
+        cmd(sp, "fill " + (sm.getX() + 12) + " " + (Y + 4) + " " + (sm.getZ() - 1) + " " + (sm.getX() + 17) + " " + (Y + 4) + " " + sm.getZ() + " stone");
+        for (int s = 0; s < 5; s++) cmd(sp, "fill " + (sm.getX() + 7 + s) + " " + Y + " " + (sm.getZ() - 1) + " " + (sm.getX() + 7 + s) + " " + (Y + s) + " " + (sm.getZ() - 1) + " stone");
+        // De kistenmuur: 4 dubbele kisten naast elkaar, 2 hoog, met de voorkant naar het zuiden.
+        var wall = new ArrayList<BlockPos>();
+        for (int y = Y; y <= Y + 1; y++) for (int k = 0; k < 4; k++) {
+            int x = X - 6 + k * 2;
+            cmd(sp, "setblock " + x + " " + y + " -3 chest[type=right,facing=south]");
+            cmd(sp, "setblock " + (x + 1) + " " + y + " -3 chest[type=left,facing=south]");
+            wall.add(new BlockPos(x, y, -3));
+        }
+        item(sp, X - 2, Y, -3, 0, "cobblestone 64"); item(sp, X - 2, Y, -3, 1, "cobblestone 1");
+        item(sp, X - 4, Y, -3, 0, "cobblestone 15");
+        item(sp, X - 6, Y + 1, -3, 0, "sand 64"); item(sp, X - 6, Y + 1, -3, 1, "sand 32");
+        item(sp, X, Y + 1, -3, 0, "oak_planks 16");
+        // Lege shulkers.
+        chestWith(sp, X + 4, Y, -3, "white_shulker_box", "white_shulker_box", "white_shulker_box", "white_shulker_box");
+        cmd(sp, "setblock " + (X - 3) + " " + Y + " 2 crafting_table");
+        // De verkeerde "smelter": twee losse kisten met een oven ertussen.
+        chestWith(sp, X + 8, Y, 3, "shulker_shell 2");
+        cmd(sp, "setblock " + (X + 9) + " " + Y + " 3 furnace");
+        chestWith(sp, X + 10, Y, 3, "dirt 1");
+        var known = new ArrayList<BlockPos>(wall); known.add(new BlockPos(X + 4, Y, -3)); known.add(new BlockPos(X + 8, Y, 3)); known.add(new BlockPos(X + 10, Y, 3));
+        for (var q : known) { tp(ctx, sp, q.getX() + .5, q.getY() == Y ? Y : Y + 1.5, q.getZ() + 1.5); open(ctx, q.getX(), q.getY(), q.getZ()); }
+        for (var q : new BlockPos[] { new BlockPos(sm.getX() + 14, Y + 5, sm.getZ() + 1), new BlockPos(sm.getX() + 14, Y, sm.getZ() + 1) }) {
+            tp(ctx, sp, q.getX() + .5, q.getY() + 1.5, q.getZ() - 1.5); cmd(sp, "fill " + q.getX() + " " + (q.getY() + 1) + " " + (q.getZ() - 2) + " " + q.getX() + " " + (q.getY() + 2) + " " + (q.getZ() - 1) + " air"); open(ctx, q.getX(), q.getY(), q.getZ());
+        }
+        try {
+            var m = memory();
+            for (int dx : new int[] { 14, 15 }) { m.label(OW, sm.getX() + dx, Y + 5, sm.getZ() + 1, "smelter invoer"); m.label(OW, sm.getX() + dx, Y, sm.getZ() + 1, "smelter uitvoer"); }
+            m.machine(new Machines.Link(OW, X + 10, Y, 3, X + 8, Y, 3, "smelter", new TreeMap<>(Map.of("minecraft:shulker_box", "minecraft:shulker_shell")), 2, System.currentTimeMillis()));
+        } catch (Exception e) { throw new RuntimeException(e); }
+        // 1. Craften met cobblestone uit twee kisten; schuin voor de muur, zoals jij stond.
+        tp(ctx, sp, X - 0.5, Y, -0.6);
+        say(ctx, "@ai craft 10 furnaces en doe ze in een shulker");
+        ctx.waitTicks(60); say(ctx, "@ai ja");
+        untilIdle(ctx, 20 * 60 * 6);
+        var a = new BlockPos(X - 30, Y, -30); var b = new BlockPos(X + 60, Y + 8, 40);
+        var got = inPlacedShulkers(sp, a, b);
+        log("basis na furnaces: " + got + " | " + lastSaid(ctx, 4));
+        check(got.getOrDefault("minecraft:furnace", 0) >= 10, "basis: 10 furnaces gecraft met cobblestone uit twee kisten, in een shulker (" + got.getOrDefault("minecraft:furnace", 0) + ")");
+        check(ctx.computeOnClient(c -> c.gui.screen() == null), "basis: menu dicht na furnaces");
+        // 2. Smelten met jouw smelter, niet met de verkeerde.
+        tp(ctx, sp, X - 0.5, Y, -0.6);
+        say(ctx, "@ai smelt 64 sand en doe het in een shulker");
+        ctx.waitTicks(60); say(ctx, "@ai ja");
+        untilIdle(ctx, 20 * 60 * 12);
+        got = inPlacedShulkers(sp, a, b);
+        var wrong = contents(sp, X + 10, Y, 3);
+        log("basis na glas: " + got + " | verkeerde invoer: " + wrong + " | " + lastSaid(ctx, 4));
+        check(got.getOrDefault("minecraft:glass", 0) >= 64, "basis: 64 glas uit jouw smelter in een shulker (" + got.getOrDefault("minecraft:glass", 0) + ")");
+        check(wrong.getOrDefault("minecraft:sand", 0) == 0, "basis: geen zand in de kist naast de losse oven (verkeerde smelter)");
+        check(ctx.computeOnClient(c -> c.gui.screen() == null), "basis: menu dicht na smelten");
     }
 }
