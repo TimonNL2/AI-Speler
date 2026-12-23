@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.34 26e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 26 met 0.9.33. "stone farm storage" leverde 587 van 668 items in 4 min 22 s. Wat ontbrak kwam door quartz, ijs, klei, string en birch die er niet waren. Hij ging niet verder met shulker 102 uit ronde 25: die was na de stop van buitenaf nooit als pakket gemarkeerd. "tree farm shulker loaders" stopte na 18 s met "Geen vrije plek om de shulker neer te zetten", tijdens het maken van een shulker. Shulker 77 bleef beschermd met "pakket 77", en uit "ai test" werd niets gepakt.
+- **Wat veranderde** `Gather.Deposit` markeert de shulker meteen met `packetOf`. `Skills.freeSpot` zoekt in ringen tot 6 blokken. Shulkers maken mag nu 6 keer, met maximaal 4 keer mislukken.
+- **Getest** `java Build.java`, 355 controles. In het spel: "tree farm shulker loaders" opnieuw, en een onderbroken opdracht hervatten.
+
 ## 2026-12-23 · KLAAR · 0.9.33 25e ronde op Stonehaven
 
 - **Door** Claude

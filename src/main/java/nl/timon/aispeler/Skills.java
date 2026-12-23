@@ -1639,7 +1639,12 @@ final class Skills {
         var lvl = c.level; var f = c.player.blockPosition();
         // Vliegend of zwevend: zoeken vanaf de grond onder je (anders "geen vrije plek" boven je kisten).
         if (!c.player.onGround()) for (int d = 1; d <= 6; d++) { var q = f.below(d); if (!lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty()) { f = q.above(); break; } }
-        int[][] offs = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
+        int[][] near = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
+        // Daarna verder weg, ring voor ring tot 6 blokken (gezien: "geen vrije plek" tussen de kisten van je basis).
+        var list = new ArrayList<int[]>(java.util.Arrays.asList(near));
+        for (int r = 3; r <= 6; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
+            { final int fa = a, fb = b; if (Math.max(Math.abs(a), Math.abs(b)) == r && list.stream().noneMatch(o -> o[0] == fa && o[1] == fb)) list.add(new int[] { a, b }); }
+        int[][] offs = list.toArray(new int[0][]);
         for (int dy : new int[] { 0, 1, -1 })
             for (int[] o : offs) {
                 var p = f.offset(o[0], dy, o[1]);

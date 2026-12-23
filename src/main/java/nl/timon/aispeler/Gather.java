@@ -353,7 +353,7 @@ final class Gather implements Skills.Task {
             var from = memory.chests().stream().filter(ch -> source(ch)
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
-            if (from == null && label.isEmpty() && shulkerCrafts < 4 && shulkerCraftFails < 2) {
+            if (from == null && label.isEmpty() && shulkerCrafts < 6 && shulkerCraftFails < 4) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
                 var noBoxes = new HashMap<>(have); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
                 var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
@@ -805,6 +805,9 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.BEZIG) return s;
             int after = Skills.count(c, Skills.item(item));
             delivered.merge(item, before - after, Integer::sum);
+            // Meteen als pakket van deze schematic onthouden, niet pas aan het eind: na een stop van buitenaf maakte hij alles
+            // opnieuw in een nieuwe shulker (gezien: 102 had al 198 items, 103 kreeg ze nog eens).
+            if (shulkers && label.isEmpty() && before - after > 0) { var r = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ()); if (r != null) memory.packetOf(r.id(), name); }
             // Vol is hij alleen als er minder in ging dan gevraagd (5 zwart glas over na 3 gevraagd is geen volle shulker).
             if (after > 0 && before - after < asked) { outChest.remove(fill() ? "*" : item); full.add(at); if (returnTo.containsKey(at)) toReturn.add(at); }
             return s.state() == Skills.State.MISLUKT ? s : Skills.Status.done("");

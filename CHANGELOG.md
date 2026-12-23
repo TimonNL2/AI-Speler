@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.34
+
+Voor Minecraft 26.3 met Fabric API. Na de 26e ronde op Stonehaven: "stone farm storage" kwam met 587 van 668 items in de kist "ai test".
+
+- **Verder na een stop:** een shulker die hij voor een schematic vult, onthoudt hij meteen als pakket van die schematic, niet pas aan het eind. Wordt de opdracht onderbroken, dan gaat hij de volgende keer verder met wat er al ligt en maakt hij het niet opnieuw.
+- **Plek voor een shulker:** vindt hij vlakbij geen vrije plek, dan zoekt hij verder weg, tot 6 blokken.
+- **Shulkers maken:** hij probeert het vaker voordat hij opgeeft, 4 keer in plaats van 2.
+
 ## 0.9.33
 
 Voor Minecraft 26.3 met Fabric API. Na de 25e ronde op Stonehaven: de auto sorter is gelukt, 321 van 325 items, zonder pauze. Ook na het slapen kon hij weer rondkijken.
