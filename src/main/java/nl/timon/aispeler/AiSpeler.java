@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.22";
+    static final String VERSION = "0.9.23";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -953,6 +953,22 @@ public final class AiSpeler implements ClientModInitializer {
                 }
                 for (var id : ids) memory.packet(id, pk.group(1) == null);
                 tell((pk.group(1) == null ? "Pakket (geen voorraad): shulker " : "Weer gewone voorraad: shulker ") + String.join(", ", ids) + ".");
+                return;
+            }
+            // "ruim lege shulkers op": lege shulkers die ergens neergezet staan en die ik niet ken (bijvoorbeeld door een
+            // mislukte plaatsing), binnen 24 blokken, weer oppakken. Alleen lege, nooit die met een ID of label.
+            if (text.strip().matches("(?i)(ruim\\s+)?(de\\s+)?lege\\s+shulkers?(boxen|boxes)?\\s+(op(ruimen)?|in de buurt)")) {
+                var me = c.player.blockPosition(); var steps = new ArrayList<Plan.Step>(); var where = new ArrayList<String>();
+                String dim = c.level.dimension().identifier().toString();
+                for (var q : BlockPos.betweenClosed(me.offset(-24, -8, -24), me.offset(24, 8, 24))) {
+                    if (!(c.level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity sb) || !sb.isEmpty()) continue;
+                    if (memory.shulkerAt(dim, q.getX(), q.getY(), q.getZ()) != null || !memory.label(dim, q.getX(), q.getY(), q.getZ()).equals("opslag")) continue;
+                    steps.add(new Plan.Breek(new Plan.Pos(q.getX(), q.getY(), q.getZ()))); where.add(q.toShortString());
+                    if (steps.size() >= 8) break;
+                }
+                if (steps.isEmpty()) { tell("Ik zie geen lege, onbekende shulkers binnen 24 blokken."); return; }
+                tell("Lege shulkers gevonden op: " + String.join("; ", where) + ".");
+                if (text.toLowerCase(java.util.Locale.ROOT).contains("op")&& !text.toLowerCase(java.util.Locale.ROOT).contains("in de buurt")) start(c, new Plan(steps, "Lege shulkers oppakken", null));
                 return;
             }
             var back = Plan.quickShulkerBack(text);

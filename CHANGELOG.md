@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.23
+
+Voor Minecraft 26.3 met Fabric API. Na de zestiende ronde op Stonehaven (Hoglin farm, 2255 items: smelten met wachten werkte, maar 3 nieuwe shulkers raakten zoek).
+
+- **Shulker op een andere plek terechtgekomen:** hij klikt pas als hij stilstaat op het mikpunt. Komt een shulker toch ergens anders, dan vindt hij hem en gebruikt hij die (eerder: "Geen shulkerbox bij me" en een shulker kwijt).
+- **Na "Ik stop" toch wegleggen:** wat al in shulkers zit, legt hij nog in je kist met label (eerder bleef shulker 94 met 1416 items op de grond staan).
+- **Geen "Klaar." meer na een opdracht die deels lukte.**
+- **"@ai lege shulkers in de buurt"** toont lege, onbekende shulkers binnen 24 blokken; **"@ai ruim lege shulkers op"** pakt ze op.
+- De eindmelding noemt de echte plek van de shulker.
+
 ## 0.9.22
 
 Voor Minecraft 26.3 met Fabric API. Na de veertiende ronde op Stonehaven: 2 hopper minecarts in de kist "ai test" gelukt, smelten niet.

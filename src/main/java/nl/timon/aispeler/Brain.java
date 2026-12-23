@@ -86,7 +86,7 @@ public final class Brain {
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
-        plan = p; step = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
+        plan = p; step = 0; partial = false; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
     void pause(String why) {
@@ -258,6 +258,7 @@ public final class Brain {
                 s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
             }
         }
+        if (s.state() == Skills.State.KLAAR && s.info() != null && (s.info().startsWith("Deels") || s.info().contains("Ik stop"))) partial = true;
         if (s.state() != Skills.State.BEZIG) Log.d("TAAK", s.state() + " " + run.titel() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()));
         switch (s.state()) {
             case BEZIG -> {}
@@ -470,12 +471,16 @@ public final class Brain {
         return best == null ? null : new BlockPos(best.x(), best.y(), best.z());
     }
 
+    private boolean partial;
     private Skills.Task current(Minecraft c) {
         while (task == null) {
             if (step >= plan.steps().size()) {
                 String u = plan.uitleg();
                 stopQuiet(c);
-                say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
+                // Na "Deels gelukt" of "Ik stop" geen los "Klaar." erachter (dat leek alsof alles gelukt was).
+                if (!partial) say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
+                else say.accept("Ik ben gestopt; wat niet lukte staat hierboven.");
+                partial = false;
                 return null;
             }
             var st = plan.steps().get(step);

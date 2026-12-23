@@ -1652,7 +1652,9 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        private int farSteps, offSteps;
+        private int farSteps, offSteps; private Set<BlockPos> before; BlockPos elsewhere;
+        /** Bedoelde plek → waar het echt kwam (voor de opdracht die er daarna iets in wil leggen). */
+        static final Map<BlockPos, BlockPos> MOVED = new java.util.concurrent.ConcurrentHashMap<>();
         final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
@@ -1667,7 +1669,24 @@ final class Skills {
             var inv = c.player.getInventory();
             int slot = -1;
             for (int i = 0; i < 36; i++) if (!inv.getItem(i).isEmpty() && what.test(inv.getItem(i))) { slot = i; if (i < 9) break; }
-            if (slot < 0) return Status.fail("Geen " + name + " bij me.");
+            if (slot < 0) {
+                // Net nog vastgehouden en nu weg: dan staat hij vast ergens anders. Zoeken (alleen een blok dat er bij de start
+                // niet stond) en dat als gelukt melden, dan weet de opdracht waar hij staat.
+                if (held != null) {
+                    var near = c.player.blockPosition();
+                    for (var q : BlockPos.betweenClosed(near.offset(-6, -4, -6), near.offset(6, 4, 6))) {
+                        if (c.level.getBlockState(q).getBlock().asItem() != held || before.contains(q) || q.equals(at)) continue;
+                        elsewhere = q.immutable(); MOVED.put(at.immutable(), elsewhere);
+                        Log.d("PLAATS", name + " kwam op " + elsewhere.toShortString() + " terecht in plaats van " + at.toShortString());
+                        return Status.done("elders " + elsewhere.getX() + " " + elsewhere.getY() + " " + elsewhere.getZ());
+                    }
+                }
+                return Status.fail("Geen " + name + " bij me.");
+            }
+            if (before == null) {
+                before = new HashSet<>(); var it = inv.getItem(slot).getItem(); var near = c.player.blockPosition();
+                for (var q : BlockPos.betweenClosed(near.offset(-12, -6, -12), near.offset(12, 6, 12))) if (c.level.getBlockState(q).getBlock().asItem() == it) before.add(q.immutable());
+            }
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
             held = inv.getItem(slot).getItem();
@@ -1698,8 +1717,10 @@ final class Skills {
                 }
                 offSteps = 3;
             }
-            look(c, aim, 1.5);
-            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
+            boolean settled = look(c, aim, 1.5);
+            // Alleen klikken als ik stilsta op het mikpunt: tijdens het draaien kwam de klik soms een tik later op een
+            // ander blok terecht, en stond de shulker ergens anders (gezien: 3 shulkers "kwijt", "Geen shulkerbox bij me").
+            if (settled && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
                 h.tap(c, Hands.Key.GEBRUIK);
             return Status.BUSY;
         }

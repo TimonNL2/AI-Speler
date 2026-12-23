@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.23 zestiende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 16, Hoglin farm (2255 items). Smooth stone smelten met wachten op verse uitvoer werkte: 274 van 274. Maar van de 4 gecrafte shulkers is er maar één terug te vinden. Na "plek niet te raken" volgde steeds "Geen shulkerbox voor de materialen bij me". De opdracht stopte bij item 8 en shulker 94 bleef op de grond staan. Na "Ik stop" volgde toch "Klaar.", en de eindmelding noemde een verkeerde plek.
+- **Wat veranderde** `PlaceAt` klikt alleen als `look` op het mikpunt staat. Is het item weg en staat het blok niet op de plek, dan zoekt hij binnen 6 blokken een nieuw blok van dat item (dat er bij de start niet stond). Dat geeft hij via `PlaceAt.MOVED` door aan `Gather.Deposit`, dat de plek omzet. `Gather.stop` rondt af met terugleggen en wegleggen in de kist met label als er gevulde shulkers staan. `Brain` zegt na een deels gelukte opdracht geen "Klaar.". Er zijn chatcommando's voor lege, onbekende shulkers in de buurt (tonen en oppakken via `Breek`).
+- **Getest** `java Build.java`, 354 controles. In het spel: ronde 17 (eerst de zoekgeraakte shulkers zoeken).
+
 ## 2026-12-23 · KLAAR · 0.9.22 veertiende ronde op Stonehaven
 
 - **Door** Claude

@@ -179,7 +179,9 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
             batch = null;
             if (s.state() == Skills.State.MISLUKT && s.info() != null && s.info().startsWith("Ik stop:")) {
-                problems.add(s.info().substring(8).strip());
+                String why = s.info().substring(8).strip().replaceAll("[.]$", "");
+                if (total() > 0 && !wrapping) { problems.remove(why); return stop(why); }
+                problems.add(why);
                 if (total() <= 0) { finished = true; return Skills.Status.fail(s.info()); }
                 say.accept(s.info()); return Skills.Status.done(summary());
             }
@@ -506,9 +508,19 @@ final class Gather implements Skills.Task {
     }
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
+    private boolean wrapping;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
         problems.add(why);
+        // Wat al gevuld is niet laten staan: eerst nog terugleggen of in de kist met jouw label (gezien: shulker 94 met
+        // 1416 items bleef op de grond staan na "Ik stop").
+        if (!wrapping && (!storeIn.isEmpty() || !returnTo.isEmpty()) && ours.stream().anyMatch(q -> Minecraft.getInstance().level.getBlockState(q).getBlock().getClass().getSimpleName().contains("ShulkerBox"))) {
+            wrapping = true;
+            for (int i = idx; i < items.size(); i++) { var e = items.get(i); int r = e.getValue() - delivered.getOrDefault(e.getKey(), 0); if (r > 0 && !skip.contains(e.getKey())) missing.merge(e.getKey(), r, Math::max); }
+            idx = items.size(); revisit.clear();
+            say.accept("Ik stop met verzamelen: " + why + ". Wat al in shulkers zit, leg ik nog weg.");
+            return Skills.Status.BUSY;
+        }
         if (total() <= 0) { finished = true; return Skills.Status.fail("Ik stop: " + why + "."); }
         say.accept("Ik stop: " + why + "."); return Skills.Status.done(summary());
     }
@@ -733,12 +745,23 @@ final class Gather implements Skills.Task {
     }
     /** Wegzetten in de eigen kist en tellen hoeveel er echt in ging. Bleef er iets over, dan was de kist vol. */
     private final class Deposit implements Skills.Task {
-        final String item; final BlockPos at; final Skills.Chest inner; final int asked; int before = -1;
+        final String item; BlockPos at; Skills.Chest inner; final int asked; int before = -1;
         Deposit(String item, BlockPos at) { this.item = item; this.at = at; asked = Math.max(1, want(item) - delivered.getOrDefault(item, 0)); inner = new Skills.Chest(at, false, Skills.item(item), asked, "In de kist: " + item.replace("minecraft:", "")); } // niet meer dan gevraagd (82 glas waar 64 gevraagd was)
         public String titel() { return inner.titel(); }
         public void reset() { inner.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (before < 0) before = Skills.count(c, Skills.item(item));
+            if (before < 0) {
+                before = Skills.count(c, Skills.item(item));
+                // De shulker kwam ergens anders terecht dan bedoeld: daar verder (en die plek onthouden als de mijne).
+                var moved = Skills.PlaceAt.MOVED.remove(at);
+                if (moved != null) {
+                    Log.d("GATHER", "shulker staat op " + moved.toShortString() + " in plaats van " + at.toShortString() + ", ik gebruik die");
+                    for (var e : outChest.entrySet()) if (e.getValue().equals(at)) e.setValue(moved);
+                    ours.remove(at); ours.add(moved); placed.remove(at); placed.add(moved);
+                    var origin = returnTo.remove(at); if (origin != null) returnTo.put(moved, origin);
+                    at = moved; inner = new Skills.Chest(at, false, Skills.item(item), asked, "In de kist: " + item.replace("minecraft:", ""));
+                }
+            }
             var s = inner.tick(c, h);
             if (s.state() == Skills.State.BEZIG) return s;
             int after = Skills.count(c, Skills.item(item));
@@ -799,7 +822,7 @@ final class Gather implements Skills.Task {
         finished = true;
         int types = 0, total = 0;
         for (var v : delivered.values()) if (v > 0) { types++; total += v; }
-        String where = !label.isEmpty() ? (shulkers ? " shulkers" : " bakken") + " met label \"" + label + "\"" : shulkers ? " shulkerboxen bij " + base.toShortString() : " nieuwe kisten bij " + base.toShortString();
+        String where = !label.isEmpty() ? (shulkers ? " shulkers" : " bakken") + " met label \"" + label + "\"" : shulkers ? " shulkerboxen bij " + (placed.size() == 1 ? placed.iterator().next() : base).toShortString() : " nieuwe kisten bij " + base.toShortString();
         int short_ = 0; for (var e : items) if (delivered.getOrDefault(e.getKey(), 0) + already.getOrDefault(e.getKey(), 0) < e.getValue()) short_++;
         var sb = new StringBuilder((short_ > 0 ? "Deels gelukt, " + short_ + " soorten ontbreken nog. " : "") + "Materialen voor " + name + ": " + total + " items van " + types + " soorten in " + Math.max(placed.size(), ours.size()) + where + ".");
         // Welke shulkers het werden (nummers die ze kregen toen er iets in ging).
