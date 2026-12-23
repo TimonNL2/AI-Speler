@@ -249,6 +249,11 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         Map.entry("clay_ball", "brick"), Map.entry("netherrack", "nether_brick"), Map.entry("cactus", "green_dye"), Map.entry("kelp", "dried_kelp"),
         Map.entry("wet_sponge", "sponge"), Map.entry("sandstone", "smooth_sandstone"), Map.entry("quartz_block", "smooth_quartz"), Map.entry("oak_log", "charcoal"),
         Map.entry("cobbled_deepslate", "deepslate"), Map.entry("clay", "terracotta"), Map.entry("stone_bricks", "cracked_stone_bricks"), Map.entry("basalt", "smooth_basalt"));
+    static final Map<String, String> SMELT_NL = Map.ofEntries(Map.entry("zand", "sand"), Map.entry("rood_zand", "red_sand"), Map.entry("rode_zand", "red_sand"),
+        Map.entry("keien", "cobblestone"), Map.entry("kei", "cobblestone"), Map.entry("steen", "stone"), Map.entry("ruw_ijzer", "raw_iron"), Map.entry("ijzer", "raw_iron"),
+        Map.entry("ijzererts", "raw_iron"), Map.entry("ruw_goud", "raw_gold"), Map.entry("goud", "raw_gold"), Map.entry("gouderts", "raw_gold"), Map.entry("ruw_koper", "raw_copper"),
+        Map.entry("koper", "raw_copper"), Map.entry("kopererts", "raw_copper"), Map.entry("klei", "clay_ball"), Map.entry("kleiballen", "clay_ball"), Map.entry("cactussen", "cactus"),
+        Map.entry("kelp", "kelp"), Map.entry("zandsteen", "sandstone"), Map.entry("eikenhout", "oak_log"), Map.entry("stenen_bakstenen", "stone_bricks"));
     /** "smelt 192 sand (en doe het in shulker 6)": met bestemming haalt Gather het zand, smelt het in jouw smelter en legt
      * het glas weg; zonder bestemming alleen smelten. Of null. */
     static Plan quickSmelt(String text) {
@@ -257,6 +262,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (!m.find()) return null;
         int n = m.group(1) == null ? 64 : Integer.parseInt(m.group(1));
         String in = m.group(2).strip().replace(' ', '_');
+        in = SMELT_NL.getOrDefault(in, in); // "smelt 32 zand" (gezien: dat ging naar het taalmodel, dat het zand niet vond)
         if (!SMELT.containsKey(in) && in.endsWith("s") && SMELT.containsKey(in.substring(0, in.length() - 1))) in = in.substring(0, in.length() - 1);
         String out = SMELT.get(in);
         if (out == null) return null;

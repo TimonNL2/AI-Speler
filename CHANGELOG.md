@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.22
+
+Voor Minecraft 26.3 met Fabric API. Na de veertiende ronde op Stonehaven: 2 hopper minecarts in de kist "ai test" gelukt, smelten niet.
+
+- **Bij de uitvoerkist van je smelter:** ligt er iets boven een kist (je uitvoerkist ligt recht onder de invoerkist), dan gaat hij er vliegend schuin naast hangen in plaats van erboven.
+- **Niet blijven bijvullen:** wat hij in de smelter deed, onthoudt hij. Een nieuwe poging vult niet opnieuw (eerder: 128 zand voor een opdracht van 32), en als hij niet bij de uitvoer kan, vult hij niet bij en zegt hij dat.
+- **"smelt 32 zand"** werkt nu ook in het Nederlands (zand, keien, ijzer, goud, koper, klei en meer).
+
 ## 0.9.21
 
 Voor Minecraft 26.3 met Fabric API. Na de twaalfde en dertiende ronde op Stonehaven: de auto crafter en de pumpkin farm liepen helemaal door, in gewone woorden.

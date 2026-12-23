@@ -206,14 +206,25 @@ final class Stations {
     /** Smelten met jouw machine: invoer in de invoerkist (met marge), dan bij de uitvoerkist steeds het resultaat ophalen
      * en echt tellen. Komt er te weinig uit en heb ik nog invoer: bijvullen. Komt er lang niets meer: melden hoeveel het werd. */
     static final class MachineSmelt implements Skills.Task {
-        final Machine m; final String in, out; final int want; private int start = -1, got, lastGot, idle, puts, polls, putFails, invBefore = -1; private Skills.Task sub; private boolean put, putting;
+        final Machine m; final String in, out; final int want; private int start = -1, got, lastGot, idle, puts, polls, putFails, outFails, invBefore = -1; private Skills.Task sub; private boolean put, putting, checked;
+        /** Wat ik in een smelter deed en er nog niet uit haalde (per uitvoerkist), met de tijd. Een nieuwe poging na een fout
+         * vult dan niet opnieuw bij (gezien: 128 zand in de smelter voor een opdracht van 32, omdat de uitvoerkist niet open ging). */
+        static final Map<net.minecraft.core.BlockPos, long[]> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
         MachineSmelt(Crafting.Step s, Machine m) { this.m = m; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelter" + (m.naam().isEmpty() ? "" : " " + m.naam()) + ": " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
         public void reset() { if (sub != null) sub.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = Skills.count(c, Skills.item(out));
+            int before = got;
             got = Math.max(0, Skills.count(c, Skills.item(out)) - start);
+            if (got > before) { int dlt = got - before; PENDING.computeIfPresent(m.out(), (k, v) -> v[0] - dlt <= 0 ? null : new long[] { v[0] - dlt, v[1] }); }
+            if (!checked) {
+                checked = true;
+                var p = PENDING.get(m.out());
+                if (p != null && System.currentTimeMillis() - p[1] > 20 * 60_000L) { PENDING.remove(m.out()); p = null; }
+                if (p != null && p[0] >= want) { put = true; Log.d("SMELTER", "er zit nog " + p[0] + "x van eerder in de smelter: niet opnieuw vullen"); }
+            }
             if (sub != null) {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
@@ -222,7 +233,9 @@ final class Stations {
                 // uit de uitvoerkist als "gesmolten" (gezien op Stonehaven: hij kwam niet bij de invoerkist en meldde 32/32).
                 if (putting) {
                     putting = false;
-                    if (Skills.count(c, Skills.item(in)) >= invBefore) {
+                    int done = invBefore - Skills.count(c, Skills.item(in));
+                    if (done > 0) PENDING.merge(m.out(), new long[] { done, System.currentTimeMillis() }, (a, b) -> new long[] { a[0] + b[0], b[1] });
+                    if (done <= 0) {
                         put = false;
                         Log.d("SMELTER", "invoer lukte niet: " + s.info());
                         if (++putFails >= 2) return Skills.Status.fail("Ik kreeg het " + in.replace("minecraft:", "") + " niet in de smelter: " + s.info());
@@ -231,6 +244,8 @@ final class Stations {
                 }
                 if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) {
                     Log.d("SMELTER", "stap mislukt: " + s.info());
+                    if (s.info() != null && s.info().contains("niet zien of bereiken") && ++outFails >= 3)
+                        return Skills.Status.fail("Ik kan niet bij de uitvoerkist van de smelter (" + m.out().toShortString() + "). Wat ik erin deed, zit er nog in.");
                     if (++idle > 6) return Skills.Status.fail("De smelter lukte niet: " + s.info());
                 }
                 return Skills.Status.BUSY;
@@ -241,6 +256,8 @@ final class Stations {
                 // Eerste keer: wat nodig is plus de marge erin (wat ik heb).
                 put = true; puts++;
                 int n = Math.min(inInv, want - got + margin(want - got));
+                var pend = PENDING.get(m.out()); if (pend != null) n = Math.max(0, n - (int) pend[0]);
+                if (n <= 0 && pend != null) { Log.d("SMELTER", "er zit al " + pend[0] + "x in de smelter"); return Skills.Status.BUSY; }
                 if (n <= 0) return Skills.Status.fail("Ik heb geen " + in.replace("minecraft:", "") + " om te smelten.");
                 Log.d("SMELTER", "invoer " + n + "x " + in + " (nodig " + (want - got) + ", marge " + margin(want - got) + ") in " + m.in().toShortString());
                 invBefore = inInv; putting = true;
@@ -251,7 +268,7 @@ final class Stations {
             else if (polls > 0) idle++;
             // Lang niets nieuws: bijvullen als ik nog invoer heb, anders stoppen met wat er is.
             if (idle >= (got > 0 ? 10 : 25)) {
-                if (inInv > 0 && puts < 4) {
+                if (inInv > 0 && puts < 4 && outFails == 0) {
                     int n = Math.min(inInv, want - got + margin(want - got));
                     puts++; idle = 0;
                     Log.d("SMELTER", "te weinig uit de smelter (" + got + "/" + want + "), bijvullen met " + n);

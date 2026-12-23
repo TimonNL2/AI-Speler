@@ -1030,6 +1030,22 @@ final class Skills {
             if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
             return st;
         }
+        /** Vliegend een plek met zicht op de kist: erboven als daar ruimte is, anders schuin ernaast (gezien: de uitvoerkist
+         * van je smelter ligt recht onder de invoerkist; erboven hangen gaf 12 keer "niet zien of bereiken"). */
+        static Task overBox(Minecraft c, BlockPos box) {
+            var lvl = c.level;
+            java.util.function.Predicate<BlockPos> open = q -> lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && lvl.getBlockState(q.above()).getCollisionShape(lvl, q.above()).isEmpty();
+            if (open.test(box.above()) && open.test(box.above(2))) return Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist");
+            BlockPos best = null; double bd = Double.MAX_VALUE;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dist = 1; dist <= 2; dist++) for (int dy = 0; dy <= 1; dy++) {
+                var q = box.relative(d, dist).above(dy);
+                if (!open.test(q) || !open.test(box.relative(d))) continue;
+                double s = q.distSqr(c.player.blockPosition()) + dist * 2;
+                if (s < bd) { bd = s; best = q; }
+            }
+            if (best != null) { Log.d("OPENEN", "boven " + box.toShortString() + " is geen ruimte, ik ga ernaast hangen op " + best.toShortString()); return Fly.to(c, best.getX(), best.getY(), best.getZ(), "Naast de kist"); }
+            return toSee(box);
+        }
         private Status tick0(Minecraft c, Hands h) {
             // Dichtbij (binnen 24 blokken) en na 30 s nog niet open: niet blijven duwen, deze kist overslaan.
             // Alleen de tijd dichtbij telt (eerst 200 blokken lopen duurt zelf al langer dan 30 s).
@@ -1040,7 +1056,7 @@ final class Skills {
             if (forced != null) {
                 var s = forced.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
-                if (s.state() == State.MISLUKT && !(forced instanceof Fly) && Fly.canFly(c)) { Walk.stop(c, h); moves++; forced = Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist"); return Status.BUSY; }
+                if (s.state() == State.MISLUKT && !(forced instanceof Fly) && Fly.canFly(c)) { Walk.stop(c, h); moves++; forced = overBox(c, box); return Status.BUSY; }
                 forced = null;
             }
             Vec3 aim = World.aimUse(c, box, REACH);
@@ -1050,7 +1066,7 @@ final class Skills {
                     double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
                     // Vliegt hij al (Meteor): eerst landen en lopen zakte hij onder de verhoging van je smelter en sprong hij
                     // 30 s rondjes. Dan direct boven de kist gaan hangen.
-                    move = d > 24 ? new Go(box.above(), "de kist", true) : Fly.flying(c) ? Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist") : toSee(box);
+                    move = d > 24 ? new Go(box.above(), "de kist", true) : Fly.flying(c) ? overBox(c, box) : toSee(box);
                 }
                 var s = move.tick(c, h);
                 if (s.state() == State.MISLUKT) {
@@ -1074,7 +1090,7 @@ final class Skills {
                 Walk.stop(c, h);
                 // Kan hij vliegen (Meteor) en lukte lopen al een keer niet: boven de kist gaan hangen en van bovenaf openen
                 // (gezien: invoerkist van de smelter op een verhoging, lopend sprong hij eronder rondjes).
-                forced = Fly.canFly(c) && moves >= 2 ? Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist") : closer(box);
+                forced = Fly.canFly(c) && moves >= 2 ? overBox(c, box) : closer(box);
             }
             return Status.BUSY;
         }

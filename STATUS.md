@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.22 veertiende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 14: "craft 2 hopper minecarts en doe ze in de kist met tag ai test" lukte in 16 s. Smelten lukte niet: "zand" werd niet herkend. Met "sand" ging het zand in de invoerkist, maar de uitvoerkist ging 12 keer niet open (hij hing erboven, bij de invoerkist). Herhaalpogingen vulden steeds bij: 128 zand.
+- **Wat veranderde** `Open.overBox`: vliegend boven een kist alleen als daar 2 blokken ruimte zijn, anders schuin ernaast (1 tot 2 blokken, voorkant vrij). `MachineSmelt.PENDING` (per uitvoerkist, 20 min): onthoudt wat erin zit en niet opgehaald is; geen nieuwe invoer als dat genoeg is, niet bijvullen na een uitvoerfout, na 3 keer "niet zien of bereiken" stoppen met een duidelijke melding. `Plan.SMELT_NL` voor Nederlandse namen.
+- **Getest** `java Build.java`, 354 controles. In het spel: ronde 15 (het zand van ronde 14 zit nog in de smelter, het glas hoort in de uitvoerkist).
+
 ## 2026-12-23 · KLAAR · 0.9.21 ronde 12 en 13 op Stonehaven
 
 - **Door** Claude

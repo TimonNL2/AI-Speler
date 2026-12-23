@@ -144,6 +144,7 @@ public class Tests {
             var ch = pm.chestAt("minecraft:overworld", 10, 64, 10);
             ok(pm.shulkerStock(ch, "minecraft:comparator") == 8, "shulkervoorraad zonder pakketten");
             pm.packet(recs.get(0).id(), true);
+            ok(Plan.quickSmelt("smelt 32 zand en doe het glas in de kist met tag ai test") != null, "smelt zand (Nederlands)");
             var tagged = Plan.materials("haal en craft al deze items van de schematic met de naam tilable auto crafter stop alles in shulkerboxes en doe ze in de kist met tag ai test");
             ok("ai test".equals(tagged.kist()) && tagged.shulkerLabel().isEmpty() && tagged.shulkers(), "label van twee woorden: " + tagged);
             var quoted = Plan.storeChest("craft de schematic pumpkin in shulkers en leg de shulkers daarna in de kist met label \"ai test\"");
