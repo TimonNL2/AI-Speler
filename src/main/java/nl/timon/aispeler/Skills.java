@@ -1792,6 +1792,19 @@ final class Skills {
         // Mislukt er onderweg iets (neerzetten lukt niet), dan gaat de shulker toch terug in zijn kist: niet met jouw
         // shulker (118 ijzerblokken) in de inventaris blijven zitten.
         java.util.function.Supplier<Task> putBack = () -> {
+            // Staat de opgehaalde shulker nog neergezet (en heb ik hem niet bij me): eerst oppakken, dan terug.
+            var mc = Minecraft.getInstance();
+            boolean holding = false;
+            for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && mine[0] != null && shulkerPrint(st).equals(mine[0]);
+            if (!holding && spot[0] != null && BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(spot[0]).getBlock()).getPath().endsWith("shulker_box")) {
+                Log.d("SHULKER", "opruimen: shulker staat nog op " + spot[0].toShortString() + ", eerst oppakken");
+                final BlockPos at = spot[0];
+                return new Seq(List.of(pickUpShulker(at, "Shulker weer oppakken"), new Later("Shulker terug in de kist", () -> {
+                    var back = new HashSet<String>();
+                    for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+                    return back.isEmpty() ? new Wait(0) : new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+                })));
+            }
             var back = new HashSet<String>();
             for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
             if (back.isEmpty()) return new Wait(0);
@@ -1821,6 +1834,8 @@ final class Skills {
                         }
                         var s2 = cur.tick(c2, h2);
                         if (s2.state() == State.MISLUKT && tried.size() < 3) { Walk.stop(c2, h2); cur = null; return Status.BUSY; }
+                        // Kwam hij een blok verderop terecht: vanaf nu die plek (openen, oppakken). Gezien: shulker 20 bleef staan.
+                        if (s2.state() == State.KLAAR && cur instanceof PlaceAt pa && pa.elsewhere != null) { PlaceAt.MOVED.remove(spot[0]); Log.d("SHULKER", "staat op " + pa.elsewhere.toShortString() + " in plaats van " + spot[0].toShortString()); spot[0] = pa.elsewhere; }
                         return s2;
                     }
                 };
@@ -1865,13 +1880,15 @@ final class Skills {
                 public void reset() { t = 0; walk = null; }
                 public Status tick(Minecraft c, Hands h) {
                     if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); return Status.done(""); }
-                    if (++t > 20 * 8) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
+                    if (++t > 20 * 20) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
                     var p = c.player;
                     var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(6), e -> shulker(e.getItem()));
                     if (items.isEmpty()) return Status.BUSY;
                     var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
-                    if (near.distanceToSqr(p) < 1.2) return Status.BUSY;
-                    if (walk == null || walk.target.distSqr(near.blockPosition()) > 1) walk = new Walk(near.blockPosition(), .4, null);
+                    // Dichtbij en op dezelfde hoogte: even wachten tot hij opgeraapt is. Ligt hij lager (gezien: één blok lager
+                    // dan waar ik stond, nooit opgeraapt), dan erheen tot op het blok zelf.
+                    if (near.distanceToSqr(p) < 1.2 && Math.abs(near.getY() - p.getY()) < .6) return Status.BUSY;
+                    if (walk == null || walk.target.distSqr(near.blockPosition()) > 1) walk = new Walk(near.blockPosition(), .2, null);
                     if (walk.tick(c, h).state() != State.BEZIG) walk = null;
                     return Status.BUSY;
                 }

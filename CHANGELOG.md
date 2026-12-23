@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.26
+
+Voor Minecraft 26.3 met Fabric API. Na de achttiende ronde op Stonehaven: de Hoglin farm ging verder waar hij gebleven was, en 2220 van de 2255 items liggen in de kist "ai test".
+
+- **Een gebroken shulker altijd oprapen:** ligt hij lager dan waar ik sta, dan loop ik naar het blok zelf, en ik zoek tot 20 seconden (was 8). Shulker 94 met 1416 items bleef eerst als item op de grond liggen.
+- **Eerlijke melding bij wegleggen:** "in de kist gelegd" zeg ik alleen als het echt lukte. Lukt het niet, dan zeg ik waar de shulker nu is, en ga ik door met de volgende.
+- **Een shulker die een blok verderop terechtkomt, wordt niet vergeten:** ik open hem daar, pak hem daar op en leg hem terug. Jouw shulker 20 bleef eerst op de grond staan. Gaat er onderweg iets mis, dan pak ik hem eerst op en leg ik hem dan terug.
+- **"@ai breek het blok op x y z"** doet nu precies dat.
+
 ## 0.9.25
 
 Voor Minecraft 26.3 met Fabric API.

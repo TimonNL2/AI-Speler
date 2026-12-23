@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.26 achttiende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 18: hervatten werkte ("Van een eerdere poging ligt al klaar in shulker 94, 95"). Er werd niets gegraven, hij wachtte op verse coal en maakte 152 torches, en 2220 van de 2255 items kwamen in de kist. Wel lag shulker 94 na het breken als item op de grond (één blok lager), terwijl de melding "in kist gelegd" zei. Shulker 20 van timon kwam een blok verderop terecht en bleef staan. Beide zijn door ons opgeraapt en teruggelegd. "breek het blok op x y z" ging naar het taalmodel.
+- **Wat veranderde** `pickUpShulker`: wacht alleen op dezelfde hoogte en loopt anders naar het blok zelf, met een time-out van 20 s. `Gather.putAway`: meldt stored pas na succes (strict), en bij een fout zegt hij waar de shulker is (blok, inventaris, of item op de grond) en gaat hij door. `fromShulker` neemt `PlaceAt.elsewhere` over, en de opruimtaak pakt een nog neergezette shulker eerst op. Er is nu een snel commando "breek (het blok) op x y z".
+- **Getest** `java Build.java`, 355 controles. In het spel: ronde 19.
+
 ## 2026-12-23 · KLAAR · 0.9.25 zelf halen weer standaard aan, ver van de basis
 
 - **Door** Claude

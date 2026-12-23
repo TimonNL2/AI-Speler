@@ -477,14 +477,32 @@ final class Gather implements Skills.Task {
             return null;
         }
         planned.merge(best, 1, Integer::sum);
-        if (!id.isEmpty()) stored.add(id);
         ours.remove(at);
         final BlockPos to = best;
         Log.d("GATHER", "shulker " + id + " naar kist " + storeIn + " op " + to.toShortString());
-        return new Skills.Seq(List.of(
+        // Pas "gelegd" melden als het echt lukte; mislukt het, dan zeggen waar hij nu is en doorgaan met de volgende
+        // (gezien: shulker 94 lag als item op de grond terwijl de melding zei dat hij in de kist lag).
+        var inner = new Skills.Seq(List.of(
             Skills.pickUpShulker(at, "Shulker " + id + " oppakken"),
             new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(to, false,
-                st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn))));
+                st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn).strict())));
+        return new Skills.Task() {
+            public String titel() { return inner.titel(); }
+            public void reset() { inner.reset(); }
+            public Skills.Status tick(Minecraft c2, Hands h2) {
+                var s = inner.tick(c2, h2);
+                if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+                if (s.state() == Skills.State.KLAAR) { if (!id.isEmpty()) stored.add(id); return s; }
+                boolean onGround = c2.level.getBlockState(at).getBlock().getClass().getSimpleName().contains("ShulkerBox");
+                boolean inInv = false; for (var q : c2.player.getInventory().getNonEquipmentItems()) inInv |= Skills.shulker(q) && !empty(q) && !mineAtStart.contains(Skills.shulkerPrint(q));
+                String waar = onGround ? "staat nog op " + at.toShortString() : inInv ? "zit in mijn inventaris" : "ligt mogelijk als item bij " + at.toShortString() + " (raap hem binnen 5 minuten op!)";
+                problems.add("shulker " + id + " niet in kist " + storeIn + ": " + s.info());
+                say.accept("Shulker " + (id.isEmpty() ? "" : id + " ") + "kreeg ik niet in de kist \"" + storeIn + "\": " + s.info() + " Hij " + waar + ".");
+                Log.d("GATHER", "shulker " + id + " niet weggelegd (" + s.info() + "), " + waar);
+                if (onGround) ours.add(at);
+                return Skills.Status.done("");
+            }
+        };
     }
     /** Vrije vakken in een kist, uit wat ik ervan weet (enkele kist 27, dubbele 54). */
     private static int freeSlots(Minecraft c, BlockPos pos, Memory.Chest ch) {

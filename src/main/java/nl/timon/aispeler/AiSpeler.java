@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.25";
+    static final String VERSION = "0.9.26";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -977,6 +977,8 @@ public final class AiSpeler implements ClientModInitializer {
                 if (text.toLowerCase(java.util.Locale.ROOT).contains("op")&& !text.toLowerCase(java.util.Locale.ROOT).contains("in de buurt")) start(c, new Plan(steps, "Lege shulkers oppakken", null));
                 return;
             }
+            var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+)?(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
+            if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return; }
             var back = Plan.quickShulkerBack(text);
             if (back != null) { start(c, new Plan(List.of(back), "", null)); return; }
             var sm = Plan.quickSmelt(text);
