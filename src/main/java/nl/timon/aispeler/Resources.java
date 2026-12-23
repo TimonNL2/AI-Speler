@@ -25,6 +25,7 @@ final class Resources {
             case "bamboo" -> "minecraft:bamboo";
             case "ice", "packed_ice", "blue_ice" -> "minecraft:" + id; // alleen met silk touch
             case "quartz" -> "minecraft:nether_quartz_ore";
+            case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
             default -> null;
         };
@@ -121,7 +122,7 @@ final class Resources {
         }
     }
     /** Alleen in de nether te vinden. */
-    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
+    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:ancient_debris", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
     /** Je kisten in de nether: daar niet graven. */
     static List<BlockPos> netherBases() {
         var m = Memory.current; var out = new ArrayList<BlockPos>();
@@ -431,8 +432,10 @@ final class Resources {
             var mp = new BlockPos.MutableBlockPos();
             // Met een gebied (je MiniHUD-box): het hele gebied doorzoeken, niet alleen 48 blokken om mij heen (gezien: vanaf
             // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
-            int ax0 = area != null ? area.x1() - feet.getX() : -r, ax1 = area != null ? area.x2() - feet.getX() : r;
             int ay0 = area != null ? area.y1() - feet.getY() : -24, ay1 = area != null ? area.y2() - feet.getY() : 16;
+            // Ancient debris zit in de nether tussen y 8 en 22 (meest rond 15): die hoogte doorzoeken, waar ik ook ben.
+            if (debris() && area == null) { ay0 = 8 - feet.getY(); ay1 = 24 - feet.getY(); r = 64; }
+            int ax0 = area != null ? area.x1() - feet.getX() : -r, ax1 = area != null ? area.x2() - feet.getX() : r;
             int az0 = area != null ? area.z1() - feet.getZ() : -r, az1 = area != null ? area.z2() - feet.getZ() : r;
             if ((long) (ax1 - ax0 + 1) * (ay1 - ay0 + 1) * (az1 - az0 + 1) > 2_000_000) { ax0 = -r; ax1 = r; ay0 = -24; ay1 = 16; az0 = -r; az1 = r; }
             for (int y = ay0; y <= ay1; y++) for (int z = az0; z <= az1; z++) for (int x = ax0; x <= ax1; x++) {
@@ -443,7 +446,7 @@ final class Resources {
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
                 // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
-                List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp) : null;
+                List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp, debris() ? 8 : 3) : null;
                 if (way == null) continue;
                 d += way.size() * 40;
                 if (d >= bd) continue;
@@ -468,18 +471,19 @@ final class Resources {
         List<BlockPos> way = List.of();
         /** Ores mogen in de muur zitten; dirt en dergelijke niet (daar is genoeg van aan de oppervlakte). */
         boolean buried() { return block.endsWith("_ore") || block.endsWith("ancient_debris"); }
+        boolean debris() { return block.endsWith("ancient_debris"); }
         /** Kortste rechte gang (max 3 blokken) van lucht naar p, door blokken die je gewoon kunt breken. Null: geen. */
-        static List<BlockPos> tunnel(Minecraft c, BlockPos p) {
+        static List<BlockPos> tunnel(Minecraft c, BlockPos p, int max) {
             var lvl = c.level; List<BlockPos> best = null;
             for (var dir : Direction.values()) {
                 if (dir == Direction.DOWN) continue; // niet van bovenaf naar beneden graven: dan val je erin
                 var way = new ArrayList<BlockPos>(); var q = p;
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i <= max; i++) {
                     q = q.relative(dir);
                     var st = lvl.getBlockState(q);
                     if (st.isAir()) { if (best == null || way.size() < best.size()) best = way; break; }
                     if (!st.getFluidState().isEmpty() || st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || !safe(c, q)
-                        || World.id(st).matches(".*(gravel|sand|concrete_powder)$")) break;
+                        || World.id(st).matches(".*(gravel|sand|concrete_powder)$") || hotNear(lvl, q, 2)) break;
                     way.add(q.immutable());
                 }
             }

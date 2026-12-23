@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.68 netherite, voorbereiden, omgeving
+
+- **Door** Claude
+- **Aanleiding** timon (23:17-23:24): eerst de set compleet en aan, debris als laatste. Inventaris vol bij de xp farm (guardian drops). "Het moet lijken alsof je echt in de wereld kijkt."
+- **Wat veranderde**
+  - `Gear.prep`: eerst ophalen en craften, daarna de vrije vakken vullen met dirt.
+  - `Gear.Netherite` (`Plan.Netherite`, "@ai netherite"), `Gear.Unwear` en `Stations.Smith`.
+  - `Dig` voor ancient_debris: y 8-24, r 64, `tunnel(max 8)` met hotNear 2 per block. `Resources.blockFor` en `NETHER` kennen ancient_debris.
+  - `Crafting.choose` slaat uitpakken over zonder het block.
+  - Nieuw `Senses`: de logregel OMGEVING.
+- **Getest** `java Build.java`, 361 controles, waaronder: een netherite ingot vraagt om ancient debris. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.67 gear maken, enchanten, ruilen
 
 - **Door** Claude

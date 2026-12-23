@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.68
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gear voorbereiden:** "@ai gear" pakt eerst alles in één keer: de stukken, lapis, emeralds, books en eten. Wat er niet is, craft hij, met diamonds uit je chests. Daarna vult hij de lege vakken met dirt, zodat hij in de xp farm geen guardian drops oppakt (timon).
+- **"@ai netherite":** zet de gear stuk voor stuk om naar netherite op de smithing table, de belangrijkste stukken eerst. Hij pakt templates en gold uit de chests en maakt de ingots. Mist hij scrap, dan haalt hij ancient debris in de nether; daarvoor moet "zelf graven" aan staan. Gedragen armor trekt hij eerst uit en daarna weer aan.
+- **Ancient debris:** hij zoekt tussen y 8 en 24, tot 64 blocks om zich heen. Hij hakt een gangetje van hoogstens 8 blocks, nooit binnen 2 blocks van lava.
+- **Craften:** hij haalt een block alleen uit elkaar als hij dat block echt heeft. Een netherite ingot craft hij dus niet meer uit een netherite block dat hij niet heeft.
+- **Omgeving in het logboek:** om de 10 s een regel met levens, eten, level, hoogte, wat er onder hem ligt (ook lava), de dichtstbijzijnde lava of fire en vijanden. Bij gevaar komt die regel elke seconde.
+
 ## 0.9.67
 
 Voor Minecraft 26.3 met Fabric API. Op timons verzoek: nieuwe gear na de dood in de lava.

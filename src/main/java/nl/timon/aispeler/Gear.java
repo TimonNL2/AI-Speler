@@ -60,6 +60,8 @@ final class Gear implements Skills.Task {
             return Skills.Status.BUSY;
         }
         if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+        if (prep < 0) prep = 0;
+        if (prep < 100) { var t = prep(c); if (t != null) return Skills.Status.BUSY; }
         // Klaar met stukken: aantrekken.
         if (i >= PIECES.size()) {
             if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
@@ -107,6 +109,41 @@ final class Gear implements Skills.Task {
             s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, MENDING) > 0, nice + " + mending"))));
         return Skills.Status.BUSY;
     }
+    private int prep = -1;
+    /** Eerst alles in één keer pakken (stukken, lapis, emeralds, books, eten), dan de lege vakken vullen met dirt: anders raapt
+     * hij in de xp-farm alle guardian drops op en zit zijn inventaris vol (timon 23-12). Geeft de gestarte taak, of null als klaar. */
+    private Skills.Task prep(Minecraft c) {
+        while (prep < 100) {
+            int k = prep++;
+            Skills.Task t = null; String key = null;
+            if (k < PIECES.size()) {
+                String piece = PIECES.get(k);
+                int need = 0; for (int j = 0; j <= k; j++) if (PIECES.get(j).equals(piece)) need++;
+                if (count(c, piece) + worn(c, piece) < need) { t = b.fetchTask(c, piece, 1); key = "halen"; }
+            } else if (k == 20) { if (count(c, "minecraft:lapis_lazuli") < 32) { t = b.fetchTask(c, "minecraft:lapis_lazuli", 64 - count(c, "minecraft:lapis_lazuli")); key = "lapis halen"; } }
+            else if (k == 21) { int e = 20 * remaining(c) - count(c, "minecraft:emerald"); if (e > 0) { t = b.fetchTask(c, "minecraft:emerald", e); key = "emeralds halen"; } }
+            else if (k == 22) { int n = remaining(c) + 1 - count(c, "minecraft:book"); if (n > 0) { t = b.fetchTask(c, "minecraft:book", n); key = "books halen"; } }
+            else if (k == 23) {
+                if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken")) {
+                    t = b.fetchTask(c, f, 32); if (t != null) { key = "eten halen"; break; }
+                }
+            } else if (k >= 30 && k < 30 + PIECES.size()) {
+                // Wat er niet in een kist lag: craften (diamonds uit je kisten).
+                String piece = PIECES.get(k - 30);
+                int need = 0; for (int j = 0; j <= k - 30; j++) if (PIECES.get(j).equals(piece)) need++;
+                if (count(c, piece) + worn(c, piece) < need) { t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1)); key = "craften"; }
+            } else if (k == 60) {
+                int free = 0; for (int j = 0; j < 36; j++) if (c.player.getInventory().getItem(j).isEmpty()) free++;
+                free = Math.max(0, free - 1); // één vak vrij voor wat er bij het enchanten en ruilen bijkomt
+                if (free > 0) for (var f : List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:netherrack", "minecraft:cobbled_deepslate")) {
+                    t = b.fetchTask(c, f, free * 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; }
+                }
+            }
+            if (t != null) { var tt = new Skills.Optional(t, key); start(key, tt); return tt; }
+        }
+        return null;
+    }
+    private int worn(Minecraft c, String id) { int n = 0; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() && id(c.player.getItemBySlot(sl)).equals(id)) n++; return n; }
     /** Hoeveel stukken nog Mending nodig hebben (zoveel boeken in één keer kopen). */
     private int remaining(Minecraft c) {
         int n = 0; var have = new HashMap<String, Integer>();
@@ -121,6 +158,93 @@ final class Gear implements Skills.Task {
         return Skills.travel(c, farm, "de xp farm");
     }
     private void start(String key, Skills.Task t) { subKey = key; sub = t; Log.d("GEAR", (i < PIECES.size() ? PIECES.get(i).replace("minecraft:", "") + ": " : "") + key); }
+
+    /** Daarna (timon: "de ancient debris komt pas op het laatste"): stuk voor stuk naar netherite. Belangrijkste eerst, zodat
+     * er bij te weinig debris toch het meeste netherite is. Ingots maken uit scrap en gold; ontbreekt er scrap, dan haalt
+     * hij ancient debris in de nether (zelf graven moet aan staan). */
+    static final class Netherite implements Skills.Task {
+        static final List<String> ORDER = List.of("minecraft:diamond_chestplate", "minecraft:diamond_leggings", "minecraft:diamond_helmet",
+            "minecraft:diamond_boots", "minecraft:diamond_sword", "minecraft:diamond_pickaxe", "minecraft:diamond_axe", "minecraft:diamond_shovel", "minecraft:diamond_pickaxe");
+        private final Brain b; private Skills.Task sub; private String subKey = ""; private int i, done; private final Map<String, Integer> fails = new HashMap<>();
+        private final List<String> skipped = new ArrayList<>(); private boolean worn;
+        Netherite(Brain b) { this.b = b; }
+        public String titel() { return "Netherite (" + Math.min(i + 1, ORDER.size()) + "/" + ORDER.size() + (sub != null ? ": " + sub.titel() : "") + ")"; }
+        public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
+        public void reset() { if (sub != null) sub.reset(); }
+        private void start(String key, Skills.Task t) { subKey = key; sub = t; Log.d("GEAR", "netherite " + (i < ORDER.size() ? ORDER.get(i).replace("minecraft:diamond_", "") + ": " : "") + key); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) return s;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) {
+                    int f = fails.merge(subKey, 1, Integer::sum);
+                    Log.d("GEAR", "netherite stap " + subKey + " lukte niet (" + f + "x): " + s.info());
+                    if (f >= 3) { skipped.add(ORDER.get(Math.min(i, ORDER.size() - 1)) + " (" + subKey + ")"); i++; fails.clear(); }
+                }
+                return Skills.Status.BUSY;
+            }
+            if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (i >= ORDER.size()) {
+                if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
+                return Skills.Status.done(done + " stuks naar netherite." + (skipped.isEmpty() ? "" : " Niet gelukt: " + String.join(", ", skipped)));
+            }
+            String piece = ORDER.get(i), nether = piece.replace("diamond_", "netherite_");
+            int need = 0; for (int k = 0; k <= i; k++) if (ORDER.get(k).equals(piece)) need++;
+            int have = 0; boolean dia = false;
+            for (var s : all(c)) { if (id(s).equals(nether)) have++; if (id(s).equals(piece)) dia = true; }
+            if (have >= need) { i++; fails.clear(); return Skills.Status.BUSY; }
+            if (!dia) { skipped.add(piece + " (geen diamond versie)"); i++; return Skills.Status.BUSY; }
+            if (Skills.count(c, Skills.item("minecraft:netherite_upgrade_smithing_template")) < 1) {
+                var f = b.fetchTask(c, "minecraft:netherite_upgrade_smithing_template", Math.min(ORDER.size() - i, 9));
+                start("templates halen", f != null ? f : Skills.failing("Ik ken geen kist met netherite upgrade templates."));
+                return Skills.Status.BUSY;
+            }
+            if (Skills.count(c, Skills.item("minecraft:netherite_ingot")) < 1) {
+                if (Skills.count(c, Skills.item("minecraft:netherite_scrap")) < 4) {
+                    var f = fails.getOrDefault("scrap halen", 0) == 0 ? b.fetchTask(c, "minecraft:netherite_scrap", 64) : null;
+                    if (f != null) { start("scrap halen", f); return Skills.Status.BUSY; }
+                }
+                if (Skills.count(c, Skills.item("minecraft:gold_ingot")) < 4) {
+                    var f = b.fetchTask(c, "minecraft:gold_ingot", 4 * (ORDER.size() - i));
+                    start("gold halen", f != null ? f : Skills.failing("Ik ken geen kist met gold ingots."));
+                    return Skills.Status.BUSY;
+                }
+                // Craften; mist er scrap, dan haalt Maak de ancient debris zelf (nether) en smelt hij die.
+                start("ingot maken", b.makeTask(c, new Plan.Maak("netherite_ingot", 1)));
+                return Skills.Status.BUSY;
+            }
+            // Gedragen armor eerst uittrekken (de smithing table pakt alleen uit de inventaris).
+            for (var slot : new net.minecraft.world.entity.EquipmentSlot[] { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST,
+                    net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET }) {
+                if (id(c.player.getItemBySlot(slot)).equals(piece)) { start("uittrekken", new Unwear(slot)); return Skills.Status.BUSY; }
+            }
+            if (Stations.find(c, "minecraft:smithing_table", 24) == null && Skills.count(c, Skills.item("minecraft:smithing_table")) == 0) {
+                var f = b.fetchTask(c, "minecraft:smithing_table", 1);
+                start("smithing table", f != null && fails.getOrDefault("smithing table", 0) == 0 ? f : b.makeTask(c, new Plan.Maak("smithing_table", 1)));
+                return Skills.Status.BUSY;
+            }
+            start("smithing", new Stations.Smith(piece) {
+                @Override public Skills.Status tick(Minecraft c2, Hands h2) { var st = super.tick(c2, h2); if (st.state() == Skills.State.KLAAR) done++; return st; }
+            });
+            return Skills.Status.BUSY;
+        }
+    }
+    /** Eén stuk armor uittrekken: inventaris open, shift-klik op het armorvak. */
+    static final class Unwear implements Skills.Task {
+        final net.minecraft.world.entity.EquipmentSlot slot; int t;
+        Unwear(net.minecraft.world.entity.EquipmentSlot slot) { this.slot = slot; }
+        public String titel() { return "Uittrekken: " + slot.getName(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (p.getItemBySlot(slot).isEmpty()) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.fail("Uittrekken lukte niet."); }
+            if (!(c.gui.screen() instanceof InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
+            if (t % 4 != 0) return Skills.Status.BUSY;
+            for (var sl : inv.getMenu().slots) if (sl.container == p.getInventory() && sl.getItem() == p.getItemBySlot(slot)) { Hands.click(c, sl, true); break; }
+            return Skills.Status.BUSY;
+        }
+    }
 
     /** Armor aantrekken: inventaris open, shift-klik op elk stuk. */
     static final class Wear implements Skills.Task {

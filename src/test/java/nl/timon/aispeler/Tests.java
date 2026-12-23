@@ -910,6 +910,8 @@ public class Tests {
             var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:lava", prev, q); prev = q; }
             ok(ok, "vliegroute houdt een blok afstand van een lavafall: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
         }
+        p = Crafting.plan(Map.of("minecraft:netherite_ingot", 1), Map.of("minecraft:gold_ingot", 4), all);
+        ok(p.missing().containsKey("minecraft:ancient_debris") && "minecraft:ancient_debris".equals(Resources.blockFor("minecraft:ancient_debris")), "netherite ingot: mist ancient debris (die gaat hij halen): " + p.missing() + " " + p.steps());
         p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
         ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")

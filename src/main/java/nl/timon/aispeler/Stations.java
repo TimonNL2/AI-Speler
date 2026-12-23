@@ -454,6 +454,36 @@ final class Stations {
         }
     }
 
+    /** Smithing table: template, diamond item en netherite ingot erin, netherite item eruit (enchants blijven). */
+    static class Smith extends Station {
+        final String piece; final String nice; int waited;
+        Smith(String piece) { super("minecraft:smithing_table", "smithing table"); this.piece = piece; nice = piece.replace("minecraft:", "").replace('_', ' '); }
+        public String titel() { return "Smithing: " + nice + " naar netherite"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.SmithingMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            var t = m.slots.get(0); var base = m.slots.get(1); var add = m.slots.get(2); var out = m.slots.get(3);
+            if (t.getItem().isEmpty()) { var f = invSlot(c, s, "minecraft:netherite_upgrade_smithing_template"); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen netherite upgrade template bij me."); } Hands.click(c, f, false); Hands.click(c, t, 1, false); putBack(c, m); return Skills.Status.BUSY; }
+            if (base.getItem().isEmpty()) {
+                // Het beste exemplaar: met de meeste enchants (de gear die ik net maakte, niet een kaal reserve-item).
+                Slot best = null;
+                for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(piece)
+                    && (best == null || enchants(sl.getItem()).length() > enchants(best.getItem()).length())) best = sl;
+                if (best == null) { Hands.click(c, t, true); Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); }
+                Hands.click(c, best, false); Hands.click(c, base, false); return Skills.Status.BUSY;
+            }
+            if (add.getItem().isEmpty()) { var f = invSlot(c, s, "minecraft:netherite_ingot"); if (f == null) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.closeScreen(c); return Skills.Status.fail("Geen netherite ingot bij me."); } Hands.click(c, f, false); Hands.click(c, add, 1, false); putBack(c, m); return Skills.Status.BUSY; }
+            if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.click(c, add, true); Hands.closeScreen(c); return Skills.Status.fail("De smithing table geeft niets."); } return Skills.Status.BUSY; }
+            String got = Workbench.id(out.getItem()) + " [" + enchants(out.getItem()) + "]";
+            Hands.click(c, out, true); Hands.closeScreen(c);
+            Log.d("GEAR", "smithing: " + got);
+            return Skills.Status.done(got);
+        }
+    }
+
     /** Ruilen met een villager: de librarian zoeken die dit boek verkoopt, de ruil aanklikken en het boek pakken. */
     static final class Trade implements Skills.Task {
         final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT; Skills.Task sub;

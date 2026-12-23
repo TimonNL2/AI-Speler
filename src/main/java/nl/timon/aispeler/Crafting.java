@@ -61,6 +61,8 @@ final class Crafting {
         Recipe best = null; long bestScore = Long.MAX_VALUE;
         for (var r : options.subList(0, Math.min(options.size(), 12))) {
             if (r.cells().stream().anyMatch(cell -> !cell.isEmpty() && cell.stream().allMatch(stack::contains))) continue; // kringloop
+            // Een blok uit elkaar halen (netherite block → 9 ingots) alleen als ik dat blok heb: anders loopt het rond.
+            if (r.count() >= 4 && r.cells().stream().filter(cl -> !cl.isEmpty()).count() == 1 && r.cells().stream().filter(cl -> !cl.isEmpty()).findFirst().get().stream().allMatch(i -> avail.getOrDefault(i, 0) == 0)) continue;
             long score = cost(r, avail, recipes, stack, 0);
             if (score < bestScore) { bestScore = score; best = r; }
         }
