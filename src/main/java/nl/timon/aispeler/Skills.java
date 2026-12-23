@@ -257,7 +257,7 @@ final class Skills {
         private final String titel;
         private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;
         private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged; private BlockPos flownFor;
-        private int ticks, skipped, broken, unreachable, empty;
+        private int ticks, skipped, broken, unreachable, empty, skipRun;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
         private int pickup = -1;
@@ -336,13 +336,23 @@ final class Skills {
                     boolean isLava = World.lava(c.level.getBlockState(q));
                     if (isLava || water && fs.isSource()) { if (isLava) leaks.addFirst(q); else leaks.addLast(q); }
                 }
-                current = null; broken++;
+                current = null; broken++; skipRun = 0;
                 // Meteen door naar het volgende blok, met de aanvalstoets nog ingedrukt: vloeiend, zonder tussenpauze.
                 if (chain++ < 2) { var st2 = tick(c, h); chain = 0; return st2; }
                 chain = 0; return Status.BUSY;
             }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
-            if (++ticks > 20 * 12) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
+            if (++ticks > 20 * 12) {
+                skipped++; note("te lang bezig met " + current.toShortString());
+                // Het blokje ernaast lukt dan meestal ook niet (plafond, geen pad): die ook laten (gezien: elk blok van een
+                // quartz-ader 12 s tegen een plafond duwen). Drie keer achter elkaar niets: deze hele plek laten.
+                final var cur = current; int before = todo.size();
+                todo.removeIf(q -> q.distSqr(cur) <= 2 * 2);
+                skipped += before - todo.size();
+                current = null; release(c, h);
+                if (++skipRun >= 3) return Status.fail("Hier kom ik niet bij de blokken (plafond of geen pad); ik zoek een andere plek.");
+                return Status.BUSY;
+            }
 
             Vec3 aim = World.aim(c, current, REACH);
             // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
@@ -2142,7 +2152,8 @@ final class Skills {
             var st = c.level.getBlockState(q);
             if (!st.is(net.minecraft.tags.BlockTags.BEDS)) continue;
             if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED) && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED)) continue;
-            double d = q.distSqr(me);
+            // Liefst een bed onder de open lucht: uit een hutje vliegt hij na het slapen tegen het dak (gezien bij base1).
+            double d = q.distSqr(me) + (c.level.canSeeSky(q.above()) ? 0 : 10_000);
             if (d < bd && ok.test(q)) { bd = d; best = q.immutable(); }
         }
         return best;

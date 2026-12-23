@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.60
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 43 op Stonehaven: 968 dirt erbij en geen enkele keer in brand.
+
+- **Plafonds bij het minen:** lukt een blok niet, dan slaat hij ook de blokken direct ernaast over. Na drie mislukte blokken achter elkaar kiest hij een andere plek. Tot nu toe duwde hij bij elk blok van een quartz-ader 12 seconden tegen een plafond.
+- **Slapen:** hij kiest liefst een bed in de open lucht. Na het slapen in het hutje kwam hij er niet uit.
+
 ## 0.9.59
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 42 op Stonehaven (19 van de 34 comparators).

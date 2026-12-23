@@ -2,6 +2,23 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.60 plafonds bij minen, bed in de open lucht
+
+- **Door** Claude
+- **Aanleiding** Ronde 43 (0.9.59):
+  - dirt 1711 van 2076 (968 erbij, met een shovel, alleen in de box);
+  - comparator 20 van 34, 33 van 51 soorten;
+  - geen enkele keer in brand: een vuur dat niet uitging, sloeg hij twee keer over;
+  - de flint and steel haalde hij zelf uit een chest.
+  - Nog fout: tegen plafonds duwen bij quartz, de nether bricks-route, en het slaaphutje.
+- **Wat veranderde**
+  - `Mine`: bij overslaan door een time-out haalt hij de blocks binnen 2 blocks ook van de lijst. Na 3 keer overslaan achter elkaar mislukt de taak, zodat `Dig` een andere plek kiest.
+  - `Skills.bed`: bedden zonder open lucht erboven krijgen 10.000 strafpunten.
+- **Getest** `java Build.java`, 358 controles. Nog open:
+  - de route terug van de nether bricks (eerst y 88, dan langs de schacht boven het portaal);
+  - heen-en-weer schuiven als stilstand herkennen;
+  - niet voor een paar dirt naar de nether gaan.
+
 ## 2026-12-23 · KLAAR · 0.9.59 vuur dat blijft, losse shulkers meetellen
 
 - **Door** Claude
