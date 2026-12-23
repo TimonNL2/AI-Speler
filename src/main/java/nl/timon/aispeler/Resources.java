@@ -48,6 +48,28 @@ final class Resources {
         return new Dig(item, block, (n + per(item) - 1) / per(item), base);
     }
 
+    /** Ver vliegen in de nether: eerst omhoog naar y 95, op die hoogte erheen en dan omlaag. Laag in een rechte lijn liep hij
+     * vast tegen netherrack (gezien op Stonehaven: twee keer op y 67; op y 88-98 kwam hij er wel langs). */
+    static Skills.Task cruise(BlockPos to, String title) {
+        return new Skills.Later(title, () -> {
+            var me = Minecraft.getInstance().player.blockPosition();
+            if (Math.max(Math.abs(me.getX() - to.getX()), Math.abs(me.getZ() - to.getZ())) < 64) return new Skills.Go(to, title);
+            int y = 95;
+            return new Skills.Seq(List.of(new Leg(new BlockPos(me.getX(), y, me.getZ()), title + " (omhoog)"),
+                new Leg(new BlockPos(to.getX(), y, to.getZ()), title), new Skills.Go(to, title)));
+        });
+    }
+    /** Een stuk van de reis: lukt het niet helemaal, dan toch door met het volgende stuk. */
+    private static final class Leg implements Skills.Task {
+        final Skills.Go go; Leg(BlockPos to, String t) { go = new Skills.Go(to, t); }
+        public String titel() { return go.titel(); }
+        public void reset() { go.reset(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var s = go.tick(c, h);
+            if (s.state() == Skills.State.MISLUKT) { Log.d("NETHER", "stuk van de reis lukte niet (" + s.info() + "), ik ga door"); return Skills.Status.done(""); }
+            return s;
+        }
+    }
     /** Alleen in de nether te vinden. */
     static final Set<String> NETHER = Set.of("minecraft:nether_quartz_ore", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
     /** Je kisten in de nether: daar niet graven. */
@@ -165,7 +187,7 @@ final class Resources {
                     if (s.state() == Skills.State.BEZIG) return s;
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h);
                     Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
-                    sub = new Skills.Go(arrival, "het portaal terug");
+                    sub = cruise(arrival, "het portaal terug");
                     phase = 3; return Skills.Status.BUSY;
                 }
                 case 3 -> { // terug naar het portaal in de nether
@@ -229,14 +251,20 @@ final class Resources {
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
             BlockPos best = null; double bd = Double.MAX_VALUE;
             var mp = new BlockPos.MutableBlockPos();
-            for (int y = -24; y <= 16; y++) for (int z = -r; z <= r; z++) for (int x = -r; x <= r; x++) {
+            // Met een gebied (je MiniHUD-box): het hele gebied doorzoeken, niet alleen 48 blokken om mij heen (gezien: vanaf
+            // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
+            int ax0 = area != null ? area.x1() - feet.getX() : -r, ax1 = area != null ? area.x2() - feet.getX() : r;
+            int ay0 = area != null ? area.y1() - feet.getY() : -24, ay1 = area != null ? area.y2() - feet.getY() : 16;
+            int az0 = area != null ? area.z1() - feet.getZ() : -r, az1 = area != null ? area.z2() - feet.getZ() : r;
+            if ((long) (ax1 - ax0 + 1) * (ay1 - ay0 + 1) * (az1 - az0 + 1) > 2_000_000) { ax0 = -r; ax1 = r; ay0 = -24; ay1 = 16; az0 = -r; az1 = r; }
+            for (int y = ay0; y <= ay1; y++) for (int z = az0; z <= az1; z++) for (int x = ax0; x <= ax1; x++) {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 double d = x * x + z * z + y * y * 3;
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
-                if (!open || !safe(c, mp) || built(lvl, mp)) continue;
+                if (!open || !safe(c, mp) || built(lvl, mp) || World.hot(lvl, mp)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 bd = d; best = mp.immutable();
             }
             if (best == null) return List.of();

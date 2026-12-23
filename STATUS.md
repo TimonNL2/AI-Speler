@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.44 ronde 34: 26 van 51
+
+- **Door** Claude
+- **Aanleiding** Ronde 34 met 0.9.43 duurde 24 minuten zonder onderbreking, en daarna waren 26 van de 51 soorten klaar. Hij zette zelf de chest "materials" neer en vulde 4 shulkers. Het portaal ging 4 keer goed. Wat misging:
+  - Quartz: 0, omdat hij 10 keer in hetzelfde vuur liep.
+  - Nether bricks: hij liep vast op y 67.
+  - Dirt: 0, omdat de box buiten zijn zoekbereik van 48 blokken lag.
+  - "materials" raakte zijn label kwijt, omdat `forgetAt` het label van de lege plek weghaalde.
+  - 106 en 107 bleven in "ai test" liggen.
+  - Zijn eigen crafting table bleef staan.
+- **Wat veranderde**
+  - `Resources.cruise` en `Leg`: omhoog naar y 95, horizontaal erheen, dan omlaag. Een mislukt stuk slaat hij over. Dit geldt heen en terug.
+  - `Dig.find`: met een gebied zoekt hij het hele gebied af, en kandidaten met `World.hot` slaat hij over.
+  - `Gather.newChest`: het label zet hij pas na het neerzetten.
+  - Bij het opslaan verhuist hij pakketten uit andere kisten naar de doelkist.
+  - `Workbench.OWN` onthoudt zijn eigen crafting tables; aan het eind breekt hij ze af.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: al het bovenstaande. De bestaande chest "materials" moet je één keer opnieuw labelen.
+
 ## 2026-12-23 · KLAAR · 0.9.43 vergeten wat er niet ligt
 
 - **Door** Claude

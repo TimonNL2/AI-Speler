@@ -94,6 +94,7 @@ final class Workbench {
                 var spot = Skills.freeSpot(c);
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
+                OWN.add(spot.immutable());
                 Brain.note("Eigen werkbank neergezet op " + spot.toShortString() + ".");
                 sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
                 return Skills.Status.BUSY;
@@ -120,6 +121,8 @@ final class Workbench {
             return Skills.Status.BUSY;
         }
         static final Set<BlockPos> BAD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        /** Werkbanken die ik zelf neerzette: na de opdracht weer opruimen. */
+        static final Set<BlockPos> OWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
         static BlockPos findTable(Minecraft c, int r) {
             var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
             var m = new BlockPos.MutableBlockPos();

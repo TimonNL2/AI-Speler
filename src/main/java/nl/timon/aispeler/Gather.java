@@ -282,6 +282,33 @@ final class Gather implements Skills.Task {
                 var t = putAway(c, at);
                 if (t != null) tasks.add(t);
             }
+            // Pakketten van een eerdere poging die in een andere kist liggen (gezien: 106 en 107 in "ai test", de rest in
+            // "materials"): ook naar de kist met jouw label.
+            if (shulkers && label.isEmpty()) for (var r : memory.packetsFor(name)) {
+                if (!r.dim().equals(dim) || r.plek().equals("neergezet") || r.plek().equals("inventaris") || r.plek().equals("onbekend")) continue;
+                var from = new BlockPos(r.x(), r.y(), r.z());
+                if (Memory.labelIn(memory.label(dim, r.x(), r.y(), r.z()), storeIn) || from.distSqr(base) > 64 * 64) continue;
+                var to = labelChestWithRoom(c, from);
+                if (to == null) continue;
+                planned.merge(to, 1, Integer::sum);
+                final String pr = r.print(), sid = r.id();
+                java.util.function.Predicate<ItemStack> mine = st -> Skills.shulker(st) && Skills.shulkerPrint(st).equals(pr);
+                Log.d("GATHER", "pakket " + sid + " van " + from.toShortString() + " naar kist " + storeIn);
+                tasks.add(new Skills.Seq(List.of(new Skills.Chest(from, true, mine, 1, "Shulker " + sid + " uit de kist").strict(),
+                    new Skills.Chest(to, false, mine, 1, "Shulker " + sid + " in kist " + storeIn).strict(),
+                    new Skills.Later("", () -> { stored.add(sid); return new Skills.Wait(0); }))));
+            }
+            if (!tasks.isEmpty()) { batch = new Skills.Seq(tasks); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+        }
+        // Eigen werkbanken weer opruimen (timon wil zijn basis zoals hij was).
+        if (idx >= items.size() && !cleaned) {
+            cleaned = true; var me = c.player.blockPosition(); var tasks = new ArrayList<Skills.Task>();
+            for (var t : new ArrayList<>(Workbench.Craft.OWN)) {
+                if (t.distSqr(me) > 96 * 96 || !World.id(c.level.getBlockState(t)).equals("minecraft:crafting_table")) { if (c.level.isLoaded(t)) Workbench.Craft.OWN.remove(t); continue; }
+                Workbench.Craft.OWN.remove(t);
+                Log.d("GATHER", "eigen werkbank op " + t.toShortString() + " opruimen");
+                tasks.add(new Skills.Mine(List.of(t), st -> World.id(st).equals("minecraft:crafting_table"), "Eigen werkbank opruimen", new net.minecraft.world.phys.AABB(t).inflate(1)));
+            }
             if (!tasks.isEmpty()) { batch = new Skills.Seq(tasks); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         }
         if (idx >= items.size()) { finished = true; return Skills.Status.done(summary()); }
@@ -522,13 +549,14 @@ final class Gather implements Skills.Task {
             for (var st : cp.steps()) get.add(Stations.step(st));
         }
         newChests++; ours.add(spot); badSpots.add(spot); newChestSpots.add(spot);
-        memory.label(dim, spot.getX(), spot.getY(), spot.getZ(), storeIn);
         say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");
         Log.d("GATHER", "nieuwe kist " + storeIn + " op " + spot.toShortString());
         get.add(new Skills.Go(spot.offset(0, 0, -2), "de plek voor de kist"));
         get.add(new Skills.PlaceAt(spot, Skills.item("chest"), "kist \"" + storeIn + "\""));
         final var sp = spot;
-        get.add(new Skills.Later("klaar", () -> { ours.remove(sp); return new Skills.Wait(0); }));
+        // Het label pas als de kist er staat: een label op een lege plek ruimt het geheugen na 2 s weer op (gezien: "materials"
+        // stond daarna zonder label in het geheugen).
+        get.add(new Skills.Later("klaar", () -> { ours.remove(sp); memory.label(dim, sp.getX(), sp.getY(), sp.getZ(), storeIn); return new Skills.Wait(0); }));
         return get;
     }
     private Skills.Task putAway(Minecraft c, BlockPos at) {
@@ -616,7 +644,7 @@ final class Gather implements Skills.Task {
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private boolean wrapping;
-    private int newChests;
+    private int newChests; private boolean cleaned;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
         problems.add(why);
@@ -760,7 +788,7 @@ final class Gather implements Skills.Task {
                 if (need <= 0) break;
                 var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
                 int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
-                there.add(new Skills.Go(at, "je kist in de nether"));
+                there.add(Resources.cruise(at, "je kist in de nether"));
                 there.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen in de nether: " + take + "x " + id.replace("minecraft:", "")));
                 need -= take; got += take;
             }

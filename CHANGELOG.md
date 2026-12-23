@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.44
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 34 op Stonehaven: 26 van de 51 soorten voor de pumpkin-schematic liggen in de chest "materials".
+
+- **Nether-reis hoger:** naar je kisten vliegt hij eerst omhoog naar y 95, en op die hoogte gaat hij erheen. Laag in een rechte lijn liep hij steeds vast tegen netherrack.
+- **Quartz niet bij vuur:** erts naast vuur of lava slaat hij over. Hij liep 10 keer door hetzelfde vuur.
+- **Dirt in je box:** hij zoekt nu door de hele MiniHUD-box. Eerst keek hij alleen 48 blokken om zich heen, en vanaf base1 viel de box daar net buiten.
+- **Chest "materials" houdt zijn label:** het label komt er pas op als de chest echt staat. Eerst raakte het label kwijt, zodat hij er een volgende keer een nieuwe neer zou zetten.
+- **Alles in één chest:** shulkers van een eerdere poging die in een andere chest liggen, bijvoorbeeld 106 en 107 in "ai test", legt hij aan het eind ook in "materials".
+- **Eigen crafting table opruimen:** een crafting table die hij zelf neerzette, breekt hij na de opdracht weer af en neemt hij mee.
+
 ## 0.9.43
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 33 op Stonehaven.
