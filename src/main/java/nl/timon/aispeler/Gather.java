@@ -263,6 +263,8 @@ final class Gather implements Skills.Task {
                 var t = newChest(c, new ArrayList<>());
                 if (t != null) { batch = new Skills.Seq(t); batchItem = null; fetching = false; return Skills.Status.BUSY; }
             }
+            // timon 23-12: "maak de materials kist een dubbel kist". Een enkele doelkist: er een kist naast zetten.
+            if (!storeIn.isEmpty()) { var t = makeDouble(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
@@ -534,6 +536,42 @@ final class Gather implements Skills.Task {
         return best;
     }
     private final List<BlockPos> newChestSpots = new ArrayList<>();
+    /** Een enkele kist met het doellabel dubbel maken: een kist ernaast, met dezelfde kant naar voren. */
+    private Skills.Task makeDouble(Minecraft c) {
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
+            var p = new BlockPos(ch.x(), ch.y(), ch.z()); var st = c.level.getBlockState(p);
+            if (!c.level.isLoaded(p) || !st.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE)) continue;
+            if (st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) return null; // al dubbel
+            var facing = st.getValue(net.minecraft.world.level.block.ChestBlock.FACING);
+            for (var side : new net.minecraft.core.Direction[] { facing.getClockWise(), facing.getCounterClockWise() }) {
+                var q = p.relative(side);
+                if (!c.level.getBlockState(q).canBeReplaced() || !c.level.getBlockState(q).getFluidState().isEmpty()) continue;
+                if (c.level.getBlockState(q.below()).getCollisionShape(c.level, q.below()).isEmpty()) continue;
+                // Andere kist aan de andere kant van q: dan zou hij daaraan vastgroeien.
+                var beyond = q.relative(side);
+                if (c.level.getBlockEntity(beyond) != null) continue;
+                var get = new ArrayList<Skills.Task>();
+                if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
+                if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) { Log.d("GATHER", "geen kist om \"" + storeIn + "\" dubbel te maken"); return null; }
+                Log.d("GATHER", "kist \"" + storeIn + "\" op " + p.toShortString() + " dubbel maken: nieuwe kist op " + q.toShortString());
+                say.accept("Ik maak de kist \"" + storeIn + "\" dubbel.");
+                // Voor de kist staan (aan de voorkant), dan kijkt de nieuwe kist dezelfde kant op en groeien ze samen.
+                get.add(new Skills.Walk(q.relative(facing, 2), 0.6, "voor de kist"));
+                get.add(new Skills.PlaceAt(q, Skills.item("chest"), "tweede helft van \"" + storeIn + "\""));
+                final var pq = q; final var pp = p;
+                get.add(new Skills.Later("", () -> {
+                    var s2 = Minecraft.getInstance().level.getBlockState(pq);
+                    boolean ok = s2.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE) && s2.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
+                    Log.d("GATHER", "dubbele kist: " + (ok ? "gelukt" : "niet samengegroeid"));
+                    memory.label(dim, pq.getX(), pq.getY(), pq.getZ(), storeIn);
+                    return new Skills.Wait(0);
+                }));
+                return new Skills.Seq(get);
+            }
+        }
+        return null;
+    }
     /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 4) return null;

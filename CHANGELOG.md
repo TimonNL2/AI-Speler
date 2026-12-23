@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.47
+
+Voor Minecraft 26.3 met Fabric API. Na je seed en je verzoek om een dubbele chest "materials".
+
+- **Plekken voor materialen:** met "@ai onthoud birch op x y z" onthoudt hij een plek op afstand, bijvoorbeeld een biome die je op Chunkbase vond. Vindt hij een materiaal niet bij je basis of in je box, dan gaat hij naar zo'n plek en hakt of graaft het daar. Dat geldt voor birch, bamboo, clay en meer.
+  - Die plek telt als jouw toestemming.
+  - Nooit binnen 48 blocks van je chests, en nooit naast iets dat gebouwd is.
+- **Warped en crimson stems** hakt hij zelf in de nether.
+- **Bamboo** haalt hij zelf.
+- **Double chest:** is de chest met het doellabel enkel, dan zet hij er een chest naast, zodat het een double chest wordt.
+
 ## 0.9.46
 
 Voor Minecraft 26.3 met Fabric API. Met je portaal naar het netherdak.

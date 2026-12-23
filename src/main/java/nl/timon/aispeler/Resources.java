@@ -22,7 +22,9 @@ final class Resources {
             case "andesite", "diorite", "granite", "tuff", "calcite", "dripstone_block", "sand", "red_sand", "gravel", "dirt",
                  "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
             case "clay_ball" -> "minecraft:clay";
+            case "bamboo" -> "minecraft:bamboo";
             case "quartz" -> "minecraft:nether_quartz_ore";
+            case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
             default -> null;
         };
     }
@@ -36,17 +38,52 @@ final class Resources {
     static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
         String block = blockFor(item);
         if (block == null || n <= 0) return null;
-        if (block.endsWith("_log")) return new Skills.Chop(n, 64, block).in(area);
+        // Eerst hier (of in je box), dan bij een plek die je voor dit materiaal noemde ("onthoud birch op x y z"). Die plek is je
+        // toestemming om daar te hakken of te graven, ook buiten de box (wel nooit bij je basis of naast iets gebouwds).
+        if (block.endsWith("_log")) return Seek.of(item, block, () -> new Skills.Chop(n, 64, block).in(area), () -> new Skills.Chop(n, 64, block));
         // Uit de nether (timon 23-12: "voortaan ook in de nether quartz enzo gaan halen"). De MiniHUD-box geldt alleen in de overworld.
         if (NETHER.contains(block)) {
             var c = Minecraft.getInstance(); String here = c.level.dimension().identifier().toString();
             var nb = netherBases();
-            if (here.equals("minecraft:the_nether")) return new Dig(item, block, (n + per(item) - 1) / per(item), nb);
+            if (here.equals("minecraft:the_nether")) return block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb);
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
             var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
         }
-        if (area != null) { var d = new Dig(item, block, (n + per(item) - 1) / per(item), List.of()); d.area = area; return d; }
-        return new Dig(item, block, (n + per(item) - 1) / per(item), base);
+        int blocks = (n + per(item) - 1) / per(item);
+        if (area != null) return Seek.of(item, block, () -> { var d = new Dig(item, block, blocks, List.of()); d.area = area; return d; }, () -> new Dig(item, block, blocks, base));
+        return Seek.of(item, block, () -> new Dig(item, block, blocks, base), () -> new Dig(item, block, blocks, base));
+    }
+
+    /** Lukt het hier niet (geen boom, niets vrijliggend), en ken ik een plek voor dit materiaal ("onthoud birch op x y z",
+     * bv. een biome van Chunkbase), dan daarheen en daar nog een keer. */
+    static final class Seek implements Skills.Task {
+        final java.util.function.Supplier<Skills.Task> make; final Memory.Place hint; final String what; Skills.Task cur; int phase;
+        private Seek(java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make, Memory.Place hint, String what) { this.make = make; this.hint = hint; this.what = what; cur = first.get(); }
+        static Skills.Task of(String item, String block, java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make) {
+            var m = Memory.current; var c = Minecraft.getInstance();
+            if (m == null || c.level == null) return first.get();
+            String here = c.level.dimension().identifier().toString();
+            String kind = block.replace("minecraft:", "").replace("_log", "").replace("_stem", "");
+            for (var n : List.of(kind, item.replace("minecraft:", ""), kind + " bos", kind + " forest", kind + " biome")) {
+                var p = m.place(n);
+                if (p != null && p.dim().equals(here)) return new Seek(first, make, p, kind);
+            }
+            return first.get();
+        }
+        public String titel() { return cur.titel(); }
+        public void reset() { cur.reset(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var s = cur.tick(c, h);
+            var to = new BlockPos(hint.x(), hint.y(), hint.z());
+            if (phase == 1) {
+                if (s.state() == Skills.State.BEZIG) return s;
+                Log.d("ZELF", "bij de plek voor " + what + " (" + s.info() + "), ik probeer het daar");
+                phase = 2; cur = make.get(); return Skills.Status.BUSY;
+            }
+            if (s.state() != Skills.State.MISLUKT || phase >= 2 || to.distSqr(c.player.blockPosition()) < 48 * 48) return s;
+            Log.d("ZELF", "hier geen " + what + " (" + s.info() + "), ik ga naar de plek " + to.toShortString());
+            phase = 1; cur = new Skills.Go(to, what); return Skills.Status.BUSY;
+        }
     }
 
     /** Ver vliegen in de nether: eerst omhoog naar y 95, op die hoogte erheen en dan omlaag. Laag in een rechte lijn liep hij
@@ -73,7 +110,7 @@ final class Resources {
         }
     }
     /** Alleen in de nether te vinden. */
-    static final Set<String> NETHER = Set.of("minecraft:nether_quartz_ore", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
+    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
     /** Je kisten in de nether: daar niet graven. */
     static List<BlockPos> netherBases() {
         var m = Memory.current; var out = new ArrayList<BlockPos>();
@@ -184,7 +221,7 @@ final class Resources {
                         }
                         Skills.Walk.stop(c, h);
                         arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
-                        sub = work != null ? work.get() : new Dig(item, block, goal, base);
+                        sub = work != null ? work.get() : block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : new Dig(item, block, goal, base);
                     }
                     var s = sub.tick(c, h);
                     // Te weinig levens in de nether: meteen terug (geen tweede poging daar).

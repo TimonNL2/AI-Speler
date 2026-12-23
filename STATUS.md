@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.47 plekken voor materialen, double chest
+
+- **Door** Claude
+- **Aanleiding** timon (17:07): gebruik Chunkbase met zijn seed om te zien waar de biomes liggen, zorg dat alle materials er komen, en maak "materials" een double chest. Chunkbase is vanuit de cloud niet bereikbaar. Daarom gebruik ik cubiomes (C, van GitHub) met de seed. Volgens die tool liggen de biomes zo:
+  - een rivier op ongeveer 100 blocks;
+  - birch op ongeveer 500;
+  - jungle op ongeveer 700;
+  - een bamboo jungle op ongeveer 1700;
+  - ijs pas op 1600 tot 3900;
+  - in de nether een warped forest op ongeveer 80 blocks van het portaal.
+  Coördinaten staan niet in Git.
+- **Wat veranderde**
+  - "onthoud <naam> op x y z" bewaart een plek op afstand.
+  - `Resources.Seek`: eerst probeert hij het lokaal of in de box. Lukt dat niet, dan gaat hij naar een plek met de naam van het materiaal en probeert het daar.
+  - `blockFor`: warped_stem en crimson_stem horen bij `NETHER` en worden met Chop gehaald; bamboo is erbij gekomen.
+  - `Gather.makeDouble`: hij gaat voor de chest staan en zet ernaast een tweede.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: al het bovenstaande. Nog open: string (timon: trade bows bij een fletcher; daarvoor is nog geen trade-vaardigheid) en ice (vraagt silk touch).
+
 ## 2026-12-23 · KLAAR · 0.9.46 netherdak
 
 - **Door** Claude

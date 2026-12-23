@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.46";
+    static final String VERSION = "0.9.47";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -872,6 +872,14 @@ public final class AiSpeler implements ClientModInitializer {
             case "nee" -> { if (pendingPlan != null) { pendingPlan = null; tell("Oké, niet uitgevoerd."); if (agent != null) { agent = null; tell("Ik stop met dit doel."); } } }
             case "onthoud" -> {
                 if (arg.isBlank()) { tell("Zeg \"" + prefix() + " onthoud <naam>\"."); return; }
+                // "onthoud birch op -1960 70 -2499": een plek op afstand (bv. een biome van Chunkbase), zonder er te staan.
+                var far = java.util.regex.Pattern.compile("(?i)^(.+?)\\s+(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(arg.strip());
+                if (far.matches()) {
+                    String n2 = Plan.name(far.group(1));
+                    memory.remember(n2, dim, Integer.parseInt(far.group(2)), Integer.parseInt(far.group(3)), Integer.parseInt(far.group(4)), System.currentTimeMillis());
+                    tell("Onthouden: " + n2 + " op " + far.group(2) + " " + far.group(3) + " " + far.group(4) + " (" + dim.replace("minecraft:", "") + ").");
+                    return;
+                }
                 String n = Plan.name(arg.replaceFirst("(?i)^(dit|deze plek)\\s+als\\s+", ""));
                 var p = c.player.blockPosition();
                 memory.remember(n, dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis());
