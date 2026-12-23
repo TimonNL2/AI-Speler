@@ -152,14 +152,19 @@ final class Resources {
         static Nether back(Minecraft c) {
             var m = Memory.current; if (m == null) return null; var me = c.player.blockPosition();
             Memory.Portal best = null; double bd = Double.MAX_VALUE;
-            for (var q : m.portals()) {
-                if (!q.fromDim().equals("minecraft:the_nether")) continue;
-                double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
-            }
-            // Ook een portaal waar ik door de nether in kwam: daar sta ik bij aankomst in.
-            for (var q : m.portals()) {
-                if (!q.toDim().equals("minecraft:the_nether")) continue;
-                double d = me.distSqr(new BlockPos(q.tx(), q.ty(), q.tz())); if (d < bd) { bd = d; best = new Memory.Portal(q.toDim(), q.tx(), q.ty(), q.tz(), q.fromDim(), q.fx(), q.fy(), q.fz(), q.seen()); }
+            // Alleen een portaal aan mijn kant van het bedrock (gezien: onder het dak koos hij je dakportaal, zette op
+            // y 90 het vliegen uit en viel in de lava). Eerst mijn kant; alleen als daar niets is, de rest.
+            boolean onRoof = me.getY() >= 128;
+            for (int pass = 0; pass < 2 && best == null; pass++) {
+                for (var q : m.portals()) {
+                    if (!q.fromDim().equals("minecraft:the_nether") || pass == 0 && (q.fy() >= 128) != onRoof) continue;
+                    double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
+                }
+                // Ook een portaal waar ik door de nether in kwam: daar sta ik bij aankomst in.
+                for (var q : m.portals()) {
+                    if (!q.toDim().equals("minecraft:the_nether") || pass == 0 && (q.ty() >= 128) != onRoof) continue;
+                    double d = me.distSqr(new BlockPos(q.tx(), q.ty(), q.tz())); if (d < bd) { bd = d; best = new Memory.Portal(q.toDim(), q.tx(), q.ty(), q.tz(), q.fromDim(), q.fx(), q.fy(), q.fz(), q.seen()); }
+                }
             }
             if (best == null) return null;
             var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";

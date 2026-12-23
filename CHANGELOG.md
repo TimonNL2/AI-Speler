@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.54
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 39 op Stonehaven (4 soorten erbij: 30 van de 51).
+
+- **Terug uit de nether:** hij kiest een portaal aan zijn eigen kant van het bedrock. In ronde 39 koos hij onder het dak je dakportaal, waarna hij viel en twee keer lava raakte. De nieuwe lava-ontsnapping haalde hem eruit.
+
 ## 0.9.53
 
 Voor Minecraft 26.3 met Fabric API. Op timons verzoek.

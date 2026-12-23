@@ -2,6 +2,23 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.54 portaal terug aan de goede kant
+
+- **Door** Claude
+- **Aanleiding** Ronde 39 (0.9.52 en 0.9.53):
+  - piston, sticky_piston, repeater en redstone_torch zijn klaar, dus 30 van de 51;
+  - wither_rose 1725 van 2076, nether_bricks 975 van 3440, birch_trapdoor 18 van 70;
+  - slapen werkte twee keer, en leaves eerst werkte ook;
+  - op de terugweg onder het netherdak koos `Nether.back` het dakportaal, met een val en lava tot gevolg. `lavaEscape` werkte.
+- **Wat veranderde** `Nether.back`: eerst alleen portalen aan dezelfde kant van y 128, daarna pas de rest.
+- **Getest** `java Build.java`, 357 controles. Nog open uit ronde 39:
+  - plafonds, zoals het slaaphutje en de fungus-boom bij de nether bricks: eerst zakken en eromheen;
+  - eerst craften wat uit voorraad kan, daarna pas de tochten;
+  - vastzitten tegen een wandje van 2 hoog;
+  - een volle inventaris naar base1;
+  - quartz bij fire;
+  - clay, sand, moss en ice niet gevonden.
+
 ## 2026-12-23 · KLAAR · 0.9.53 slapen 's nachts, eerst leaves
 
 - **Door** Claude
