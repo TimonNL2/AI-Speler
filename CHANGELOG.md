@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.39
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek, na de pumpkin-ronde.
+
+- **Smelter niet meer leegklikken:** hij wacht steeds iets langer tussen het kijken in de uitvoerkist, van 4 tot 20 seconden. Eerst keek hij elke 6 seconden, 43 keer achter elkaar.
+- **Smelter te traag:** komt er een minuut niets meer uit, dan stopt hij met wat er is. De rest smelt hij 20 minuten lang in een gewone oven. Eerst bleef hij ruim 4 minuten wachten op 5 coal die niet kwamen.
+- **Zelf een kist neerzetten:** ken hij geen kist met het label dat je noemt, of zitten ze allemaal vol, dan zet hij er zelf een neer en geeft hem dat label. Bijvoorbeeld "doe ze in de kist met tag materials".
+
 ## 0.9.38
 
 Voor Minecraft 26.3 met Fabric API. Op jouw verzoek gebruikt hij nu ook je kisten in de nether.

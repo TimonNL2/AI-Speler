@@ -391,7 +391,7 @@ final class Gather implements Skills.Task {
         }
         // 2. Alles is er: craften / smelten / zagen, dan wegleggen.
         for (var st : plan.steps())
-            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) ? new Stations.MachineSmelt(st, mach) : Stations.step(st));
+            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) && !Stations.MachineSmelt.slow(mach, st.chosen().getFirst()) ? new Stations.MachineSmelt(st, mach) : Stations.step(st));
         if (out == null) {
             // Ver van het beginpunt (de wereld daar is dan niet geladen bij mij): eerst terug, dan een plek kiezen.
             if (base.distSqr(c.player.blockPosition()) > 40 * 40) {
@@ -484,6 +484,38 @@ final class Gather implements Skills.Task {
             double d = q.distSqr(at);
             if (d < bd) { bd = d; best = q; }
         }
+        // Geen kist met dat label (of allemaal vol): zelf een kist neerzetten en hem dat label geven (timon 23-12: "alle items
+        // van die schematic in een kist die materials heet, plaats de kist zelf ergens").
+        if (best == null && newChests < 4) {
+            var spot = spot(c);
+            if (spot != null) {
+                var get = new ArrayList<Skills.Task>();
+                if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
+                if (Skills.count(c, Skills.item("chest")) > 0 || !get.isEmpty()) {
+                    newChests++; ours.add(spot); badSpots.add(spot); // niet ook voor een shulker gebruiken
+                    memory.label(dim, spot.getX(), spot.getY(), spot.getZ(), storeIn);
+                    say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");
+                    Log.d("GATHER", "nieuwe kist " + storeIn + " op " + spot.toShortString());
+                    get.add(new Skills.Go(spot.offset(0, 0, -2), "de plek voor de kist"));
+                    get.add(new Skills.PlaceAt(spot, Skills.item("chest"), "kist \"" + storeIn + "\""));
+                    get.add(Skills.pickUpShulker(at, "Shulker " + id + " oppakken"));
+                    get.add(new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(spot, false,
+                        st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn).strict()));
+                    planned.merge(spot, 1, Integer::sum);
+                    final var seq = new Skills.Seq(get);
+                    return new Skills.Task() {
+                        public String titel() { return seq.titel(); }
+                        public void reset() { seq.reset(); }
+                        public Skills.Status tick(Minecraft c2, Hands h2) {
+                            var s = seq.tick(c2, h2);
+                            if (s.state() == Skills.State.KLAAR) { ours.remove(at); ours.remove(spot); if (!id.isEmpty()) stored.add(id); }
+                            if (s.state() == Skills.State.MISLUKT) { ours.remove(spot); problems.add("nieuwe kist " + storeIn + ": " + s.info()); say.accept("De nieuwe kist \"" + storeIn + "\" lukte niet: " + s.info()); return Skills.Status.done(""); }
+                            return s;
+                        }
+                    };
+                }
+            }
+        }
         if (best == null) {
             say.accept("Shulker " + id + " laat ik staan op " + at.toShortString() + ": ik ken geen kist \"" + storeIn + "\" met plek meer"
                 + " (open hem een keer als hij er wel is, dan weet ik wat erin zit).");
@@ -541,6 +573,7 @@ final class Gather implements Skills.Task {
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private boolean wrapping;
+    private int newChests;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
         problems.add(why);

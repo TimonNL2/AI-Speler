@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.39 smelter rustiger, eigen kist "materials"
+
+- **Door** Claude
+- **Aanleiding** Pumpkin-ronde 30. Hij had 8 coal nodig en deed 10 coal_ore in de smelter, maar er kwamen er maar 5 uit. Daarna opende hij ruim 4 minuten lang elke 6,6 s de uitvoerkist. timon zag dat het de hele tijd gebeurde. Waarschijnlijk hebben een paar ovens geen brandstof meer; dat is niet nagekeken. timon (15:50): alles van de schematic moet in shulkers, in een kist "materials" die de AI zelf neerzet.
+- **Wat veranderde**
+  - `MachineSmelt` wacht 1+3·n s, met een maximum van 20 s.
+  - Hij stopt op tijd: 60 s na de laatste opbrengst, of 120 s zonder opbrengst. Bijvullen doet hij dan alleen als er nog niets kwam.
+  - Ging het te traag, dan zet hij `SLOW` (smelter + invoer, 20 min), en daarmee kiest `Gather` een gewone oven.
+  - `Gather.putAway` zet een nieuwe kist neer als er geen kist met het label en met plek is. Dat gaat met `spot`, eventueel `fetch` voor een chest, `PlaceAt`, en het label in het geheugen. Het maximum is 4.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: de pumpkin met de kist "materials", de smelter die terugvalt op een oven, en de nether-kisten.
+
 ## 2026-12-23 · KLAAR · 0.9.38 nether-kisten als voorraad
 
 - **Door** Claude

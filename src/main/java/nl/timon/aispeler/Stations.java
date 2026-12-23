@@ -210,6 +210,11 @@ final class Stations {
         /** Wat ik in een smelter deed en er nog niet uit haalde (per uitvoerkist), met de tijd. Een nieuwe poging na een fout
          * vult dan niet opnieuw bij (gezien: 128 zand in de smelter voor een opdracht van 32, omdat de uitvoerkist niet open ging). */
         static final Map<net.minecraft.core.BlockPos, long[]> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Smelter + invoer die het laatst te traag ging: 20 minuten de gewone oven gebruiken (gezien op Stonehaven: 5 van 10
+         * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
+        static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
+        static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 20 * 60_000L; }
+        private long lastGain;
         MachineSmelt(Crafting.Step s, Machine m) { this.m = m; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelter" + (m.naam().isEmpty() ? "" : " " + m.naam()) + ": " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
@@ -264,24 +269,30 @@ final class Stations {
                 sub = new Skills.Chest(m.in(), false, Skills.item(in), n, "In de smelter: " + n + "x " + in.replace("minecraft:", ""));
                 return Skills.Status.BUSY;
             }
-            if (got > lastGot) { lastGot = got; idle = 0; }
+            long now = System.currentTimeMillis();
+            if (lastGain == 0) lastGain = now;
+            if (got > lastGot) { lastGot = got; idle = 0; lastGain = now; }
             else if (polls > 0) idle++;
-            // Lang niets nieuws: bijvullen als ik nog invoer heb, anders stoppen met wat er is.
-            if (idle >= (got > 0 ? 10 : 25)) {
-                if (inInv > 0 && puts < 4 && outFails == 0) {
+            // Lang niets nieuws (1 minuut na de eerste uitvoer, 2 minuten zonder): bijvullen als ik nog invoer heb en er
+            // nog niets kwam, anders stoppen met wat er is en de rest in een gewone oven.
+            if (now - lastGain > (got > 0 ? 60_000 : 120_000)) {
+                if (got == 0 && inInv > 0 && puts < 2 && outFails == 0) {
+                    lastGain = now;
                     int n = Math.min(inInv, want - got + margin(want - got));
                     puts++; idle = 0;
                     Log.d("SMELTER", "te weinig uit de smelter (" + got + "/" + want + "), bijvullen met " + n);
                     sub = new Skills.Chest(m.in(), false, Skills.item(in), n, "Smelter bijvullen: " + n + "x " + in.replace("minecraft:", ""));
                     return Skills.Status.BUSY;
                 }
-                Log.d("SMELTER", "gestopt bij " + got + "/" + want);
+                Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
+                SLOW.put(m.out() + "|" + in, now); PENDING.remove(m.out());
                 return got > 0 ? Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + ".")
                     : Skills.Status.fail("Er kwam niets uit de smelter (" + out.replace("minecraft:", "") + "). Heeft hij brandstof?");
             }
             // Om de paar seconden de uitvoer leeghalen.
             polls++;
-            sub = new Skills.Seq(List.of(new Skills.Wait(polls == 1 ? 4 : 6),
+            // Niet elke 6 s: steeds iets langer wachten (4, 7, 10 ... tot 20 s), zodat hij je kisten niet blijft openklikken.
+            sub = new Skills.Seq(List.of(new Skills.Wait(Math.min(20, 1 + 3 * polls)),
                 new Skills.Chest(m.out(), true, Skills.item(out), want - got, "Uit de smelter: " + out.replace("minecraft:", "") + " (" + got + "/" + want + ")")));
             return Skills.Status.BUSY;
         }
