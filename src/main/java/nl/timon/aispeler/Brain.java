@@ -22,7 +22,7 @@ public final class Brain {
     private int step;
     private Skills.Task task;
     private final Deque<Skills.Task> extra = new ArrayDeque<>();
-    private int defendWait;
+    private int defendWait, sleepCheck; private long lastSleep;
     private boolean paused;
     private String info = "";
     private Memory memory;
@@ -300,6 +300,12 @@ public final class Brain {
         if (screen != null) hands.settle();
         if (screen == null && hands.humanInput(c)) { pause("Je nam het over (" + hands.reason + "), dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
         boolean ownScreen = screen instanceof AbstractContainerScreen<?>;
+        // In bed (de chat staat dan open): het slapen gewoon laten doorlopen tot het ochtend is.
+        if (screen instanceof net.minecraft.client.gui.screens.InBedChatScreen && extra.peek() instanceof Skills.Sleep sl) {
+            var st = sl.tick(c, hands);
+            if (st.state() != Skills.State.BEZIG) { extra.pop(); hands.releaseAll(c); }
+            return;
+        }
         if (screen != null && !ownScreen) {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
             hands.releaseAll(c); playing = false; Recorder.botActive = false;
@@ -316,6 +322,11 @@ public final class Brain {
             defendWait = 5;
             var a = Skills.attackers(c, 5);
             if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend()); }
+        }
+        // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
+        if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
+            var b = Skills.bed(c, 48, q -> memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
+            if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c); extra.push(new Skills.Sleep(b)); }
         }
         // Bijzaken: eten.
         int food = p.getFoodData().getFoodLevel();
@@ -340,7 +351,7 @@ public final class Brain {
         // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
         // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
-            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend;
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep;
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
                 stillTicks = 0;

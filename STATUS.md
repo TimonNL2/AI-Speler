@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.53 slapen 's nachts, eerst leaves
+
+- **Door** Claude
+- **Aanleiding** timon vroeg om 19:02 dat hij steeds slaapt als het nacht is en hij de base moet verlaten, en om 19:03 dat hij bij een boom eerst de leaves hakt.
+- **Wat veranderde**
+  - `Skills.night` gebruikt `isDarkOutside` of onweer in de overworld.
+  - `Skills.bed` zoekt een vrij bed binnen 48 blocks met een bekende chest binnen 12 blocks, dus geen bed van een villager.
+  - `Skills.Sleep` gaat erheen, rechtsklikt en wacht tot het ochtend is. Na 20 s in bed zonder ochtend gaat hij eruit en werkt hij door. Na 3 klikken zonder te slapen of na 90 s gaat hij ook door.
+  - `Brain` laat de Sleep-taak doorlopen terwijl `InBedChatScreen` open is.
+  - `Chop` breekt eerst de niet-persistente leaves naast de stammen. De wachttijd per boom gaat van 15 naar 30 s.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen: slapen in het bed bij base1 en leaves bij birch.
+
 ## 2026-12-23 · KLAAR · 0.9.52 armor repareren in de xp farm
 
 - **Door** Claude

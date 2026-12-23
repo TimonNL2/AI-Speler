@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.53
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Slapen:** is het nacht (of onweer) en staat er een vrij bed bij je chests in de buurt, dan gaat hij eerst slapen en werkt hij daarna verder. Dat scheelt veel mobs. Lukt slapen niet, bijvoorbeeld door mobs in de buurt of andere spelers die wakker blijven, dan gaat hij gewoon door. Hij probeert het hooguit eens per 3 minuten.
+- **Bomen:** eerst hakt hij de leaves rond de stammen weg, daarna de stammen. Leaves die iemand zelf heeft neergezet, laat hij staan.
+
 ## 0.9.52
 
 Voor Minecraft 26.3 met Fabric API. Naar aanleiding van timons video over de xp farm.

@@ -875,12 +875,22 @@ final class Skills {
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
                 final String want = logId;
-                tree = new Mine(found, want == null ? World::log : st -> World.id(st).equals(want), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
+                // Eerst de leaves rond de stammen weg (timon 23-12: "eerst de leaves hakken"), dan kan hij overal bij.
+                // Geen leaves die iemand zelf neerzette (persistent): die horen bij iets gebouwds.
+                var all = new ArrayList<BlockPos>();
+                var seen = new HashSet<BlockPos>(found);
+                for (var q : found) for (var d : Direction.values()) {
+                    var n = q.relative(d);
+                    if (seen.add(n) && naturalLeaves(c.level.getBlockState(n))) all.add(n);
+                }
+                all.addAll(found);
+                java.util.function.Predicate<BlockState> isLog = want == null ? World::log : st -> World.id(st).equals(want);
+                tree = new Mine(all, st -> isLog.test(st) || naturalLeaves(st), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
             }
             if (approach != null) { var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a; approach = null; }
             // 15 s geen stam erbij: deze boom laten en een andere zoeken.
             if (logs(c) > treeLogs) { treeLogs = logs(c); treeT = 0; }
-            else if (++treeT > 20 * 15) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejectTree(); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
+            else if (++treeT > 20 * 30) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejectTree(); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
             var s = tree.tick(c, h);
             if (s.state() == State.OPSLAG_NODIG) return s;
             if (s.state() != State.BEZIG) {
@@ -894,6 +904,9 @@ final class Skills {
         /** De hele boom afkeuren, ook de stammen erboven (anders koos hij de bovenste 2 stammen steeds als "nieuwe" boom). */
         private void rejectTree() {
             for (var q : treeBlocks) for (int dy = -6; dy <= 30; dy++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) rejected.add(q.offset(dx, dy, dz));
+        }
+        static boolean naturalLeaves(BlockState st) {
+            return st.is(net.minecraft.tags.BlockTags.LEAVES) && !(st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));
         }
         private int treeStart; private static final Map<BlockPos, Integer> treeMisses = new java.util.concurrent.ConcurrentHashMap<>();
         private Walk pickWalk; private int pickups;
@@ -2114,6 +2127,59 @@ final class Skills {
             if (onMob && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
             return Status.BUSY;
         }
+    }
+
+    // ------------------------------------------------------------------ slapen
+    /** Is het nacht (of onweer), zodat je in een bed kunt? */
+    static boolean night(Minecraft c) {
+        return c.level != null && c.level.dimension().identifier().toString().equals("minecraft:overworld") && (c.level.isDarkOutside() || c.level.isThundering());
+    }
+    /** Een vrij bed binnen r blokken waar ook een van je kisten vlakbij staat (je eigen bed bij de basis, geen villagerbed). */
+    static BlockPos bed(Minecraft c, int r, Predicate<BlockPos> ok) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e18;
+        for (var q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r))) {
+            var st = c.level.getBlockState(q);
+            if (!st.is(net.minecraft.tags.BlockTags.BEDS)) continue;
+            if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED) && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED)) continue;
+            double d = q.distSqr(me);
+            if (d < bd && ok.test(q)) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
+    /** Slapen tot het ochtend is (timon 23-12: 's nachts eerst slapen, dan hoeft hij niet zo veel mobs te killen).
+     * Lukt het niet (mobs in de buurt, andere spelers wakker), dan gewoon door; nooit blijven hangen. */
+    static final class Sleep implements Task {
+        final BlockPos bed; private Walk walk; private int ticks, inBed, clicks;
+        Sleep(BlockPos bed) { this.bed = bed; }
+        public String titel() { return "Slapen tot het ochtend is"; }
+        public void reset() { walk = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++ticks > 20 * 90) { wake(c); return Status.done(""); }
+            if (p.isSleeping()) {
+                // Op een server met meer spelers gaat de nacht alleen voorbij als genoeg anderen ook slapen.
+                if (++inBed > 20 * 20 && night(c)) { wake(c); Log.d("SLAPEN", "de nacht ging niet voorbij, ik ga door"); return Status.done(""); }
+                return Status.BUSY;
+            }
+            if (inBed > 0) { Log.d("SLAPEN", "wakker, het is ochtend"); return Status.done(""); }
+            if (!night(c)) return Status.done("");
+            if (c.player.blockPosition().distSqr(bed) > 2 * 2) {
+                if (walk == null) walk = new Walk(bed, 1.8, "het bed");
+                var s = walk.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                walk = null;
+                if (s.state() == State.MISLUKT) return Status.done("");
+            }
+            look(c, Vec3.atCenterOf(bed), 3);
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(bed) || c.level.getBlockState(bh.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))) {
+                if (ticks % 20 == 0) {
+                    if (++clicks > 3) { Log.d("SLAPEN", "slapen lukt niet (mobs in de buurt?), ik ga door"); return Status.done(""); }
+                    h.tap(c, Hands.Key.GEBRUIK);
+                }
+            } else if (ticks > 20 * 20) return Status.done("");
+            return Status.BUSY;
+        }
+        static void wake(Minecraft c) { if (c.gui.screen() instanceof net.minecraft.client.gui.screens.InBedChatScreen) Hands.closeScreen(c); }
     }
 
     static final class Wait implements Task {
