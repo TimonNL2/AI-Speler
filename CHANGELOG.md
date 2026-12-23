@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.21
+
+Voor Minecraft 26.3 met Fabric API. Na de twaalfde en dertiende ronde op Stonehaven: de auto crafter en de pumpkin farm liepen helemaal door, in gewone woorden.
+
+- **Niet op de eigen plek bouwen:** staat hij zelf op de plek waar de shulker moet komen, dan stapt hij eerst opzij.
+- **Kist net geopend:** vindt hij niets om te pakken, dan wacht hij een seconde op de inhoud van de server en kijkt hij opnieuw (eerder: "Niets gepakt" en een extra rondje).
+
 ## 0.9.20
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de elfde ronde op Stonehaven, samen met de haperingen uit ronde 8 tot 10.

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.21 ronde 12 en 13 op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 12: de auto crafter in gewone woorden lukte in 76 s. De shulker kwam in de kist "ai test", er was geen hapering. Ronde 13: pumpkin farm (593 items) liep door in 3:17, en 388 items gingen in 2 shulkers. Er ontbreekt vooral grass_block, want dat ligt niet in de kisten. Hij groef niets af. Haperingen: hij wilde een shulker neerzetten op de plek waar hij zelf stond, en twee keer gaf "Niets gepakt" een extra rondje.
+- **Wat veranderde** `PlaceAt` stapt opzij (2 blokken, staanplek gecontroleerd) als zijn eigen lichaam de plek raakt. `Chest`: bij pakken zonder enige treffer één keer een seconde wachten en opnieuw kijken.
+- **Getest** `java Build.java`, 353 controles. In het spel: ronde 14. Smelten via de smelter is in ronde 13 niet aan bod gekomen.
+
 ## 2026-12-23 · KLAAR · 0.9.20 elfde ronde op Stonehaven, haperingen gebundeld
 
 - **Door** Claude

@@ -893,7 +893,7 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
@@ -953,6 +953,9 @@ final class Skills {
                     return Status.BUSY;
                 }
                 int real = Math.abs(count(c, what) - base);
+                // Niets gevonden om te pakken: de inhoud kan nog onderweg zijn van de server (gezien: "geklikt 0", en daarna
+                // lag het er gewoon). Eén keer een seconde wachten en opnieuw kijken.
+                if (take && real == 0 && moved == 0 && clicks == 0 && !rescanned) { rescanned = true; opened = Math.max(6, opened - 20); return Status.BUSY; }
                 // Geteld als verplaatst maar er kwam niets aan: nog één keer, nu direct (zoals een shift-klik zelf doet).
                 if (real == 0 && moved > 0 && !direct && clicks < 90) { direct = true; moved = 0; Brain.note("Kist " + box.toShortString() + ": klik deed niets, ik probeer het direct (" + titel + ")."); return Status.BUSY; }
                 Hands.closeScreen(c);
@@ -1633,7 +1636,7 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        private int farSteps;
+        private int farSteps, offSteps;
         final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
@@ -1667,6 +1670,18 @@ final class Skills {
                 return Status.BUSY;
             }
             noAim = 0;
+            // Ik sta zelf op de plek (gezien: "lukt niet ... ik sta op" de plek zelf): eerst opzij stappen.
+            if (c.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(at)) && offSteps < 3) {
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var q = at.relative(d, 2);
+                    if (c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty() && c.level.getBlockState(q.above()).getCollisionShape(c.level, q.above()).isEmpty()
+                        && !c.level.getBlockState(q.below()).getCollisionShape(c.level, q.below()).isEmpty()) {
+                        offSteps++; Log.d("PLAATS", "ik sta op de plek " + at.toShortString() + ", ik stap opzij naar " + q.toShortString());
+                        move = new Walk(q, 0.5, null); return Status.BUSY;
+                    }
+                }
+                offSteps = 3;
+            }
             look(c, aim, 1.5);
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
                 h.tap(c, Hands.Key.GEBRUIK);
