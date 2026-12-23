@@ -214,7 +214,29 @@ final class Stations {
          * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
         static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
         static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 20 * 60_000L; }
-        private long lastGain;
+        private long lastGain; private int flushes;
+        /** Iets dat smelt om vastzittende items door de smelter te spoelen (timon 23-12: "5 stacks cobblestone erin, dat spoelt
+         * de rest weg"). Brandstof hoeft niet: dat doen zijn tapijt-dupers. */
+        private Skills.Task flush(Minecraft c) {
+            var mem = Memory.current; if (mem == null) return null;
+            String dim = c.level.dimension().identifier().toString(); var me = c.player.blockPosition();
+            int have = Skills.count(c, Skills.item("cobblestone"));
+            var steps = new ArrayList<Skills.Task>();
+            if (have < 320) {
+                Memory.Chest best = null; double bd = Double.MAX_VALUE;
+                for (var ch : mem.chests()) {
+                    if (!ch.dim().equals(dim) || ch.items().getOrDefault("minecraft:cobblestone", 0) < 64 || !mem.mayTake(ch)) continue;
+                    var q = new net.minecraft.core.BlockPos(ch.x(), ch.y(), ch.z());
+                    if (q.equals(m.in()) || q.equals(m.out()) || World.hot(c.level, q)) continue;
+                    double d = q.distSqr(me); if (d < bd) { bd = d; best = ch; }
+                }
+                if (best == null && have == 0) return null;
+                if (best != null) steps.add(new Skills.Chest(new net.minecraft.core.BlockPos(best.x(), best.y(), best.z()), true, Skills.item("cobblestone"), 320 - have, "Keien halen om de smelter door te spoelen"));
+            }
+            steps.add(new Skills.Later("Smelter doorspoelen", () -> { int n = Math.min(320, Skills.count(Minecraft.getInstance(), Skills.item("cobblestone")));
+                return n <= 0 ? new Skills.Fail("geen keien om door te spoelen") : new Skills.Chest(m.in(), false, Skills.item("cobblestone"), n, "Smelter doorspoelen: " + n + "x cobblestone"); }));
+            return new Skills.Seq(steps);
+        }
         MachineSmelt(Crafting.Step s, Machine m) { this.m = m; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelter" + (m.naam().isEmpty() ? "" : " " + m.naam()) + ": " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
@@ -275,6 +297,11 @@ final class Stations {
             else if (polls > 0) idle++;
             // Lang niets nieuws (1 minuut na de eerste uitvoer, 2 minuten zonder): bijvullen als ik nog invoer heb en er
             // nog niets kwam, anders stoppen met wat er is en de rest in een gewone oven.
+            // Er kwam wel iets, maar de rest blijft hangen: eerst doorspoelen met keien (ongeveer 5 stacks), dan nog een minuut.
+            if (got > 0 && flushes == 0 && outFails == 0 && now - lastGain > 30_000) {
+                var f = flush(c);
+                if (f != null) { flushes++; lastGain = now; Log.d("SMELTER", "uitvoer blijft hangen (" + got + "/" + want + "): ik spoel de smelter door met keien"); sub = f; return Skills.Status.BUSY; }
+            }
             if (now - lastGain > (got > 0 ? 60_000 : 120_000)) {
                 if (got == 0 && inInv > 0 && puts < 2 && outFails == 0) {
                     lastGain = now;

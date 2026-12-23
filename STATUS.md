@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.41 smelter doorspoelen
+
+- **Door** Claude
+- **Aanleiding** timon (16:08): soms blijven er items in de machine hangen. Dan moet er een buffer in, zoals 5 stacks cobblestone; dat spoelt de rest weg. Fuel hoeft niet, dat regelen de carpet dupers.
+- **Wat veranderde** `MachineSmelt.flush`. Is er al wat uitgekomen en blijft het daarna 30 s stil, dan doet hij één keer maximaal 320 cobblestone in de invoer. Die haalt hij uit de dichtstbijzijnde kist met keien, nooit uit de in- of uitvoerkist van de smelter. Daarna wacht hij nog 60 s, en pas dan volgt de terugval naar de gewone oven (`SLOW`).
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: doorspoelen bij een smelter die blijft hangen.
+
 ## 2026-12-23 · KLAAR · 0.9.40 netherreis gerepareerd
 
 - **Door** Claude

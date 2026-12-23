@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.41
+
+Voor Minecraft 26.3 met Fabric API. Op jouw uitleg over de smelter.
+
+- **Smelter doorspoelen:** komt een deel er niet uit, dan doet hij na 30 seconden ongeveer 5 stacks cobblestone in de invoerkist. Dat spoelt de rest erdoorheen. De cobblestone haalt hij uit je dichtstbijzijnde kist met keien.
+- **Brandstof:** daar zorgen je tapijt-dupers voor, dus hij doet zelf nooit brandstof in de smelter.
+- Pas als het daarna nog een minuut stil blijft, smelt hij de rest in een gewone oven.
+
 ## 0.9.40
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 31 op Stonehaven, de eerste netherreis.
