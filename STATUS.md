@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.32 24e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 24: na het slapen bleef de kijkrichting vastzitten. Alle kisten gaven "niet in het vizier". "auto sorter v8 x4" en "stone farm storage" mislukten daardoor na 30 s, zonder iets te verplaatsen. Na een herstart draaide hij weer.
+- **Wat veranderde** `MouseMixin` geeft de AI-beweging alleen door als Minecraft die frame echt met de muis draait (muis vast, venster actief, geen scherm). Anders blijft hij staan voor `Hands.fallback`. Eerst zette `drain` altijd `injected`, waardoor fallback oversloeg en de beweging verloren ging. `Gather`: hout zelf halen wordt maar één keer geprobeerd.
+- **Getest** `java Build.java`, 355 controles. In het spel: ronde 25 (dezelfde twee schematics).
+
 ## 2026-12-23 · KLAAR · 0.9.31 23e ronde op Stonehaven
 
 - **Door** Claude

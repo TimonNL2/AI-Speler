@@ -82,8 +82,11 @@ public final class Hands {
         if (Double.isFinite(dx) && Double.isFinite(dy)) { pendingX += dx; pendingY += dy; }
     }
     /** Aangeroepen door de mixin in iedere frame: geeft de AI-beweging door aan Minecraft en meet de jouwe. */
-    public static synchronized double[] drain(double humanX, double humanY) {
+    public static synchronized double[] drain(double humanX, double humanY, boolean live) {
         humanMove = Math.max(humanMove, Math.hypot(humanX, humanY));
+        // Draait Minecraft deze frame niet met de muis (muis los, venster op de achtergrond, net uit bed): niets
+        // doorgeven, dan draait fallback() de speler zelf. Gezien: na slapen bleef de kijkrichting vastzitten.
+        if (!live) return new double[] { 0, 0 };
         double[] d = {pendingX, pendingY};
         pendingX = pendingY = 0;
         injected = true;

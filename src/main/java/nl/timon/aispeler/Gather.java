@@ -302,7 +302,7 @@ final class Gather implements Skills.Task {
             boolean mayObtain = AiSpeler.digAllowed() || box != null;
             for (var m : (mayObtain ? toObtain(p) : Map.<String, Integer>of()).entrySet()) {
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
-                if (tries >= 3 || room <= 0) continue;
+                if (tries >= (Resources.blockFor(m.getKey()) != null && Resources.blockFor(m.getKey()).endsWith("_log") ? 1 : 3) || room <= 0) continue; // geen boom: één keer zoeken is genoeg
                 int amount = Math.min(m.getValue(), room);
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;

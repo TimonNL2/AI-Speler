@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.32
+
+Voor Minecraft 26.3 met Fabric API. Na de 24e ronde op Stonehaven: na het slapen draaide hij zijn hoofd niet meer, en daardoor kreeg hij geen kist meer open.
+
+- **Kijken werkt altijd:** draait Minecraft even niet mee met de muis (muis los, venster op de achtergrond, net uit bed), dan draait hij de speler zelf, met dezelfde formule. Eerst ging die beweging verloren.
+- Ontbreekt er hout dat nergens groeit, dan zoekt hij één keer naar een boom, niet drie keer.
+
 ## 0.9.31
 
 Voor Minecraft 26.3 met Fabric API. Na de 23e ronde op Stonehaven: chests, zand smelten, acacia planks en de auto crafter liepen achter elkaar door, zonder pauze of mislukte stap.

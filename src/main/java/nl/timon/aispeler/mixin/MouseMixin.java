@@ -19,7 +19,9 @@ abstract class MouseMixin {
     @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"))
     private void aispeler$frame(CallbackInfo ci) {
         if (accumulatedDX != 0 || accumulatedDY != 0) Recorder.mouse(accumulatedDX, accumulatedDY);
-        double[] ai = Hands.drain(accumulatedDX, accumulatedDY);
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        boolean live = ((MouseHandler) (Object) this).isMouseGrabbed() && mc.isWindowActive() && mc.gui.screen() == null;
+        double[] ai = Hands.drain(accumulatedDX, accumulatedDY, live);
         accumulatedDX += ai[0];
         accumulatedDY += ai[1];
     }
