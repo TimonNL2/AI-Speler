@@ -118,16 +118,40 @@ public final class Brain {
     /** Uit de lava: naar de dichtstbijzijnde droge plek kijken, springen en vooruit (in lava zwem je zo omhoog en eruit).
      * Gaat voor alles, ook zonder opdracht en ook als de opdracht net stopte (gezien: noodstop in lava, daarna weigerde
      * alles en bleef hij erin staan). Niet als je zelf een looptoets indrukt. */
+    private Skills.Task escape;
+    private BlockPos lastSafe; private String lastSafeDim = "";
+    private static String dimKey(Minecraft c) { return c.level.dimension().toString(); }
+    /** Onthoud waar ik het laatst veilig op de grond stond (om bij lava naartoe te vliegen). */
+    private void markSafe(Minecraft c) {
+        var p = c.player;
+        if (p == null || !p.onGround() || p.isInLava() || p.isOnFire() || p.isInWater() || nearLava(c)) return;
+        lastSafe = p.blockPosition(); lastSafeDim = dimKey(c);
+    }
     private boolean lavaEscape(Minecraft c) {
         var p = c.player;
+        markSafe(c);
         boolean in = p != null && p.isAlive() && (p.isInLava() || lavaSince != 0 && p.isOnFire() && System.currentTimeMillis() - lavaSince < 20_000 && nearLava(c));
         if (!in || Hands.physicalMoveKey(c)) {
-            if (lavaSince != 0) { lavaSince = 0; hands.releaseAll(c); Log.d("VEILIG", "uit de lava"); }
+            if (lavaSince != 0) { lavaSince = 0; escape = null; hands.releaseAll(c); Log.d("VEILIG", "uit de lava"); }
             return false;
         }
-        if (lavaSince == 0) { lavaSince = System.currentTimeMillis(); Log.d("VEILIG", "in de lava" + hazard(c) + ": ik ga eruit"); }
+        if (lavaSince == 0) { lavaSince = System.currentTimeMillis(); escape = null; Log.d("VEILIG", "in de lava" + hazard(c) + ": ik ga eruit"); }
         if (c.gui.screen() != null) Hands.closeScreen(c);
         var safe = dry(c);
+        // Geen droge plek vlakbij (gezien 23-12: midden in het lavameer van de nether, alleen springen hield hem drijvend):
+        // vliegen naar de laatste plek waar ik veilig stond, of anders recht omhoog.
+        if (safe == null && Skills.Fly.canFly(c)) {
+            if (escape == null) {
+                var me = p.blockPosition();
+                var to = lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(2) : me.above(8);
+                escape = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen");
+                Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
+            }
+            var st = escape.tick(c, hands);
+            if (st.state() != Skills.State.BEZIG) escape = null;
+            return true;
+        }
+        escape = null;
         if (safe != null) Skills.look(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(safe).add(0, 1, 0), 8);
         hands.hold(c, Hands.Key.SPRING, true);
         hands.hold(c, Hands.Key.VOORUIT, safe != null);

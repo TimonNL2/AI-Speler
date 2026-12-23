@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.65
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Uit een lavameer vliegen:** ligt hij in lava zonder droge plek binnen 6 blocks, bijvoorbeeld midden in het lavameer van de nether, dan zet hij vliegen aan. Hij vliegt dan naar de laatste plek waar hij veilig op de grond stond, of anders 8 blocks recht omhoog. Eerder hield hij alleen de springtoets ingedrukt en bleef hij in de lava drijven.
+
 ## 0.9.64
 
 Voor Minecraft 26.3 met Fabric API.

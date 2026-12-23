@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.65 uit een lavameer vliegen
+
+- **Door** Claude
+- **Aanleiding** Ronde 45: hij viel op de terugweg van de nether bricks in het lavameer van de nether. Hij bleef in leven door te eten, maar kwam er niet uit, want `dry()` vond niets binnen 6 blocks.
+- **Wat veranderde**
+  - `Brain.markSafe` onthoudt de laatste plek waar hij veilig op de grond stond, per dimensie.
+  - In de lava zonder droge plek, en als hij kan vliegen: `Fly.to` naar die plek (2 blocks erboven, binnen 64 blocks) of anders 8 blocks omhoog.
+- **Getest** `java Build.java`. In het spel nog testen. Ook nog uitzoeken hoe hij erin viel.
+
 ## 2026-12-23 · KLAAR · 0.9.64 gangetje naar ore in een muur
 
 - **Door** Claude
