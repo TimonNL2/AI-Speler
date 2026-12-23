@@ -106,6 +106,20 @@ public final class Brain {
         extra.clear(); task = null; step++; paused = false; hands.settle();
         say.accept("Stap overgeslagen.");
     }
+    private boolean rescuing;
+    /** Houdt de springtoets vast zolang je onder water bent met minder dan driekwart lucht; laat hem los zodra je boven bent. */
+    private boolean lifeguard(Minecraft c) {
+        var p = c.player;
+        boolean need = p != null && p.isAlive() && c.gui.screen() == null && p.isUnderWater()
+            && p.getAirSupply() < (rescuing ? p.getMaxAirSupply() - 10 : p.getMaxAirSupply() * 3 / 4) && !Hands.physicalMoveKey(c);
+        if (need) {
+            if (!rescuing) { rescuing = true; Log.d("VEILIG", "onder water met weinig lucht (" + p.getAirSupply() + "): ik zwem omhoog"); }
+            hands.hold(c, Hands.Key.SPRING, true);
+            return true;
+        }
+        if (rescuing) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht (" + (p == null ? "?" : p.getAirSupply()) + ")"); }
+        return false;
+    }
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
     /** Zonder melding stoppen (de AI die zelf speelt kiest zelf wat hij nu doet). */
     void abandon() { stopQuiet(Minecraft.getInstance()); }
@@ -187,6 +201,9 @@ public final class Brain {
         if (busy && c.options.pauseOnLostFocus) { c.options.pauseOnLostFocus = false; pauseFocusOff = true; }
         else if (!busy && pauseFocusOff) { c.options.pauseOnLostFocus = true; pauseFocusOff = false; }
         if (busy && !c.isWindowActive() && c.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) Hands.closeScreen(c);
+        // Redder in nood, ook zonder opdracht: onder water en weinig lucht → springtoets vasthouden (omhoog zwemmen).
+        // Gezien (23-12): het personage stond stil onder water terwijl de client openstond, en verdronk bijna.
+        if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }

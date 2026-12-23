@@ -135,6 +135,16 @@ public final class Hands {
         if (glfwButton != null) try { return (int) glfwButton.invoke(null, win, b) == 1; } catch (ReflectiveOperationException | RuntimeException e) { glfwButton = null; }
         return b == 0 ? c.mouseHandler.isLeftPressed() : b == 1 ? c.mouseHandler.isRightPressed() : c.mouseHandler.isMiddlePressed();
     }
+    /** Drukt jij nu zelf een bewegingstoets in (toetsenbord)? Zonder iets bij te houden, voor de redder in nood. */
+    static boolean physicalMoveKey(Minecraft c) {
+        if (!c.isWindowActive()) return false;
+        var o = c.options;
+        for (var m : List.of(o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keyShift)) {
+            var k = key(m);
+            if (k.getType() != InputConstants.Type.MOUSE && k.getValue() >= 0 && InputConstants.isKeyDown(k.getValue())) return true;
+        }
+        return false;
+    }
     boolean humanInput(Minecraft c) {
         double moved;
         synchronized (Hands.class) { moved = humanMove; humanMove = 0; }
