@@ -665,7 +665,12 @@ public final class Brain {
         // De ingang ("farm ingang", "farm ingang 2" ...) regelt Go zelf (Skills.chainFor).
         var farmPos = new BlockPos(farm.x(), farm.y(), farm.z());
         tasks.add(Skills.travel(c, farmPos, farmName));
-        if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
+        if (spot != null && spot.dim().equals(dim)) {
+            // Eerst (via de ingang) naar de plek van de houding, dan pas precies gaan staan.
+            var sp = BlockPos.containing(spot.x(), spot.y(), spot.z());
+            tasks.add(new Skills.Later("Naar de plek", () -> { var mc = Minecraft.getInstance(); return mc.player.blockPosition().distSqr(sp) <= 1 ? new Skills.Wait(0) : Skills.travel(mc, sp, "de plek in de farm"); }));
+            tasks.add(new Skills.Assume(spot));
+        }
         else { // geen opgenomen houding: dan precies op de plek zelf (gezien: hij hing 0,6 blok ernaast en sloeg niets)
             Log.d("GEAR", "geen houding voor " + farmName + " bekend; ik ga precies op de plek staan");
             tasks.add(new Skills.Later("Op de plek", () -> Skills.Fly.to(Minecraft.getInstance(), farmPos.getX(), farmPos.getY(), farmPos.getZ(), "Op de plek in de xp farm").precise(.2)));

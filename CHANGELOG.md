@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.77
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Binnen in de farm verder:** staat hij al binnen, bijvoorbeeld bij de enchantment table, dan vliegt hij vanaf het dichtstbijzijnde ingangpunt verder naar de plek waar hij slaat. Eerder bleef hij 30 s heen en weer schuiven. Voor de levels gaat hij eerst via de ingang naar die plek en gaat daarna pas precies staan.
+
 ## 0.9.76
 
 Voor Minecraft 26.3 met Fabric API.

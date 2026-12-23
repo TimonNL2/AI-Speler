@@ -1595,6 +1595,16 @@ final class Skills {
                 Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
                 return new Seq(tasks);
             }
+            if (fromIn && toIn && to.distSqr(last) < 4 * 4 && from.distSqr(to) > 2 * 2) {
+                // Al binnen, maar nog niet op het eindpunt (bv. bij de tafel in de farm): vanaf het dichtstbijzijnde punt verder.
+                int k = 0; double bd = Double.MAX_VALUE;
+                for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
+                var tasks = new ArrayList<Task>();
+                for (var q : pts.subList(k, pts.size())) tasks.add(new Later("Verder naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Verder: " + e.getKey()).precise(.2)));
+                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
+                Log.d("ROUTE", "verder via " + e.getKey() + " vanaf punt " + (k + 1));
+                return new Seq(tasks);
+            }
             if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom
                 var tasks = new ArrayList<Task>();
                 var rev = new ArrayList<>(pts); java.util.Collections.reverse(rev);

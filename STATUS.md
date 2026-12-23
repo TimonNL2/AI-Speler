@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.77 verder via de ingang
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.75: vanaf de tafel sloeg hij de ingang over, en "Op de plek gaan staan" schoof 30 s heen en weer. Stand: 8 van 9 stukken enchanted.
+- **Wat veranderde** `Skills.chainFor`: van binnen naar het eindpunt (binnen 4 blocks) gaat hij vanaf het dichtstbijzijnde punt. `levelsTask` reist eerst naar de spot en roept dan `Assume` aan.
+- **Getest** `java Build.java`. In het spel nog testen.
+
 ## 2026-12-24 · KLAAR · 0.9.76 rommel in de kist
 
 - **Door** Claude
