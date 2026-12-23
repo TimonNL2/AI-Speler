@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.71
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gear:** hij trekt een stuk pas uit vlak voordat het naar de enchantment table, het anvil of de grindstone gaat. Eerst haalt hij de levels. In 0.9.70 trok hij de helmet om de halve seconde uit en weer aan, en ging hij nooit naar de farm.
+
 ## 0.9.70
 
 Voor Minecraft 26.3 met Fabric API.

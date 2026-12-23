@@ -88,13 +88,12 @@ final class Gear implements Skills.Task {
             return Skills.Status.BUSY;
         }
         final String nice = piece.replace("minecraft:", "").replace('_', ' ');
-        // Draag ik dit stuk? Dan eerst uittrekken: tafel, anvil en grindstone pakken alleen uit de inventaris.
-        for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
-            if (sl.isArmor() && c.player.getItemBySlot(sl) == work) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }
-        if (bad(work)) { start("grindstone", new Stations.Grind(s -> id(s).equals(piece) && bad(s), nice)); return Skills.Status.BUSY; }
+
+        if (bad(work)) { if (unwear(c, work)) return Skills.Status.BUSY; start("grindstone", new Stations.Grind(s -> id(s).equals(piece) && bad(s), nice)); return Skills.Status.BUSY; }
         if (!work.isEnchanted()) {
             if (count(c, "minecraft:lapis_lazuli") < 3) { var f = b.fetchTask(c, "minecraft:lapis_lazuli", 64); start("lapis halen", f != null ? f : Skills.failing("Ik ken geen kist met lapis lazuli.")); return Skills.Status.BUSY; }
             if (c.player.experienceLevel < 30) { toFarm(c, 32); return Skills.Status.BUSY; }
+            if (unwear(c, work)) return Skills.Status.BUSY;
             start("enchanten", new Skills.Seq(List.of(nearXp(c), new Stations.Enchant(s -> id(s).equals(piece) && !s.isEnchanted(), nice))));
             return Skills.Status.BUSY;
         }
@@ -108,6 +107,7 @@ final class Gear implements Skills.Task {
             return Skills.Status.BUSY;
         }
         if (c.player.experienceLevel < 12) { toFarm(c, 32); return Skills.Status.BUSY; }
+        if (unwear(c, work)) return Skills.Status.BUSY;
         start("anvil", new Skills.Seq(List.of(nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && s.isEnchanted() && !Skills.mending(s),
             s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, MENDING) > 0, nice + " + mending"))));
         return Skills.Status.BUSY;
@@ -124,6 +124,13 @@ final class Gear implements Skills.Task {
         if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return; }
         var t = b.levelsTask(c, lv);
         start("levels halen", t != null ? t : Skills.failing("Ik ken geen xp farm."));
+    }
+    /** Draag ik dit stuk? Dan eerst uittrekken (pas vlak voor de tafel, het anvil of de grindstone: die pakken alleen uit
+     * de inventaris). Gezien 23-12: eerder uittrekken en dan voor de levels weer aantrekken liep eindeloos rond. */
+    private boolean unwear(Minecraft c, ItemStack work) {
+        for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
+            if (sl.isArmor() && c.player.getItemBySlot(sl) == work) { start("uittrekken", new Unwear(sl)); return true; }
+        return false;
     }
     private int prep = -1;
     /** Eerst alles in één keer pakken (stukken, lapis, emeralds, books, eten), dan de lege vakken vullen met dirt: anders raapt

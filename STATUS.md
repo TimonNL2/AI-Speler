@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.71 geen uit-aan-lus
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.70: bij 7 levels wisselde hij eindeloos tussen uittrekken en aantrekken.
+- **Wat veranderde** `Gear.unwear` staat nu vlak voor grindstone, enchanten en anvil, na de controle op levels en lapis.
+- **Getest** `java Build.java`. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.70 veilig levels halen
 
 - **Door** Claude
