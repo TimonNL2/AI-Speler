@@ -484,6 +484,14 @@ public final class Brain {
         return best == null ? null : new BlockPos(best.x(), best.y(), best.z());
     }
 
+    /** Plekken waar ik niet zelf graaf: je kisten en gelabelde plekken. */
+    private List<BlockPos> baseSpots() {
+        var out = new ArrayList<BlockPos>();
+        if (memory == null) return out;
+        for (var ch : memory.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        for (var xyz : memory.labelledSpots(dim)) out.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
+        return out;
+    }
     private boolean partial; private int stepRetries;
     private Skills.Task current(Minecraft c) {
         while (task == null) {
@@ -580,7 +588,7 @@ public final class Brain {
                         say.accept("Geen kist met " + p.item() + ", maar " + farm + " levert het op. Ik ga het daar halen.");
                         yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), farm), new Skills.Assume(spot), new Skills.UseSpot(spot, farm, 5 * 60)));
                     }
-                    pause("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit."); yield null;
+                    yield Skills.failing("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit.");
                 }
                 yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
             }
@@ -594,7 +602,7 @@ public final class Brain {
                 String id = l.item().contains(":") ? l.item() : "minecraft:" + l.item();
                 int n = 0;
                 for (var q : c.player.getInventory().getNonEquipmentItems()) if (!q.isEmpty() && Workbench.id(q).equals(id)) n += q.getCount();
-                if (n == 0) { pause("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen."); yield null; }
+                if (n == 0) yield Skills.failing("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen.");
                 yield withStore(c, new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek()));
             }
             case Plan.Leg l when l.item() != null && l.item().startsWith("shulker#") -> {
@@ -607,7 +615,7 @@ public final class Brain {
                     if (rec != null && rec.plek().equals("kist") && rec.dim().equals(dim)) box = new BlockPos(rec.x(), rec.y(), rec.z());
                 }
                 if (box == null) box = chestNear(c, "opslag");
-                if (box == null) { pause("Ik weet geen kist voor shulker " + sid + "."); yield null; }
+                if (box == null) yield Skills.failing("Ik weet geen kist voor shulker " + sid + ".");
                 var put = new Skills.Chest(box, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + box.toShortString()).strict();
                 // Staat hij neergezet en heb ik hem niet bij me: eerst oppakken (gezien: "Ik had niets om weg te leggen" bij shulker 94).
                 var rec = memory.shulkers().get(sid);
@@ -622,7 +630,7 @@ public final class Brain {
             case Plan.Leg l -> {
                 var pos0 = l.plek() == null ? null : Plan.coords(l.plek());
                 var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
-                if (box == null) { pause("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken."); yield null; }
+                if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
@@ -669,11 +677,20 @@ public final class Brain {
                         else tasks.add(new Skills.Chest(at, true, Skills.item(it), take, "Haal " + take + "x " + it + " uit een kist").strict());
                         left -= take;
                     }
-                    if (left > 0) lacking.add(left + "x " + it);
+                    if (left > 0) {
+                        // Zelf halen (hout hakken, steen): als dat mag, of binnen je MiniHUD-box (timon 23-12).
+                        var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
+                        Skills.Task get = AiSpeler.digAllowed() || box != null ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
+                        if (get != null) {
+                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : " in je MiniHUD-box (" + box.text() + ")") + ".");
+                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() ? " in box " + box.text() : ""));
+                            tasks.add(get);
+                        } else lacking.add(left + "x " + it);
+                    }
                 }
                 if (!lacking.isEmpty()) {
-                    pause("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit. Open je kisten een keer, dan onthoud ik wat erin zit.");
-                    yield null;
+                    // Niet pauzeren: als mislukte stap melden, dan gaat het plan door (en slaat deze stap over).
+                    yield Skills.failing("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit.");
                 }
                 tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
                 // Na het craften nakijken of ze er echt bij zijn gekomen; zo niet, één keer de rest craften.
@@ -693,9 +710,9 @@ public final class Brain {
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Materialen m -> {
                 var list = ClientMods.litematicaMaterials(m.naam());
-                if (list == null && !m.naam().isEmpty()) { pause("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam."); yield null; }
-                if (list == null) { pause("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\"."); yield null; }
-                if (list.counting()) { pause("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\"."); yield null; }
+                if (list == null && !m.naam().isEmpty()) yield Skills.failing("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam.");
+                if (list == null) yield Skills.failing("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\".");
+                if (list.counting()) yield Skills.failing("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\".");
                 int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
                 say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
@@ -712,7 +729,7 @@ public final class Brain {
             }
             case Plan.GebruikFarm g -> {
                 var spot = memory.spot(g.naam());
-                if (spot == null || !spot.dim().equals(dim)) { pause("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\"."); yield null; }
+                if (spot == null || !spot.dim().equals(dim)) yield Skills.failing("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\".");
                 yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), g.naam()), new Skills.Assume(spot), new Skills.UseSpot(spot, g.naam(), g.minuten() * 60)));
             }
             case Plan.Verwerk v -> {
@@ -728,7 +745,7 @@ public final class Brain {
                         link = new Machines.Link(dim, mm[0], mm[1], mm[2], mm[3], mm[4], mm[5], Memory.machineName(memory.label(dim, mm[0], mm[1], mm[2])), Map.of(), 0, 0);
                     }
                 }
-                if (link == null) { pause("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband."); yield null; }
+                if (link == null) yield Skills.failing("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband.");
                 String id = "minecraft:" + v.item();
                 String product = link.recepten().get(id);
                 if (product == null && Plan.SMELT.containsKey(v.item().replace("minecraft:", ""))) product = "minecraft:" + Plan.SMELT.get(v.item().replace("minecraft:", ""));
@@ -744,7 +761,7 @@ public final class Brain {
                     vt.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, s -> itemId(s).equals(id), take, "Haal " + take + "x " + v.item() + " uit een kist").strict());
                     vleft -= take;
                 }
-                if (vleft > 0) { pause("Om " + v.aantal() + "x " + v.item() + " te smelten mis ik er " + vleft + ", en ik ken geen kist waar het in ligt."); yield null; }
+                if (vleft > 0) yield Skills.failing("Om " + v.aantal() + "x " + v.item() + " te smelten mis ik er " + vleft + ", en ik ken geen kist waar het in ligt.");
                 String outName = products.isEmpty() ? "het resultaat" : String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList());
                 if (product != null) {
                     // Zoals bij schematics: erin, wachten tot het eruit komt (bijvullen als het tegenvalt), ophalen.

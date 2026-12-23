@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.28
+
+Voor Minecraft 26.3 met Fabric API. Na de twintigste ronde op Stonehaven.
+
+- **Ook bij een gewone opdracht geen pauze meer:** mist er bij "craft …", "pak …", "smelt …", "leg …" of een schematic iets, dan meldt hij dat als mislukte stap. Hij probeert het nog een keer en gaat dan door. Hij stond eerst 9 minuten stil.
+- **Hout hakken bij een craftopdracht:** mist er hout (bijvoorbeeld acacia), dan hakt hij het zelf. Staat zelf halen uit, dan doet hij dat alleen in je MiniHUD-box.
+- "@ai zelf graven uit" zegt nu of hij je MiniHUD-box ziet, met de hoeken.
+
 ## 0.9.27
 
 Voor Minecraft 26.3 met Fabric API.

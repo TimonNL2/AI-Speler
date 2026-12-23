@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.28 twintigste ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 20: "craft 32 acacia planks en doe ze in de kist met tag ai test" ging meteen op pauze ("mis ik 4x acacia_log"), terwijl er acacia in de MiniHUD-box staat. De `pause(...); yield null` in `Brain.make` werden niet geraakt door het doorlopen uit 0.9.27.
+- **Wat veranderde** Alle `pause`+`yield null` in `Brain.make` zijn nu `Skills.failing(...)` (behalve een vraag). Daardoor geldt opnieuw proberen en overslaan ook daar. `Maak` haalt ontbrekende grondstoffen zelf via `Resources.obtain` (vrij, of alleen in de MiniHUD-box). Het antwoord op "zelf graven uit/aan" noemt de box.
+- **Getest** `java Build.java`, 355 controles. In het spel: ronde 21.
+
 ## 2026-12-23 · KLAAR · 0.9.27 doorlopen in plaats van pauzeren, hakken in de MiniHUD-box
 
 - **Door** Claude

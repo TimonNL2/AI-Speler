@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.27";
+    static final String VERSION = "0.9.28";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -817,7 +817,10 @@ public final class AiSpeler implements ClientModInitializer {
         }
         if (low.strip().matches("zelf (graven|halen|hakken) (aan|uit)")) {
             cfg.zelfGraven = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
-            tell(cfg.zelfGraven ? "Wat ontbreekt mag ik nu zelf uit de wereld halen (graven, hakken)." : "Ik haal niets meer zelf uit de wereld; wat ontbreekt meld ik.");
+            var bx = ClientMods.minihudBoxes().stream().findFirst().orElse(null);
+            tell(cfg.zelfGraven ? "Wat ontbreekt mag ik nu zelf uit de wereld halen (graven, hakken)."
+                : bx != null ? "Ik haal alleen nog zelf iets uit je MiniHUD-box (" + bx.text() + "); daarbuiten meld ik wat ontbreekt."
+                : "Ik haal niets meer zelf uit de wereld; wat ontbreekt meld ik. (Ik zie geen MiniHUD-box.)");
             return;
         }
         if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }
