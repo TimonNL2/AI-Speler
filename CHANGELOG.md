@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.59
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 42 op Stonehaven (19 van de 34 comparators).
+
+- **Fire dat niet uitgaat:** brandt er na het uitslaan nog fire vlak bij de ore, dan slaat hij die plek over. Plekken waar hij in brand vloog, onthoudt hij nu ook voor een volgende graaftaak. In ronde 42 liep hij 5 keer in hetzelfde fire.
+- **Lege shulker boxes in de doelkist** telt hij nu mee, zodat hij er bij een nieuwe start niet steeds meer maakt.
+
 ## 0.9.58
 
 Voor Minecraft 26.3 met Fabric API.

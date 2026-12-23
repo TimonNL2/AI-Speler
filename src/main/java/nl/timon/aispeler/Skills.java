@@ -252,6 +252,7 @@ final class Skills {
     /** Breekt een reeks blokken. Het blok wordt eerst echt in het vizier genomen; daarna houdt hij de aanvaltoets vast. */
     static class Mine implements Task {
         private final List<BlockPos> todo;
+        List<BlockPos> targets() { return todo.isEmpty() ? List.of(current != null ? current : BlockPos.ZERO) : todo; }
         private final Predicate<BlockState> wanted;
         private final String titel;
         private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;

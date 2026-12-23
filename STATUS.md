@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.59 vuur dat blijft, losse shulkers meetellen
+
+- **Door** Claude
+- **Aanleiding** Ronde 42 (0.9.56 tot en met 0.9.58): 15 comparators erbij, nu 19 van 34.
+  - 0.9.57 sloeg het vuur uit en haalde 14 quartz.
+  - In 0.9.58 brandde hij 5 keer bij hetzelfde vuur.
+  - Hij zat vast onder een netherrack-plafond.
+  - De flint and steel kwam niet mee: er ligt nergens flint.
+  - shulker_box telde als 0 van 4.
+- **Wat veranderde**
+  - `Dig`: blijft er na `Douse` nog vuur binnen 3 blocks, dan gaat die plek naar `burnt`. `burnt` is nu statisch.
+  - `Mine.targets()`.
+  - `Gather.start` telt de lege shulkers (`shulker:leeg`) in de doelkist mee als al klaar voor shulker_box.
+- **Getest** `java Build.java`, 358 controles. Nog open:
+  - vastzitten onder een plafond in de nether;
+  - terug naar het portaal via de open schacht;
+  - dirt en nether bricks zijn niet aan de beurt gekomen.
+
 ## 2026-12-23 · KLAAR · 0.9.58 flint and steel mee voor het portaal
 
 - **Door** Claude

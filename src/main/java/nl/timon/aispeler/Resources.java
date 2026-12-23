@@ -351,7 +351,7 @@ final class Resources {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
         private int start = -1, searches; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
-        private final List<BlockPos> burnt = new ArrayList<>();
+        private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
         static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
             for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
                 String id = World.id(lvl.getBlockState(q));
@@ -404,6 +404,12 @@ final class Resources {
                 var ds = douse.tick(c, h);
                 if (ds.state() == Skills.State.BEZIG) return ds;
                 douse = null; Skills.Mine.release(c, h);
+                // Nog vuur vlak bij de ore (gezien: hetzelfde vuur bleef terugkomen en hij liep er toch in): deze plek laten.
+                if (mine != null && !fires(c.level, mine.targets(), 3).isEmpty()) {
+                    var at = mine.targets().iterator().next();
+                    burnt.add(at.immutable()); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
+                    mine = null; return Skills.Status.BUSY;
+                }
             }
             if (c.player.isOnFire() && burnt.stream().noneMatch(b -> b.distSqr(c.player.blockPosition()) < 4 * 4)) {
                 burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");

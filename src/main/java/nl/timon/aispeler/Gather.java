@@ -956,6 +956,19 @@ final class Gather implements Skills.Task {
             }
             if (!ids0.isEmpty()) say.accept("Van een eerdere poging ligt al klaar in shulker " + String.join(", ", ids0) + ". Dat doe ik niet opnieuw.");
         }
+        // Losse lege shulker boxes die al in de doelkist liggen (een shulker_box als materiaal gaat los in die kist):
+        // meetellen, anders maakt hij er bij elke start weer bij (gezien: 4 te veel).
+        if (!storeIn.isEmpty()) {
+            int loose = 0;
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn)) loose += ch.items().getOrDefault("shulker:leeg", 0);
+            for (int i = 0; i < items.size() && loose > 0; i++) {
+                var e = items.get(i);
+                if (!e.getKey().equals("minecraft:shulker_box")) continue;
+                int got = Math.min(e.getValue(), loose);
+                already.merge(e.getKey(), got, Integer::sum); items.set(i, Map.entry(e.getKey(), e.getValue() - got));
+                Log.d("GATHER", got + " lege shulker boxes liggen al in de doelkist");
+            }
+        }
         items.removeIf(e -> e.getValue() <= 0);
         // Kisten, vaten en shulkers binnen 32 blokken die ik nog niet ken: eerst even in kijken (dichtstbij eerst, als een route).
         var found = new ArrayList<BlockPos>();
