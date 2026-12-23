@@ -1033,6 +1033,7 @@ final class Skills {
             if (forced != null) {
                 var s = forced.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
+                if (s.state() == State.MISLUKT && !(forced instanceof Fly) && Fly.canFly(c)) { Walk.stop(c, h); moves++; forced = Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist"); return Status.BUSY; }
                 forced = null;
             }
             Vec3 aim = World.aimUse(c, box, REACH);
@@ -1061,7 +1062,10 @@ final class Skills {
                 miss = 0; moves++;
                 Log.d("OPENEN", "mikken op " + box.toShortString() + " lukt niet (" + why(c, box) + "), ik ga dichterbij");
                 if (moves > 6) return Status.fail("Ik krijg de kist bij " + box.toShortString() + " niet in het vizier.");
-                Walk.stop(c, h); forced = closer(box);
+                Walk.stop(c, h);
+                // Kan hij vliegen (Meteor) en lukte lopen al een keer niet: boven de kist gaan hangen en van bovenaf openen
+                // (gezien: invoerkist van de smelter op een verhoging, lopend sprong hij eronder rondjes).
+                forced = Fly.canFly(c) && moves >= 2 ? Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist") : closer(box);
             }
             return Status.BUSY;
         }

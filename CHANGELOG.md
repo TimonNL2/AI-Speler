@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.12
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de derde ronde op Stonehaven.
+
+- **Smelten telt pas als het zand echt in de smelter zit.** Kwam hij niet bij de invoerkist, dan pakte hij oud glas uit de uitvoer en meldde hij "Klaar". Nu probeert hij het opnieuw, en lukt het twee keer niet, dan zegt hij dat.
+- **Kist op een verhoging:** lukt lopen niet, dan vliegt hij (met Meteor) boven de kist en opent hem van bovenaf, in plaats van eronder rondjes te springen.
+- **Schematic: de materialenlijst staat er vóór je "ja" zegt**, met het aantal soorten, het totaal en de grootste posten.
+
 ## 0.9.11
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de tweede ronde op Stonehaven.

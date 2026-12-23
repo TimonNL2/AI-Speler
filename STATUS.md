@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.12 derde ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 3 in "ai test": 4 chests (planken uit één shulker) en de kleinste schematic (18 pistons in een shulker, terug in de kist) lukten. "smelt 32 sand en doe het glas in shulker 6" kwam niet bij de invoerkist op de verhoging (rondjes springen), pakte toch 32 oud glas uit de uitvoer en meldde "Klaar". De bevestiging van een schematic noemde de lijst niet.
+- **Wat veranderde** `Stations.MachineSmelt` controleert dat de invoer echt uit de inventaris ging (anders opnieuw, na twee keer mislukt). `Skills.Open` vliegt (als dat kan) boven de kist als mikken/lopen niet lukt. De bevestiging van een Materialen-plan toont soorten, totaal en de grootste posten.
+- **Getest** `java Build.java`, 344 controles. In het spel: ronde 4 op Stonehaven.
+
 ## 2026-12-23 · KLAAR · 0.9.11 tweede ronde op Stonehaven
 
 - **Door** Claude

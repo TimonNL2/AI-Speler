@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.11";
+    static final String VERSION = "0.9.12";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1086,6 +1086,16 @@ public final class AiSpeler implements ClientModInitializer {
                 tell(" " + (i++) + ". " + s.titel());
                 if (s instanceof Plan.Graaf g) try {
                     tell("    " + Terrain.survey(c, new BlockPos(g.van().x(), g.van().y(), g.van().z()), new BlockPos(g.tot().x(), g.tot().y(), g.tot().z())).text());
+                } catch (RuntimeException e) { }
+                // Schematic: de materialenlijst vóór je "ja" zegt (de grootste eerst).
+                if (s instanceof Plan.Materialen m) try {
+                    var list = ClientMods.litematicaMaterials(m.naam());
+                    if (list != null && !list.counting()) {
+                        int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
+                        var top = list.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
+                            .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
+                        tell("    " + list.items().size() + " soorten, " + total + " items: " + String.join(", ", top) + (list.items().size() > 12 ? ", …" : "") + ".");
+                    }
                 } catch (RuntimeException e) { }
             }
             tell("Dit breekt of verplaatst dingen. Zeg \"" + prefix() + " ja\" om te beginnen of \"" + prefix() + " nee\".");
