@@ -49,6 +49,8 @@ final class Memory {
         Map<String, Shulkers.Rec> shulkers = new LinkedHashMap<>();
         /** Shulkers (ID) waar de AI niet aan mag komen. */
         Set<String> shulkerNiet = new TreeSet<>();
+        /** Shulkers (ID) die de AI als pakket voor een opdracht vulde: geen voorraad voor een volgende opdracht. */
+        Set<String> pakketten = new TreeSet<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
         int shulkerTeller;
         int shulkerVersie;
@@ -426,6 +428,12 @@ final class Memory {
     }
     /** "Niet aanraken" voor één shulker: een instelling, geen naam. */
     boolean shulkerOff(String id) { return data.shulkerNiet.contains(id); }
+    /** De geheugen-instantie die nu in gebruik is (voor plekken zonder eigen verwijzing, zoals shulkers ophalen). */
+    static volatile Memory current;
+    boolean packet(String id) { return id != null && !id.isBlank() && data.pakketten.contains(id); }
+    void packet(String id, boolean on) { if (on ? data.pakketten.add(id) : data.pakketten.remove(id)) dirty = true; }
+    /** Is deze shulker (item) een pakket van een eerdere opdracht? */
+    static boolean packetItem(net.minecraft.world.item.ItemStack s) { var m = current; return m != null && Skills.shulker(s) && m.packet(Skills.shulkerLabel(s, m)); }
     void shulkerOff(String id, boolean off) { if (off ? data.shulkerNiet.add(id) : data.shulkerNiet.remove(id)) dirty = true; }
     void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
     List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
@@ -448,6 +456,7 @@ final class Memory {
                 if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);
                 if (d.shulkers != null) m.data.shulkers.putAll(d.shulkers);
                 if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
+                if (d.pakketten != null) m.data.pakketten.addAll(d.pakketten);
                 m.data.shulkerTeller = d.shulkerTeller;
                 // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
                 if (d.shulkerVersie < 2) {

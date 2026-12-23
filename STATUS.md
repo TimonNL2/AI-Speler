@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.16 zevende ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 7: 8 zwart glas (shulker op de tweede plek neergezet) en 2 crafters in shulker 10 lukten. De auto crafter: "geen vrije plek" terwijl hij vloog, materiaal uit pakketten van eerdere rondes, en 8 zwart glas weggelegd waar 3 gevraagd was.
+- **Wat veranderde** `Memory.pakketten` (+ `Memory.current`, `packetItem`): Gather markeert zelf gevulde shulkers (zonder doel-label) als pakket; de kistmomentopname telt hun inhoud niet als voorraad en `fromShulker` pakt ze niet. Commando "pakket <ids>" / "geen pakket <ids>". `freeSpot` zoekt vanaf de grond als hij niet op de grond staat. `Skills.Chest` splitst ook bij wegleggen een stapel.
+- **Getest** `java Build.java`, 346 controles. In het spel: ronde 8.
+
 ## 2026-12-23 · KLAAR · 0.9.15 zesde ronde op Stonehaven
 
 - **Door** Claude

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.15";
+    static final String VERSION = "0.9.16";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -402,6 +402,7 @@ public final class AiSpeler implements ClientModInitializer {
         xaeroHint = sp != null ? sp : c.getCurrentServer() != null ? c.getCurrentServer().ip : null;
         loadWaypoints();
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
+        Memory.current = memory;
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
@@ -572,7 +573,7 @@ public final class AiSpeler implements ClientModInitializer {
                         items.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
                         // Wat er in een shulker in de kist zit, ziet hij ook.
                         var cont = slot.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
-                        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
+                        if (cont != null && !Memory.packetItem(slot.getItem())) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                         // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
                         if (Skills.shulker(slot.getItem()) && Gather.empty(slot.getItem())) items.merge("shulker:leeg", 1, Integer::sum);
                         if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
@@ -940,6 +941,19 @@ public final class AiSpeler implements ClientModInitializer {
                 if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return; }
                 var pos = context(c).place(go);
                 if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
+            }
+            // "pakket 84 tot 87": deze shulkers zijn klaargezette sets, geen voorraad voor een volgende opdracht ("geen pakket 85" haalt het weg).
+            var pk = java.util.regex.Pattern.compile("(?i)^(geen\\s+)?pakket(?:ten)?\\s+(.+)$").matcher(text.strip());
+            if (pk.matches()) {
+                var ids = new ArrayList<String>();
+                for (var part : pk.group(2).split("\\s*(?:,|\\ben\\b)\\s*")) {
+                    var r = java.util.regex.Pattern.compile("(?i)^(\\d+)\\s+tot\\s+(\\d+)$").matcher(part.strip());
+                    if (r.matches()) for (int k = Integer.parseInt(r.group(1)); k <= Math.min(Integer.parseInt(r.group(2)), Integer.parseInt(r.group(1)) + 200); k++) ids.add(String.valueOf(k));
+                    else if (!part.isBlank()) ids.add(part.strip().toLowerCase(java.util.Locale.ROOT));
+                }
+                for (var id : ids) memory.packet(id, pk.group(1) == null);
+                tell((pk.group(1) == null ? "Pakket (geen voorraad): shulker " : "Weer gewone voorraad: shulker ") + String.join(", ", ids) + ".");
+                return;
             }
             var back = Plan.quickShulkerBack(text);
             if (back != null) { start(c, new Plan(List.of(back), "", null)); return; }

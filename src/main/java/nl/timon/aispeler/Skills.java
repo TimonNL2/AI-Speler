@@ -923,9 +923,10 @@ final class Skills {
                     // Pakken met een vast aantal: niet een hele stapel als je er maar een paar nodig hebt (zoals jij: stapel
                     // oppakken, met rechtsklik het aantal in een leeg vak leggen, de rest terug).
                     int rest = amount - moved;
-                    if (take && !direct && amount < Integer.MAX_VALUE - 1 && rest < slot.getItem().getCount() && menu.getCarried().isEmpty()) {
+                    // Ook bij wegleggen: niet 8 zwart glas als er 3 gevraagd zijn.
+                    if (!direct && amount < Integer.MAX_VALUE - 1 && rest < slot.getItem().getCount() && menu.getCarried().isEmpty()) {
                         Slot empty = null;
-                        for (Slot q : menu.slots) if (q.container == c.player.getInventory() && q.getItem().isEmpty()) { empty = q; break; }
+                        for (Slot q : menu.slots) if ((q.container == c.player.getInventory()) == take && q.getItem().isEmpty() && (take || q.mayPlace(slot.getItem()))) { empty = q; break; }
                         int back = slot.getItem().getCount() - rest;
                         if (empty != null && back < rest) {
                             // Meer dan de helft nodig (46 van 64): hele stapel pakken, het overschot terug, de rest in een leeg vak.
@@ -1586,6 +1587,8 @@ final class Skills {
     static BlockPos freeSpot(Minecraft c) { return freeSpot(c, Set.of()); }
     static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) {
         var lvl = c.level; var f = c.player.blockPosition();
+        // Vliegend of zwevend: zoeken vanaf de grond onder je (anders "geen vrije plek" boven je kisten).
+        if (!c.player.onGround()) for (int d = 1; d <= 6; d++) { var q = f.below(d); if (!lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty()) { f = q.above(); break; } }
         int[][] offs = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
         for (int dy : new int[] { 0, 1, -1 })
             for (int[] o : offs) {
@@ -1743,7 +1746,7 @@ final class Skills {
             new Later("Shulker met " + nice + " uit de kist pakken", () -> {
                 before.clear();
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st)) before.add(shulkerPrint(st));
-                return new Chest(chest, true, st -> shulkerWith(st, id), 1, "Shulker met " + nice + " uit de kist pakken");
+                return new Chest(chest, true, st -> shulkerWith(st, id) && !Memory.packetItem(st), 1, "Shulker met " + nice + " uit de kist pakken").strict();
             }),
             new Later("Shulker neerzetten", () -> {
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && shulkerWith(st, id) && !before.contains(shulkerPrint(st))) mine[0] = shulkerPrint(st);

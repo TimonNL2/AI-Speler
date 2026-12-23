@@ -799,6 +799,9 @@ final class Gather implements Skills.Task {
         for (var q : ours) { var r = memory.shulkerAt(dim, q.getX(), q.getY(), q.getZ()); if (r != null) ids.add(r.id()); }
         for (var q : returned) if (!ids.contains(q)) ids.add(q);
         if (!stored.isEmpty()) sb.append(" Shulker").append(stored.size() == 1 ? " " : "s ").append(String.join(", ", stored)).append(" in kist \"").append(storeIn).append("\" gelegd.");
+        // Zelf gevulde shulkers (geen doel-label van jou) zijn een pakket: niet als voorraad voor een volgende opdracht gebruiken
+        // (gezien: de comparators voor de auto crafter kwamen uit het pakket van de vorige keer).
+        if (shulkers && label.isEmpty()) { for (var id : ids) memory.packet(id, true); for (var id : stored) memory.packet(id, true); }
         ids.removeAll(stored);
         if (shulkers && !ids.isEmpty()) sb.append(" In shulker").append(ids.size() == 1 ? " " : "s ").append(String.join(", ", ids)).append('.');
         if (!already.isEmpty()) sb.append(" Zat al in shulkers in je inventaris: ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');

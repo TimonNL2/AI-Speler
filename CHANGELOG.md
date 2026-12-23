@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.16
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de zevende ronde op Stonehaven.
+
+- **Klaargezette sets blijven heel:** shulkers die hij voor een schematic vulde, zijn een "pakket" en geen voorraad voor een volgende opdracht. Oudere sets markeer je met "@ai pakket 84 tot 87" ("@ai geen pakket 85" maakt het ongedaan).
+- **Shulker neerzetten terwijl hij vliegt:** hij zoekt nu een plek op de grond onder zich, in plaats van "geen vrije plek".
+- **Precies wegleggen:** ook bij wegleggen splitst hij een stapel (3 zwart glas in de shulker, niet 8).
+
 ## 0.9.15
 
 Voor Minecraft 26.3 met Fabric API. Reparatie na de zesde ronde op Stonehaven.
