@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.70
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Veilig in de xp farm:** voordat hij levels gaat halen, trekt hij zijn armor aan. Hij slaat met het zwaard, niet met de axe. Bij 4 hartjes of minder gaat hij weg en wacht hij tot hij weer bijgekomen is. In de vorige test ging hij zonder armor van 20 naar 5 levens.
+- **Ingang van de farm:** ken hij een plek met "ingang" in de naam vlak bij de farm, dan vliegt hij eerst daarboven en daalt hij daar in. Eerder kwam hij onder de vloer of achter het trapdoor uit.
+- **Enchanten met armor aan:** een stuk dat hij draagt, trekt hij eerst uit voordat het naar de enchantment table, het anvil of de grindstone gaat.
+- **Meer soorten eten** om mee te nemen, zoals apples, carrots en potatoes. Bij het vullen met dirt houdt hij 3 vakken vrij.
+- **Craften:** hij kijkt nu tot 2000 blocks ver in chests die hij kent, dus ook bij je tree farm. Voor sticks kiest hij hout boven bamboo.
+
 ## 0.9.69
 
 Voor Minecraft 26.3 met Fabric API.

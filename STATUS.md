@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.70 veilig levels halen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.69: levels kwamen er wel bij (0 naar 7 in 15 s), maar zonder armor en met de axe zakten zijn levens naar 5. Hij kwam binnen via de verkeerde kant. Sticks wilde hij van bamboo maken.
+- **Wat veranderde**
+  - `Gear.toFarm`: eerst `Wear` (alle armor, ook zonder enchants), en wachten bij minder dan 12 levens.
+  - `Repair.levels`: zwaard naar de hotbar en stoppen bij 8 levens of minder.
+  - `Gear`: `Unwear` voor een gedragen stuk. Voor "levels halen" zijn 8 pogingen toegestaan.
+  - `Brain.levelsTask`: plek "ingang", eerst 8 blocks erboven, dan omlaag.
+  - `Brain.make(Maak)` gebruikt een straal van 2000. `Crafting.choose` rekent +1 voor bamboo.
+- **Getest** `java Build.java`, 361 controles. In het spel nog testen.
+
 ## 2026-12-23 · KLAAR · 0.9.69 stilstaan in de xp farm
 
 - **Door** Claude

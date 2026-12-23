@@ -660,7 +660,13 @@ public final class Brain {
         if (farm == null) return null;
         var spot = memory.spot(farmName);
         var tasks = new ArrayList<Skills.Task>();
-        tasks.add(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
+        // De ingang (bv. "onthoud farm ingang op x y z"): eerst daarheen, dan naar binnen (gezien: anders onder de vloer
+        // of achter het trapdoor). Op de ingang aankomen van boven: eerst erboven, dan omlaag.
+        var in = placeLike("ingang", "entrance");
+        if (in != null && in.distSqr(new BlockPos(farm.x(), farm.y(), farm.z())) < 24 * 24) {
+            tasks.add(Skills.travel(c, in.above(8), farmName + " (boven de ingang)"));
+            tasks.add(new Skills.Later("Omlaag naar de ingang", () -> { var mc = Minecraft.getInstance(); return Skills.Fly.to(mc, in.getX(), in.getY(), in.getZ(), "Omlaag naar de ingang"); }));
+        } else tasks.add(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
         if (spot != null && spot.dim().equals(dim)) tasks.add(new Skills.Assume(spot));
         tasks.add(Skills.Repair.levels(lv, spot));
         return new Skills.Seq(tasks);
@@ -883,7 +889,7 @@ public final class Brain {
                 var all = new HashMap<>(inv);
                 var me0 = c.player.blockPosition();
                 for (var ch : memory.chests()) {
-                    if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 256.0 * 256) continue;
+                    if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 2000.0 * 2000) continue; // ook je tree farm (750 blokken; gezien: sticks van bamboo)
                     for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
                 }
                 var pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c));
@@ -894,7 +900,7 @@ public final class Brain {
                     // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
                     String it = e.getKey().replace("minecraft:", "");
                     int left = e.getValue();
-                    var srcs = new ArrayList<>(sources(c, e.getKey(), 256));
+                    var srcs = new ArrayList<>(sources(c, e.getKey(), 2000));
                     // Eén kist (of shulker) waar genoeg in zit en die niet veel verder is: die eerst (niet 1 plank uit 4 kisten).
                     if (!srcs.isEmpty()) {
                         double near = Math.sqrt(srcs.getFirst().getKey().distSqr(c.player.blockPosition()));

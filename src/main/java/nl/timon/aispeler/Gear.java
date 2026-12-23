@@ -50,7 +50,7 @@ final class Gear implements Skills.Task {
             if (s.state() == Skills.State.MISLUKT) {
                 int f = fails.merge(subKey, 1, Integer::sum);
                 Log.d("GEAR", "stap " + subKey + " lukte niet (" + f + "x): " + s.info());
-                if (f >= 3) {
+                if (f >= (subKey.equals("levels halen") || subKey.equals("bijkomen") ? 8 : 3)) {
                     String piece = i < PIECES.size() ? PIECES.get(i) : "";
                     b.sayGear("Bij " + piece.replace("minecraft:", "") + " lukte '" + subKey + "' drie keer niet (" + s.info() + "); ik ga door met het volgende stuk.");
                     skipped.add(piece + " (" + subKey + ")");
@@ -88,10 +88,13 @@ final class Gear implements Skills.Task {
             return Skills.Status.BUSY;
         }
         final String nice = piece.replace("minecraft:", "").replace('_', ' ');
+        // Draag ik dit stuk? Dan eerst uittrekken: tafel, anvil en grindstone pakken alleen uit de inventaris.
+        for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
+            if (sl.isArmor() && c.player.getItemBySlot(sl) == work) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }
         if (bad(work)) { start("grindstone", new Stations.Grind(s -> id(s).equals(piece) && bad(s), nice)); return Skills.Status.BUSY; }
         if (!work.isEnchanted()) {
             if (count(c, "minecraft:lapis_lazuli") < 3) { var f = b.fetchTask(c, "minecraft:lapis_lazuli", 64); start("lapis halen", f != null ? f : Skills.failing("Ik ken geen kist met lapis lazuli.")); return Skills.Status.BUSY; }
-            if (c.player.experienceLevel < 30) { var t = b.levelsTask(c, 32); start("levels halen", t != null ? t : Skills.failing("Ik ken geen xp farm.")); return Skills.Status.BUSY; }
+            if (c.player.experienceLevel < 30) { toFarm(c, 32); return Skills.Status.BUSY; }
             start("enchanten", new Skills.Seq(List.of(nearXp(c), new Stations.Enchant(s -> id(s).equals(piece) && !s.isEnchanted(), nice))));
             return Skills.Status.BUSY;
         }
@@ -104,10 +107,23 @@ final class Gear implements Skills.Task {
             start("mending kopen", new Stations.Trade(MENDING, want, hall));
             return Skills.Status.BUSY;
         }
-        if (c.player.experienceLevel < 12) { var t = b.levelsTask(c, 32); start("levels halen", t != null ? t : Skills.failing("Ik ken geen xp farm.")); return Skills.Status.BUSY; }
+        if (c.player.experienceLevel < 12) { toFarm(c, 32); return Skills.Status.BUSY; }
         start("anvil", new Skills.Seq(List.of(nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && s.isEnchanted() && !Skills.mending(s),
             s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, MENDING) > 0, nice + " + mending"))));
         return Skills.Status.BUSY;
+    }
+    /** Naar de xp-farm voor levels, maar eerst armor aan (gezien 23-12: zonder armor van 20 naar 5 levens door de guardians). */
+    private void toFarm(Minecraft c, int lv) {
+        boolean bare = false;
+        for (var st : c.player.getInventory().getNonEquipmentItems()) {
+            if (st.isEmpty()) continue;
+            var eq = c.player.getEquipmentSlotForItem(st);
+            if (eq.isArmor() && c.player.getItemBySlot(eq).isEmpty()) bare = true;
+        }
+        if (bare && fails.getOrDefault("aantrekken", 0) == 0) { start("aantrekken", new Wear()); return; }
+        if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return; }
+        var t = b.levelsTask(c, lv);
+        start("levels halen", t != null ? t : Skills.failing("Ik ken geen xp farm."));
     }
     private int prep = -1;
     /** Eerst alles in één keer pakken (stukken, lapis, emeralds, books, eten), dan de lege vakken vullen met dirt: anders raapt
@@ -124,7 +140,8 @@ final class Gear implements Skills.Task {
             else if (k == 21) { int e = 20 * remaining(c) - count(c, "minecraft:emerald"); if (e > 0) { t = b.fetchTask(c, "minecraft:emerald", e); key = "emeralds halen"; } }
             else if (k == 22) { int n = remaining(c) + 1 - count(c, "minecraft:book"); if (n > 0) { t = b.fetchTask(c, "minecraft:book", n); key = "books halen"; } }
             else if (k == 23) {
-                if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken")) {
+                if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken",
+                        "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:pumpkin_pie", "minecraft:apple", "minecraft:carrot", "minecraft:potato", "minecraft:melon_slice", "minecraft:sweet_berries")) {
                     t = b.fetchTask(c, f, 32); if (t != null) { key = "eten halen"; break; }
                 }
             } else if (k >= 30 && k < 30 + PIECES.size()) {
@@ -134,7 +151,7 @@ final class Gear implements Skills.Task {
                 if (count(c, piece) + worn(c, piece) < need) { t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1)); key = "craften"; }
             } else if (k == 60) {
                 int free = 0; for (int j = 0; j < 36; j++) if (c.player.getInventory().getItem(j).isEmpty()) free++;
-                free = Math.max(0, free - 1); // één vak vrij voor wat er bij het enchanten en ruilen bijkomt
+                free = Math.max(0, free - 3); // drie vakken vrij voor wat er bij het enchanten, ruilen en craften bijkomt
                 if (free > 0) for (var f : List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:netherrack", "minecraft:cobbled_deepslate")) {
                     t = b.fetchTask(c, f, free * 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; }
                 }
@@ -257,7 +274,7 @@ final class Gear implements Skills.Task {
             boolean need = false;
             for (var s : p.getInventory().getNonEquipmentItems()) {
                 var eq = s.isEmpty() ? null : p.getEquipmentSlotForItem(s);
-                if (eq != null && eq.isArmor() && p.getItemBySlot(eq).isEmpty() && s.isEnchanted()) need = true;
+                if (eq != null && eq.isArmor() && p.getItemBySlot(eq).isEmpty()) need = true;
             }
             if (!need) { if (screen != null) Hands.closeScreen(c); return Skills.Status.done("Gear aangetrokken."); }
             if (!(screen instanceof InventoryScreen inv)) { if (screen != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
@@ -266,7 +283,7 @@ final class Gear implements Skills.Task {
                 var s = sl.getItem();
                 if (sl.container != p.getInventory() || s.isEmpty() || sl.getContainerSlot() >= 36) continue;
                 var eq = p.getEquipmentSlotForItem(s);
-                if (eq.isArmor() && p.getItemBySlot(eq).isEmpty() && s.isEnchanted()) { Hands.click(c, sl, true); return Skills.Status.BUSY; }
+                if (eq.isArmor() && p.getItemBySlot(eq).isEmpty()) { Hands.click(c, sl, true); return Skills.Status.BUSY; }
             }
             return Skills.Status.BUSY;
         }

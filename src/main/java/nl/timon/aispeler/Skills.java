@@ -2159,6 +2159,11 @@ final class Skills {
             if (levels > 0) {
                 if (p.experienceLevel >= levels) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Level " + p.experienceLevel + " gehaald in de xp-farm."); }
                 // Het zwaard uit de inventaris naar de hotbar (timon slaat de guardians met zijn diamond sword).
+                // Liefst het zwaard (gezien: hij sloeg met de axe terwijl het zwaard in de inventaris lag).
+                boolean swordInBar = false; for (int k = 0; k < 9; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) swordInBar = true;
+                if (!swordInBar) for (int k = 9; k < 36; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) { fetch = new ToHotbar(k); return Status.BUSY; }
+                // Weinig levens: niet blijven staan (gezien 23-12: van 20 naar 5).
+                if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
                 if (weapon(c) < 0) for (int k = 9; k < 36; k++) { var st = inv.getItem(k); String sid = BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); if (sid.endsWith("_sword") || sid.endsWith("_axe")) { fetch = new ToHotbar(k); return Status.BUSY; } }
                 int w = weapon(c);
                 if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }

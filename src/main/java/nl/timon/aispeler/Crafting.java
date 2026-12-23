@@ -64,6 +64,8 @@ final class Crafting {
             // Een blok uit elkaar halen (netherite block → 9 ingots) alleen als ik dat blok heb: anders loopt het rond.
             if (r.count() >= 4 && r.cells().stream().filter(cl -> !cl.isEmpty()).count() == 1 && r.cells().stream().filter(cl -> !cl.isEmpty()).findFirst().get().stream().allMatch(i -> avail.getOrDefault(i, 0) == 0)) continue;
             long score = cost(r, avail, recipes, stack, 0);
+            // Bamboo is zeldzaam (moet uit een jungle): bij gelijke kosten liever hout.
+            if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.contains("bamboo")))) score += 1;
             if (score < bestScore) { bestScore = score; best = r; }
         }
         return best;
