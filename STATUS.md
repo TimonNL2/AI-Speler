@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.36 28e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** In ronde 28 kwamen de schematics niet aan bod, omdat de testbewaking te streng was. Wel vonden we open lava vlak boven een voorraadkist van de iron farm. Daar ging hij in ronde 27 in brand. Slapen werkt als hij dicht genoeg bij het bed staat, en daarna draaide hij gewoon mee.
+- **Wat veranderde** `World.hot`: lava, vuur of magma binnen 2 blokken opzij, van 1 onder tot 3 boven. Zulke kisten slaat hij als bron over, in `Gather.source` en in `Brain.takeOk` (alle voorraadzoekers). Ook de eerste melding van `Gather` is verduidelijkt.
+- **Getest** `java Build.java`, 355 controles. In het spel nog testen: "tree farm shulker loaders" afmaken zonder die kist, en een pakket aanvullen.
+
 ## 2026-12-23 · KLAAR · 0.9.35 27e ronde op Stonehaven
 
 - **Door** Claude

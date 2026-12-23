@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.36
+
+Voor Minecraft 26.3 met Fabric API. Na de 28e ronde op Stonehaven: boven een kist van je iron farm ligt open lava. Daar kwam in ronde 27 de noodstop vandaan.
+
+- **Geen kisten bij lava of vuur:** een kist met lava, vuur of magma vlakbij (2 blokken opzij, tot 3 erboven) gebruikt hij niet als voorraad. Hij gaat er dus ook niet boven hangen. Hij neemt dan een andere kist, of meldt dat het ontbreekt.
+- De eerste melding zegt nu "Al klaar … van een eerdere poging" in plaats van "in je inventaris".
+
 ## 0.9.35
 
 Voor Minecraft 26.3 met Fabric API. Na de 27e ronde op Stonehaven: verdergaan na een onderbreking werkt. Van "tree farm shulker loaders" haalde hij 586 van de 709 items.

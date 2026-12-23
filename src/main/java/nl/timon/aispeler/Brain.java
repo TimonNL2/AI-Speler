@@ -199,6 +199,8 @@ public final class Brain {
                 java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
         } catch (java.io.IOException | RuntimeException e) { }
     }
+    /** Mag ik hieruit pakken: jouw regels, en geen lava of vuur vlakbij. */
+    private boolean takeOk(Memory.Chest ch) { return memory.mayTake(ch) && !World.hot(Minecraft.getInstance().level, new BlockPos(ch.x(), ch.y(), ch.z())); }
     private long burnSince; private float burnHealth;
     /** Het dichtstbijzijnde vuur-, lava- of magmablok binnen 3 blokken, of null. */
     static BlockPos hazardAt(Minecraft c) {
@@ -487,7 +489,7 @@ public final class Brain {
         for (boolean sh : new boolean[]{false, true}) {
             var here = new ArrayList<Source>();
             for (var ch : memory.chests()) {
-                if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+                if (!ch.dim().equals(dim) || !takeOk(ch)) continue;
                 int n = sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0);
                 var at = new BlockPos(ch.x(), ch.y(), ch.z());
                 if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
@@ -510,7 +512,7 @@ public final class Brain {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             if (item != null && ch.items().getOrDefault(item, 0) <= 0) continue;
-            if (item != null ? !memory.mayTake(ch) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
+            if (item != null ? !takeOk(ch) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }
@@ -594,7 +596,7 @@ public final class Brain {
                 srcs.sort(Comparator.comparingDouble(ch -> me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()))));
                 for (var ch : srcs) {
                     if (need <= 0) break;
-                    if (!ch.dim().equals(dim) || !memory.mayTake(ch) || me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) > 256 * 256) continue;
+                    if (!ch.dim().equals(dim) || !takeOk(ch) || me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) > 256 * 256) continue;
                     for (var e : ch.items().entrySet()) {
                         if (need <= 0) break;
                         String k = e.getKey(); boolean inSh = k.endsWith("@shulker"); String id = inSh ? k.substring(0, k.length() - 8) : k;
@@ -685,7 +687,7 @@ public final class Brain {
                 var all = new HashMap<>(inv);
                 var me0 = c.player.blockPosition();
                 for (var ch : memory.chests()) {
-                    if (!ch.dim().equals(dim) || !memory.mayTake(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 256.0 * 256) continue;
+                    if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 256.0 * 256) continue;
                     for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
                 }
                 var pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c));

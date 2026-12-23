@@ -58,6 +58,19 @@ final class World implements Pathfinder.Grid {
     }
     static boolean lava(BlockState s) { var f = s.getFluidState(); return f.is(Fluids.LAVA) || f.is(Fluids.FLOWING_LAVA); }
     static boolean log(BlockState s) { return s.is(BlockTags.LOGS); }
+    /** Lava, vuur of magma binnen 2 blokken opzij en tot 3 erboven: daar ga ik niet hangen om een kist te openen.
+     * Niet geladen telt als niet heet (ik kijk opnieuw als ik er ben). */
+    static boolean hot(net.minecraft.world.level.Level lvl, net.minecraft.core.BlockPos p) {
+        if (lvl == null || !lvl.hasChunkAt(p)) return false;
+        for (var q : net.minecraft.core.BlockPos.betweenClosed(p.offset(-2, -1, -2), p.offset(2, 3, 2))) {
+            if (!lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) {
+                String id = id(lvl.getBlockState(q));
+                if (!(id.endsWith(":fire") || id.endsWith("soul_fire") || id.endsWith("magma_block"))) continue;
+            }
+            return true;
+        }
+        return false;
+    }
     static String id(BlockState s) { return BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString(); }
 
     /** Kan de speler dit blok nu raken: binnen bereik en zonder iets ertussen? */

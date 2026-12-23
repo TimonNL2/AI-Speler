@@ -151,6 +151,8 @@ final class Gather implements Skills.Task {
     private boolean source(Memory.Chest ch) {
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
+        // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
+        if (World.hot(Minecraft.getInstance().level, p)) return false;
         // Alleen voorraad in de buurt (standaard 300 blokken): niet 1400 blokken lopen voor 4 kisten die hij hier ook kan maken.
         if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > RANGE) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
@@ -695,7 +697,7 @@ final class Gather implements Skills.Task {
             int need = shulkersNeeded();
             say.accept("Daar zijn ongeveer " + need + " shulkers voor nodig. Ik ken er " + empties + " lege" + (empties < need ? "; de rest maak ik als het kan, anders zeg ik hoeveel er nog missen." : "."));
         }
-        say.accept("Al bij je: " + (inv + sh) + " items" + (sh > 0 ? " (" + sh + " in shulkers in je inventaris, die laat ik met rust)" : "") + ". In de " + known
+        say.accept("Al klaar: " + (inv + sh) + " items" + (sh > 0 ? " (" + sh + " in shulkers bij je of van een eerdere poging, die laat ik met rust)" : "") + ". In de " + known
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
