@@ -218,6 +218,15 @@ final class Resources {
     static final class Dig implements Skills.Task {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
         private int start = -1, searches; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
+        /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
+        private final List<BlockPos> burnt = new ArrayList<>();
+        static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
+            for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.endsWith(":fire") || id.endsWith("soul_fire") || id.endsWith("magma_block") || lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+            return false;
+        }
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
@@ -240,6 +249,10 @@ final class Resources {
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("GRAVEN", block + " bij " + found.getFirst().toShortString() + ": " + found.size() + " blokken");
                 mine = new Skills.Mine(found, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+            }
+            if (c.player.isOnFire() && burnt.stream().noneMatch(b -> b.distSqr(c.player.blockPosition()) < 4 * 4)) {
+                burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
+                Skills.Mine.release(c, h); mine = null; return Skills.Status.BUSY;
             }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return s;
@@ -264,7 +277,7 @@ final class Resources {
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
-                if (!open || !safe(c, mp) || built(lvl, mp) || World.hot(lvl, mp)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                if (!open || !safe(c, mp) || built(lvl, mp) || fireNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 bd = d; best = mp.immutable();
             }
             if (best == null) return List.of();
@@ -274,7 +287,7 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n)) q.add(n);
+                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n) && !fireNear(lvl, n, 5)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));

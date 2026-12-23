@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.45
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 35 op Stonehaven.
+
+- **Quartz echt weg van vuur:** erts binnen 5 blokken van fire, soul fire, magma of lava slaat hij over. Vliegt hij toch in brand, dan graaft hij 10 blokken rond die plek niet meer. Eerst koos hij steeds hetzelfde erts op 3 tot 4 blokken van fire, en stond hij 11 keer in brand.
+
 ## 0.9.44
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 34 op Stonehaven: 26 van de 51 soorten voor de pumpkin-schematic liggen in de chest "materials".

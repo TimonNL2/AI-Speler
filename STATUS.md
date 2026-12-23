@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.45 quartz verder van vuur
+
+- **Door** Claude
+- **Aanleiding** In ronde 35 koos hij dezelfde quartz-ader naast het portaal, op 3 tot 4 blokken van fire. Daar stond hij 11 keer in brand en zakte zijn leven tot 18,8. `World.hot` keek maar 2 blokken opzij. Daarna nam timon het over.
+- **Wat veranderde** `Dig.fireNear` kijkt 5 blokken opzij, van 2 onder tot 4 boven, en ook binnen het groepje. `Dig.burnt` houdt bij waar hij in brand vloog; 10 blokken daaromheen graaft hij niet meer.
+- **Getest** `java Build.java`, 356 controles. In het spel nog testen: quartz graven.
+
 ## 2026-12-23 · KLAAR · 0.9.44 ronde 34: 26 van 51
 
 - **Door** Claude
