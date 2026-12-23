@@ -841,17 +841,31 @@ final class Skills {
                     return Status.BUSY;
                 }
                 searches = 0;
+                // In een toegestaan gebied alleen de stammen die er zelf in liggen (gezien: een acacia steekt boven je box uit).
+                if (area != null) {
+                    found = new ArrayList<>(found);
+                    found.removeIf(q -> q.getX() < area.x1() || q.getX() > area.x2() || q.getY() < area.y1() || q.getY() > area.y2() || q.getZ() < area.z1() || q.getZ() > area.z2());
+                    if (found.isEmpty()) return Status.BUSY;
+                }
+                // Onderaan beginnen, vanaf de grond naast de stam (niet op de bladeren landen: daar vond hij "geen pad").
+                var foot = found.getFirst();
+                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeBlocks = found;
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
                 final String want = logId;
                 tree = new Mine(found, want == null ? World::log : st -> World.id(st).equals(want), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
             }
+            if (approach != null) { var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a; approach = null; }
+            // 15 s geen stam erbij: deze boom laten en een andere zoeken.
+            if (logs(c) > treeLogs) { treeLogs = logs(c); treeT = 0; }
+            else if (++treeT > 20 * 15) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejected.addAll(treeBlocks); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
             var s = tree.tick(c, h);
             if (s.state() == State.OPSLAG_NODIG) return s;
             if (s.state() != State.BEZIG) tree = null;
             return Status.BUSY;
         }
+        private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
         private List<BlockPos> findTree(Minecraft c) {
             var feet = c.player.blockPosition();

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.29 21e ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 21: "zelf graven uit" noemde de box goed, en craft pauzeerde niet meer ("dat haal ik zelf in je MiniHUD-box"). Hij pakte eerst 4 acacia_log uit de kisten en vloog naar een acacia in de box. Hij landde op de bladeren (y 93) en wilde stammen op y 91 en 92 hakken, boven de box. 17 keer "geen pad", na 24 s gestopt. Er is niets gehakt.
+- **Wat veranderde** `Chop`: met een gebied alleen stammen die er zelf in liggen. Eerst `Walk` naar de onderste stam (landt eerst). Na 15 s zonder stam erbij wordt de boom afgewezen en zoekt hij een andere.
+- **Getest** `java Build.java`, 355 controles. In het spel: ronde 22.
+
 ## 2026-12-23 · KLAAR · 0.9.28 twintigste ronde op Stonehaven
 
 - **Door** Claude

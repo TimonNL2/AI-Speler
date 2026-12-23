@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.29
+
+Voor Minecraft 26.3 met Fabric API. Na de 21e ronde op Stonehaven: hij ziet je MiniHUD-box en vloog naar een acacia daarin, maar bleef bovenop de boom hangen.
+
+- **Alleen stammen in de box:** van een boom die boven je box uitsteekt, hakt hij alleen de stammen die in de box liggen.
+- **Van onderen beginnen:** hij loopt eerst naar de voet van de boom, in plaats van op de bladeren te landen.
+- **Andere boom na 15 seconden:** komt er bij een boom 15 seconden lang geen stam bij, dan kiest hij een andere boom (eerder: 17 keer "geen pad").
+
 ## 0.9.28
 
 Voor Minecraft 26.3 met Fabric API. Na de twintigste ronde op Stonehaven.
