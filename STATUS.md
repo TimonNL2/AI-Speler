@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.15 zesde ronde op Stonehaven
+
+- **Door** Claude
+- **Aanleiding** Ronde 6: shulker 19 ligt terug. De auto crafter faalde weer op "De plek voor de shulker is te ver" (zwart glas, comparators), 4 keer vanaf dezelfde stilstaande plek.
+- **Wat veranderde** `PlaceAt` loopt bij een onbereikbare vloer eerst één keer dichterbij en logt plek, afstand en mikstralen. `fromShulker` probeert tot drie vrije plekken (`freeSpot` met overslaan).
+- **Bekend, nog niet opgelost** Gather kan materiaal halen uit een shulker die bij een vorige opdracht als pakket is gevuld; en na "Deels gelukt" zegt hij nog "Klaar".
+- **Getest** `java Build.java`, 346 controles. In het spel: ronde 7.
+
 ## 2026-12-23 · KLAAR · 0.9.14 vijfde ronde op Stonehaven
 
 - **Door** Claude

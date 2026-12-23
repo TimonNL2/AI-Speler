@@ -1583,12 +1583,14 @@ final class Skills {
         return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
     }
     /** Een vrije plek naast je om iets neer te zetten: lucht met lucht erboven (om open te kunnen) en een vaste vloer. */
-    static BlockPos freeSpot(Minecraft c) {
+    static BlockPos freeSpot(Minecraft c) { return freeSpot(c, Set.of()); }
+    static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) {
         var lvl = c.level; var f = c.player.blockPosition();
         int[][] offs = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
         for (int dy : new int[] { 0, 1, -1 })
             for (int[] o : offs) {
                 var p = f.offset(o[0], dy, o[1]);
+                if (skip.contains(p)) continue;
                 var s = lvl.getBlockState(p);
                 if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
                 if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;
@@ -1625,6 +1627,7 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
+        private int farSteps;
         final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
         public String titel() { return name + " neerzetten"; }
@@ -1646,7 +1649,12 @@ final class Skills {
             if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
             Vec3 aim = placeAim(c, at);
             if (aim == null) {
-                if (!World.reachable(c, at.below(), REACH)) return Status.fail("De plek voor de " + name + " is te ver.");
+                if (!World.reachable(c, at.below(), REACH)) {
+                    // Niet meteen opgeven: eerst één keer dichterbij (gezien: na "lopen" stond hij nog net te ver).
+                    if (farSteps++ < 1) { Log.d("PLAATS", "plek " + at.toShortString() + " niet te raken vanaf " + c.player.blockPosition().toShortString() + String.format(java.util.Locale.ROOT, " (%.1f blok), dichterbij: ", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(at))) + clipInfo(c, at)); move = new Walk(at, 1.8, null); return Status.BUSY; }
+                    Log.d("PLAATS", "te ver: " + why(c, at) + " | " + clipInfo(c, at));
+                    return Status.fail("De plek voor de " + name + " is te ver.");
+                }
                 if (++noAim > 60) { Log.d("PLAATS", why(c, at) + " | " + clipInfo(c, at)); return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken."); }
                 // Na een seconde nog geen goede mikplek: een stukje dichterbij lopen (naast de plek, niet erop).
                 if (noAim % 20 == 0 && steps++ < 2) { Log.d("PLAATS", "geen mikpunt naar " + at.toShortString() + ", dichterbij: " + clipInfo(c, at)); move = new Walk(at, 2.0, null); t = Math.max(0, t - 30); }
@@ -1740,11 +1748,24 @@ final class Skills {
             new Later("Shulker neerzetten", () -> {
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && shulkerWith(st, id) && !before.contains(shulkerPrint(st))) mine[0] = shulkerPrint(st);
                 if (mine[0] == null) return new Fail("Ik kreeg geen shulker met " + nice + " uit de kist.");
-                spot[0] = freeSpot(Minecraft.getInstance());
-                if (spot[0] == null) return new Fail("Geen vrije plek om de shulker neer te zetten.");
-                var place = new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
-                // Plek buiten bereik ("te ver"): er eerst naartoe lopen.
-                return World.reachable(Minecraft.getInstance(), spot[0].below(), REACH) ? place : new Seq(List.of(new Walk(spot[0], 2.0, null), place));
+                // Tot drie plekken proberen: lukt de ene niet, dan de volgende (niet meteen de shulker terugleggen).
+                return new Task() {
+                    final Set<BlockPos> tried = new HashSet<>(); Task cur;
+                    public String titel() { return cur != null ? cur.titel() : "shulker neerzetten"; }
+                    public void reset() { if (cur != null) cur.reset(); }
+                    public Status tick(Minecraft c2, Hands h2) {
+                        if (cur == null) {
+                            spot[0] = freeSpot(c2, tried);
+                            if (spot[0] == null) return Status.fail("Geen vrije plek om de shulker neer te zetten.");
+                            tried.add(spot[0].immutable());
+                            Log.d("SHULKER", "plek " + spot[0].toShortString() + " (poging " + tried.size() + ")");
+                            cur = new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
+                        }
+                        var s2 = cur.tick(c2, h2);
+                        if (s2.state() == State.MISLUKT && tried.size() < 3) { Walk.stop(c2, h2); cur = null; return Status.BUSY; }
+                        return s2;
+                    }
+                };
             }),
             new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
             new Later("Shulker weer oppakken", () -> pickUpShulker(spot[0], "Shulker weer oppakken")),

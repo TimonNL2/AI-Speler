@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.15
+
+Voor Minecraft 26.3 met Fabric API. Reparatie na de zesde ronde op Stonehaven.
+
+- **Shulker neerzetten om er iets uit te halen:** gaf hij op met "te ver", dan legde hij de shulker meteen terug. Nu gaat hij eerst dichterbij staan en probeert hij tot drie plekken. In het logboek staan de plek en de afstand.
+
 ## 0.9.14
 
 Voor Minecraft 26.3 met Fabric API. Reparaties na de vijfde ronde op Stonehaven.
