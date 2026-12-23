@@ -771,6 +771,9 @@ final class Gather implements Skills.Task {
                     if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
                     if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;
                     if (lvl.getBlockEntity(p.below()) != null || World.usable(lvl.getBlockState(p.below()))) continue; // niet op een kist, hopper of werkbank
+                    boolean usableNext = false; // en niet naast een werkbank of kist (die sta je dan in de weg, en mikken opent hem)
+                    for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { var q = p.relative(d); usableNext |= lvl.getBlockEntity(q) != null && !ours.contains(q) || World.usable(lvl.getBlockState(q)); }
+                    if (usableNext) continue;
                     if (c.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))) continue; // niet waar ik zelf sta
                     boolean chestNext = false;
                     if (!shulkers) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) chestNext |= World.id(lvl.getBlockState(p.relative(d))).endsWith("chest");

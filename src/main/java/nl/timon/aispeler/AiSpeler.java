@@ -579,6 +579,13 @@ public final class AiSpeler implements ClientModInitializer {
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                    // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
+                    // weghalen, anders telt hij spullen dubbel of zoekt hij iets wat er niet meer ligt (gezien bij de uitvoerkist van een smelter).
+                    var bs = c.level.getBlockState(lastUsed);
+                    if (bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+                        var other = lastUsed.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(bs));
+                        memory.chestGone(dim, other.getX(), other.getY(), other.getZ());
+                    }
                     // Shulkers met ID: welke liggen hier (of: welke shulker staat hier neergezet).
                     if (type.endsWith("shulker_box")) {
                         var here = memory.observeShulkers("neergezet", dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), List.of(Memory.shulkerPrint(type, items)));

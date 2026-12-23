@@ -18,6 +18,8 @@ Voor Minecraft 26.3 met Fabric API. Deze versie is getest in een echte Minecraft
 - **Shulkerbox als materiaal:** een shulker past niet in een shulker, dus die legt hij los in de kist met jouw label.
 - **Verbinding weg:** valt de verbinding weg midden in een opdracht, dan zegt hij na opnieuw verbinden waar hij was. Met "@ai verder" of F10 gaat hij door.
 - **Alleen voorraad in de buurt:** hij haalt spullen uit kisten binnen 300 blokken van waar je de opdracht geeft, niet meer uit een kist 1400 blokken verderop.
+- **Dubbele kist:** hij onthoudt de inhoud bij één helft. Eerder kon een oude momentopname van de andere helft blijven staan, waardoor hij dubbel telde of iets ging halen wat er niet meer lag.
+- **Shulker neerzetten naast een werkbank of kist:** hij klikt niet meer op die werkbank (dan ging het menu open), en kiest geen plek pal ernaast.
 - De samenvatting telt ontbrekende items niet meer dubbel en noemt het echte aantal gebruikte shulkers.
 
 ## 0.9.7

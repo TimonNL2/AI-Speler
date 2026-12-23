@@ -624,6 +624,9 @@ final class Skills {
             Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
             var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
             // Ook gras, bloemen of sneeuw op de plek zelf: daar klik je gewoon op, het blok vervangt het.
+            // Niet op een werkbank, kist of hopper klikken: dan gaat dat menu open in plaats van dat het blok neergezet wordt
+            // (gezien: shulker neerzetten naast een werkbank opende steeds de werkbank).
+            if (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(at) && (c.level.getBlockEntity(hit.getBlockPos()) != null || World.usable(c.level.getBlockState(hit.getBlockPos())))) continue;
             if (hit.getType() == HitResult.Type.BLOCK && (hit.getBlockPos().relative(hit.getDirection()).equals(at) || hit.getBlockPos().equals(at) && softAt(c, at))
                 && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
         }
@@ -1614,6 +1617,7 @@ final class Skills {
             if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) || held != null && st.getBlock().asItem() == held ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
             if (move != null) { var s = move.tick(c, h); if (s.state() == State.BEZIG) return s; move = null; Walk.stop(c, h); }
+            if (c.gui.screen() != null) { Log.d("PLAATS", "menu " + c.gui.screen().getClass().getSimpleName() + " ging open bij neerzetten, ik sluit het"); Hands.closeScreen(c); return Status.BUSY; }
             var inv = c.player.getInventory();
             int slot = -1;
             for (int i = 0; i < 36; i++) if (!inv.getItem(i).isEmpty() && what.test(inv.getItem(i))) { slot = i; if (i < 9) break; }
