@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.57
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Fire uitslaan:** ligt er fire bij de ore die hij wil minen, bijvoorbeeld quartz in de nether, dan slaat hij dat eerst uit en mijnt hij daarna. Eerst liep hij er steeds omheen. Bij lava en magma blijft hij nog steeds weg.
+- **Portaal aansteken:** staat een portaal dat hij kent uit, bijvoorbeeld door een creeper, dan steekt hij het weer aan met flint and steel. Hij klikt daarbij alleen op de obsidian onderin het frame. Mist er obsidian, of heeft hij geen flint and steel in zijn hotbar, dan zegt hij dat en gaat hij verder met iets anders.
+- **Portaal zoeken:** hij zoekt het echte portaalblok bij de plek die hij onthouden heeft, want die plek kan een blok ernaast liggen.
+
 ## 0.9.56
 
 Voor Minecraft 26.3 met Fabric API. Na ronde 41 op Stonehaven.

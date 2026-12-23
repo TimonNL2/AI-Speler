@@ -2182,6 +2182,36 @@ final class Skills {
         static void wake(Minecraft c) { if (c.gui.screen() instanceof net.minecraft.client.gui.screens.InBedChatScreen) Hands.closeScreen(c); }
     }
 
+    /** Vuur uitslaan: erheen, laag op het vuur richten en slaan, zoals jij (timon 23-12: vuur in de nether gewoon weghakken). */
+    static final class Douse implements Task {
+        final List<BlockPos> fires; private int i, ticks, taps; private Walk walk;
+        Douse(List<BlockPos> fires) { this.fires = fires; }
+        public String titel() { return "Vuur uitslaan (" + (fires.size() - i) + " over)"; }
+        public void reset() { walk = null; }
+        public Status tick(Minecraft c, Hands h) {
+            while (i < fires.size()) {
+                var f = fires.get(i); String id = World.id(c.level.getBlockState(f));
+                if (!(id.endsWith(":fire") || id.endsWith("soul_fire")) || taps > 6) { i++; taps = 0; ticks = 0; walk = null; continue; }
+                break;
+            }
+            if (i >= fires.size()) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            var f = fires.get(i);
+            if (++ticks > 20 * 20) { i++; ticks = 0; taps = 0; walk = null; return Status.BUSY; }
+            if (c.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(f)) > 3.5 * 3.5) {
+                if (walk == null) walk = new Walk(f, 3.0, "naar het vuur");
+                var s = walk.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                walk = null;
+                if (s.state() == State.MISLUKT) { i++; ticks = 0; return Status.BUSY; }
+            }
+            Walk.stop(c, h);
+            // Laag richten: het vuur zelf is een dun laagje onderin het blok.
+            look(c, new Vec3(f.getX() + .5, f.getY() + .05, f.getZ() + .5), 3);
+            if (ticks % 5 == 0 && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(f) || bh.getBlockPos().equals(f.below()))) { h.tap(c, Hands.Key.AANVAL); taps++; }
+            return Status.BUSY;
+        }
+    }
+
     static final class Wait implements Task {
         private final int ticks; private int left;
         Wait(int seconds) { ticks = left = seconds * 20; }

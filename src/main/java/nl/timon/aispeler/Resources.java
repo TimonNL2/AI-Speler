@@ -206,7 +206,49 @@ final class Resources {
             return portal;
         }
         /** Het portaalblok in stappen tot de wereld wisselt (Walk is soms al "klaar" naast het portaal). */
-        private Skills.Status enter(Minecraft c, Hands h, BlockPos at, boolean toNether) {
+        /** Het echte portaalblok bij de onthouden plek (binnen 8 blokken): de plek uit het geheugen is waar je stond toen je
+         * erdoor ging, en dat kan een blok of meer naast het portaal zijn (gezien: een leeg frame naast je echte portaal). */
+        static BlockPos realPortal(Minecraft c, BlockPos at) {
+            if (!c.level.hasChunkAt(at)) return at;
+            BlockPos best = null; double bd = 1e9;
+            for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) {
+                if (!World.id(c.level.getBlockState(q)).endsWith("nether_portal")) continue;
+                double d = q.distSqr(at);
+                if (d < bd) { bd = d; best = q.immutable(); }
+            }
+            return best != null ? best : at;
+        }
+        /** Een uitgevallen portaal (gezien: waarschijnlijk door een creeper) opnieuw aansteken met flint and steel, alleen het
+         * frame zelf: op de obsidian onderin het frame klikken. Geeft een melding terug als het niet kan, anders null. */
+        private int lightTries; private long lightT;
+        private String relight(Minecraft c, Hands h, BlockPos at) {
+            var lvl = c.level;
+            if (!lvl.hasChunkAt(at) || c.player.blockPosition().distSqr(at) > 6 * 6) return null; // eerst erheen
+            for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) if (World.id(lvl.getBlockState(q)).endsWith("nether_portal")) return null;
+            // Onderkant van het frame: obsidian onder de plek waar je stond.
+            BlockPos floor = null;
+            for (int dy = 0; dy >= -3 && floor == null; dy--) if (World.id(lvl.getBlockState(at.above(dy - 1))).endsWith(":obsidian") && lvl.getBlockState(at.above(dy)).isAir()) floor = at.above(dy - 1);
+            if (floor == null) return "Het portaal staat uit en ik zie het obsidian frame niet compleet (mist er obsidian?).";
+            int slot = -1; var inv = c.player.getInventory();
+            for (int i = 0; i < 9; i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.FLINT_AND_STEEL)) slot = i;
+            if (slot < 0) return "Het portaal staat uit en ik heb geen flint and steel in mijn hotbar om het aan te steken.";
+            if (lightTries >= 3) return "Het portaal staat uit en aansteken lukte 3 keer niet (mist er obsidian in het frame?).";
+            if (System.currentTimeMillis() - lightT < 1500) return ""; // even wachten op het resultaat
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return ""; }
+            Skills.look(c, net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, .5, 0), 3);
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getBlockPos().equals(floor) && bh.getDirection() == Direction.UP) {
+                h.tap(c, Hands.Key.GEBRUIK); lightTries++; lightT = System.currentTimeMillis(); waitT = System.currentTimeMillis();
+                Log.d("NETHER", "portaal bij " + at.toShortString() + " stond uit; ik steek het aan (poging " + lightTries + ")");
+            }
+            return "";
+        }
+        private Skills.Status enter(Minecraft c, Hands h, BlockPos at0, boolean toNether) {
+            if (toNether && dim(c).equals("minecraft:overworld")) {
+                var why = relight(c, h, at0);
+                if (why != null && !why.isEmpty()) { DEAD.add(at0.immutable()); Skills.Walk.stop(c, h); return Skills.Status.fail(why); }
+                if (why != null) return Skills.Status.BUSY;
+            }
+            var at = realPortal(c, at0);
             if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
             if (System.currentTimeMillis() - waitT > 20_000) {
                 // Werkt dit portaal niet (gezien: het portaal in je box stond uit, een leeg frame), dan het deze sessie
@@ -311,6 +353,22 @@ final class Resources {
             }
             return false;
         }
+        /** Lava of magma vlakbij: daar blijf ik weg. Vuur niet: dat sla ik eerst uit (timon 23-12: "hij moet het gewoon weg hakken"). */
+        static boolean hotNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
+            for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                if (World.id(lvl.getBlockState(q)).endsWith("magma_block") || lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+            return false;
+        }
+        static List<BlockPos> fires(net.minecraft.world.level.Level lvl, Collection<BlockPos> around, int r) {
+            var out = new LinkedHashSet<BlockPos>();
+            for (var p : around) for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.endsWith(":fire") || id.endsWith("soul_fire")) out.add(q.immutable());
+            }
+            return new ArrayList<>(out);
+        }
+        private Skills.Task douse;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
@@ -333,6 +391,13 @@ final class Resources {
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("GRAVEN", block + " bij " + found.getFirst().toShortString() + ": " + found.size() + " blokken");
                 mine = new Skills.Mine(found, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+                var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
+                if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
+            }
+            if (douse != null) {
+                var ds = douse.tick(c, h);
+                if (ds.state() == Skills.State.BEZIG) return ds;
+                douse = null; Skills.Mine.release(c, h);
             }
             if (c.player.isOnFire() && burnt.stream().noneMatch(b -> b.distSqr(c.player.blockPosition()) < 4 * 4)) {
                 burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
@@ -361,7 +426,7 @@ final class Resources {
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
-                if (!open || !safe(c, mp) || built(lvl, mp) || fireNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                if (!open || !safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 bd = d; best = mp.immutable();
             }
             if (best == null) return List.of();
@@ -371,7 +436,7 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n) && !fireNear(lvl, n, 5)) q.add(n);
+                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));

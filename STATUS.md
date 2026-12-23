@@ -2,6 +2,20 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-23 · KLAAR · 0.9.57 vuur uitslaan, portaal aansteken
+
+- **Door** Claude
+- **Aanleiding** timon (20:52): "hij moet het [vuur] gewoon weg hakken". Het portaal in de box was waarschijnlijk door een creeper uitgegaan; hij wil dat de AI een bekend portaal met een heel frame weer aansteekt met flint and steel. timon stak het zelf weer aan.
+- **Wat veranderde**
+  - `Dig.hotNear` kijkt alleen nog naar lava en magma, niet meer naar vuur.
+  - `Dig.fires` zoekt vuur binnen 5 blocks van het cluster en zet daar een `Skills.Douse` voor. Douse gaat erheen, richt laag op het vuur en slaat.
+  - `Nether.relight` werkt als er geen portaalblok binnen 8 blocks is. Is er obsidian onder de plek, dan neemt hij flint and steel uit de hotbar en klikt hij op de bovenkant van die obsidian, hooguit 3 keer. Anders volgt een melding en wordt het portaal als `DEAD` gemarkeerd.
+  - `realPortal` zoekt het portaalblok bij de onthouden plek.
+- **Getest** `java Build.java`, 357 controles. In het spel nog testen:
+  - vuur uitslaan bij quartz;
+  - het aansteken, en alleen als het portaal echt uit staat.
+  Flint and steel moet in de hotbar zitten. Zelf ophalen of maken zit er nog niet in.
+
 ## 2026-12-23 · KLAAR · 0.9.56 dode portalen, dirt met een shovel
 
 - **Door** Claude
