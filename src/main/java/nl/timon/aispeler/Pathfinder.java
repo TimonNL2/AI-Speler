@@ -66,7 +66,8 @@ final class Pathfinder {
                         for (int k = ny + 2; k <= n.y + 1 && clear; k++) clear = g.passable(nx, k, nz);
                         if (!clear) break;
                     }
-                    double step = (diag ? 1.414 : 1) + (dy > 0 ? .6 : dy < 0 ? .2 * -dy : 0) + (g.water(nx, ny, nz) ? 2 : 0);
+                    // Het water in is duur (gezien: van de kant het water in gelopen en daar vastgezeten): liever een stuk om.
+                    double step = (diag ? 1.414 : 1) + (dy > 0 ? .6 : dy < 0 ? .2 * -dy : 0) + (g.water(nx, ny, nz) ? g.water(n.x, n.y, n.z) ? 3 : 14 : 0);
                     Node m = new Node(nx, ny, nz);
                     double nc = c + step;
                     Double old = cost.get(m);

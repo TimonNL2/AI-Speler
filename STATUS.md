@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.15.1 water en ronddraaiende camera
+
+- **Door** Claude
+- **Aanleiding** timon zag de bot vastzitten in water met een camera die snel ronddraaide. Log: van de kant gelopen, padpunten voorbijgeschoten, 230 graden draaien in 1,5 s.
+- **Wat veranderde** `Pathfinder` (water in is duur), `Walk` (voorbij een punt = volgende, niet draaien in de lucht, `toShore`), `Unstuck` (eerst richten, horizontaal klaar). 0.14.2 van de pumpkin-branch erbij.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.15.0 altijd alle gevraagde enchants
 
 - **Door** Claude
@@ -9,6 +16,16 @@ Het bovenste bericht is het meest recente.
 - **Wat veranderde** `Gear.lacks`, `hopeless`, `completes`; `GearSet.missing` als poort vóór netherite; geen tijdslimiet meer op het enchanten; Thorns bij `NEVER`.
 - **Getest** `java Build.java`. Nog niet in het spel.
 - **Nog testen in het spel** Boots met Depth Strider 3 afmaken, daarna de nether-reis en netherite.
+
+## 2026-12-24 · KLAAR · 0.14.2 nether-items als laatste, verder van de base
+
+- **Door** Claude (thread pumpkin-materialen)
+- **Aanleiding** Test met 0.14.1. De comparator kwam alfabetisch voor de overworld-items en ging voor 9 quartz naar de nether. Dirt groef hij op ongeveer 50 blocks van base1.
+- **Wat veranderde**
+  - `Gather.laterFirst` zet items achteraan waarvoor `netherish` geldt (quartz, comparator, observer, nether bricks, warped, crimson, soul).
+  - De log toont het nether-totaal.
+  - `Dig.nearBase`: 80 blocks.
+- **Getest** `java Build.java`.
 
 ## 2026-12-24 · KLAAR · 0.14.1 overworld-doelen in de nether, quartz in één reis
 

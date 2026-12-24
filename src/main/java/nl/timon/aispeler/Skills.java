@@ -170,7 +170,24 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
-        private Task hop; private int hops;
+        private Task hop; private int hops, wet, shores;
+        /** Uit het water: vliegen naar de dichtstbijzijnde droge plek met open lucht erboven (hooguit 2 keer per wandeling). */
+        private boolean toShore(Minecraft c, Hands h) {
+            wet = 0;
+            if (shores >= 2 || !Fly.canFly(c)) return false;
+            var w = new World(c.level); var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
+            for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = -1; dy <= 6; dy++) {
+                var q = me.offset(dx, dy, dz);
+                if (w.water(q.getX(), q.getY(), q.getZ()) || !Pathfinder.walkable(w, q.getX(), q.getY(), q.getZ()) || World.hot(c.level, q) || Unstuck.headroom(c, q) < 3) continue;
+                double d = q.distSqr(me) + q.distSqr(target) * .1; if (d < bd) { bd = d; best = q; }
+            }
+            if (best == null) return false;
+            shores++; stop(c, h); path = null; Log.d("LOPEN", "vast in het water: naar de kant bij " + best.toShortString());
+            // Eerst recht omhoog het water uit, dan pas opzij: anders duwt hij tegen de oever.
+            hop = new Seq(List.of(Fly.to(c, me.getX(), best.getY() + 1, me.getZ(), "Uit het water"), new Later("Naar de kant", toFly(best))));
+            return true;
+        }
+        private static java.util.function.Supplier<Task> toFly(BlockPos q) { return () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar de kant").precise(.3); }
         /** Een vrije plek (2 hoog) waar ik mag staan, zo dicht mogelijk bij mij. */
         private BlockPos hopCell(Minecraft c) {
             var l = c.level; var me = c.player.blockPosition(); int r = (int) Math.ceil(Math.max(1, within)); BlockPos best = null; double bd = 1e9;
@@ -234,6 +251,7 @@ final class Skills {
                     return Status.BUSY;
                 }
                 if (r.path().isEmpty()) {
+                    if (p.isInWater() && toShore(c, h)) return Status.BUSY;
                     // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
                     if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
                         var q = hopCell(c);
@@ -287,13 +305,24 @@ final class Skills {
             Vec3 center = new Vec3(n.x() + .5, n.y(), n.z() + .5);
             double dist = Math.hypot(center.x - p.getX(), center.z - p.getZ());
             if (dist < .45 && Math.abs(p.getY() - n.y()) < 1.2) { index++; return Status.BUSY; }
+            // Er al voorbij (doorgeschoten, vallen, zwemmen): verder met het volgende punt en niet omdraaien. Gezien: de camera
+            // draaide 230 graden heen en weer in 1,5 s.
+            if (index + 1 < path.size() && dist < 1 && n.y() < p.getY() + .6 && n.y() > p.getY() - 1.2) {
+                var nx = path.get(index + 1);
+                if (Math.hypot(nx.x() + .5 - p.getX(), nx.z() + .5 - p.getZ()) < Math.hypot(nx.x() - n.x(), nx.z() - n.z())) { index++; return Status.BUSY; }
+            }
+            // In het water en het schiet niet op: naar de dichtstbijzijnde droge plek vliegen en vandaar opnieuw.
+            if (p.isInWater()) wet++; else wet = 0;
+            if (wet > 60 && toShore(c, h)) return Status.BUSY;
             double yaw = Math.toDegrees(Math.atan2(-(center.x - p.getX()), center.z - p.getZ()));
-            turn(c, yaw, 8, 4);
             double err = Math.abs(wrap(yaw - p.getYRot()));
+            // In de lucht niet omdraaien: dat helpt niet en geeft gezwaai. Eerst neerkomen.
+            boolean falling = !p.onGround() && !p.isInWater() && !Fly.flying(c) && err > 60;
+            if (!falling) { turn(c, yaw, 8, 4); err = Math.abs(wrap(yaw - p.getYRot())); }
             h.hold(c, Hands.Key.VOORUIT, err < 40);
             int ahead = path.size() - index;
             h.hold(c, Hands.Key.SPRINT, err < 20 && ahead > 2 && !p.isInWater());
-            boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() >= p.getY();
+            boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() > p.getY() - 1.5; // hoofd boven water
             h.hold(c, Hands.Key.SPRING, up);
             if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
             else if (++stuck > 50) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > (Fly.canFly(c) ? 2 : 6)) { stop(c, h); return Status.fail("Vast komen te zitten."); } } // kan ik vliegen, dan vliegt Go daarna
@@ -2789,9 +2818,12 @@ final class Skills {
                 return Status.BUSY;
             }
             var target = Vec3.atBottomCenterOf(to);
-            if (p.position().distanceToSqr(target) < .6 * .6) return finish(c, h);
-            look(c, target.add(0, p.getEyeHeight(), 0), 10);
-            h.hold(c, Hands.Key.VOORUIT, true);
+            // Horizontaal er: klaar. Eerst goed kijken en dan pas vooruit (gezien: vliegend bleef hij er rondjes omheen draaien).
+            double flat = Math.hypot(target.x - p.getX(), target.z - p.getZ());
+            if (flat < .6) return finish(c, h);
+            double yaw = Math.toDegrees(Math.atan2(-(target.x - p.getX()), target.z - p.getZ()));
+            turn(c, yaw, 0, 10);
+            h.hold(c, Hands.Key.VOORUIT, Math.abs(wrap(yaw - p.getYRot())) < 25);
             h.hold(c, Hands.Key.SPRING, to.getY() > me.getY() || p.horizontalCollision);
             h.hold(c, Hands.Key.SNEAK, to.getY() < me.getY() && Fly.flying(c));
             return Status.BUSY;

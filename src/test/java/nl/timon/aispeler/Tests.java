@@ -192,6 +192,14 @@ public class Tests {
         for (int x = 3; x <= 5; x++) { g3.solid.add(Grid.k(x, 1, 0)); g3.solid.add(Grid.k(x, 2, 0)); }
         var high = Pathfinder.find(g3, new Pathfinder.Node(0, 1, 0), n -> n.x() == 5, new Pathfinder.Node(5, 3, 0), 5000);
         ok(!high.complete(), "twee blokken hoog gaat niet");
+        // Water op de route: liever een stukje om over het droge; is er geen andere weg, dan wel erdoor.
+        var gw = new Grid();
+        for (int x = -6; x <= 6; x++) for (int z = -4; z <= 4; z++) gw.solid.add(Grid.k(x, z == 4 || Math.abs(x) > 1 ? 0 : -1, z));
+        for (int x = -1; x <= 1; x++) for (int z = -4; z <= 3; z++) gw.water.add(Grid.k(x, 0, z));
+        var dry = Pathfinder.find(gw, new Pathfinder.Node(-4, 1, 0), n -> n.x() == 4 && n.z() == 0, new Pathfinder.Node(4, 1, 0), 5000);
+        ok(dry.complete() && dry.path().stream().noneMatch(n -> gw.water(n.x(), n.y(), n.z())), "om water heen als dat kan");
+        for (int x = -1; x <= 1; x++) { gw.solid.remove(Grid.k(x, 0, 4)); gw.solid.add(Grid.k(x, -1, 4)); gw.water.add(Grid.k(x, 0, 4)); }
+        ok(Pathfinder.find(gw, new Pathfinder.Node(-4, 1, 0), n -> n.x() == 4 && n.z() == 0, new Pathfinder.Node(4, 1, 0), 5000).complete(), "door water als het moet");
         // Lava op de route: eromheen.
         var g4 = new Grid();
         for (int x = -6; x <= 6; x++) for (int z = -2; z <= 2; z++) g4.solid.add(Grid.k(x, 0, z));

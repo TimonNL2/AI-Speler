@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Liever droog:** hij loopt om water heen als dat kan, in plaats van erin te springen.
+- **Vast in het water?** Dan houdt hij zijn hoofd boven water en vliegt hij na 3 seconden naar de kant.
+- **Rustige camera:** schiet hij een punt van zijn pad voorbij, dan gaat hij door naar het volgende in plaats van om te draaien. Ook bij vallen en bij "los komen" draait hij niet meer rond.
+
 ## 0.15.0
 
 Voor Minecraft 26.3 met Fabric API.
@@ -11,6 +19,13 @@ Voor Minecraft 26.3 met Fabric API.
 - **Mending** komt pas op een stuk als al het andere erop zit.
 - **Protection 4 op de chestplate**, geen Fire Protection en ook geen Thorns meer.
 - **Te vaak op het anvil geweest** en nog niet af? Dan maakt hij een nieuw stuk.
+
+## 0.14.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst de overworld:** bij een schematic doet hij eerst de items die uit de overworld komen. Items met quartz, nether bricks en warped doet hij daarna, zodat één netherreis genoeg is.
+- **Verder van je base graven:** zelf graven doet hij pas op meer dan 80 blocks van je kisten. Dat was 48.
 
 ## 0.14.1
 
