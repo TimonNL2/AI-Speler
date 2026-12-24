@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.26
+
+- Gezien op 0.15.23: ruim 3 minuten vast in een zelf uitgehakt gat in de nether; ongeveer 650 keer "geen route op de kaart", geen poging om zich eruit te hakken.
+- Veranderd: `DigOut` (zoekt en hakt een weg naar open ruimte; vanuit `FlyRoute` en `Brain`), `Dig.builtId/NATURAL`, `Mine` loopt in de nether niet verder dan 6 blokken, een ader bevat geen al geprobeerde ores meer.
+- Getest: bouw en controles (holte, lava erboven, nergens veilig, al buiten).
+- Nog in het spel testen: uit een holte in de nether komen (logregels UITGANG), moss halen.
+
 ## 2026-12-24 0.15.25.1
 
 - Veranderd: `Resources.Dig` zoekt hooguit één keer per seconde voordat hij opgeeft.

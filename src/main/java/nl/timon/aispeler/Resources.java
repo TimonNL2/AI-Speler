@@ -764,7 +764,7 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && ok(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
+                    if (seen.add(n) && !tried.contains(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && ok(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
@@ -1064,10 +1064,18 @@ final class Resources {
             return false;
         }
         /** Staat er iets gebouwds vlakbij (planken, glas, steen­bewerkingen, rails, redstone, wol...)? Dan niet: dat is van jou. */
+        private static final Map<String, Boolean> BUILT = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Blokken die op "_block" eindigen (of op "bed" lijken) maar gewoon in de wereld groeien. Gezien: moss_block telde als gebouwd,
+         * dus moss halen gaf altijd "geen vrijliggend moss_block", en in een crimson forest mocht er niets weg. */
+        private static final Set<String> NATURAL = Set.of("minecraft:moss_block", "minecraft:pale_moss_block", "minecraft:nether_wart_block", "minecraft:warped_wart_block", "minecraft:grass_block",
+            "minecraft:snow_block", "minecraft:dripstone_block", "minecraft:magma_block", "minecraft:bedrock", "minecraft:brown_mushroom_block", "minecraft:red_mushroom_block");
+        static boolean builtId(String id) {
+            return !NATURAL.contains(id) && id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*");
+        }
         static boolean built(net.minecraft.world.level.Level lvl, BlockPos p) {
             for (var q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) {
                 String id = World.id(lvl.getBlockState(q));
-                if (id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*") && !id.endsWith("grass_block") && !id.endsWith("snow_block")) return true;
+                if (BUILT.computeIfAbsent(id, Dig::builtId)) return true;
             }
             return false;
         }

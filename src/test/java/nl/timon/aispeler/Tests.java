@@ -1110,6 +1110,18 @@ public class Tests {
         ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
         ok(Gather.order(false, true, true) < Gather.order(false, true, false) && Gather.order(false, true, false) < Gather.order(false, false, true) && Gather.order(false, false, true) < Gather.order(true, true, true), "volgorde: smelten, craften, zelf halen, eerder mislukt");
         ok("fletcher".equals(Stations.Trade.seller("minecraft:bow")) && Stations.Trade.seller("minecraft:diamond") == null, "bows alleen bij de fletcher");
+        ok(!Resources.Dig.builtId("minecraft:moss_block") && !Resources.Dig.builtId("minecraft:nether_wart_block") && !Resources.Dig.builtId("minecraft:bedrock") && Resources.Dig.builtId("minecraft:iron_block") && Resources.Dig.builtId("minecraft:red_bed") && Resources.Dig.builtId("minecraft:oak_planks"), "moss en nether wart blocks zijn niet gebouwd");
+        {
+            // Uit een gat: een holte van 3x3x3 in steen (y < 20), open lucht erboven; lava of een gebouw aan één kant.
+            DigOut.Grid pit = (x, y, z) -> y >= 20 ? 0 : Math.abs(x) <= 1 && Math.abs(z) <= 1 && y >= 10 && y <= 12 ? 0 : 1;
+            var s1 = new DigOut.Search(0, 10, 0, pit); int r1; do r1 = s1.step(1000); while (r1 == 0);
+            ok(r1 == 1 && s1.path.getLast()[1] >= 20, "uit een holte: omhoog naar buiten (" + s1.path.size() + " stappen)");
+            var s2 = new DigOut.Search(0, 10, 0, (x, y, z) -> y >= 14 && y < 20 && x < 6 ? -1 : pit.at(x, y, z)); int r2; do r2 = s2.step(1000); while (r2 == 0);
+            ok(r2 == 1 && s2.path.stream().noneMatch(pa -> pa[0] < 6 && pa[1] >= 13 && pa[1] < 20), "lava boven de holte: eromheen graven");
+            var s3 = new DigOut.Search(0, 10, 0, (x, y, z) -> pit.at(x, y, z) == 1 ? -1 : pit.at(x, y, z)); int r3; do r3 = s3.step(1000); while (r3 == 0);
+            ok(r3 == -1, "nergens veilig te hakken: niets doen");
+            var s4 = new DigOut.Search(0, 30, 0, pit); ok(s4.step(1000) == 1 && s4.path.size() == 1, "al buiten: niets te doen");
+        }
         { var up = Skills.steep(.5, 1.62, .5, .5, 5.1, .5, 0, 0, 37); var side = Skills.steep(.9, 1.62, .5, 1.1, 5.1, .5, 1, 0, 37); ok(up[0] == 37 && up[1] == -90 && Math.abs(side[0] + 90) < .01 && side[1] < -85 && side[1] > -90, "mikken op een ore bijna recht boven mij: " + side[0] + " " + side[1]); }
         ok(new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("verzamel 20 clay_ball")) && new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("haal 20 clay")) && new Plan.Maak("oak_log", 32).equals(Plan.quickCollect("hak 32 oak logs")) && Plan.quickCollect("haal 3 chests") == null && Plan.quickCollect("verzamel de materialen") == null, "verzamel 20 clay_ball: zelf halen, niet alleen erheen");
         ok(!Brain.needAir(200, 300, 20, false, true) && Brain.needAir(119, 300, 20, false, true) && Brain.needAir(200, 300, 9, false, true) && Brain.needAir(200, 300, 20, false, false) && Brain.needAir(200, 300, 20, true, true), "onder water: met Respiration tot 40% lucht, daarna tot vol");

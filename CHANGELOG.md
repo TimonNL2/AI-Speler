@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.26
+
+- Zit hij in een gat zonder vrije weg, dan zoekt hij meteen de kortste veilige weg naar buiten en hakt hij die zelf open. Vóór elk block kijkt hij of er geen lava of water bij zit. Naast gebouwen en binnen 16 blocks van een chest hakt hij nooit.
+- Hangt hij 6 seconden op dezelfde plek (eerst 10), dan maakt hij zich los.
+- moss_block en nether_wart_block telden als gebouwd. Daardoor vond hij nooit moss en mocht hij in een crimson forest niets weghakken.
+- In de nether loopt hij niet meer ver naar een ore (het pad ging omlaag tot vlak bij de lava): hij vliegt, of hij kiest een andere ore.
+
 ## 0.15.25.1
 
 - Afgraven gaf te snel op: drie zoekbeurten in 0,17 s direct na aankomst (moss_block). Nu één zoekbeurt per seconde, vier keer.

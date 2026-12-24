@@ -490,7 +490,7 @@ final class Skills {
             // Meer dan 2 s op dezelfde plek zonder te slaan (geen pad, mikken lukt niet): niet blijven staan, eerst een ander
             // blok; dit komt aan het eind nog een keer (gezien: tot 11 s stil, en bij zand sloeg hij maar 15% van de tijd).
             var now = c.player.position();
-            if (idleAt == null || idleAt.distanceToSqr(now) > .3 * .3 || h.holding(Hands.Key.AANVAL) || land != null) { idleAt = now; idleT = 0; }
+            if (idleAt == null || idleAt.distanceToSqr(now) > .3 * .3 || h.holding(Hands.Key.AANVAL) || land != null || DigOut.busy()) { idleAt = now; idleT = 0; }
             else if (++idleT > 45 && !todo.isEmpty()) {
                 idleT = 0; Log.d("MINEN", "2 s stil bij " + current.toShortString() + " (" + doing() + "): eerst een ander blok");
                 noThrough.add(current);
@@ -519,7 +519,7 @@ final class Skills {
                 release(c, h);
                 if (fly != null) {
                     var s = fly.tick(c, h);
-                    if (s.state() == State.BEZIG && ++flyT < 20 * 30) { ticks--; return Status.BUSY; }
+                    if (s.state() == State.BEZIG && (DigOut.busy() || ++flyT < 20 * 30)) { ticks--; return Status.BUSY; }
                     fly = null; Fly.stop(c, h);
                     // Kwam ik er niet: die plek niet nog eens, een andere proberen (hooguit 3).
                     if (spot != null && c.player.position().distanceTo(Vec3.atBottomCenterOf(spot)) > 1.2) { badSpots.add(spot); spot = null; if (++spotFails < 3) toSpot(c); }
@@ -533,6 +533,12 @@ final class Skills {
                 if (!under && through(c)) return Status.BUSY;
                 if (walk == null && (!noFly || through != null) && Fly.canFly(c) && flownFor != current && (wet && c.player.isInWater() || Fly.flying(c) && far > 6 || far > 14 || high)) {
                     flownFor = current; if (toSpot(c)) return Status.BUSY;
+                }
+                // In de nether loop ik niet ver naar een blok: het looppad ging omlaag tot vlak bij de lava. Vliegen of een ander blok.
+                if (walk == null && far > 6 && Fly.canFly(c) && c.level.dimension().equals(net.minecraft.world.level.Level.NETHER)) {
+                    if (flownFor != current) { flownFor = current; if (toSpot(c)) return Status.BUSY; }
+                    if (!retried) later.add(current); else { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); }
+                    current = null; return Status.BUSY;
                 }
                 if (walk == null) {
                     final BlockPos t = current;
@@ -579,9 +585,9 @@ final class Skills {
                 return Status.BUSY;
             }
             boolean hover = spot != null && c.player.position().distanceTo(Vec3.atBottomCenterOf(spot)) < 1.5 && c.level.getBlockState(spot.below()).getCollisionShape(c.level, spot.below()).isEmpty();
-            if (Fly.flying(c) && !hover && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
+            if (Fly.flying(c) && !hover && !hoverOk && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
             // Zwevend hakken gaat vijf keer zo traag. Is er een plek op de grond (of op de bodem van het water) binnen bereik, dan daarheen.
-            if (!c.player.onGround() && Fly.flying(c) && (!noFly || through != null) && !current.equals(groundFor)) {
+            if (!hoverOk && !c.player.onGround() && Fly.flying(c) && (!noFly || through != null) && !current.equals(groundFor)) {
                 groundFor = current;
                 if (state.getDestroyProgress(c.player, lvl, current) < 1 / 25f && toSpot(c, true)) { relocating = true; release(c, h); Log.d("MINEN", "zwevend gaat te traag: naar vaste grond bij " + spot.toShortString()); return Status.BUSY; }
             }
@@ -714,6 +720,8 @@ final class Skills {
         private Land land; private int landFailed, aimStuck, idleT; private Vec3 idleAt;
         /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
         boolean noFly;
+        /** Zwevend blijven hakken (uit een gat komen): niet eerst landen. */
+        boolean hoverOk;
         /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */
         boolean noPickup; java.util.function.Predicate<net.minecraft.world.item.ItemStack> pickOnly;
         private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
@@ -2228,7 +2236,19 @@ final class Skills {
         /** Boven of onder het bedrock-dak van de nether: daar is geen weg tussen, alleen via een ander portaal. */
         static boolean acrossRoof(String dim, int y0, int y1) { return dim.endsWith("the_nether") && y0 < 127 != y1 < 127; }
         private int noRoute;
+        /** Zit ik in een gat of holte: eerst naar buiten (zo nodig hakkend), dan opnieuw plannen. Hooguit 2 keer per vlucht. */
+        private DigOut out; private int outs;
+        private boolean digOut(Minecraft c, Hands h) {
+            if (outs >= 2 || DigOut.hopeless(c.player.blockPosition())) return false;
+            outs++; out = new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
+            Log.d("UITGANG", "geen vrije weg naar " + to.toShortString() + ": eerst uit het gat"); return true;
+        }
         public Status tick(Minecraft c, Hands h) {
+            if (out != null) {
+                var s = out.tick(c, h);
+                if (s.state() == State.BEZIG) return Status.BUSY;
+                out = null; Fly.stop(c, h); legs = null; legOf = null; replanAt = null; return Status.BUSY;
+            }
             if (acrossRoof(c.level.dimension().identifier().toString(), c.player.getBlockY(), to.getY())) {
                 Fly.stop(c, h);
                 return Status.fail("Ik kan niet naar " + to.toShortString() + ": dat ligt aan de andere kant van het bedrock-dak van de nether. Daar kom je alleen door een ander portaal.");
@@ -2252,6 +2272,7 @@ final class Skills {
                     // Geen route: nooit blind rechtdoor (gezien 24-12: 23 s tegen het plafond van de nether). Alleen recht als dat vrij is.
                     var me = c.player.blockPosition(); String dim = c.level.dimension().identifier().toString(); var l = c.level;
                     if (WorldMap.clear(dim, me, to, false) && bodyFree(c, Vec3.atBottomCenterOf(to), 64)) legs = List.of(to);
+                    else if (digOut(c, h)) return Status.BUSY;
                     else if (++noRoute > 2) { Fly.stop(c, h); return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + "."); }
                     else {
                         // Eerst een andere hoogte en vandaar opnieuw zoeken.
@@ -2281,6 +2302,7 @@ final class Skills {
                 boolean hit = bumps > 4 || !exact && check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
                 if (hit && (replanAt == null || c.player.position().distanceTo(replanAt) > 3 || bumps > 4)) {
                     if (replanAt != null && c.player.position().distanceTo(replanAt) < 3) replans++; else replans = 0;
+                    if (replans > 2 && digOut(c, h)) return Status.BUSY;
                     if (replans > 5) { Fly.stop(c, h); return Status.fail("Ik kom er niet door; er zit iets in de weg bij " + c.player.blockPosition().toShortString() + "."); }
                     Log.d("VLIEGROUTE", (bumps > 4 ? "gebotst" : "blok in de weg") + " bij " + c.player.blockPosition().toShortString() + ": nieuwe route");
                     Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; legs = null; fly = null; return Status.BUSY;
@@ -2304,7 +2326,7 @@ final class Skills {
             if (s.state() == State.MISLUKT) {
                 if (replanAt != null && me.distanceTo(replanAt) > 8) replans = 0; // ondertussen vooruitgekomen
                 replanAt = me;
-                if (++replans > 3) return s;
+                if (++replans > 3) { if (digOut(c, h)) return Status.BUSY; return s; }
                 Log.d("VLIEGROUTE", "stuk " + (leg + 1) + " lukte niet (" + s.info() + "), opnieuw plannen");
                 legs = null; return Status.BUSY;
             }

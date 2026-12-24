@@ -1,0 +1,148 @@
+package nl.timon.aispeler;
+
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+
+/** Uit een gat of dichte holte komen (timon 24-12: "hij mag ook naar buiten minen als het niet in of bij gebouwen is"). Zoekt vanaf mijn
+ * plek de goedkoopste weg naar open ruimte: vrije vakjes zijn goedkoop, een blok weghakken kost iets meer. Een blok mag alleen weg als er
+ * niets van lava of water bij zit; dat kijkt hij vlak voor het hakken nog eens na. */
+final class DigOut implements Skills.Task {
+    /** Wat er op een vakje zit: 0 = vrij, 1 = mag ik weghakken, -1 = blijf ik vanaf. */
+    interface Grid { int at(int x, int y, int z); }
+    static final int OPEN = 1500, MAX = 24_000;
+
+    /** De zoektocht zelf, los van het spel (en dus te testen). Ik ben 2 hoog: elk vakje is mijn voeten, het vak erboven mijn hoofd. */
+    static final class Search {
+        private final Grid grid; private final int[] start;
+        private final PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
+        private final Map<Long, double[]> best = new HashMap<>(); private final Map<Long, int[]> prev = new HashMap<>();
+        private final Set<Long> closed = new HashSet<>(), done = new HashSet<>(); private int seen;
+        List<int[]> path = List.of();
+        Search(int x, int y, int z, Grid grid) { this.grid = grid; start = new int[] { x, y, z }; best.put(key(start), new double[] { 0 }); open.add(new double[] { 0, x, y, z }); }
+        private static long key(int[] p) { return ((long) (p[0] & 0x3ffffff) << 38) | ((long) (p[2] & 0x3ffffff) << 12) | (p[1] & 0xfff); }
+        private boolean free(int x, int y, int z) { return grid.at(x, y, z) == 0 && grid.at(x, y + 1, z) == 0; }
+        /** Hier is echt ruimte: 3x3 breed en 3 hoog vrij, en het hangt vast aan een grote open ruimte (niet mijn eigen uitgehakte holte). */
+        boolean outside(int[] p) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (grid.at(p[0] + dx, p[1] + dy, p[2] + dz) != 0) return false;
+            if (closed.contains(key(p))) return false;
+            var q = new ArrayDeque<int[]>(); var was = new HashSet<Long>(); q.add(p); was.add(key(p));
+            while (!q.isEmpty() && was.size() < OPEN) {
+                var a = q.poll();
+                for (int[] d : DIRS) { var n = new int[] { a[0] + d[0], a[1] + d[1], a[2] + d[2] }; if (free(n[0], n[1], n[2]) && was.add(key(n))) q.add(n); }
+            }
+            if (was.size() >= OPEN) return true;
+            closed.addAll(was); return false;
+        }
+        private static final int[][] DIRS = { { 0, 1, 0 }, { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, -1, 0 } };
+        /** 1 = gevonden, 0 = nog bezig, -1 = geen weg. */
+        int step(int budget) {
+            while (budget-- > 0) {
+                var top = open.poll(); if (top == null || seen > MAX) return -1;
+                var p = new int[] { (int) top[1], (int) top[2], (int) top[3] };
+                if (!done.add(key(p))) continue;
+                seen++;
+                if (outside(p)) {
+                    var out = new ArrayList<int[]>(); for (var a = p; a != null; a = prev.get(key(a))) out.add(a);
+                    Collections.reverse(out); path = out; return 1;
+                }
+                for (int[] d : DIRS) {
+                    var n = new int[] { p[0] + d[0], p[1] + d[1], p[2] + d[2] };
+                    if (done.contains(key(n))) continue;
+                    int feet = grid.at(n[0], n[1], n[2]), head = grid.at(n[0], n[1] + 1, n[2]);
+                    if (feet < 0 || head < 0) continue;
+                    // Liever omhoog of opzij dan omlaag; elk blok hakken telt als twee vakjes extra vliegen.
+                    double cost = top[0] + 1 + 2 * (feet + head) + (d[1] < 0 ? .5 : 0);
+                    var b = best.get(key(n));
+                    if (b == null || cost < b[0]) { best.put(key(n), new double[] { cost }); prev.put(key(n), p); open.add(new double[] { cost, n[0], n[1], n[2] }); }
+                }
+            }
+            return 0;
+        }
+    }
+
+    /** Tot wanneer ik bezig ben eruit te komen (dan telt stilstaan elders niet als vastzitten), en waar het laatst niet lukte. */
+    private static long busyT, failT; private static BlockPos failAt;
+    static boolean busy() { return System.currentTimeMillis() - busyT < 300; }
+    /** Hier net nog geprobeerd en niet gelukt? Dan niet meteen weer. */
+    static boolean hopeless(BlockPos me) { return failAt != null && failAt.distSqr(me) < 4 * 4 && System.currentTimeMillis() - failT < 60_000; }
+    private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private Skills.Task sub; private boolean mining;
+    private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
+    public String titel() { return "Uit het gat komen"; }
+    public String doing() { return path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
+    public void reset() { sub = null; }
+
+    private int look(Minecraft c, BlockPos q) {
+        var l = c.level; if (!l.hasChunkAt(q)) return -1;
+        var st = l.getBlockState(q);
+        if (st.getCollisionShape(l, q).isEmpty()) return st.getFluidState().isEmpty() && !Resources.Dig.hotNear(l, q, 1) && !World.danger(st) ? 0 : -1;
+        return bad.contains(q) || !mayDig(c, q) ? -1 : 1;
+    }
+    /** Mag dit blok weg: gewone grond, geen lava, water, zand of gravel erbij, en niets gebouwds of een bekende kist in de buurt. */
+    static boolean mayDig(Minecraft c, BlockPos q) {
+        var l = c.level;
+        if (l.getBlockEntity(q) != null || !Resources.Dig.diggable(c, q)) return false;
+        for (int[] o : new int[][] { { 0, 0 }, { 5, 0 }, { -5, 0 }, { 0, 5 }, { 0, -5 } }) if (Resources.Dig.built(l, q.offset(o[0], 0, o[1]))) return false;
+        var m = Memory.current; if (m == null) return true;
+        String dim = l.dimension().identifier().toString();
+        for (var ch : m.chests()) if (ch.dim().equals(dim) && q.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) < 16 * 16) return false;
+        return true;
+    }
+    private void again(String why) { Log.d("UITGANG", why + ": opnieuw zoeken"); path = null; search = null; sub = null; memo.clear(); tries++; }
+
+    public Skills.Status tick(Minecraft c, Hands h) {
+        busyT = System.currentTimeMillis();
+        var s = run(c, h);
+        if (s.state() == Skills.State.MISLUKT) { failT = busyT; failAt = c.player.blockPosition(); Skills.Mine.release(c, h); Skills.Fly.stop(c, h); }
+        return s;
+    }
+    private Skills.Status run(Minecraft c, Hands h) {
+        var me = c.player.blockPosition();
+        if (path == null) {
+            if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
+            if (search == null) {
+                h.releaseAll(c);
+                search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))));
+            }
+            int r = search.step(400);
+            if (r == 0) return Skills.Status.BUSY;
+            if (r < 0) { Log.d("UITGANG", "geen veilige weg naar buiten vanaf " + me.toShortString()); return Skills.Status.fail("Ik vind geen veilige weg uit het gat bij " + me.toShortString() + "."); }
+            path = search.path.stream().map(a -> new BlockPos(a[0], a[1], a[2])).toList(); search = null; i = 1;
+            if (path.size() < 2) return Skills.Status.done("");
+            int n = 0; for (var q : path) n += (solid(c, q) ? 1 : 0) + (solid(c, q.above()) ? 1 : 0);
+            Log.d("UITGANG", "naar buiten vanaf " + me.toShortString() + " via " + path.size() + " stappen naar " + path.getLast().toShortString() + ", " + n + " blokken hakken");
+        }
+        if (sub != null) {
+            var s = sub.tick(c, h);
+            if (s.state() == Skills.State.BEZIG) return s;
+            boolean was = mining; sub = null; mining = false;
+            Skills.Mine.release(c, h);
+            if (s.state() == Skills.State.OPSLAG_NODIG) return Skills.Status.fail("Mijn inventaris is vol.");
+            if (s.state() == Skills.State.MISLUKT) { again(was ? "hakken lukte niet" : "stap lukte niet (" + s.info() + ")"); return Skills.Status.BUSY; }
+            if (!was) i++; else if (++dug > 80) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
+            return Skills.Status.BUSY;
+        }
+        if (i >= path.size()) { Log.d("UITGANG", "buiten bij " + me.toShortString()); return Skills.Status.done(""); }
+        var next = path.get(i);
+        var cells = new ArrayList<BlockPos>();
+        if (solid(c, next.above())) cells.add(next.above());
+        if (solid(c, next)) cells.add(next);
+        if (!cells.isEmpty()) {
+            // Vlak voor het hakken nog een keer kijken: lava kan intussen gestroomd zijn.
+            for (var q : cells) if (!mayDig(c, q)) { bad.add(q); again("niet veilig om te hakken bij " + q.toShortString()); return Skills.Status.BUSY; }
+            if (cells.stream().anyMatch(bad::contains)) { again("blok bleef staan"); return Skills.Status.BUSY; }
+            var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(2));
+            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hoverOk = true;
+            bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
+            return Skills.Status.BUSY;
+        }
+        // Rechte vrije stukken in één keer vliegen.
+        int last = i; var d = next.subtract(path.get(i - 1));
+        while (last + 1 < path.size() && path.get(last + 1).subtract(path.get(last)).equals(d) && !solid(c, path.get(last + 1)) && !solid(c, path.get(last + 1).above())) last++;
+        i = last; var to = path.get(last);
+        var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit het gat komen").precise(.2); f.raw = true; sub = f;
+        return Skills.Status.BUSY;
+    }
+    private static boolean solid(Minecraft c, BlockPos q) { return !c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
+}
