@@ -135,6 +135,13 @@ final class Skills {
         }
         return best;
     }
+    /** Silk Touch tool die ik mag lenen: nooit netherite (timon: zijn netherite tools blijven van hem). */
+    static boolean lendSilk(ItemStack s) { return silk(s) && !mine(s); }
+    /** Netherite tools en wapens zijn van timon zelf: de bot leent ze nooit uit een kist. */
+    static boolean mine(ItemStack s) {
+        var k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem());
+        return k != null && k.getPath().startsWith("netherite_");
+    }
     static boolean silk(ItemStack s) {
         for (var e : s.getEnchantments().keySet()) if (e.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) return true;
         return false;

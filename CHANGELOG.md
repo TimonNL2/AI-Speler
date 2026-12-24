@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.41.1
+
+- Netherite tools en wapens leent hij nooit uit een kist: die zijn van jou. Voor Silk Touch zoekt hij een pickaxe van een ander materiaal.
+
 ## 0.15.41
 
 - De wereldkaart wordt bij het afsluiten van het spel helemaal opgeslagen. Eerst gingen de laatste minuten verloren.

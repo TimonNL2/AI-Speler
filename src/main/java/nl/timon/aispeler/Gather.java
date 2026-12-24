@@ -445,9 +445,9 @@ final class Gather implements Skills.Task {
         if (idx >= items.size() && silkFrom != null && !silkReturned) {
             // Klaar: geleende Silk Touch pickaxe terug in de kist waar hij uit kwam.
             silkReturned = true;
-            if (Skills.count(c, Skills::silk) > 0) {
+            if (Skills.count(c, Skills::lendSilk) > 0) {
                 Log.d("GATHER", "Silk Touch pickaxe terug naar " + silkFrom.toShortString());
-                batch = new Skills.Chest(silkFrom, false, Skills::silk, 1, "Silk Touch pickaxe terugleggen"); batchItem = null; fetching = false;
+                batch = new Skills.Chest(silkFrom, false, Skills::lendSilk, 1, "Silk Touch pickaxe terugleggen"); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
         }
@@ -578,7 +578,7 @@ final class Gather implements Skills.Task {
                     if (sb != null && silkFetches++ < 2) {
                         Log.d("GATHER", "Silk Touch nodig voor " + m.getKey() + ": eerst de pickaxe uit de kist bij " + sb.toShortString());
                         say.accept("Voor " + m.getKey().replace("minecraft:", "") + " heb ik Silk Touch nodig: ik pak de pickaxe uit de kist.");
-                        get.add(new Skills.Chest(sb, true, Skills::silk, 1, "Silk Touch pickaxe pakken"));
+                        get.add(new Skills.Chest(sb, true, Skills::lendSilk, 1, "Silk Touch pickaxe pakken"));
                         silkFrom = sb;
                         continue;
                     }

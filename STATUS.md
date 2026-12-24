@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.41.1
+
+- Veranderd: `Skills.lendSilk` en `Skills.mine` (netherite overslaan); Gather en de kistscan gebruiken die. Getest: bouw en controles. Nog in het spel: alt zonder netherite, ice met een diamond Silk Touch pickaxe.
+
 ## 2026-12-24 0.15.41
 
 - Gezien: na het afsluiten bleef een half kaartbestand (.tmp) over en waren de laatste minuten van de kaart weg.
