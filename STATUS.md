@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.12.0 pumpkin: geen spawn eggs, bows kopen
+
+- **Door** Claude (thread pumpkin-materialen)
+- **Aanleiding** timon wil vanmiddag alle materialen voor Pumpkin_Dispensing_Variant, en straks alles met één @ai-opdracht. De lijst telde 25 wither_skeleton_spawn_egg en soul_fire mee. Voor 10 dispensers ontbreekt string en er is geen spider farm.
+- **Wat veranderde**
+  - `Gather.notMaterial` filtert spawn eggs, fire, soul_fire, air, water, lava en bubble_column uit de lijst.
+  - `Gather`: een dispenser met string die ontbreekt → `Trade.item(bow)` bij de villager-hal (plek met villager/trading/handel/librarian in de naam), als er emeralds zijn.
+- **Getest** `java Build.java`.
+- **Nog open voor één opdracht** nether-voorraad in één reis (een neergezette shulker meenemen), moss met bone meal, powder snow met een bucket, emeralds zelf verdienen met iron voordat hij koopt, en de lege shulkers die hij niet ziet ("Ik ken er 0 lege").
+
 ## 2026-12-24 · BEZIG · 0.11.4 geen Knockback
 
 - **Door** Claude

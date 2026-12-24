@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.12.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Schematic zonder nep-materialen:** spawn eggs (de mobs die in de schematic zijn opgeslagen) en vuur staan niet meer op de lijst met materialen.
+- **Bows kopen voor dispensers:** mist hij string voor de bows van een dispenser, dan koopt hij de bows bij de villagers, bijvoorbeeld de fletcher, als hij emeralds bij zich heeft.
+
 ## 0.11.4
 
 Voor Minecraft 26.3 met Fabric API.

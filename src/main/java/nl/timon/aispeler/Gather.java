@@ -41,9 +41,12 @@ final class Gather implements Skills.Task {
     private final Set<String> mineAtStart = new HashSet<>();
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label) { this(name, want, memory, dim, say, shulkers, label, ""); }
+    static boolean notMaterial(String id) { return id.endsWith("_spawn_egg") || id.endsWith(":fire") || id.endsWith(":soul_fire") || id.endsWith(":air") || id.endsWith(":water") || id.endsWith(":lava") || id.endsWith(":bubble_column"); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label, String storeIn) {
         this.storeIn = storeIn == null ? "" : storeIn;
         this.label = label == null ? "" : label;
+        // Geen echte materialen: de mobs die in de schematic zijn opgeslagen (spawn eggs) en vuur.
+        var real = new LinkedHashMap<String, Integer>(want); real.keySet().removeIf(Gather::notMaterial); want = real;
         this.shulkers = shulkers; this.name = name; this.items = new ArrayList<>(want.entrySet()); laterFirst(this.items); this.memory = memory; this.dim = dim; this.say = say;
         this.orig.putAll(want);
         current = this;
@@ -384,6 +387,18 @@ final class Gather implements Skills.Task {
                 obtainTries.merge(m.getKey(), 1, Integer::sum);
                 room -= amount; get.add(t);
                 Log.d("GATHER", "zelf halen voor " + item + ": " + amount + "x " + m.getKey() + " (poging " + (tries + 1) + ")");
+            }
+            // Geen string voor de bows van een dispenser: bows kopen bij de fletcher (er is geen spider farm).
+            if (get.isEmpty() && item.equals("minecraft:dispenser") && p.missing().containsKey("minecraft:string") && obtainTries.getOrDefault("minecraft:bow", 0) < 1) {
+                BlockPos hall = null;
+                for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
+                if (hall != null && Skills.count(c, Skills.item("minecraft:emerald")) > 0) {
+                    obtainTries.merge("minecraft:bow", 1, Integer::sum);
+                    int bows = Math.max(1, rest - Skills.count(c, Skills.item("minecraft:bow")));
+                    say.accept("Voor " + rest + " dispensers mis ik string. Ik koop " + bows + " bows bij de villagers.");
+                    batch = Stations.Trade.item("minecraft:bow", bows, hall); batchItem = null; fetching = false;
+                    return Skills.Status.BUSY;
+                }
             }
             if (!get.isEmpty()) {
                 say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
