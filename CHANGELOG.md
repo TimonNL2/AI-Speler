@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.43.1
+
+- Craften kijkt eerst alleen naar kisten dichtbij (300 blocks). Is dat genoeg, dan geen verre reis meer voor een paar planks (gezien: 1100 blocks voor 2 oak planks).
+
 ## 0.15.43
 
 - glowstone en snow_block: hij mint er dust en snowballs voor en craft het blok daarvan. Eerder bleef hij wachten op een blok dat bij het minen nooit valt.

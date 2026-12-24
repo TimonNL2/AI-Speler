@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.43.1
+
+- Veranderd: `Brain` case `Plan.Maak` plant eerst met kisten binnen `Gather.RANGE`, pas daarna tot 2000 blocks. Getest: bouw en controles. Nog in het spel: iron pickaxe/chest craften bij base1 zonder verre reis.
+
 ## 2026-12-24 0.15.43
 
 - Verbeterd na 0.15.42.2: `Resources.blockFor` (glowstone en snow_block via dust en snowballs), `Dig.find` (glowstone tot 56 blokken omhoog), `Skills.underwater` (clay, kelp, sea_pickle).

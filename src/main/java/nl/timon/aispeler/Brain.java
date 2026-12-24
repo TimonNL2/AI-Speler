@@ -1488,13 +1488,19 @@ public final class Brain {
                 var inv = new HashMap<String, Integer>();
                 for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) inv.merge(itemId(s), s.getCount(), Integer::sum);
                 inv.remove(id);
-                var all = new HashMap<>(inv);
                 var me0 = c.player.blockPosition();
-                for (var ch : memory.chests()) {
-                    if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 2000.0 * 2000) continue; // ook je tree farm (750 blokken; gezien: sticks van bamboo)
-                    for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
+                // Eerst alleen kisten dichtbij (Gather.RANGE): lukt het daarmee, dan geen verre reis (gezien: 1100 blokken naar de
+                // xp-farm voor 2 oak planks, terwijl er bij de basis ander hout lag). Pas als dat niet genoeg is tot 2000 blokken.
+                int reach = 2000; HashMap<String, Integer> all = null; Crafting.Result pl = null;
+                for (int r : new int[] { Gather.RANGE, 2000 }) {
+                    all = new HashMap<>(inv);
+                    for (var ch : memory.chests()) {
+                        if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > (double) r * r) continue; // ook je tree farm (750 blokken; gezien: sticks van bamboo)
+                        for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
+                    }
+                    pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c)); reach = r;
+                    if (pl.missing().isEmpty()) break;
                 }
-                var pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c));
                 var fetch = new LinkedHashMap<String, Integer>();
                 for (var r : pl.raw().entrySet()) { int need = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (need > 0) fetch.put(r.getKey(), need); }
                 pl.missing().forEach((k, v) -> fetch.merge(k, v, Integer::sum));
@@ -1502,7 +1508,7 @@ public final class Brain {
                     // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
                     String it = e.getKey().replace("minecraft:", "");
                     int left = e.getValue();
-                    var srcs = new ArrayList<>(sources(c, e.getKey(), 2000));
+                    var srcs = new ArrayList<>(sources(c, e.getKey(), reach));
                     // Eén kist (of shulker) waar genoeg in zit en die niet veel verder is: die eerst (niet 1 plank uit 4 kisten).
                     if (!srcs.isEmpty()) {
                         double near = Math.sqrt(srcs.getFirst().getKey().distSqr(c.player.blockPosition()));
