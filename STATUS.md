@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.50
+
+- Aanleiding: `Gear` haalde enchanted diamond tools van timon uit kisten en `Stations.Grind` haalde de enchants van zijn shovel af, in een lus door een curse. Versies 0.15.42 t/m 0.15.49 niet meer gebruiken voor gear-opdrachten.
+- Nieuw: `Owned` houdt bij wat de bot in deze opdracht zelf maakte (in gearorder.json, `gemaakt`). `Enchant`, `Grind` en `Anvil` weigeren al het andere. `Skills.Chest` pakt geen items met enchants, behalve met `enchantedToo()`. Recepten en smelters gebruiken alleen `Owned.plain`.
+- Log: "GEAR grindstone ... → ...", "GEAR anvil ...", "KIST pakken ... [enchants]" en "KISTGEAR" als de enchanted inhoud van een kist verandert.
+- Een half afgemaakte opdracht van voor 0.15.50 heeft geen lijst: die stukken bewerkt hij niet meer. Geef de opdracht opnieuw.
+- Getest: bouw en controles (`owned()` in Tests). Nog in het spel testen: een hele gear-opdracht, met een eigen enchanted tool van de speler in de kist ernaast.
+
 ## 2026-12-24 0.15.49
 
 - Nieuw: `raw_iron` en `coal` in `Resources.blockFor` en `DEEP`, `Kit.simple` (stone pickaxes), `Smelt` vraagt zelf om furnace en coal, `Crafting` kiest raw iron als er niets van iron is.

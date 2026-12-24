@@ -1323,7 +1323,8 @@ final class Skills {
             this.box = box; this.take = take; this.amount = amount; this.titel = titel;
             var g = putGuard;
             // Uit een kist nooit timons netherite tools, welke taak het ook vraagt.
-            if (take) this.what = what.and(st -> !mine(st)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
+            // En niets met enchants, tenzij de taak daar zelf om vraagt (24-12: timons diamond shovel ging zo de grindstone in).
+            if (take) this.what = what.and(st -> !mine(st) && Owned.fromChest(Owned.enchanted(st), enchantedToo)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
         }
         /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
@@ -1331,6 +1332,9 @@ final class Skills {
         static volatile BlockPos lastFull;
         /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
         Chest strict() { strict = true; return this; }
+        /** Ook items met enchants pakken: alleen als jij erom vroeg of het om vaste, bekende stukken gaat. */
+        Chest enchantedToo() { enchantedToo = true; return this; }
+        private boolean enchantedToo;
         public String titel() { return titel; }
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
@@ -1363,6 +1367,7 @@ final class Skills {
                         if (dead > 6) { dead = 0; lastSlot = -1; continue; }
                     } else dead = 0;
                     lastSlot = slot.index; lastCount = slot.getItem().getCount();
+                    if (dead == 0 && Owned.enchanted(slot.getItem())) Log.d("KIST", (take ? "pakken" : "wegleggen") + " bij " + box.toShortString() + ": " + Owned.text(slot.getItem()));
                     // Pakken met een vast aantal: niet een hele stapel als je er maar een paar nodig hebt (zoals jij: stapel
                     // oppakken, met rechtsklik het aantal in een leeg vak leggen, de rest terug).
                     int rest = amount - moved;
@@ -3042,7 +3047,8 @@ final class Skills {
     }
     /** Een item uit een shulker die in een kist zit: shulker uit de kist pakken, hier neerzetten, eruit halen wat nodig is,
      * shulker weer oppakken (kapotmaken en oprapen) en terug in dezelfde kist leggen. */
-    static Task fromShulker(BlockPos chest, String id, int amount) {
+    static Task fromShulker(BlockPos chest, String id, int amount) { return fromShulker(chest, id, amount, false); }
+    static Task fromShulker(BlockPos chest, String id, int amount, boolean enchantedToo) {
         String nice = id.replace("minecraft:", "").replace('_', ' ');
         BlockPos[] spot = new BlockPos[1];
         // Welke shulkers had ik al (bv. jouw shulkers met wither roses)? Die blijven waar ze zijn; alleen de opgehaalde gaat terug.
@@ -3098,7 +3104,7 @@ final class Skills {
                     }
                 };
             }),
-            new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
+            new Later("Uit de shulker halen", () -> { var ch = new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen"); return enchantedToo ? ch.enchantedToo() : ch; }),
             new Later("Shulker weer oppakken", () -> pickUpShulker(spot[0], "Shulker weer oppakken")),
             new Later("Shulker terug in de kist", () -> {
                 var back = new HashSet<String>();

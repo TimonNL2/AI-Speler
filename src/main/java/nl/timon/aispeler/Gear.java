@@ -23,11 +23,10 @@ final class Gear implements Skills.Task {
     private final Map<String, Integer> fails = new HashMap<>();
     private final Set<Integer> skip = new HashSet<>(); private int cur = -1;
     private final List<String> skipped = new ArrayList<>();
-    private boolean worn; private final long until;
-    Gear(Brain b) { this(b, PIECES, null, Long.MAX_VALUE); }
-    /** only: alleen deze stukken (een extra set voor in een kist); null = mijn eigen gear, die ik ook aantrek. until: na dit
-     * tijdstip koop ik geen books meer. */
-    Gear(Brain b, List<String> pieces, java.util.function.Predicate<ItemStack> only, long until) { this.until = until; this.b = b; this.pieces = pieces; this.only = only; }
+    private boolean worn; private final boolean wear; private final long until;
+    /** only: alleen deze stukken (wat ik in deze opdracht zelf maakte). wear: aan het eind aantrekken. until: na dit tijdstip
+     * koop ik geen books meer. */
+    Gear(Brain b, List<String> pieces, java.util.function.Predicate<ItemStack> only, boolean wear, long until) { this.wear = wear; this.until = until; this.b = b; this.pieces = pieces; this.only = only; }
     public String titel() { return "Gear maken" + (cur >= 0 && cur < pieces.size() ? " (" + nice(pieces.get(cur)) + ")" : "") + (sub != null ? ": " + sub.titel() : ""); }
     public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
     public void reset() { if (sub != null) sub.reset(); }
@@ -45,7 +44,7 @@ final class Gear implements Skills.Task {
     static final Set<String> NEVER = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:thorns", "minecraft:binding_curse", "minecraft:vanishing_curse");
     static boolean bad(Map<String, Integer> have) { for (var n : NEVER) if (have.containsKey(n)) return true; return false; }
     /** Mag door de grindstone om opnieuw te enchanten: nooit een stuk dat al netherite is of Mending heeft. */
-    static boolean reroll(ItemStack s) { return !id(s).contains("netherite") && !Skills.mending(s); }
+    static boolean reroll(ItemStack s) { return Owned.grindable(Stations.enchantsOf(s)) && !id(s).contains("netherite") && !Skills.mending(s); }
     /** Er zit iets op dat een gewenste enchant blokkeert (Fire Protection op een chestplate, Smite op een sword). Zolang er
      * nog geen Mending op zit: grindstone en opnieuw. */
     static boolean poor(ItemStack s) { return !id(s).contains("netherite") && s.isEnchanted() && !Skills.mending(s) && blocked(kind(s), Stations.enchantsOf(s)); }
@@ -102,11 +101,11 @@ final class Gear implements Skills.Task {
         }
         return out;
     }
-    /** De stukken waar deze opdracht over gaat: alles van mij, of (extra set) alleen losse stukken die niet van mij zijn. */
+    /** De stukken waar deze opdracht over gaat: alles, of alleen wat bij deze opdracht hoort (ook als ik het draag). */
     static List<ItemStack> mine(Minecraft c, java.util.function.Predicate<ItemStack> only) {
         if (only == null) { var a = all(c); a.removeIf(Gear::hopeless); return a; }
         var out = new ArrayList<ItemStack>();
-        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && only.test(s) && !hopeless(s)) out.add(s);
+        for (var s : all(c)) if (only.test(s) && !hopeless(s)) out.add(s);
         return out;
     }
     /** Welk stuk hoort bij welke plek in de lijst (twee pickaxes: twee verschillende), null = heb ik niet. Beste eerst. */
@@ -157,7 +156,7 @@ final class Gear implements Skills.Task {
         if (!shopped) { if (shop(c)) return Skills.Status.BUSY; shopped = true; return Skills.Status.BUSY; }
         if (books(c, false)) return Skills.Status.BUSY;
         if (books(c, true)) return Skills.Status.BUSY; // Mending als laatste
-        if (only == null && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
+        if (wear && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
         var sb = new StringBuilder("Enchanten klaar:");
         for (var s : assign(c, pieces, only)) if (s != null) sb.append(" ").append(nice(id(s))).append(" [").append(Stations.enchants(s)).append("]");
         for (var e : extras(c)) skipped.add(e.key().substring(6));
@@ -167,15 +166,21 @@ final class Gear implements Skills.Task {
     private void stage1(Minecraft c, int k, ItemStack work) {
         final String piece = pieces.get(k), nice = nice(piece);
         if (work == null) {
-            // Halen uit een kist, anders craften.
-            var t = f("halen " + k) == 0 ? b.pieceTask(c, piece) : null;
-            if (t != null) { fails.merge("halen " + k, 1, Integer::sum); start("halen", t); return; }
+            // Altijd zelf craften, nooit een stuk uit een kist: dat is van timon. Blijft het na een paar keer weg, dan ligt er een
+            // gelijk stuk van hem bij en weet ik niet welk van mij is: overslaan.
+            if (fails.merge("maken " + k, 1, Integer::sum) > 3) {
+                b.sayGear("De " + nice + " sla ik over: ik kan mijn stuk niet van een ander onderscheiden of het maken lukt niet.");
+                skipped.add(nice + " (maken)"); skip.add(k); return;
+            }
             start("craften", b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1))); return;
         }
         final String have = id(work), sig = Stations.enchants(work);
         java.util.function.Predicate<ItemStack> same = s -> id(s).equals(have) && Stations.enchants(s).equals(sig) && (only == null || only.test(s));
         if (bad(work) && reroll(work) || poor(work)) {
             if (unwear(c, work)) return;
+            if (bad(work) && fails.merge("grind " + k, 1, Integer::sum) > 6) {
+                b.sayGear("De " + nice + " bleef na 6 keer grinden foute enchants krijgen; ik stop ermee."); skipped.add(nice + " (grindstone)"); skip.add(k); return;
+            }
             if (!bad(work)) { fails.merge("opnieuw " + k, 1, Integer::sum); Log.d("GEAR", nice + " heeft [" + sig + "], geen Protection: opnieuw enchanten"); }
             start("grindstone", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(same, nice)))); return;
         }
@@ -232,7 +237,7 @@ final class Gear implements Skills.Task {
         out.sort(Comparator.comparingInt(e -> { int k = PRIO.indexOf(e.ench()); return k < 0 ? 99 : k; }));
         return out;
     }
-    private int bookCount(Minecraft c, String ench, int lv) { return Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv); }
+    private int bookCount(Minecraft c, String ench, int lv) { return Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv && Owned.owns(c, s)); }
     /** Welk book ik zoek: het hoogste level, of als dat niet te koop is één lager (twee keer Sweeping Edge 2 wordt 3). */
     private int bookLevel(String ench, int full) { return full > 1 && noBuy.contains(ench + "#" + full) && !noBuy.contains(ench + "#" + (full - 1)) ? full - 1 : full; }
     /** De reservestukken: diamond stukken van deze soort die niet het beste stuk zijn, zonder Mending. */
@@ -267,7 +272,7 @@ final class Gear implements Skills.Task {
                     start(key, new Skills.Seq(List.of(nearAnvil(c), new Stations.Anvil(s -> id(s).equals(p) && Stations.enchants(s).equals(ms) && mayUse(s), s -> id(s).equals(p) && Stations.enchants(s).equals(ds) && mayUse(s), nice(p) + " + reserve [" + ds + "]"))));
                     return true;
                 }
-                if (dull == null && rolls[k] < cap) { dull = d; dullK = k; }
+                if (dull == null && rolls[k] < cap && reroll(d)) { dull = d; dullK = k; }
             }
         }
         // Grindstone en table staan naast elkaar: eerst alles schoon, dan alles opnieuw.
@@ -329,18 +334,6 @@ final class Gear implements Skills.Task {
             seq.add(new Skills.Later("Wegleggen wat ik niet nodig heb", () -> { var mc = Minecraft.getInstance(); return Resources.Toss.free(mc) >= room ? new Skills.Wait(0) : new Skills.Optional(b.storeTask(mc, Gear::spareStuff), "Wegleggen wat ik niet nodig heb"); }));
             start("ruimte maken", new Skills.Seq(seq)); return true;
         }
-        // Books die al in je kisten liggen (over van eerder enchanten) kosten niets.
-        if (f("books uit kisten") == 0) {
-            fails.merge("books uit kisten", 1, Integer::sum);
-            var seq = new ArrayList<Skills.Task>();
-            var base = b.home(); // alleen bij de base: voor één book naar de xp farm vliegen kost meer dan het oplevert
-            for (var at : b.chestsWith(c, "minecraft:enchanted_book", 3000)) if (seq.size() < 8 && (base == null || at.distSqr(base) < 200 * 200)) seq.add(new Skills.Later("Books uit een kist", () -> {
-                var mc = Minecraft.getInstance(); var miss = new ArrayList<Extra>();
-                for (var e : extras(mc)) if (bookCount(mc, e.ench(), e.lv()) == 0) miss.add(e);
-                return miss.isEmpty() ? new Skills.Wait(0) : new Skills.Optional(new Skills.Chest(at, true, s -> fits(s, miss), miss.size(), "Books voor de set pakken"), "Books uit een kist");
-            }));
-            if (!seq.isEmpty()) { start("books uit kisten", new Skills.Seq(seq)); return true; }
-        }
         int plain = Math.max(0, buy - count(c, "minecraft:book") - b.known("minecraft:book")), shelves = (plain + 2) / 3;
         cost += shelves * SHELF_PRICE;
         if (count(c, "minecraft:emerald") < cost && f("emeralds") < 2) { var t = b.emeraldsTask(c, cost); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return true; } }
@@ -379,12 +372,6 @@ final class Gear implements Skills.Task {
         }));
         return new Skills.Seq(seq);
     }
-    /** Een book met iets dat nog mist en zonder iets dat ik niet wil. */
-    private static boolean fits(ItemStack s, List<Extra> miss) {
-        if (!s.is(Items.ENCHANTED_BOOK) || bad(Stations.enchantsOf(s))) return false;
-        for (var e : miss) if (Stations.level(s, e.ench()) >= e.lv()) return true;
-        return false;
-    }
     /** Mag even in een kist tijdens het maken van een set: alles behalve wat de set nodig heeft. */
     static boolean spareStuff(ItemStack s) {
         return !s.isDamageableItem() && !id(s).matches("minecraft:(diamond|lapis_lazuli|emerald|book|enchanted_book|bookshelf|iron_ingot|iron_block|gold_ingot|netherite_.*|ancient_debris|coal|charcoal|crafting_table|furnace|blast_furnace|flint_and_steel|stick)");
@@ -415,7 +402,7 @@ final class Gear implements Skills.Task {
             var eq = c.player.getEquipmentSlotForItem(st);
             if (eq.isArmor() && c.player.getItemBySlot(eq).isEmpty()) bare = true;
         }
-        if (bare && only == null && f("aantrekken") < 2) { fails.merge("aantrekken", 1, Integer::sum); start("aantrekken", new Wear()); return; }
+        if (bare && wear && f("aantrekken") < 2) { fails.merge("aantrekken", 1, Integer::sum); start("aantrekken", new Wear()); return; }
         if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return; }
         var t = b.levelsTask(c, lv);
         start("levels halen", t != null ? t : Skills.failing("Ik ken geen xp farm."));
@@ -444,17 +431,15 @@ final class Gear implements Skills.Task {
             Skills.Task t = null; String key = null;
             var got = assign(c, pieces, only);
             boolean table = false; for (var s : got) if (s == null || !s.isEnchanted()) table = true;
-            if (k < pieces.size()) { if (got[k] == null) { fails.merge("halen " + k, 1, Integer::sum); t = b.pieceTask(c, pieces.get(k)); key = "halen"; } }
-            else if (k >= 20 && k < 20 + pieces.size()) {
-                // Wat er niet in een kist lag: craften (diamonds uit je kisten).
+            if (k >= 20 && k < 20 + pieces.size()) {
+                // Zelf craften, met diamonds uit je kisten. Stukken uit een kist blijven liggen: die zijn van timon.
                 if (got[k - 20] == null) { t = b.makeTask(c, new Plan.Maak(pieces.get(k - 20).replace("minecraft:", ""), 1)); key = "craften"; }
             } else if (k >= 30 && k < 30 + pieces.size()) {
                 // Een reservestuk van elke soort, om te enchanten en op het anvil te combineren.
                 String piece = pieces.get(k - 30); var m = got[k - 30]; int mains = 0, spare = spares(c, piece).size();
                 for (int j = 0; j <= k - 30; j++) if (pieces.get(j).equals(piece)) mains++;
                 if (m != null && id(m).equals(piece) && (!m.isEnchanted() || !lacks(m).isEmpty()) && spare < mains) {
-                    t = b.pieceTask(c, piece);
-                    if (t == null && count(c, GearSet.DIAMOND) + b.known(GearSet.DIAMOND) >= GearSet.diamonds(piece)) t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1));
+                    if (count(c, GearSet.DIAMOND) + b.known(GearSet.DIAMOND) >= GearSet.diamonds(piece)) t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1));
                     key = "reserve maken";
                 }
             } else if (k == 40) { int n = 64 - count(c, "minecraft:lapis_lazuli"); if (table && n > 32) { t = b.stockTask(c, "minecraft:lapis_lazuli", n); key = "lapis halen"; } }
@@ -490,9 +475,11 @@ final class Gear implements Skills.Task {
         private final Brain b; private Skills.Task sub; private String subKey = ""; private int done; private final Map<String, Integer> fails = new HashMap<>();
         private final List<String> pieces; private final java.util.function.Predicate<ItemStack> only;
         private final List<String> skipped = new ArrayList<>(); private final Map<String, Integer> skip = new HashMap<>(); private boolean worn; private String now = "";
-        Netherite(Brain b) { this(b, PIECES, null); }
-        /** only: alleen deze stukken (een extra set); null = mijn eigen gear, die ik daarna weer aantrek. */
-        Netherite(Brain b, List<String> pieces, java.util.function.Predicate<ItemStack> only) { this.b = b; this.only = only; this.pieces = new ArrayList<>(pieces); this.pieces.sort(Comparator.comparingInt(ORDER::indexOf)); }
+        private final boolean wear;
+        /** Jouw opdracht om je eigen gear naar netherite te brengen (de enchants blijven erop). */
+        Netherite(Brain b) { this(b, PIECES, null, true); }
+        /** only: alleen deze stukken. wear: zelf debris halen als het mist, en daarna aantrekken. */
+        Netherite(Brain b, List<String> pieces, java.util.function.Predicate<ItemStack> only, boolean wear) { this.b = b; this.wear = wear; this.only = only; this.pieces = new ArrayList<>(pieces); this.pieces.sort(Comparator.comparingInt(ORDER::indexOf)); }
         public String titel() { return "Netherite" + (now.isEmpty() ? "" : " (" + nice(now) + ")") + (sub != null ? ": " + sub.titel() : ""); }
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
         public void reset() { if (sub != null) sub.reset(); }
@@ -541,7 +528,7 @@ final class Gear implements Skills.Task {
             }
             if (todo.isEmpty() || stop != null) {
                 if (stop != null && !todo.isEmpty()) { skipped.add(todo.size() + " stukken bleven diamond: " + stop); }
-                if (only == null && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
+                if (wear && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
                 String msg = done + " stuks naar netherite." + (skipped.isEmpty() ? "" : " Niet gelukt: " + String.join(", ", new LinkedHashSet<>(skipped)));
                 return stop != null && done == 0 ? Skills.Status.fail(msg) : Skills.Status.done(msg);
             }
@@ -549,7 +536,7 @@ final class Gear implements Skills.Task {
             final String INGOT = GearSet.INGOT, SCRAP = GearSet.SCRAP, DEBRIS = GearSet.DEBRIS, TEMPLATE = GearSet.TEMPLATE;
             int scrapAll = have(c, SCRAP) + have(c, DEBRIS) + b.known(SCRAP) + b.known(DEBRIS) + 4 * (have(c, INGOT) + b.known(INGOT));
             // Eerst alle ancient debris.
-            if (only == null && scrapAll < 4 * todo.size() && f("debris graven") < 3) { 
+            if (wear && scrapAll < 4 * todo.size() && f("debris graven") < 3) { 
                 if (scrapAll == lastScrap) fails.merge("debris graven", 1, Integer::sum); // de vorige reis leverde niets op
                 lastScrap = scrapAll;
                 start("debris graven", debrisTrip(b, c, 4 * todo.size() - scrapAll, true)); return Skills.Status.BUSY;
@@ -651,7 +638,7 @@ final class Gear implements Skills.Task {
         private boolean anyUseful(Minecraft c) {
             for (var piece : all(c)) if (netherite(piece))
                 for (var st : c.player.getInventory().getNonEquipmentItems())
-                    if (st.is(Items.ENCHANTED_BOOK) && useful(piece, st)) { var k = anvilKey(piece, st); if (!bad.contains(k) && fails.getOrDefault(k, 0) < 1) return true; }
+                    if (st.is(Items.ENCHANTED_BOOK) && Owned.owns(c, st) && useful(piece, st)) { var k = anvilKey(piece, st); if (!bad.contains(k) && fails.getOrDefault(k, 0) < 1) return true; }
             return false;
         }
         public String titel() { return "Books enchanten (" + made + " gemaakt" + (sub != null ? ": " + sub.titel() : "") + ")"; }
@@ -785,7 +772,7 @@ final class Gear implements Skills.Task {
             }
             if (phase == 1) {
                 var all = all(c);
-                var books = new ArrayList<ItemStack>(); for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK)) books.add(st);
+                var books = new ArrayList<ItemStack>(); for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK) && Owned.owns(c, st)) books.add(st); // jouw books maak ik niet op
                 // Twee books met hetzelfde level samenvoegen (3+3=4) als het stuk dan een level hoger kan (4+4=5). Andere
                 // enchants op die books mogen, als ze niet op het stuk passen of ermee botsen (Fortune gaat niet op een sword).
                 for (String e : List.of("minecraft:sharpness", "minecraft:efficiency", "minecraft:feather_falling", "minecraft:sweeping_edge"))
@@ -834,7 +821,7 @@ final class Gear implements Skills.Task {
                             if (sl.isArmor() && c.player.getItemBySlot(sl) == piece) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }
                         final String pid = id(piece);
                         var a = new Stations.Anvil(st -> id(st).equals(pid) && Stations.enchants(st).equals(sig), st -> st.is(Items.ENCHANTED_BOOK) && Stations.enchants(st).equals(bsig), kind(piece) + " + " + bsig);
-                        a.maxCost = 39;
+                        a.maxCost = 39; a.yourGear = true;
                         var farm = b.xpFarm();
                         boolean near = Stations.find(c, "minecraft:anvil", 24) != null || Stations.find(c, "minecraft:chipped_anvil", 24) != null || Stations.find(c, "minecraft:damaged_anvil", 24) != null;
                         start(k, new Skills.Seq(List.of(near || farm == null ? new Skills.Wait(0) : Skills.travel(c, farm, "de xp farm"), a)));

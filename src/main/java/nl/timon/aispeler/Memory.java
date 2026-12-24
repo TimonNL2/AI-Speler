@@ -22,6 +22,8 @@ final class Memory {
         int versie = 1;
         Map<String, Place> plekken = new TreeMap<>();
         Map<String, Chest> kisten = new LinkedHashMap<>();
+        /** Per kist wat er met enchants in ligt: "diamond_shovel [unbreaking 3]", met @ ervoor als het in een shulker zit. */
+        Map<String, List<String>> enchants = new TreeMap<>();
         Map<String, Chunk> chunks = new LinkedHashMap<>();
         /** Ticks per cel van 16 bij 16 blokken: laat zien waar je vaak bent en welke routes je loopt. */
         Map<String, Integer> cellen = new LinkedHashMap<>();
@@ -270,6 +272,17 @@ final class Memory {
         trim(data.kisten, MAX_CHESTS);
         dirty = true;
     }
+    /** Wat er met enchants in deze kist ligt. Verandert het, dan komt het ook in het log (daar blijft de oude stand staan). */
+    void enchanted(String dim, int x, int y, int z, List<String> list) {
+        if (data.enchants == null) data.enchants = new TreeMap<>();
+        String k = key(dim, x, y, z); var now = new ArrayList<>(list); Collections.sort(now);
+        var old = data.enchants.getOrDefault(k, List.of());
+        if (old.equals(now)) return;
+        if (now.isEmpty()) data.enchants.remove(k); else data.enchants.put(k, now);
+        Log.d("KISTGEAR", x + " " + y + " " + z + ": " + old + " → " + now);
+        dirty = true;
+    }
+    int enchantedIn(Chest ch, String id, boolean shulker) { return data.enchants == null ? 0 : Owned.enchantedIn(data.enchants.get(key(ch.dim(), ch.x(), ch.y(), ch.z())), id, shulker); }
     String label(String dim, int x, int y, int z) {
         var l = data.labels == null ? null : data.labels.get(key(dim, x, y, z));
         return l == null ? "opslag" : l;
@@ -293,11 +306,12 @@ final class Memory {
         var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
         return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()) && !packet(sh.id())); // ook een neergezet pakket blijft heel
     }
-    void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
+    void chestGone(String dim, int x, int y, int z) { if (data.enchants != null) data.enchants.remove(key(dim, x, y, z)); if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
     /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte
      * shulker zit in shulkerLabels en gaat dus mee. */
     void forgetAt(String dim, int x, int y, int z) {
         String k = key(dim, x, y, z);
+        if (data.enchants != null) data.enchants.remove(k);
         boolean a = data.kisten.remove(k) != null, b = data.labels != null && data.labels.remove(k) != null;
         // Shulkers die daar lagen of stonden: waar ze nu zijn weet ik niet (tot ik ze weer zie).
         for (var r : new ArrayList<>(data.shulkers.values()))

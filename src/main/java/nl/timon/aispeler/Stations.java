@@ -102,7 +102,7 @@ final class Stations {
         static Slot invSlot(Minecraft c, AbstractContainerScreen<?> s, String id) {
             Slot best = null;
             for (var sl : s.getMenu().slots)
-                if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(id) && (best == null || sl.getItem().getCount() > best.getItem().getCount())) best = sl;
+                if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(id) && Owned.plain(sl.getItem()) && (best == null || sl.getItem().getCount() > best.getItem().getCount())) best = sl;
             return best;
         }
     }
@@ -402,7 +402,7 @@ final class Stations {
 
     /** Enchantment table: het item erin, lapis erbij, de bovenste (duurste) optie aanklikken, item eruit. */
     static final class Enchant extends Station {
-        final java.util.function.Predicate<ItemStack> what; final String nice; int waited, clicks; boolean clicked;
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited, clicks; boolean clicked; private String before;
         Enchant(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:enchanting_table", "enchantment table"); this.what = what; this.nice = nice; }
         /** Alleen de onderste optie (30 levels): voor books, de rest is zonde van het book. */
         boolean onlyTop;
@@ -415,7 +415,8 @@ final class Stations {
             var item = m.slots.get(0); var lapis = m.slots.get(1);
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
             if (!item.getItem().isEmpty() && (item.getItem().isEnchanted() || item.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK))) {
-                String got = enchants(item.getItem());
+                String got = enchants(item.getItem()), now = Owned.sig(item.getItem());
+                if (item.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) Owned.add(now, 1); else if (before != null) Owned.replace(before, now);
                 Hands.click(c, item, true);
                 if (!lapis.getItem().isEmpty()) Hands.click(c, lapis, true);
                 Hands.closeScreen(c);
@@ -423,9 +424,9 @@ final class Stations {
                 return Skills.Status.done(nice + " enchant: " + got);
             }
             if (item.getItem().isEmpty()) {
-                var from = invMatch(c, s, st -> what.test(st) && !st.isEnchanted());
-                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " zonder enchants bij me."); }
-                Hands.click(c, from, true); return Skills.Status.BUSY; // shift-klik: gaat in het item-vak
+                var from = invMatch(c, s, st -> what.test(st) && !st.isEnchanted() && (st.is(net.minecraft.world.item.Items.BOOK) || Owned.owns(c, st)));
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " zonder enchants bij me die ik zelf maakte."); }
+                before = Owned.sig(from.getItem()); Hands.click(c, from, true); return Skills.Status.BUSY; // shift-klik: gaat in het item-vak
             }
             if (lapis.getItem().getCount() < 3) {
                 var from = invSlot(c, s, "minecraft:lapis_lazuli");
@@ -451,6 +452,8 @@ final class Stations {
     /** Aambeeld: item links, boek (of tweede item) rechts, resultaat eruit als ik de levels heb. */
     static final class Anvil extends Station {
         final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited; int maxCost = 40;
+        /** Jij vroeg om books op je eigen gear: dan mag het stuk links van jou zijn. Wat opgaat (rechts) is altijd van mij. */
+        boolean yourGear;
         Anvil(java.util.function.Predicate<ItemStack> what, java.util.function.Predicate<ItemStack> book, String nice) { super("minecraft:anvil", "anvil"); this.what = what; this.book = book; this.nice = nice; }
         public String titel() { return "Anvil: " + nice; }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -461,8 +464,8 @@ final class Stations {
             if (++ticks % 4 != 0) return Skills.Status.BUSY;
             var a = m.slots.get(0); var b = m.slots.get(1); var out = m.slots.get(2);
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
-            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
-            if (b.getItem().isEmpty()) { var f = invMatch(c, s, book); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) { var f = invMatch(c, s, x -> what.test(x) && (yourGear && !x.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) || Owned.owns(c, x))); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me die ik zelf maakte."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            if (b.getItem().isEmpty()) { var f = invMatch(c, s, x -> book.test(x) && Owned.owns(c, x)); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
             int cost = m.getCost();
             if (out.getItem().isEmpty() || cost <= 0) {
                 if (++waited > 15) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil geeft niets voor " + nice + "."); }
@@ -475,6 +478,8 @@ final class Stations {
             if (cost >= maxCost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
             if (c.player.experienceLevel < cost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor het anvil (" + c.player.experienceLevel + " van " + cost + ")."); }
             String got = enchants(out.getItem());
+            Log.d("GEAR", "anvil " + Owned.text(a.getItem()) + " + " + Owned.text(b.getItem()) + " → " + Owned.text(out.getItem()));
+            Owned.used(Owned.sig(b.getItem())); Owned.replace(Owned.sig(a.getItem()), Owned.sig(out.getItem()));
             Hands.click(c, out, true);
             Hands.closeScreen(c);
             if (at != null) GOOD.put(at.immutable(), c.player.position());
@@ -506,7 +511,7 @@ final class Stations {
 
     /** Grindstone: alle enchants eraf (bv. Fire Aspect op het zwaard, dat wil timon niet). */
     static final class Grind extends Station {
-        final java.util.function.Predicate<ItemStack> what; final String nice; int waited;
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited; private String before, after, text;
         Grind(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:grindstone", "grindstone"); this.what = what; this.nice = nice; }
         public String titel() { return "Grindstone: " + nice; }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -516,12 +521,26 @@ final class Stations {
             if (++ticks % 4 != 0) return Skills.Status.BUSY;
             var a = m.slots.get(0); var out = m.slots.get(2);
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
-            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) {
+                if (after != null) { Hands.closeScreen(c); return finish(); }
+                var f = invMatch(c, s, x -> what.test(x) && Owned.owns(c, x) && Owned.mayGrind(Owned.sig(x), 1, enchantsOf(x)));
+                if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me die ik zelf maakte en waar de grindstone iets af kan halen."); }
+                Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY;
+            }
             if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("De grindstone geeft niets."); } return Skills.Status.BUSY; }
+            if (after == null) { before = Owned.sig(a.getItem()); after = Owned.sig(out.getItem()); text = Owned.text(a.getItem()) + " → " + Owned.text(out.getItem()); }
+            // Er gaat niets af (alleen een curse): terug en nooit nog eens (gezien 24-12: 97 keer hetzelfde stuk).
+            if (before.equals(after)) { Hands.click(c, a, true); Hands.closeScreen(c); return finish(); }
             Hands.click(c, out, true);
             // Geen vrij vak: niet sluiten, dan valt het op de grond.
             if (!out.getItem().isEmpty() && ++waited < 60) return Skills.Status.BUSY;
             Hands.closeScreen(c);
+            return finish();
+        }
+        private Skills.Status finish() {
+            Log.d("GEAR", "grindstone " + text);
+            if (!Owned.ground(before, after)) return Skills.Status.fail("De grindstone haalt niets van " + text + " af; ik stop ermee.");
+            Owned.replace(before, after);
             return Skills.Status.done(nice + ": enchants eraf.");
         }
     }
@@ -552,6 +571,7 @@ final class Stations {
             if (add.getItem().isEmpty()) { var f = invSlot(c, s, "minecraft:netherite_ingot"); if (f == null) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.closeScreen(c); return Skills.Status.fail("Geen netherite ingot bij me."); } Hands.click(c, f, false); Hands.click(c, add, 1, false); putBack(c, m); return Skills.Status.BUSY; }
             if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.click(c, add, true); Hands.closeScreen(c); return Skills.Status.fail("De smithing table geeft niets."); } return Skills.Status.BUSY; }
             String got = Workbench.id(out.getItem()) + " [" + enchants(out.getItem()) + "]";
+            Owned.replace(Owned.sig(base.getItem()), Owned.sig(out.getItem()));
             Hands.click(c, out, true); Hands.closeScreen(c);
             Log.d("GEAR", "smithing: " + got);
             return Skills.Status.done(got);
@@ -633,7 +653,9 @@ final class Stations {
                 // Eén tegelijk: shift-klik koopt er zoveel als de emeralds toelaten (gezien: 1 gevraagd, 3 gekocht). Gewoon
                 // pakken en in een leeg vak leggen.
                 if (!m.getCarried().isEmpty()) {
-                    for (int k = 3; k < m.slots.size(); k++) if (m.slots.get(k).getItem().isEmpty()) { Hands.click(c, m.slots.get(k), false); return Skills.Status.BUSY; }
+                    for (int k = 3; k < m.slots.size(); k++) if (m.slots.get(k).getItem().isEmpty()) {
+                        if (m.getCarried().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) Owned.add(Owned.sig(m.getCarried()), 1); // zelf gekocht
+                        Hands.click(c, m.slots.get(k), false); return Skills.Status.BUSY; }
                     Hands.closeScreen(c); return Skills.Status.fail("Geen vrij vak voor het boek.");
                 }
                 if (!result.getItem().isEmpty() && matches(result.getItem())) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }

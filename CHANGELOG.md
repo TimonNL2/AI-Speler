@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.50
+
+Belangrijke fix: in 0.15.42 tot en met 0.15.49 kon een gear-opdracht jouw eigen enchanted tools uit een kist pakken en in de grindstone leggen.
+
+- De bot enchant, grindt en combineert alleen nog gear die hij in dezelfde opdracht zelf maakte. Hij houdt dat per stuk bij, ook na opnieuw opstarten. Lijkt een stuk van jou precies op dat van hem, dan blijft hij van allebei af.
+- Tools, armor en books met enchants blijven in je kisten en shulkers. Uitzonderingen: je vraagt zelf om het item, hij leent een Silk Touch pickaxe, of hij haalt gear terug die hij er zelf in legde.
+- Items met enchants of een eigen naam gaan nooit op in een recept, een smelter of als brandstof.
+- Haalt de grindstone niets van een stuk af (alleen een curse), dan stopt hij daar meteen mee en meldt hij het.
+- "Maak nieuwe uitrusting" maakt een nieuwe diamond set. Je eigen gear verandert er niet door.
+- Books zetten op je eigen gear kan nog steeds als je erom vraagt, maar alleen met books die hij zelf maakte of kocht.
+- Het log toont de enchants voor en na elke beurt op de grindstone en het anvil, en bij elk enchanted item uit een kist. Per kist onthoudt hij welke enchanted items erin liggen.
+
 ## 0.15.49
 
 - Nieuw: iron en coal minen. Ligt er geen iron in de kisten, dan mint hij iron ore (y 8 tot 56, ver van je base) en smelt hij de raw iron. Hiervoor gebruikt hij stone pickaxes.

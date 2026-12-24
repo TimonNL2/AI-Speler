@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.49";
+    static final String VERSION = "0.15.50";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -620,12 +620,15 @@ public final class AiSpeler implements ClientModInitializer {
                 boolean fits = be instanceof Container ct && (menu instanceof net.minecraft.world.inventory.ChestMenu || menu instanceof net.minecraft.world.inventory.ShulkerBoxMenu
                     || menu instanceof net.minecraft.world.inventory.HopperMenu || menu instanceof net.minecraft.world.inventory.DispenserMenu) && (own == ct.getContainerSize() || own == 2 * ct.getContainerSize());
                 if (fits) {
-                    var items = new TreeMap<String, Integer>();
+                    var items = new TreeMap<String, Integer>(); var ench = new java.util.ArrayList<String>();
                     for (var slot : s.getMenu().slots) {
                         if (slot.container == p.getInventory() || slot.getItem().isEmpty()) continue;
                         items.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
+                        // Welke enchants erop zitten, zodat altijd terug te vinden is wat hier lag.
+                        if (Owned.enchanted(slot.getItem())) ench.add(Owned.text(slot.getItem()));
                         // Wat er in een shulker in de kist zit, ziet hij ook.
                         var cont = slot.getItem().get(net.minecraft.core.component.DataComponents.CONTAINER);
+                        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> { if (Owned.enchanted(x)) ench.add("@" + Owned.text(x)); });
                         if (cont != null && !Memory.packetItem(slot.getItem())) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                         // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
                         if (Skills.shulker(slot.getItem()) && Gather.empty(slot.getItem())) items.merge("shulker:leeg", 1, Integer::sum);
@@ -637,6 +640,7 @@ public final class AiSpeler implements ClientModInitializer {
                     var before = memory.chestAt(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
                     if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 40) items.putAll(before.items());
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                    if (!items.isEmpty() || containerTicks >= 40) memory.enchanted(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), ench);
                     // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
                     // weghalen, anders telt hij spullen dubbel of zoekt hij iets wat er niet meer ligt (gezien bij de uitvoerkist van een smelter).
                     var bs = c.level.getBlockState(lastUsed);

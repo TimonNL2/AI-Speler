@@ -1173,6 +1173,32 @@ public class Tests {
         }
         coach();
     }
+    /** 24-12: de bot haalde timons diamond shovel uit een kist en grindde de enchants eraf. Elke regel daartegen apart. */
+    private static void owned() {
+        String shovel = "minecraft:diamond_shovel", unb = "minecraft:unbreaking", van = "minecraft:vanishing_curse";
+        String plain = Owned.sig(shovel, Map.of(), ""), good = Owned.sig(shovel, Map.of(unb, 3), "");
+        // 1. Alleen wat hij in deze opdracht zelf maakte.
+        Owned.start(null);
+        ok(!Owned.mine(good, 1) && !Owned.mayGrind(good, 1, Map.of(unb, 3)), "gear van timon: niet van mij, nooit de grindstone in");
+        Owned.replace(good, plain); ok(Owned.made(plain) == 0, "een bewerking maakt timons stuk niet van mij");
+        Owned.add(plain, 1); Owned.replace(plain, good);
+        ok(Owned.mine(good, 1) && Owned.made(plain) == 0 && Owned.mayGrind(good, 1, Map.of(unb, 3)), "zelf gemaakt en geënchant: mag de grindstone in");
+        ok(!Owned.mine(good, 2) && !Owned.mayGrind(good, 2, Map.of(unb, 3)), "een gelijk stuk van timon erbij: dan geen van beide");
+        ok(!Owned.mine(Owned.sig(shovel, Map.of(unb, 3), "Schep"), 1), "een stuk met een eigen naam is een ander stuk");
+        var saved = Owned.all(); Owned.start(saved); ok(Owned.mine(good, 1), "na opnieuw opstarten weet hij het nog");
+        Owned.used(good); ok(!Owned.mine(good, 1), "opgebruikt op het anvil: niet meer van mij");
+        Owned.start(saved); Owned.start(null); ok(!Owned.mine(good, 1), "een nieuwe opdracht begint leeg");
+        // 2. Niets met enchants uit een kist, tenzij gevraagd.
+        ok(!Owned.fromChest(true, false) && Owned.fromChest(true, true) && Owned.fromChest(false, false), "enchanted items blijven in de kist, gewone niet");
+        var list = List.of("@diamond_shovel [unbreaking 3]", "diamond_pickaxe [efficiency 5]", "enchanted_book [mending 1]");
+        ok(Owned.enchantedIn(list, "minecraft:diamond_pickaxe", false) == 1 && Owned.enchantedIn(list, shovel, false) == 0 && Owned.enchantedIn(list, shovel, true) == 1 && Owned.enchantedIn(null, shovel, true) == 0, "enchanted items in kisten tellen niet als voorraad");
+        // 3. Geen tweede keer grinden zonder resultaat.
+        String cursed = Owned.sig(shovel, Map.of(van, 1), ""), both = Owned.sig(shovel, Map.of(unb, 3, van, 1), "");
+        Owned.start(null); Owned.add(cursed, 1); Owned.add(both, 1);
+        ok(!Owned.mayGrind(cursed, 1, Map.of(van, 1)) && Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)), "alleen een curse: de grindstone kan er niets mee");
+        ok(Owned.ground(both, cursed) && Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)) && !Owned.ground(both, both) && !Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)), "grinden zonder resultaat: nooit nog eens");
+        Owned.start(null);
+    }
     static void coach() {
         var all = java.util.EnumSet.allOf(Coach.Act.class);
         var y1 = new Coach.Watch(); var y2 = new Coach.Watch(); var y3 = new Coach.Watch(); var y4 = new Coach.Watch(); long hole = -1, junk = -1, work = -1, fly = -1;
@@ -1202,7 +1228,7 @@ public class Tests {
         ok(Coach.command("andere plek") == Coach.Act.ANDERE_PLEK && Coach.command("kom eruit") == Coach.Act.OPEN_RUIMTE && Coach.command("sla dit item over") == Coach.Act.OVERSLAAN
             && Coach.command("ga naar base1") == null && Coach.command("mine 20 diamonds") == null && Coach.command("ga terug") == null, "ingrijpen in de chat: alleen de korte zinnen");
         ok(Kennis.pick("Smelten: glass in de smelter", 3).getFirst().contains("cobblestone") && Kennis.pick("xyz", 3).isEmpty() && Kennis.pick("nether lava quartz kist enchant smelter gat", 4).size() == 4, "kennis: alleen wat erbij past");
-        ok(GearSet.belongs(List.of("x [a]"), "x [a]", true, false) && !GearSet.belongs(List.of("x [a]"), "x [b]", true, true) && GearSet.belongs(List.of(), "y", true, true) && !GearSet.belongs(List.of(), "y", true, false), "set hervatten: alleen stukken van de set uit de kist");
+        ok(GearSet.belongs(List.of("x [a]"), "x [a]", 1, 0) && !GearSet.belongs(List.of("x [a]"), "x [b]", 1, 0) && !GearSet.belongs(List.of("x [a]"), "x [a]", 0, 0) && !GearSet.belongs(List.of("x [a]"), "x [a]", 1, 1) && !GearSet.belongs(List.of(), "y", 1, 0), "set hervatten: alleen stukken van de set uit de kist");
         Stations.Trade.PRICES.put("minecraft:depth_strider#3", 37);
         ok(Gear.price("minecraft:depth_strider", 3) == 37 && Gear.price("minecraft:mending", 1) == Gear.BOOK_PRICE, "books: de echte prijs onthouden"); Stations.Trade.PRICES.clear();
         ok(Gather.gaps(Map.of("a", 64, "b", 10, "c", 5), Map.of("a", 70, "b", 10), Map.of("a", 60, "b", 12)).equals(Map.of("a", 4)), "natellen: alleen wat ik dacht te hebben en er niet ligt");
@@ -1244,6 +1270,7 @@ public class Tests {
         }
         ok(Skills.Replan.chest("Bij die kist is lava of vuur; ik pak het ergens anders.") && Skills.Replan.chest("Ik kan niet bij de kist komen, hij is niet te bereiken.")
             && !Skills.Replan.chest("Om 2x iron_pickaxe te craften mis ik 5x iron_ingot, en ik ken geen kist waar dat in zit.") && !Skills.Replan.chest(null), "andere kist als deze niet kan");
+        owned();
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

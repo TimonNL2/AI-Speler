@@ -169,6 +169,7 @@ final class Workbench {
                 if (++stable < 6 && checkT < 60) return Skills.Status.BUSY;
                 int got = now - check, per = Math.max(1, r.count());
                 Log.d("CRAFT", r.result().replace("minecraft:", "") + ": " + got + " erbij (" + (got + per - 1) / per + " crafts), nog " + Math.max(0, left - (got + per - 1) / per) + " te gaan");
+                if (got > 0 && Owned.active() && Gear.PIECES.contains(r.result())) Owned.add(Owned.sig(r.result(), Map.of(), ""), got);
                 if (got > 0) left -= (got + per - 1) / per;
                 else Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw");
                 check = -1; batch = 0; idle = 0;
@@ -180,7 +181,7 @@ final class Workbench {
                 for (var ch : chosen) if (!ch.isEmpty()) uses.merge(ch, 1, Integer::sum);
                 int b = Math.min(left, 64);
                 for (var e : uses.entrySet()) {
-                    int have = Skills.count(c, Skills.item(e.getKey()));
+                    int have = Skills.count(c, Skills.item(e.getKey()).and(Owned::plain)); // nooit iets met enchants of een naam opmaken
                     for (var g : grid) if (!g.getItem().isEmpty() && id(g.getItem()).equals(e.getKey())) have += g.getItem().getCount();
                     b = Math.min(b, have / e.getValue());
                     var proto = new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey())));
@@ -219,7 +220,7 @@ final class Workbench {
                 if (carried.isEmpty() || !id(carried).equals(want)) {
                     if (!carried.isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
                     Slot from = null;
-                    for (var s : m.slots) if (s.container == inv && !s.getItem().isEmpty() && id(s.getItem()).equals(want) && (from == null || s.getItem().getCount() > from.getItem().getCount())) from = s;
+                    for (var s : m.slots) if (s.container == inv && !s.getItem().isEmpty() && id(s.getItem()).equals(want) && Owned.plain(s.getItem()) && (from == null || s.getItem().getCount() > from.getItem().getCount())) from = s;
                     if (from == null) {
                         // Niets meer in mijn inventaris. Liggen alle vakken al vol genoeg voor minstens één craft: dan zoveel craften.
                         // Anders het raster leeghalen (shift-klik terug) en opnieuw tellen, zodat het eerlijk verdeeld wordt.

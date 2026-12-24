@@ -285,7 +285,7 @@ final class Gather implements Skills.Task {
     }
     private Map<String, Integer> inventory(Minecraft c) {
         var m = new HashMap<String, Integer>();
-        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) m.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && !Owned.enchanted(s)) m.merge(Workbench.id(s), s.getCount(), Integer::sum); // nooit iets met enchants opmaken
         return m;
     }
     private int invTotal(Minecraft c) { int n = 0; for (var s : c.player.getInventory().getNonEquipmentItems()) n += s.getCount(); return n; }
@@ -334,9 +334,9 @@ final class Gather implements Skills.Task {
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
                 // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
                 if (k.endsWith("shulker_box")) return;
-                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); if (!freshSkip(id)) m.merge(id, memory.shulkerStock(ch, id), Integer::sum); return; }
+                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); if (!freshSkip(id)) m.merge(id, Math.max(0, memory.shulkerStock(ch, id) - memory.enchantedIn(ch, id, true)), Integer::sum); return; }
                 if (freshSkip(k)) return;
-                if (!k.contains("#") && !k.contains(":leeg")) m.merge(k, v, Integer::sum); });
+                if (!k.contains("#") && !k.contains(":leeg")) m.merge(k, Math.max(0, v - memory.enchantedIn(ch, k, false)), Integer::sum); }); // jouw items met enchants zijn geen voorraad
         }
         return m;
     }
@@ -583,7 +583,7 @@ final class Gather implements Skills.Task {
                     if (sb != null && silkFetches++ < 2) {
                         Log.d("GATHER", "Silk Touch nodig voor " + m.getKey() + ": eerst de pickaxe uit de kist bij " + sb.toShortString());
                         say.accept("Voor " + m.getKey().replace("minecraft:", "") + " heb ik Silk Touch nodig: ik pak de pickaxe uit de kist.");
-                        get.add(new Skills.Chest(sb, true, Skills::lendSilk, 1, "Silk Touch pickaxe pakken"));
+                        get.add(new Skills.Chest(sb, true, Skills::lendSilk, 1, "Silk Touch pickaxe pakken").enchantedToo());
                         silkFrom = sb;
                         continue;
                     }

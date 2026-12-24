@@ -520,7 +520,7 @@ public final class Brain {
             if (memory == null || st.isEmpty()) return true;
             String l = label(Minecraft.getInstance(), pos);
             if (!Memory.role(l).equals("invoer")) return true;
-            boolean ok = Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
+            boolean ok = Owned.plain(st) && Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
             if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");
             return ok;
         };
@@ -1144,14 +1144,6 @@ public final class Brain {
         }
         return tasks.isEmpty() ? null : new Skills.Seq(tasks);
     }
-    /** Een stuk gear uit een kist, maar niet ver weg als ik het met diamonds van dichtbij kan craften. */
-    Skills.Task pieceTask(Minecraft c, String piece) {
-        var t = fetchTask(c, piece, 1, Gather.RANGE);
-        if (t != null) return t;
-        int dia = Skills.count(c, Skills.item(GearSet.DIAMOND)), need = GearSet.diamonds(piece);
-        for (var s : sources(c, GearSet.DIAMOND, Gather.RANGE)) dia += s.getValue();
-        return need > 0 && dia >= need ? null : fetchTask(c, piece, 1);
-    }
     /** Voorraad waarvan het aantal niet precies hoeft (lapis): ligt minstens een kwart dichtbij, dan niet ver weg voor de rest. */
     Skills.Task stockTask(Minecraft c, String id, int n) {
         int near = 0; for (var s : sources(c, id, Gather.RANGE)) near += s.getValue();
@@ -1209,7 +1201,7 @@ public final class Brain {
      * (gezien: een oude chestplate in een nether-kist telde mee, waardoor hij 12 diamonds te weinig ging minen). */
     int known(String id) {
         int n = 0;
-        if (memory != null) for (var ch : memory.chests()) if (ch.dim().equals("minecraft:overworld") && takeOk(ch)) n += ch.items().getOrDefault(id, 0);
+        if (memory != null) for (var ch : memory.chests()) if (ch.dim().equals("minecraft:overworld") && takeOk(ch)) n += Math.max(0, ch.items().getOrDefault(id, 0) - memory.enchantedIn(ch, id, false));
         return n;
     }
     BlockPos xpFarm() {
@@ -1248,7 +1240,7 @@ public final class Brain {
             var here = new ArrayList<Source>();
             for (var ch : memory.chests()) {
                 if (!ch.dim().equals(dim) || !takeOk(ch)) continue;
-                int n = sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0);
+                int n = (sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0)) - memory.enchantedIn(ch, item, sh); // jouw items met enchants zijn geen voorraad
                 var at = new BlockPos(ch.x(), ch.y(), ch.z());
                 if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
             }
@@ -1411,7 +1403,7 @@ public final class Brain {
                 var pc = Plan.coords(p.plek());
                 var box = pc != null ? new BlockPos(pc.x(), pc.y(), pc.z()) : chestNear(c, p.plek());
                 if (box == null) yield Skills.failing("Ik vind geen kist bij " + p.plek() + ".");
-                var t = new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
+                var t = new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()).enchantedToo();
                 yield box.distSqr(c.player.blockPosition()) > 64 * 64 ? new Skills.Seq(List.of(new Skills.Go(box, p.plek()), t)) : t;
             }
             case Plan.Pak p -> {
@@ -1425,13 +1417,13 @@ public final class Brain {
                     var far = box != null ? box : inShulker;
                     if (far != null) {
                         Log.d("KIST", "ver weg: " + p.item() + " op " + (int) Math.sqrt(far.distSqr(c.player.blockPosition())) + " blokken");
-                        Skills.Task take = box != null ? new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()) : Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
+                        Skills.Task take = box != null ? new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()).enchantedToo() : Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal(), true);
                         yield new Skills.Seq(List.of(new Skills.Go(far, p.item() + "-kist"), take));
                     }
                     String other = otherDim(p.item());
                     if (other != null) yield Skills.failing("Mijn kist met " + p.item() + " staat in " + other + ". Ga eerst door een portaal daarheen, dan haal ik het.");
                 }
-                if (inShulker != null) yield Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
+                if (inShulker != null) yield Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal(), true);
                 if (box == null) {
                     // Geen kist, wel een farm die dit oplevert (zelf ontdekt of meegekeken)? Dan daar halen.
                     String farm = memory.spotFor("item:minecraft:" + p.item(), dim);
@@ -1442,7 +1434,7 @@ public final class Brain {
                     }
                     yield Skills.failing("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit.");
                 }
-                yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
+                yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()).enchantedToo();
             }
             case Plan.Leg l when l.item() == null && l.plek() == null -> {
                 // "In de dichtstbijzijnde kist": gesorteerd in kisten binnen 48 blokken, anders een shulker of nieuwe kist hier.
@@ -1662,7 +1654,7 @@ public final class Brain {
                 yield new Skills.Seq(vt);
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
-            case Plan.Uitrusting u -> new Gear(this);
+            case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));
             case Plan.Netherite u -> new Gear.Netherite(this);
             case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Ores minen kan alleen in de overworld."); }
             case Plan.GearSet gs -> new GearSet(this, gs);
