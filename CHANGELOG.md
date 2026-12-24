@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.86
+
+Voor Minecraft 26.3 met Fabric API. De gang naar debris kan hij nu ook echt lopen.
+
+- **Gang graven:** per stap hakt hij van boven naar beneden; eerder wilde hij het onderste blok eerst, en dat kon hij niet zien. De gang naar debris is een trap, met elke stap één block opzij en hooguit één omhoog of omlaag, en ruimte voor je hoofd. Een rechte schacht graaft hij niet meer.
+- **Mikken:** ligt het mikpunt vlak naast zijn ogen (trap omlaag), dan draait hij naar het midden van het block. Eerder keek hij de verkeerde kant op en hakte hij niet.
+- **In de gang** vliegt hij niet, hij loopt alleen.
+- Hij begint geen gang in iets dat jij gebouwd hebt, zoals de polished blackstone bij de portal.
+
 ## 0.9.85
 
 Voor Minecraft 26.3 met Fabric API.

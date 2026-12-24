@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.86 gang te lopen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.85: de trap begon, maar het onderste block stond eerst in de lijst, hij keek de verkeerde kant op, de gang was een schacht, en hij vloog in de gang.
+- **Wat veranderde**
+  - `strip` en `bfsTunnel` van boven naar beneden.
+  - `bfsTunnel` alleen horizontale stappen met dy van -1 tot 1, en ruimte voor het hoofd.
+  - `Mine`: mikken op het midden van het block bij een mikpunt vlak bij de ogen. `noFly` voor gangen.
+  - `strip` begint niet in `built`.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** trap naar y 15 en de gang naar debris.
+
 ## 2026-12-24 · KLAAR · 0.9.85 bereikbare gang naar debris
 
 - **Door** Claude

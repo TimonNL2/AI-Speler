@@ -403,7 +403,7 @@ final class Resources {
                         Log.d("GRAVEN", "geen debris te zien: gang " + strips + " van " + plan.size() + " blokken vanaf " + c.player.blockPosition().toShortString());
                         var bb = new AABB(plan.getFirst()).minmax(new AABB(plan.getLast())).inflate(2);
                         mine = new Skills.Mine(plan, st -> is(World.id(st)), "Gang graven voor ancient debris", bb);
-                        mine.tunnel.addAll(plan);
+                        mine.tunnel.addAll(plan); mine.noFly = true;
                         return Skills.Status.BUSY;
                     }
                 }
@@ -419,7 +419,7 @@ final class Resources {
                 for (var q : way) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
-                mine.tunnel.addAll(way);
+                mine.tunnel.addAll(way); if (!way.isEmpty()) mine.noFly = true;
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
                 if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
             }
@@ -546,10 +546,11 @@ final class Resources {
             BlockPos end = null;
             while (!q.isEmpty() && end == null) {
                 var cur = q.poll(); int d = dist.get(cur);
-                for (var dir : Direction.values()) {
-                    if (dir == Direction.DOWN) continue;
-                    var n = cur.relative(dir);
+                // Alleen te lopen stappen: rechtdoor, of één schuin omhoog of omlaag (een trap), nooit een schacht.
+                for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dyv = -1; dyv <= 1; dyv++) {
+                    var n = cur.relative(hd).above(dyv);
                     if (dist.containsKey(n)) continue;
+                    if (dyv != 0 && !diggable(c, (dyv > 0 ? n : cur).above(2))) continue; // ruimte voor je hoofd op de trap
                     var st = lvl.getBlockState(n);
                     if (st.isAir() && reach.contains(n.asLong()) && lvl.getBlockState(n.above()).isAir() && !World.lava(lvl.getBlockState(n.below()))) { if (cur != p) { prev.put(n, cur); end = n; } break; }
                     if (st.isAir() && !reach.contains(n.asLong())) { /* dichte holte: gewoon doorgraven */ }
@@ -561,7 +562,7 @@ final class Resources {
             var path = new ArrayList<BlockPos>();
             for (var at = prev.get(end); at != null && !at.equals(p); at = prev.get(at)) path.add(at);
             var out = new ArrayList<BlockPos>();
-            for (var at : path) { out.add(at); if (!lvl.getBlockState(at.above()).isAir()) out.add(at.above()); }
+            for (var at : path) { if (!lvl.getBlockState(at.above(2)).isAir() && diggable(c, at.above(2))) out.add(at.above(2)); if (!lvl.getBlockState(at.above()).isAir()) out.add(at.above()); if (!lvl.getBlockState(at).isAir()) out.add(at); }
             return out; // van de lucht naar de debris
         }
         /** Mag ik dit blok weghakken in een gang? Lucht mag ook (een gat in de gang). Geen lava of water binnen 2. */
@@ -589,8 +590,8 @@ final class Resources {
                     for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!diggable(c, nx.above(up))) ok = false;
                     // Niet boven een gat (grot, lavameer) uitkomen.
                     if (lvl.getBlockState(nx.below()).isAir() || World.lava(lvl.getBlockState(nx.below()))) ok = false;
-                    if (!ok || nearBase(nx)) break;
-                    for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable());
+                    if (!ok || nearBase(nx) || built(lvl, nx)) break;
+                    for (int up = (nx.getY() < at.getY() ? 2 : 1); up >= 0; up--) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable()); // van boven naar beneden
                     at = nx; steps++;
                 }
                 if (steps >= 6 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris

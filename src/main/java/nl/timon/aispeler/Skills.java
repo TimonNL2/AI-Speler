@@ -380,7 +380,7 @@ final class Skills {
                 // of als het blok hoger ligt dan je staand kunt raken. Anders lopen.
                 double far = c.player.position().distanceTo(Vec3.atCenterOf(current));
                 boolean high = current.getY() - c.player.getBlockY() > 3;
-                if (walk == null && Fly.canFly(c) && (Fly.flying(c) && far > 6 || far > 14 || high)) {
+                if (walk == null && !noFly && Fly.canFly(c) && (Fly.flying(c) && far > 6 || far > 14 || high)) {
                     var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
                     var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
                     dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
@@ -411,7 +411,7 @@ final class Skills {
                 if (s.state() == State.MISLUKT) {
                     walk = null;
                     // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
-                    if (Fly.canFly(c) && flownFor != current) {
+                    if (!noFly && Fly.canFly(c) && flownFor != current) {
                         flownFor = current;
                         var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
                         var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
@@ -454,7 +454,13 @@ final class Skills {
                     if (t2 >= 0 && t2 < 9 && c.player.getInventory().getSelectedSlot() != t2) { h.hotbar(c, t2); return Status.BUSY; }
                 }
             }
-            if (!onTarget) look(c, aim, 1);
+            if (!onTarget) {
+                // Mikpunt vlak naast mijn ogen (bv. een trap omlaag): look() houdt dan de oude richting aan en ik kijk de
+                // verkeerde kant op. Dan naar het midden van het blok draaien.
+                var eye = c.player.getEyePosition(); var mid = Vec3.atCenterOf(current);
+                if (Math.hypot(aim.x - eye.x, aim.z - eye.z) < .35 && Math.hypot(mid.x - eye.x, mid.z - eye.z) >= .35) look(c, mid, 1); else look(c, aim, 1);
+                if (++aimStuck > 20 * 4) { aimStuck = 0; look(c, mid, 1); }
+            } else aimStuck = 0;
             // Gras of een bloem voor het blok: dat slaat de aanval eerst weg (zoals bij jou), daarna het blok zelf.
             h.hold(c, Hands.Key.AANVAL, onTarget || World.softInWay(c, current));
             // In de lucht hak je vijf keer zo traag. Vlieg je vlak boven de grond, zak dan even (sneaken) zodat je staat.
@@ -466,7 +472,9 @@ final class Skills {
         }
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
-        private Land land; private int landFailed;
+        private Land land; private int landFailed, aimStuck;
+        /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
+        boolean noFly;
         private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
         private boolean collect(Minecraft c, Hands h) {
