@@ -35,14 +35,17 @@ final class Coach {
     /** Twee maten: het gevraagde item komt er niet bij, of ik blijf op één plek zonder dat er iets verandert. Los van
      * bijvangst en heen-en-weer vliegen (gezien 24-12: 6 minuten in een gat, terwijl de andere controles niets merkten). */
     static final class Watch {
-        private long last, noGain, still; private int best = Integer.MIN_VALUE, inv = -1; private double x, y, z, gx, gy, gz;
-        void reset() { last = 0; noGain = still = 0; best = Integer.MIN_VALUE; inv = -1; }
+        private long last, noGain, still, area; private double ax, ay, az; private int ainv = -1; private int best = Integer.MIN_VALUE, inv = -1; private double x, y, z, gx, gy, gz;
+        void reset() { last = 0; noGain = still = area = 0; ainv = -1; best = Integer.MIN_VALUE; inv = -1; }
         void pause(long now) { last = now; }
         /** gained: hoeveel van het gevraagde item ik nu heb, of -1 als de taak dat niet bijhoudt. */
         String check(long now, double px, double py, double pz, int count, int gained, boolean again) {
             long dt = last == 0 ? 0 : Math.min(200, Math.max(0, now - last)); last = now;
             if (inv < 0 || count != inv || dist(px - x, py - y, pz - z) > 5) { inv = count; x = px; y = py; z = pz; still = 0; }
             still += dt;
+            // Rondjes vliegen door hetzelfde stuk (bv. tussen bomen) terwijl de taak niets te tellen heeft: ook dat is vastzitten.
+            if (ainv < 0 || count != ainv || gained >= 0 || dist(px - ax, py - ay, pz - az) > 24) { ainv = count; ax = px; ay = py; az = pz; area = 0; }
+            if ((area += dt) > 120_000) { area = still = noGain = 0; return "op dezelfde plek zonder voortgang"; }
             if (gained < 0) { noGain = 0; best = Integer.MIN_VALUE; }
             else {
                 // Ver weg gevlogen telt als een nieuwe poging, maar hooguit tot 180 seconden zonder resultaat.

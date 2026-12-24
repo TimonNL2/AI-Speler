@@ -409,6 +409,8 @@ public final class Brain {
         if (!hit.getBlockPos().equals(breakAt)) { breakAt = hit.getBlockPos().immutable(); breakT = 0; }
         return ++breakT <= 200;
     }
+    /** Net 10 s rondgedraaid zonder dat er iets bijkwam. */
+    private boolean spinning; private int spinInv = -1; private long lastSpinT;
     private boolean progress(Minecraft c, Skills.Task run) {
         var p = c.player;
         int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
@@ -419,8 +421,8 @@ public final class Brain {
         lastYaw = p.getYRot();
         if (spinFrom == null) spinFrom = p.position();
         if (++spinTicks >= 200) {
-            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3) note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing()));
-            spinTicks = 0; spinYaw = 0; spinFrom = p.position();
+            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3) { spinning = inv == spinInv; note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing())); }
+            spinInv = inv; spinTicks = 0; spinYaw = 0; spinFrom = p.position();
         }
         lastPos = p.position(); lastInv = inv; lastTitle = title;
         if (moved) {
@@ -684,6 +686,20 @@ public final class Brain {
                 s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
             }
         }
+        // Rondjes draaien (gezien 24-12: 700 tot 1300 graden in 10 s, en alleen een melding): bij hakken meteen een andere plek,
+        // anders loskomen en opnieuw; nog eens binnen 90 s, dan een andere route of opgeven.
+        if (spinning) {
+            spinning = false;
+            boolean exempt = run instanceof Skills.Unstuck || run instanceof DigOut || DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+            if (s.state() == Skills.State.BEZIG && !exempt) {
+                long now = System.currentTimeMillis(); boolean again = now - lastSpinT < 90_000; lastSpinT = now;
+                String why = "Ik draai rondjes zonder op te schieten" + (run.doing().isEmpty() ? "" : " (" + run.doing() + ")") + ".";
+                if ((again || run.gained(c) >= 0) && run.unstick(why)) { Log.d("MEEKIJKEN", "rondjes: andere plek of route. " + run.titel()); hands.releaseAll(c); return; }
+                if (!again) { Log.d("MEEKIJKEN", "rondjes: loskomen en opnieuw. " + run.titel()); hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); return; }
+                s = Skills.Status.fail(why);
+            }
+        }
         // Vast op één plek (binnen 2 blokken, niets erbij, de taak meldt geen voortgang) terwijl ik wel beweeg: heen en weer,
         // tegen een plafond, tegen een wandje springen. Na 10 s: los komen en dan opnieuw. Nog eens op dezelfde plek binnen
         // 90 s: dan pas opgeven (zoals na 25 s stilstand).
@@ -781,7 +797,8 @@ public final class Brain {
         if (!failed) out.add(Coach.Act.ANDERE_PLEK);
         if (Skills.Fly.canFly(c) && !DigOut.hopeless(c.player.blockPosition())) out.add(Coach.Act.OPEN_RUIMTE);
         if (goodAt != null && goodDim.equals(dim) && goodAt.distSqr(c.player.blockPosition()) > 8 * 8) out.add(Coach.Act.TERUG);
-        if (!failed && task instanceof Gather) out.add(Coach.Act.OVERSLAAN);
+        // Bij een lijst nooit de hele lijst opnieuw opbouwen, maar als laatste alleen dit item laten zitten (die kwam eerst nooit aan de beurt).
+        if (!failed && task instanceof Gather) { out.add(Coach.Act.OVERSLAAN); out.remove(Coach.Act.OPNIEUW); }
         return out;
     }
     /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
@@ -998,6 +1015,7 @@ public final class Brain {
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
+        Wide.shears = () -> { var t = fetchTask(c, "minecraft:shears", 1); return t != null ? t : make(c, new Plan.Maak("shears", 1)); };
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);

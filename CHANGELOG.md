@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.64
+
+- Zoeken: hij kijkt nu in alles wat geladen is (de hele render distance) in plaats van 48 blokken om zich heen, en vliegt daarna steeds 256 blokken verder. Geldt voor onder andere pumpkins, sand, gravel, dirt en logs.
+- Nieuw: lava buckets vult hij zelf, alleen stilstaand op vaste grond en minstens 2 blokken van de lava.
+- Nieuw: cobweb haalt hij met shears uit een mineshaft, niet in de buurt van spawners. Heeft hij geen shears, dan craft hij die.
+- Sand, gravel en dirt haalt hij op een droge plek. Loopt het gat vol water, dan gaat hij ergens anders heen.
+- Vastlopen: draait hij rondjes of komt er niets bij, dan kiest hij zelf een andere plek of route. Bij het halen van materialen kon dat eerst niet.
+- Vastlopen in een lijst: hij laat hooguit dat ene item zitten en begint de lijst niet opnieuw.
+
 ## 0.15.63
 
 - Dirt: hij gaat nu ook naar bekend grasland, liefst open en zonder water, en probeert tot drie plekken voordat hij opgeeft.

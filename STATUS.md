@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.64
+
+- Doel (timon 23:43): alles waar Claude op 24-12 bij moest ingrijpen lost de bot zelf op.
+- Oorzaak van de ingrepen "andere plek": `Resources.Seek` gaf `unstick` en `gained` niet door. Meekijken merkte dus niet dat er niets bijkwam en kon geen andere plek kiezen. `Skills.Go` had ook geen `unstick`.
+- Nieuw: `Wide.java` (Scan over geladen chunks, Roam met verkennen, Lava, Webs). `Brain` grijpt in bij rondjes draaien. `Coach.Watch` merkt rondjes binnen 24 blokken. OVERSLAAN kwam bij een lijst nooit aan de beurt (na OPNIEUW was het maximum bereikt).
+- Getest: bouw en controles, nog niet in het spel. Eerst proberen: `@ai verzamel 64 sand`, `2 lava_bucket` (meekijken), `4 cobweb`, `16 pumpkin_seeds`.
+
 ## 2026-12-24 0.15.63
 
 - Aanleiding uit de pumpkin-ronde: 1889 dirt overgeslagen ("Geen vrijliggend dirt") en 92 birch_log in 463 s.

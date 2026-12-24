@@ -132,6 +132,7 @@ final class Skills {
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
+            if (World.id(state).equals("minecraft:cobweb")) score = Workbench.id(s).equals("minecraft:shears") ? 200 : 0; // een sword geeft string
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
             if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
@@ -2193,6 +2194,12 @@ final class Skills {
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
         public String doing() { return inner == null ? "route kiezen" : goingOut ? inner.titel() + " · " + inner.doing() : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
         public void reset() { if (inner != null) inner.reset(); }
+        /** Vastgelopen onderweg: twee keer een heel nieuwe route vanaf hier, en niet weer dezelfde opgenomen weg. */
+        @Override public boolean unstick(String why) {
+            if (inner == null || reroutes >= 2) return false;
+            reroutes++; inner = null; goingOut = false; triedOut = false; triedRoute = true; Log.d("LOPEN", "vast onderweg naar " + to.toShortString() + ": nieuwe route (" + reroutes + ")"); return true;
+        }
+        private int reroutes;
         boolean noChain; private boolean triedOut, goingOut;
         /** De dichtstbijzijnde plek met open lucht waar ik heen kan lopen, als ik in de overworld onder een laag dak sta. */
         static BlockPos outside(Minecraft c, BlockPos to) {

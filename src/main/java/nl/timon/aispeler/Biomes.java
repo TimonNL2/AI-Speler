@@ -18,7 +18,7 @@ final class Biomes {
         Map.entry("ice", at("frozen_river", "frozen_ocean", "deep_frozen_ocean", "ice_spikes")), Map.entry("packed_ice", at("frozen_peaks", "ice_spikes")),
         Map.entry("powder_snow", at("grove", "snowy_slopes")), Map.entry("moss_block", new Where(List.of("lush_caves"), true)),
         Map.entry("dripstone_block", new Where(List.of("dripstone_caves"), true)), Map.entry("clay", at("river", "swamp", "mangrove_swamp")),
-        Map.entry("sand", at("desert", "beach")), Map.entry("red_sand", at("badlands", "eroded_badlands")), Map.entry("terracotta", at("badlands", "eroded_badlands", "wooded_badlands")),
+        Map.entry("sand", at("desert")), Map.entry("red_sand", at("badlands", "eroded_badlands")), Map.entry("terracotta", at("badlands", "eroded_badlands", "wooded_badlands")),
         Map.entry("mud", at("mangrove_swamp")), Map.entry("bamboo", at("bamboo_jungle", "jungle")),
         Map.entry("oak_log", at("forest", "flower_forest")), Map.entry("birch_log", at("birch_forest", "old_growth_birch_forest")), Map.entry("spruce_log", at("taiga", "old_growth_spruce_taiga", "old_growth_pine_taiga", "snowy_taiga")),
         Map.entry("jungle_log", at("jungle", "bamboo_jungle", "sparse_jungle")), Map.entry("acacia_log", at("savanna", "savanna_plateau")), Map.entry("dark_oak_log", at("dark_forest")),

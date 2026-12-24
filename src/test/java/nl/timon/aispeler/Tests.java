@@ -1249,6 +1249,11 @@ public class Tests {
         ok(Resources.Shaft.moved(false, 5, 5, 6, 7) && !Resources.Shaft.moved(false, 5, 5, 5, 5) && !Resources.Shaft.moved(true, 5, 5, 6, 5), "schacht: begint waar hij landt, maar schuift niet op als hij al hakt");
         ok(Resources.Seek.grows("grass_block", "dirt") && Resources.Seek.grows("sand", "sand") && !Resources.Seek.grows("grass_block", "sand"), "dirt halen: grasland telt ook als plek voor dirt");
         ok(Resources.Seek.cost(200, 0, 0) < Resources.Seek.cost(100, 30, 0) && Resources.Dig.patch(false, false) > Resources.Dig.patch(true, false), "liever open grasland dan een bos dichterbij, en grotere stukken dirt in één keer");
+        var hops = new HashSet<String>(); boolean steps1 = true; for (int k = 0; k < 25; k++) { var a = Wide.hop(k); var b = Wide.hop(k + 1); hops.add(a[0] + "," + a[1]); steps1 &= Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) == 1; }
+        ok(hops.size() == 25 && steps1 && hops.stream().allMatch(q -> q.matches("-?[0-2],-?[0-2]")), "verkennen: in vierkanten om het beginpunt, nooit twee keer hetzelfde stuk");
+        ok("minecraft:lava".equals(Resources.blockFor("minecraft:lava_bucket")) && "minecraft:cobweb".equals(Resources.blockFor("minecraft:cobweb")) && Resources.floods("minecraft:sand") && !Resources.floods("minecraft:clay"), "lava buckets en cobweb haalt hij zelf, sand liever droog");
+        var round = new Coach.Watch(); long circ = -1; for (long t = 1000; t < 200_000 && circ < 0; t += 50) if (!round.check(t, 8 * Math.cos(t / 1000.0), 70, 8 * Math.sin(t / 1000.0), 5, -1, false).isEmpty()) circ = t;
+        ok(circ > 100_000 && circ < 130_000, "meekijken: rondjes door hetzelfde stuk vallen op, ook als er niets te tellen is");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");
