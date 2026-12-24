@@ -316,7 +316,8 @@ final class Gear implements Skills.Task {
         if (f("books uit kisten") == 0) {
             fails.merge("books uit kisten", 1, Integer::sum);
             var seq = new ArrayList<Skills.Task>();
-            for (var at : b.chestsWith(c, "minecraft:enchanted_book", 3000)) if (seq.size() < 8) seq.add(new Skills.Later("Books uit een kist", () -> {
+            var base = b.home(); // alleen bij de base: voor één book naar de xp farm vliegen kost meer dan het oplevert
+            for (var at : b.chestsWith(c, "minecraft:enchanted_book", 3000)) if (seq.size() < 8 && (base == null || at.distSqr(base) < 200 * 200)) seq.add(new Skills.Later("Books uit een kist", () -> {
                 var mc = Minecraft.getInstance(); var miss = new ArrayList<Extra>();
                 for (var e : extras(mc)) if (bookCount(mc, e.ench(), e.lv()) == 0) miss.add(e);
                 return miss.isEmpty() ? new Skills.Wait(0) : new Skills.Optional(new Skills.Chest(at, true, s -> fits(s, miss), miss.size(), "Books voor de set pakken"), "Books uit een kist");

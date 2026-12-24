@@ -586,7 +586,7 @@ final class Stations {
                 var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
                 if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
                 for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
-                        v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId()) && (itemMode
+                        v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId()) && (itemMode && !ench.equals("minecraft:bookshelf") // die verkoopt alleen een librarian
                             ? !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE) && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT)
                             : v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)))) {
                     // Al eerder bekeken? Dan weet ik wat hij verkoopt (gezien: 85 s zoeken naar Unbreaking).

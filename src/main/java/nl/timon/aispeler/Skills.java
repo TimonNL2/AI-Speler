@@ -188,6 +188,7 @@ final class Skills {
             if (hop != null) {
                 var hs = hop.tick(c, h);
                 if (hs.state() == State.BEZIG && !arrived(c)) return hs;
+                Fly.stop(c, h); // ook opzij en achteruit (gezien: die bleven ingedrukt en hij liep een minuut tegen de muur)
                 hop = null; path = null; replans = 0; cooldown = 0;
                 if (arrived(c)) { stop(c, h); return Status.done(""); }
                 return Status.BUSY;
@@ -299,7 +300,7 @@ final class Skills {
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
-            h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); h.hold(c, Hands.Key.SPRING, false);
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING)) h.hold(c, k, false);
         }
     }
 
