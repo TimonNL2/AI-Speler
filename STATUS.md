@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.0 xp farm: zakken, op de plek, 48 levels
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.98 in de xp farm.
+- **Wat veranderde**
+  - `Walk`: vliegend in de lucht binnen 2.5 blocks van het doel → sneak tot hij staat.
+  - `Assume`: 10 ticks zonder voortgang → één as tegelijk (z of x om en om).
+  - `Books` haalt levels tot 48.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** van de hoek bij de tafel naar de kill-plek, zonder hand-script.
+
 ## 2026-12-24 · KLAAR · 0.9.99 loskomen alleen bij bewegen
 
 - **Door** Claude

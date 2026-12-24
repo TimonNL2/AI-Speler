@@ -455,7 +455,7 @@ final class Gear implements Skills.Task {
                 if (made - batch >= 20 || Resources.Toss.free(c) < 4) { batch = made; again = true; phase = 1; Log.d("BOOKS", "portie klaar (" + made + " gemaakt): op de gear zetten"); return Skills.Status.BUSY; }
                 if (c.player.experienceLevel < 30) {
                     if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return Skills.Status.BUSY; }
-                    var t = b.levelsTask(c, 36); if (t == null) { phase = 1; return Skills.Status.BUSY; }
+                    var t = b.levelsTask(c, 48); if (t == null) { phase = 1; return Skills.Status.BUSY; }
                     start("levels halen", t); return Skills.Status.BUSY;
                 }
                 var farm = b.xpFarm();

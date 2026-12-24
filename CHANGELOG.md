@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zakken bij het doel:** vliegt hij vlak bij de plek waar hij heen loopt nog in de lucht, dan zakt hij met sneak tot hij staat. Eerder hing hij twee keer 10 s een block boven de plek in de xp farm.
+- **Precies op een plek gaan staan:** komt hij schuin niet dichterbij (een hek-hoek), dan stuurt hij één as tegelijk.
+- **Meer levels per keer:** bij het enchanten van books haalt hij tot level 48 in plaats van 36, dus meer books per keer naar de xp farm.
+
 ## 0.9.99
 
 Voor Minecraft 26.3 met Fabric API.

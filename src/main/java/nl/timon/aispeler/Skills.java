@@ -171,7 +171,14 @@ final class Skills {
         private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (arrived(c)) { stop(c, h); return Status.done(""); }
+            if (arrived(c)) { if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; } stop(c, h); return Status.done(""); }
+            // Vlak bij het doel en nog vliegend in de lucht: zakken tot ik sta. Gezien: hing 2x 10 s zonder toetsen een block
+            // boven de plek in de xp farm.
+            if (Fly.flying(c) && !p.onGround() && Math.hypot(p.getX() - (target.getX() + .5), p.getZ() - (target.getZ() + .5)) < 2.5 && p.getY() >= target.getY() - .2) {
+                h.hold(c, Hands.Key.SNEAK, true); sinking = true;
+                if (++airT > 20 * 6) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; airT = 0; return Status.fail("Ik kom niet omlaag."); }
+                return Status.BUSY;
+            }
             // Lopen terwijl vliegen aanstaat gaat mis: met vliegsnelheid schiet hij elk punt van het pad voorbij en pendelt
             // hij heen en weer (gezien in een test). Eerst landen, dan lopen.
             if (land != null) {
@@ -1831,10 +1838,10 @@ final class Skills {
     /** Gaat precies op een vastgelegde plek staan zoals jij: zelfde blokdeel, houding (sneaken, in een minecart of boot)
      * en kijkrichting. */
     static final class Assume implements Task {
-        final Memory.Spot spot; private int t;
+        final Memory.Spot spot; private int t, noGain; private double bestD = 1e9; private boolean axis, zFirst;
         Assume(Memory.Spot spot) { this.spot = spot; }
         public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
-        public void reset() { t = 0; }
+        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
@@ -1853,7 +1860,17 @@ final class Skills {
                 }
             } else {
                 double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
-                if (d > .2) { steer(c, h, spot.x(), spot.z()); h.hold(c, Hands.Key.SNEAK, d < 1.2 || pose.equals("sneaken")); return Status.BUSY; }
+                if (d > .2) {
+                    // Schuin op de plek af liep hij in de xp farm 30 s vast in een hek-hoek. Geen voortgang: één as tegelijk.
+                    if (d < bestD - .05) { bestD = d; noGain = 0; } else if (++noGain == 10) { axis = true; zFirst = !zFirst; }
+                    double dx = spot.x() - p.getX(), dz = spot.z() - p.getZ();
+                    if (axis) {
+                        boolean doZ = zFirst ? Math.abs(dz) > .15 : Math.abs(dx) <= .15;
+                        if (doZ) steer(c, h, p.getX(), spot.z()); else steer(c, h, spot.x(), p.getZ());
+                        if (noGain > 40) { noGain = 0; bestD = d; zFirst = !zFirst; }
+                    } else steer(c, h, spot.x(), spot.z());
+                    h.hold(c, Hands.Key.SNEAK, d < 1.2 || pose.equals("sneaken")); return Status.BUSY;
+                }
                 stopAll(c, h);
                 h.hold(c, Hands.Key.SNEAK, pose.equals("sneaken"));
             }
