@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.82
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Librarians onthouden:** hij weet per librarian wat die verkoopt, zodra hij er één keer heeft gekeken. Daarna gaat hij meteen naar de goede, in plaats van 85 s te zoeken.
+- **Route mislukt is niet "niet te koop":** staat hij niet bij de hal (bijvoorbeeld vast op de trap), dan gaat hij opnieuw naar de hal, tot 3 keer.
+- **Ingangen:** vast op een stuk (gezien op de trap van de hal)? Dan gaat hij terug naar het vorige punt en probeert hij het preciezer opnieuw, tot 3 keer.
+- **Weinig emeralds:** eerst Sharpness, Fortune en Efficiency, dan Unbreaking, Silk Touch als laatste.
+
 ## 0.9.81
 
 Voor Minecraft 26.3 met Fabric API. Extra enchants zuiniger en sneller.

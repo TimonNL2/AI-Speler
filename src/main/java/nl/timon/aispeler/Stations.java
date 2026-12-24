@@ -335,6 +335,14 @@ final class Stations {
         }
         return best;
     }
+    static Map<String, Integer> enchantsOf(ItemStack s) {
+        var out = new java.util.LinkedHashMap<String, Integer>();
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) out.merge(en.getKey().getRegisteredName(), en.getIntValue(), Math::max);
+        }
+        return out;
+    }
     static String enchants(ItemStack s) {
         var out = new ArrayList<String>();
         for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
@@ -498,7 +506,9 @@ final class Stations {
     static final class Trade implements Skills.Task {
         final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT, aimT, aimTries; Skills.Task sub;
         net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
-        int minLv = 1;
+        int minLv = 1, reroutes;
+        /** Wat elke librarian verkoopt (enchant#level), per villager: na één keer kijken weet hij waar hij heen moet. */
+        static final Map<java.util.UUID, List<String>> OFFERS = new java.util.concurrent.ConcurrentHashMap<>();
         Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
         Trade(String ench, int minLv, int want, BlockPos hall) { this(ench, want, hall); this.minLv = minLv; }
         public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
@@ -522,6 +532,7 @@ final class Stations {
                 // De ruilen komen pas na het openen binnen (gezien: na 0,5 s afgewezen terwijl hij Mending wél verkoopt).
                 // Altijd minstens 1,5 s wachten, en tot 4 s als de lijst nog leeg is.
                 if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
+                if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) if (!o.isOutOfStock()) lst.add(en.getKey() + "#" + en.getValue()); OFFERS.put(opened.getUUID(), lst); }
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench, minLv)) { idx = i; break; }
@@ -553,8 +564,13 @@ final class Stations {
                 if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
                 for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
                         v -> v.isAlive() && !v.isBaby() && v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN) && !checked.contains(v.getId()))) {
-                    double d = v.distanceToSqr(p); if (d < bd) { bd = d; target = v; }
+                    // Al eerder bekeken? Dan weet ik wat hij verkoopt (gezien: 85 s zoeken naar Unbreaking).
+                    var known = OFFERS.get(v.getUUID()); boolean has = false;
+                    if (known != null) { for (var k : known) { var kk = k.split("#"); if (kk[0].equals(ench) && Integer.parseInt(kk[1]) >= minLv) has = true; } if (!has) continue; }
+                    double d = v.distanceToSqr(p) - (has ? 1e6 : 0); if (d < bd) { bd = d; target = v; }
                 }
+                // Niet bij de hal (bv. de trap op de route ging mis)? Dan eerst opnieuw erheen, niet meteen "niet te koop".
+                if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { Log.d("RUILEN", "niet bij de librarians, opnieuw naar de hal"); sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
                 if (target == null) return Skills.Status.fail("Geen librarian (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
                 ticks = 0;
             }

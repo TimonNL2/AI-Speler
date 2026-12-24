@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.82 librarians onthouden, trap opnieuw
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.81: precies kopen werkt (5 Unbreaking 3 voor 78 emeralds). De trap in de hal mislukte 1 op de 3 keer, en dan sloeg hij alle extra's over ("geen librarian").
+- **Wat veranderde**
+  - `Trade.OFFERS` (per villager-UUID, zolang het spel draait).
+  - Opnieuw naar de hal als hij er niet is (`reroutes`).
+  - `Skills.leg`: terug naar het vorige punt en preciezer opnieuw.
+  - Volgorde van de extra's naar belang.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** trap in de hal, librarians onthouden.
+
 ## 2026-12-24 · KLAAR · 0.9.81 één book per klik, alles in één ronde
 
 - **Door** Claude

@@ -1594,6 +1594,27 @@ final class Skills {
         }
         return out;
     }
+    /** Eén stuk van een ingang: lukt het niet (gezien: op de trap van de hal tegen de muur), dan terug naar het vorige punt
+     * en nog eens, preciezer (tot 3 keer). */
+    static Task leg(BlockPos q, BlockPos prev, String title, double prec) {
+        return new Task() {
+            Task cur; int tries;
+            public String titel() { return title; }
+            public String doing() { return cur != null ? cur.doing() : title; }
+            public void reset() { cur = null; }
+            public Status tick(Minecraft c, Hands h) {
+                if (cur == null) cur = Fly.to(c, q.getX(), q.getY(), q.getZ(), title).precise(tries == 0 ? prec : .08);
+                var st = cur.tick(c, h);
+                if (st.state() != State.MISLUKT) return st;
+                if (++tries > 3) return st;
+                Log.d("ROUTE", title + ": vast, terug en opnieuw (" + tries + ")");
+                var back = prev != null ? Fly.to(c, prev.getX(), prev.getY(), prev.getZ(), title + " (terug)").precise(.1) : null;
+                var again = (Task) new Later(title, () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), title).precise(.08));
+                cur = back != null ? new Seq(new ArrayList<>(List.of(back, again))) : again;
+                return Status.BUSY;
+            }
+        };
+    }
     /** Naar binnen of naar buiten via een ingang, of null als er geen past. Eerst naar buiten (uit de hal), dan pas
      * ergens anders naar binnen (gezien: van de villager hall naar de farm vloog hij recht tegen de muur van de hal). */
     static Task chainFor(Minecraft c, BlockPos from, BlockPos to) { return chainFor(c, from, to, null); }
@@ -1608,7 +1629,7 @@ final class Skills {
                 for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
                 var tasks = new ArrayList<Task>();
                 var rev = new ArrayList<>(pts.subList(0, k + 1)); java.util.Collections.reverse(rev);
-                for (var q : rev) tasks.add(new Later("Naar buiten", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar buiten: " + e.getKey()).precise(.3)));
+                for (int qi = 0; qi < rev.size(); qi++) { var q = rev.get(qi); var prev = qi > 0 ? rev.get(qi - 1) : null; tasks.add(leg(q, prev, "Naar buiten: " + e.getKey(), .2)); }
                 String key = e.getKey();
                 tasks.add(new Later("Verder", () -> { var mc = Minecraft.getInstance(); var nx = chainFor(mc, mc.player.blockPosition(), to, key); if (nx != null) return nx; var g = new Go(to, null); g.noChain = true; return g; }));
                 Log.d("ROUTE", "naar buiten via " + e.getKey() + " vanaf punt " + (k + 1));
@@ -1624,7 +1645,7 @@ final class Skills {
                 int k = 0; double bd = Double.MAX_VALUE;
                 for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
                 var tasks = new ArrayList<Task>();
-                for (var q : pts.subList(k, pts.size())) tasks.add(new Later("Verder naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Verder: " + e.getKey()).precise(.2)));
+                for (int qi = k; qi < pts.size(); qi++) { var q = pts.get(qi); var prev = qi > k ? pts.get(qi - 1) : null; tasks.add(leg(q, prev, "Verder: " + e.getKey(), .15)); }
                 var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
                 Log.d("ROUTE", "verder via " + e.getKey() + " vanaf punt " + (k + 1));
                 return new Seq(tasks);
@@ -1632,7 +1653,7 @@ final class Skills {
             if (toIn && !fromIn) { // naar binnen
                 var tasks = new ArrayList<Task>();
                 var g = new Go(pts.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
-                for (var q : pts) tasks.add(new Later("Naar binnen", () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), "Naar binnen: " + e.getKey()).precise(.2)));
+                for (int qi = 0; qi < pts.size(); qi++) { var q = pts.get(qi); var prev = qi > 0 ? pts.get(qi - 1) : null; tasks.add(leg(q, prev, "Naar binnen: " + e.getKey(), .15)); }
                 var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
                 Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
                 return new Seq(tasks);

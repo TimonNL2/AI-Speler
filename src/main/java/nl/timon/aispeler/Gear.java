@@ -158,6 +158,9 @@ final class Gear implements Skills.Task {
     /** Eerst alle books kopen in één keer bij de librarians, daarna alles op het anvil (gezien: per book heen en weer, 2 minuten per stuk). */
     private void extra(Minecraft c, Extra ignored) {
         var list = extras(c);
+        // Weinig emeralds: het belangrijkste eerst, Silk Touch als laatste.
+        var prio = List.of("minecraft:sharpness", "minecraft:fortune", "minecraft:efficiency", "minecraft:unbreaking", "minecraft:silk_touch");
+        list.sort(java.util.Comparator.comparingInt(e -> { int k = prio.indexOf(e.ench()); return k < 0 ? 99 : k; }));
         var groups = new java.util.LinkedHashMap<String, Integer>();
         for (var e : list) groups.merge(e.ench() + "#" + e.lv(), 1, Integer::sum);
         for (var g : groups.entrySet()) {
