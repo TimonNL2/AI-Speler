@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.2 trapdoor, bruikbare books, lapis
+
+- **Door** Claude
+- **Aanleiding** Test van 0.10.1. Hij stond op een dichte trapdoor boven de farm-plek, en 6x `Assume` mislukte. Een book met "efficiency 4, sharpness 3" werd overal geweigerd.
+- **Wat veranderde**
+  - `Assume`: als y hoger is dan plek + 0.6, zoekt `gap()` een open kolom binnen 2 blocks. Hij stuurt erheen en sneakt alleen als hij vliegt.
+  - `Books.gain`: wat niet past (`applies`) of botst (`conflicts`), telt niet mee. Iets ongewensts dat wel past, geeft -1. Fase 1 sorteert op winst.
+  - Lapis tot 64 bij het halen van plain books. `fails` voor "levels halen" wordt gewist na een gelukte poging.
+- **Getest** `java Build.java` (365 controles).
+
 ## 2026-12-24 · KLAAR · 0.10.1 books: wegleggen bij de base, drops bij de table
 
 - **Door** Claude

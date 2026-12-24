@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Te hoog op de plek:** staat hij boven de plek (bijvoorbeeld op een dichte trapdoor), dan loopt hij naar een opening ernaast en zakt hij erdoor. Daarna gaat hij op de plek staan.
+- **Meer books zijn bruikbaar:** een enchant die niet op het stuk past of botst met wat erop zit, zet het anvil niet op. Zo'n book weigert hij dus niet meer. Hij weigert alleen een book met iets ongewensts dat er wel op zou komen, zoals Fire Aspect of Knockback. Sharpness op de axe is goed.
+- **Grootste winst eerst:** hij zet eerst het book op de gear dat de meeste levels oplevert.
+- **Lapis mee:** als hij nieuwe plain books haalt, neemt hij ook lapis mee tot 64.
+- Mislukte "levels halen"-pogingen tellen niet meer mee na een gelukte.
+
 ## 0.10.1
 
 Voor Minecraft 26.3 met Fabric API.

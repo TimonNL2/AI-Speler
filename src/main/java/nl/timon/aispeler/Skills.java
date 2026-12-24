@@ -1841,7 +1841,7 @@ final class Skills {
         final Memory.Spot spot; private int t, noGain; private double bestD = 1e9; private boolean axis, zFirst;
         Assume(Memory.Spot spot) { this.spot = spot; }
         public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
-        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; }
+        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
@@ -1859,6 +1859,15 @@ final class Skills {
                     return Status.BUSY;
                 }
             } else {
+                // Te hoog (gezien: op een dichte trapdoor boven de plek in de xp farm): naar een opening ernaast en zakken.
+                if (p.getY() > spot.y() + .6 && Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ()) < 4) {
+                    if (gap == null) gap = gap(c);
+                    if (gap == null) { stopAll(c, h); return Status.fail("Ik sta te hoog en zie geen opening naar de plek."); }
+                    steer(c, h, gap.getX() + .5, gap.getZ() + .5);
+                    h.hold(c, Hands.Key.SNEAK, Fly.flying(c)); // op de grond niet sneaken: dan val ik de opening niet in
+                    return Status.BUSY;
+                }
+                gap = null;
                 double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
                 if (d > .2) {
                     // Schuin op de plek af liep hij in de xp farm 30 s vast in een hek-hoek. Geen voortgang: één as tegelijk.
@@ -1875,6 +1884,21 @@ final class Skills {
                 h.hold(c, Hands.Key.SNEAK, pose.equals("sneaken"));
             }
             return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
+        }
+        private BlockPos gap;
+        /** Een open kolom vlak bij de plek, van mijn hoogte tot op de hoogte van de plek. */
+        private BlockPos gap(Minecraft c) {
+            var p = c.player; var l = c.level; int y0 = (int) Math.floor(spot.y() + .01), y1 = (int) Math.floor(p.getY() + .01);
+            BlockPos best = null; double bd = 1e9;
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int x = (int) Math.floor(spot.x()) + dx, z = (int) Math.floor(spot.z()) + dz; boolean open = true;
+                for (int y = y0; y <= y1 + 1 && open; y++) { var q = new BlockPos(x, y, z); open = l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getFluidState(q).isEmpty(); }
+                if (!open) continue;
+                double d = Math.hypot(x + .5 - p.getX(), z + .5 - p.getZ());
+                if (d < bd) { bd = d; best = new BlockPos(x, y0, z); }
+            }
+            Log.d("PLEK", best == null ? "te hoog, geen opening" : "te hoog: via opening " + best.toShortString());
+            return best;
         }
         private static void steer(Minecraft c, Hands h, double x, double z) {
             var p = c.player;

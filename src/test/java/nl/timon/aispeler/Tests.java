@@ -918,6 +918,9 @@ public class Tests {
             && !Gear.Books.OK.get("chestplate").contains("minecraft:protection"), "books: nooit fire aspect of knockback op het sword, geen protection op de chestplate (fire protection)");
         ok(Gear.Books.KEEP.contains("minecraft:sharpness") && Gear.Books.KEEP.contains("minecraft:feather_falling") && !Gear.Books.KEEP.contains("minecraft:fire_aspect"),
             "books: sharpness en feather falling bewaren om samen te voegen, fire aspect niet");
+        ok(Gear.Books.applies("axe", "minecraft:sharpness") && !Gear.Books.applies("pickaxe", "minecraft:sharpness") && Gear.Books.applies("sword", "minecraft:fire_aspect")
+            && Gear.Books.conflicts(java.util.Map.of("minecraft:fire_protection", 4), "minecraft:protection") && !Gear.Books.conflicts(java.util.Map.of("minecraft:unbreaking", 3), "minecraft:protection"),
+            "books: sharpness past op de axe, niet op de pickaxe; protection botst met fire protection");
         p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
         ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
         ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")

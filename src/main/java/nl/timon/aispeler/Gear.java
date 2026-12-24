@@ -437,19 +437,50 @@ final class Gear implements Skills.Task {
             }
             key = k; sub = t; Log.d("BOOKS", k);
         }
-        /** Levert dit book iets op voor dit stuk, en staat er niets ongewensts op? */
-        static boolean useful(ItemStack piece, ItemStack book) {
-            var ok = OK.getOrDefault(kind(piece), Set.of()); var have = Stations.enchantsOf(piece); var add = Stations.enchantsOf(book);
-            if (add.isEmpty()) return false;
-            boolean gain = false;
-            for (var e : add.entrySet()) {
-                if (!ok.contains(e.getKey())) return false;
-                int cur = have.getOrDefault(e.getKey(), 0), lv = e.getValue();
-                int res = lv == cur ? Math.min(cur + 1, MAX.getOrDefault(e.getKey(), cur)) : Math.max(cur, lv);
-                if (res > cur) gain = true;
-            }
-            return gain;
+        /** Wat het anvil op dit soort stuk kan zetten (vanilla). Wat niet past, slaat het anvil gewoon over. */
+        static final Set<String> ARMOR = Set.of("minecraft:protection", "minecraft:fire_protection", "minecraft:blast_protection", "minecraft:projectile_protection",
+            "minecraft:thorns", "minecraft:unbreaking", "minecraft:mending", "minecraft:binding_curse", "minecraft:vanishing_curse");
+        static final Set<String> DIG = Set.of("minecraft:efficiency", "minecraft:silk_touch", "minecraft:fortune", "minecraft:unbreaking", "minecraft:mending", "minecraft:vanishing_curse");
+        static boolean applies(String kind, String e) {
+            return switch (kind) {
+                case "sword" -> Set.of("minecraft:sharpness", "minecraft:smite", "minecraft:bane_of_arthropods", "minecraft:knockback", "minecraft:fire_aspect", "minecraft:looting",
+                    "minecraft:sweeping_edge", "minecraft:unbreaking", "minecraft:mending", "minecraft:vanishing_curse").contains(e);
+                case "axe" -> DIG.contains(e) || e.equals("minecraft:sharpness") || e.equals("minecraft:smite") || e.equals("minecraft:bane_of_arthropods");
+                case "pickaxe", "shovel", "hoe" -> DIG.contains(e);
+                case "helmet" -> ARMOR.contains(e) || e.equals("minecraft:respiration") || e.equals("minecraft:aqua_affinity");
+                case "chestplate" -> ARMOR.contains(e);
+                case "leggings" -> ARMOR.contains(e) || e.equals("minecraft:swift_sneak");
+                case "boots" -> ARMOR.contains(e) || Set.of("minecraft:feather_falling", "minecraft:depth_strider", "minecraft:frost_walker", "minecraft:soul_speed").contains(e);
+                default -> false;
+            };
         }
+        static final List<Set<String>> EXCLUSIVE = List.of(
+            Set.of("minecraft:protection", "minecraft:fire_protection", "minecraft:blast_protection", "minecraft:projectile_protection"),
+            Set.of("minecraft:sharpness", "minecraft:smite", "minecraft:bane_of_arthropods"),
+            Set.of("minecraft:silk_touch", "minecraft:fortune"), Set.of("minecraft:depth_strider", "minecraft:frost_walker"));
+        static boolean conflicts(Map<String, Integer> have, String e) {
+            for (var g : EXCLUSIVE) if (g.contains(e)) for (var h : have.keySet()) if (!h.equals(e) && g.contains(h)) return true;
+            return false;
+        }
+        /** Hoeveel levels dit book dit stuk oplevert; 0 = niets, -1 = er komt iets ongewensts op. Wat niet past of botst met
+         * wat er al op zit, zet het anvil niet op (alleen 1 level extra), dus dat is geen bezwaar. */
+        static int gain(ItemStack piece, ItemStack book) {
+            String k = kind(piece);
+            var ok = new HashSet<>(OK.getOrDefault(k, Set.of())); if (k.equals("axe")) ok.add("minecraft:sharpness");
+            var have = Stations.enchantsOf(piece); var add = Stations.enchantsOf(book);
+            int g = 0;
+            for (var e : add.entrySet()) {
+                String n = e.getKey();
+                if (!applies(k, n) || conflicts(have, n)) continue;
+                if (!ok.contains(n)) return -1;
+                int cur = have.getOrDefault(n, 0), lv = e.getValue();
+                int res = lv == cur ? Math.min(cur + 1, MAX.getOrDefault(n, cur)) : Math.max(cur, lv);
+                g += Math.max(0, res - cur);
+            }
+            return g;
+        }
+        /** Levert dit book iets op voor dit stuk, en komt er niets ongewensts op? */
+        static boolean useful(ItemStack piece, ItemStack book) { return gain(piece, book) > 0; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (sub != null) {
                 var s = sub.tick(c, h);
@@ -458,6 +489,7 @@ final class Gear implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + " lukte niet (" + f + "x): " + s.info()); if (key.startsWith("anvil ")) bad.add(key); }
                 else {
                     if (key.equals("enchanten")) made++;
+                    if (key.equals("levels halen")) fails.remove("levels halen");
                     if (key.equals("books halen")) home = c.player.blockPosition();
                     // "Niets weggelegd" is ook mislukt (gezien: 97 klikken in een volle kist en dan opnieuw).
                     if (key.equals("books wegleggen") && junkBooks(c) >= junkBefore) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", "books wegleggen: niets weggelegd (" + f + "x)"); }
@@ -471,6 +503,8 @@ final class Gear implements Skills.Task {
             if (phase == 1 && Resources.Toss.free(c) < 1 && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(2, Books::drop)); return Skills.Status.BUSY; }
             if (phase == 0) {
                 int plain = Skills.count(c, st -> st.is(Items.BOOK));
+                // Lapis meteen mee als ik toch books ga halen: 3 per book.
+                if (plain == 0 && Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 60 && fails.getOrDefault("lapis halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } }
                 if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.fetchTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (fails.getOrDefault("enchanten", 0) >= 4 || fails.getOrDefault("levels halen", 0) >= 6) { phase = 1; return Skills.Status.BUSY; }
@@ -522,10 +556,13 @@ final class Gear implements Skills.Task {
                         a.maxCost = 39; start(k, a); return Skills.Status.BUSY;
                     }
                 }
-                for (var piece : all) {
-                    if (!netherite(piece)) continue;
-                    for (var book : books) {
-                        if (!useful(piece, book)) continue;
+                // Grootste winst eerst (Efficiency 5 op een pickaxe vóór Sharpness 3 op het sword).
+                var pairs = new ArrayList<ItemStack[]>();
+                for (var piece : all) if (netherite(piece)) for (var book : books) if (gain(piece, book) > 0 && !bad.contains(anvilKey(piece, book)) && fails.getOrDefault(anvilKey(piece, book), 0) < 1) pairs.add(new ItemStack[]{piece, book});
+                pairs.sort((x, y) -> gain(y[0], y[1]) - gain(x[0], x[1]));
+                for (var pr : pairs) {
+                    var piece = pr[0]; var book = pr[1];
+                    {
                         String sig = Stations.enchants(piece), bsig = Stations.enchants(book);
                         String k = anvilKey(piece, book);
                         if (bad.contains(k) || fails.getOrDefault(k, 0) >= 1) continue;
