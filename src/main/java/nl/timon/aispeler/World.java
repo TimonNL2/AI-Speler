@@ -130,6 +130,7 @@ final class World implements Pathfinder.Grid {
     /** Gras, bloemen of struiken die tussen jou en het doel staan (die sla je eerst weg, zoals een speler doet). */
     static BlockPos lastSoft;
     /** Raakt de blik vanaf het oog dit blok? Zacht spul ertussen (gras, bloemen) telt niet als muur: dat slaat hij weg. */
+    static boolean seesPoint(Minecraft c, Vec3 eye, Vec3 v, BlockPos pos, double reach) { return eye.distanceTo(v) <= reach && sees(c, eye, v, pos, c.player); }
     private static boolean sees(Minecraft c, Vec3 eye, Vec3 v, BlockPos pos, net.minecraft.world.entity.Entity p) {
         Vec3 from = eye, end = v.add(v.subtract(eye).normalize().scale(.05));
         BlockPos soft = null;

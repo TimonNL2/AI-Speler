@@ -650,6 +650,7 @@ final class Resources {
                         if (steps != null) return Skills.Status.BUSY;
                     }
                 }
+                if (found.isEmpty() && !poor.isEmpty()) { poor.clear(); return Skills.Status.BUSY; }
                 if (found.isEmpty()) {
                     if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
                     return Skills.Status.BUSY;
@@ -680,6 +681,10 @@ final class Resources {
                 douse = null; Skills.Mine.release(c, h);
                 // Nog vuur vlak bij de ore (gezien: hetzelfde vuur bleef terugkomen en hij liep er toch in): deze plek laten.
                 if (mine != null && !fires(c.level, mine.targets(), 3).isEmpty()) {
+                    // Alleen de ores vlak bij het vuur laten; de rest van de ader gewoon halen (gezien: 16 quartz overgeslagen om één vuur).
+                    var hot = fires(c.level, mine.targets(), 3); int all = mine.targets().size();
+                    var near = mine.targets().stream().filter(q -> hot.stream().anyMatch(f -> f.distSqr(q) <= 2.5 * 2.5)).toList();
+                    if (near.size() < all && mine.drop(near::contains) > 0) { Log.d("GRAVEN", "vuur ging niet uit: " + near.size() + " van de " + all + " ores daar laat ik zitten"); return Skills.Status.BUSY; }
                     var at = mine.targets().iterator().next();
                     burnt.add(at.immutable()); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
                     mine = null; return Skills.Status.BUSY;
@@ -695,6 +700,15 @@ final class Resources {
                 approach = null;
                 if (as.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "kom niet bij vaste grond voor de ore (" + as.info() + "): die plek sla ik over"); mine = null; return Skills.Status.BUSY; }
             }
+            // Opbrengst van het item zelf bijhouden (netherrack telt niet): te weinig, dan naar een ander stuk.
+            if (!debris()) {
+                if (got > rateGot || rateT == 0) { if (got - rateGot >= 4 || rateT == 0) { rateT = 1; rateGot = got; } }
+                if (++rateT > 20 * 60) {
+                    rateT = 0; poor.add(c.player.blockPosition().immutable());
+                    Log.d("VOORTGANG", "maar " + (got - rateGot) + "x " + item.replace("minecraft:", "") + " in 60 s: dit stuk (16 blokken) sla ik over");
+                    rateGot = got; tried.addAll(mine.targets()); Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null; return Skills.Status.BUSY;
+                }
+            }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return s;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
@@ -702,6 +716,7 @@ final class Resources {
             return Skills.Status.BUSY;
         }
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
+        private final List<BlockPos> poor = new ArrayList<>(); private int rateT, rateGot;
         private List<BlockPos> find(Minecraft c, int want) {
             wet = block.equals("minecraft:clay") && Skills.diver(c);
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
@@ -719,13 +734,15 @@ final class Resources {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 double d = x * x + z * z + y * y * 3;
-                if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
+                if (d >= bd || !poor.isEmpty() && poor.stream().anyMatch(b -> b.distSqr(mp) < 16 * 16) || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir() || wet && World.id(lvl.getBlockState(n)).equals("minecraft:water")) { open = true; break; } }
                 // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
                 List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp, debris() ? 8 : 3) : null;
                 if (way == null) continue;
                 d += way.size() * 40;
+                // Liever een ader dan één los blok: per ontbrekende buur (tot 6) telt het als een stukje verder weg.
+                if (buried()) { int nb = 0; for (var n : BlockPos.betweenClosed(mp.offset(-1, -1, -1), mp.offset(1, 1, 1))) if (is(World.id(lvl.getBlockState(n)))) nb++; d += Math.max(0, 7 - nb) * 40; }
                 if (d >= bd) continue;
                 if (!ok(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 // Een gangetje kan alleen vanaf vaste grond, en boven open lava hak ik niets zonder vaste grond onder mij.

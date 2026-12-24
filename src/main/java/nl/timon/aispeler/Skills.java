@@ -52,6 +52,12 @@ final class Skills {
         double pitch = Math.toDegrees(-Math.atan2(d.y, flat));
         return turn(c, yaw, pitch, tolerance);
     }
+    /** Kijkrichting {yaw, pitch} voor een punt bijna recht boven of onder mijn ogen: sta ik binnen de kolom van het blok, dan recht
+     * omhoog of omlaag (de draairichting maakt dan niet uit), anders precies naar het punt. */
+    static double[] steep(double ex, double ey, double ez, double ax, double ay, double az, int bx, int bz, double yawNow) {
+        if (ex > bx + .05 && ex < bx + .95 && ez > bz + .05 && ez < bz + .95) return new double[] { yawNow, ay > ey ? -90 : 90 };
+        return new double[] { Math.toDegrees(Math.atan2(-(ax - ex), az - ez)), Math.toDegrees(-Math.atan2(ay - ey, Math.hypot(ax - ex, az - ez))) };
+    }
     static boolean turn(Minecraft c, double yaw, double pitch, double tolerance) {
         var p = c.player;
         double dy = wrap(yaw - p.getYRot()), dp = Math.max(-90, Math.min(90, pitch)) - p.getXRot();
@@ -492,7 +498,19 @@ final class Skills {
                 walk = null; fly = null; current = null; release(c, h); return Status.BUSY;
             }
 
-            Vec3 aim = World.aim(c, current, REACH);
+            // Onderweg naar een betere plek voor een blok dat ik al kan zien: eerst daar aankomen (anders stopte de vlucht na 1 tik).
+            if (relocating) {
+                if (fly != null && ++flyT < 20 * 10) { ticks--; if (fly.tick(c, h).state() == State.BEZIG) return Status.BUSY; }
+                relocating = false; if (fly != null) { Fly.stop(c, h); fly = null; }
+                return Status.BUSY;
+            }
+            // Eén mikpunt aanhouden zolang het te zien is: elke tik een ander punt geeft een vizier dat nooit stil staat.
+            Vec3 eye0 = c.player.getEyePosition();
+            boolean keep = keepAim != null && current.equals(keepFor) && World.seesPoint(c, eye0, keepAim, current, REACH);
+            Vec3 aim = keep ? keepAim : World.aim(c, current, REACH);
+            // Mijn vizier staat er al op: dat punt is dus goed (gezien: 10 keer heen en weer tussen de ore en het blok ervoor).
+            if (aim == null && c.hitResult instanceof BlockHitResult hb && hb.getType() == HitResult.Type.BLOCK && hb.getBlockPos().equals(current)) aim = hb.getLocation();
+            keepAim = aim; keepFor = current;
             // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
             boolean under = underFalling(c, current);
             if (aim == null || under) {
@@ -563,7 +581,7 @@ final class Skills {
             // Zwevend hakken gaat vijf keer zo traag. Is er een plek op de grond (of op de bodem van het water) binnen bereik, dan daarheen.
             if (!c.player.onGround() && Fly.flying(c) && (!noFly || through != null) && !current.equals(groundFor)) {
                 groundFor = current;
-                if (state.getDestroyProgress(c.player, lvl, current) < 1 / 25f && toSpot(c, true)) { release(c, h); Log.d("MINEN", "zwevend gaat te traag: naar vaste grond bij " + spot.toShortString()); return Status.BUSY; }
+                if (state.getDestroyProgress(c.player, lvl, current) < 1 / 25f && toSpot(c, true)) { relocating = true; release(c, h); Log.d("MINEN", "zwevend gaat te traag: naar vaste grond bij " + spot.toShortString()); return Status.BUSY; }
             }
             // Veel langer aan het slaan dan dit blok hoort te kosten: ergens anders gaan staan, daarna dit blok laten.
             if (h.holding(Hands.Key.AANVAL)) hitT++;
@@ -572,7 +590,7 @@ final class Skills {
             else if (hitT > 40 + 3 / Math.max(.002f, per)) {
                 hitT = 0; badSpots.add(c.player.blockPosition()); release(c, h);
                 Log.d("MINEN", "ik sla te lang op " + current.toShortString() + " " + World.id(state) + (moved ? ": eerst een ander blok" : ": dichterbij gaan staan"));
-                if (!moved && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { moved = true; return Status.BUSY; }
+                if (!moved && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { moved = relocating = true; return Status.BUSY; }
                 if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("lukt niet " + current.toShortString()); }
                 current = null; return Status.BUSY;
             }
@@ -597,8 +615,24 @@ final class Skills {
                 // Mikpunt vlak naast mijn ogen (bv. een trap omlaag): look() houdt dan de oude richting aan en ik kijk de
                 // verkeerde kant op. Dan naar het midden van het blok draaien.
                 var eye = c.player.getEyePosition(); var mid = Vec3.atCenterOf(current);
-                if (Math.hypot(aim.x - eye.x, aim.z - eye.z) < .35 && Math.hypot(mid.x - eye.x, mid.z - eye.z) >= .35) look(c, mid, 1); else look(c, aim, 1);
-                if (++aimStuck > 20) { aimStuck = 0; look(c, mid, 1); }
+                if (Math.hypot(aim.x - eye.x, aim.z - eye.z) < .35) {
+                    // (Bijna) recht boven of onder mij. Sta ik eronder, dan recht omhoog; anders echt naar dat punt draaien. look()
+                    // hield hier de oude richting aan en keek er dan naast (gezien: tot 17 s mikken op quartz 3 tot 5 blocks hoger).
+                    double[] g = steep(eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, current.getX(), current.getZ(), c.player.getYRot());
+                    turn(c, g[0], g[1], .5);
+                } else look(c, aim, 1);
+                if (++aimStuck > 20) {
+                    // Een seconde gemikt en nog niet raak: een ander punt, daarna een andere plek, daarna een ander blok.
+                    aimStuck = 0; keepAim = null; aimMiss = current.equals(missFor) ? aimMiss + 1 : 1; missFor = current;
+                    if (aimMiss == 1) look(c, mid, 1);
+                    else {
+                        Log.d("MINEN", "mikken op " + current.toShortString() + " lukt niet vanaf " + c.player.blockPosition().toShortString() + (aimMiss == 2 ? ": andere plek" : ": eerst een ander blok"));
+                        release(c, h); badSpots.add(c.player.blockPosition());
+                        if (aimMiss == 2 && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { relocating = true; return Status.BUSY; }
+                        if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("niet te raken " + current.toShortString()); }
+                        current = null; return Status.BUSY;
+                    }
+                }
             } else aimStuck = 0;
             // Gras of een bloem voor het blok: dat slaat de aanval eerst weg (zoals bij jou), daarna het blok zelf.
             h.hold(c, Hands.Key.AANVAL, onTarget || World.softInWay(c, current));
@@ -629,6 +663,9 @@ final class Skills {
         }
         /** Vlieg naar een plek waar ik het blok kan zien en raken: liefst met grond eronder, anders zwevend, nooit boven lava.
          * Is er geen plek met zicht en mag ik blokken weghakken, dan een plek binnen bereik. */
+        private boolean relocating; private Vec3 keepAim; private BlockPos keepFor, missFor; private int aimMiss;
+        /** Blokken uit de lijst halen (vuur ernaast dat niet uitgaat); geeft terug hoeveel er overblijven. */
+        int drop(Predicate<BlockPos> bad) { todo.removeIf(bad); if (current != null && bad.test(current)) current = null; return todo.size() + (current == null ? 0 : 1); }
         private BlockPos groundFor, hitFor; private int hitT; private boolean moved;
         private boolean toSpot(Minecraft c) { return toSpot(c, false); }
         private boolean toSpot(Minecraft c, boolean ground) {
