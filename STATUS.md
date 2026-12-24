@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.23
+
+- Veranderd: `Brain.Yield` (voortgang per taak), `Seq/Optional.unstick`, `Mine` gaat van zweven naar vaste grond en laat een blok los waar hij te lang op slaat.
+- Getest: bouw en controles (ook 40 s en 90 s zonder opbrengst).
+- Nog in het spel testen: clay in een rivier; zoek in het log op VOORTGANG en "zwevend gaat te traag".
+
 ## 2026-12-24 0.15.22
 
 - Veranderd: `Skills.diver`, `Mine.wet` (clay, Respiration), `Mine.flyTo` voor drops, `Dig.ok`, `Brain.needAir`. Voorheen zwom hij al na 2 s onder water omhoog en sloeg `Dig` clay naast water over.

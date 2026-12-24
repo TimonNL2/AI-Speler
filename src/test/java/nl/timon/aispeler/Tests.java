@@ -1111,6 +1111,18 @@ public class Tests {
         ok(Gather.order(false, true, true) < Gather.order(false, true, false) && Gather.order(false, true, false) < Gather.order(false, false, true) && Gather.order(false, false, true) < Gather.order(true, true, true), "volgorde: smelten, craften, zelf halen, eerder mislukt");
         ok("fletcher".equals(Stations.Trade.seller("minecraft:bow")) && Stations.Trade.seller("minecraft:diamond") == null, "bows alleen bij de fletcher");
         ok(!Brain.needAir(200, 300, 20, false, true) && Brain.needAir(119, 300, 20, false, true) && Brain.needAir(200, 300, 9, false, true) && Brain.needAir(200, 300, 20, false, false) && Brain.needAir(200, 300, 20, true, true), "onder water: met Respiration tot 40% lucht, daarna tot vol");
+        {
+            // Voortgang per taak: slaan zonder dat er iets bijkomt, gewoon werk, en een lange vlucht.
+            var y1 = new Brain.Yield(); var y2 = new Brain.Yield(); var y3 = new Brain.Yield(); var y4 = new Brain.Yield(); long hit = -1, work = -1, fly = -1, drops = -1;
+            for (int t = 0; t < 20 * 120; t++) {
+                long now = 1000 + t * 50L;
+                if (hit < 0 && !y1.check(now, 0, 64, 0, 5, "clay (0 gebroken)", false, true).isEmpty()) hit = t / 20;
+                if (work < 0 && !y2.check(now, 0, 64, 0, 5 + t / 100, "clay (" + t / 100 + " gebroken)", true, true).isEmpty()) work = t / 20;
+                if (fly < 0 && !y3.check(now, t * .5, 64, 0, 5, "vliegen", true, false).isEmpty()) fly = t / 20;
+                if (drops < 0 && !y4.check(now, 0, 64, 0, 5, "clay (" + t / 100 + " gebroken)", true, true).isEmpty()) drops = t / 20;
+            }
+            ok(hit >= 38 && hit <= 42 && work < 0 && fly < 0 && drops >= 88 && drops <= 92, "voortgang: slaan zonder resultaat na 40 s, niets oprapen na 90 s, gewoon werk en vliegen nooit: " + hit + " " + work + " " + fly + " " + drops);
+        }
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
     }

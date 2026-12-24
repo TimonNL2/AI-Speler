@@ -560,6 +560,22 @@ final class Skills {
             }
             boolean hover = spot != null && c.player.position().distanceTo(Vec3.atBottomCenterOf(spot)) < 1.5 && c.level.getBlockState(spot.below()).getCollisionShape(c.level, spot.below()).isEmpty();
             if (Fly.flying(c) && !hover && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
+            // Zwevend hakken gaat vijf keer zo traag. Is er een plek op de grond (of op de bodem van het water) binnen bereik, dan daarheen.
+            if (!c.player.onGround() && Fly.flying(c) && (!noFly || through != null) && !current.equals(groundFor)) {
+                groundFor = current;
+                if (state.getDestroyProgress(c.player, lvl, current) < 1 / 25f && toSpot(c, true)) { release(c, h); Log.d("MINEN", "zwevend gaat te traag: naar vaste grond bij " + spot.toShortString()); return Status.BUSY; }
+            }
+            // Veel langer aan het slaan dan dit blok hoort te kosten: ergens anders gaan staan, daarna dit blok laten.
+            if (h.holding(Hands.Key.AANVAL)) hitT++;
+            float per = state.getDestroyProgress(c.player, lvl, current);
+            if (!current.equals(hitFor)) { hitFor = current; hitT = 0; moved = false; }
+            else if (hitT > 40 + 3 / Math.max(.002f, per)) {
+                hitT = 0; badSpots.add(c.player.blockPosition()); release(c, h);
+                Log.d("MINEN", "ik sla te lang op " + current.toShortString() + " " + World.id(state) + (moved ? ": eerst een ander blok" : ": dichterbij gaan staan"));
+                if (!moved && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { moved = true; return Status.BUSY; }
+                if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("lukt niet " + current.toShortString()); }
+                current = null; return Status.BUSY;
+            }
             int tool = bestTool(c, state);
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
@@ -613,15 +629,18 @@ final class Skills {
         }
         /** Vlieg naar een plek waar ik het blok kan zien en raken: liefst met grond eronder, anders zwevend, nooit boven lava.
          * Is er geen plek met zicht en mag ik blokken weghakken, dan een plek binnen bereik. */
-        private boolean toSpot(Minecraft c) {
-            var q = spotFor(c, true); if (q == null && through != null) q = spotFor(c, false);
+        private BlockPos groundFor, hitFor; private int hitT; private boolean moved;
+        private boolean toSpot(Minecraft c) { return toSpot(c, false); }
+        private boolean toSpot(Minecraft c, boolean ground) {
+            var q = spotFor(c, true, ground); if (q == null && ground) return false;
+            if (q == null && through != null) q = spotFor(c, false, false);
             if (q == null) return false;
             spot = q; flyT = 0; walk = null;
             var t = FlyRoute.of(c, q, "Vlieg naar het blok");
             fly = t instanceof Fly f ? f.precise(.3) : ((FlyRoute) t).precise(.3);
             return true;
         }
-        private BlockPos spotFor(Minecraft c, boolean sight) {
+        private BlockPos spotFor(Minecraft c, boolean sight, boolean onlyGround) {
             var l = c.level; var me = c.player.position(); var t = current;
             record Cand(BlockPos at, double cost) {}
             var cand = new ArrayList<Cand>();
@@ -630,6 +649,7 @@ final class Skills {
                 if (badSpots.contains(q) || new Vec3(q.getX() + .5, q.getY() + 1.62, q.getZ() + .5).distanceTo(Vec3.atCenterOf(t)) > REACH - .2) continue;
                 if (!open(l, q, wet) || !open(l, q.above(), wet) || World.hot(l, q) || !floorNotLava(l, q)) continue;
                 boolean ground = !l.getBlockState(q.below()).getCollisionShape(l, q.below()).isEmpty();
+                if (!ground && onlyGround) continue;
                 cand.add(new Cand(q, me.distanceTo(Vec3.atBottomCenterOf(q)) + (ground ? 0 : 3) + (dx == 0 && dz == 0 ? 6 : 0)));
             }
             cand.sort(Comparator.comparingDouble(Cand::cost));
@@ -2927,6 +2947,7 @@ final class Skills {
     /** Taken na elkaar. */
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;
+        @Override public boolean unstick(String why) { return i < tasks.size() && tasks.get(i).unstick(why); }
         Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
         public String titel() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
         public String doing() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
@@ -3195,6 +3216,7 @@ final class Skills {
     /** Een bijzaak: lukt het niet, dan gewoon door (niet de hele stap laten mislukken). */
     static final class Optional implements Task {
         final Task inner; final String title;
+        @Override public boolean unstick(String why) { return inner.unstick(why); }
         Optional(Task inner, String title) { this.inner = inner; this.title = title; }
         public String titel() { return title + ": " + inner.titel(); }
         public void reset() { inner.reset(); }

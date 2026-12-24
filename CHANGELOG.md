@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.23
+
+- Hij let nu zelf op of zijn werk iets oplevert. Is hij 40 seconden bezig op dezelfde plek zonder voortgang, of hakt hij 90 seconden zonder dat er iets bijkomt, dan kiest hij zelf een andere aanpak. Dat staat als VOORTGANG in het logboek en in het pauzelogboek.
+- Minen: hakt hij zwevend en kan hij ook ergens staan, dan gaat hij daarheen (zwevend is vijf keer zo traag). Slaat hij veel langer dan een block hoort te kosten, dan gaat hij ergens anders staan en neemt hij daarna een ander block.
+- Loopt één stap van een reeks vast, dan kiest die stap een andere plek in plaats van dat het hele item mislukt.
+
 ## 0.15.22
 
 - Clay minen: met een helm met Respiration gaat hij het water in en hakt hij onder water, staand op de bodem als dat kan. Bij minder dan 40% lucht of 5 hartjes gaat hij omhoog tot zijn lucht weer vol is. Drops haalt hij vliegend uit het water.

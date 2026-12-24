@@ -327,6 +327,28 @@ public final class Brain {
         return t.contains("xp-farm") || t.contains("Enchanten") || t.contains("Anvil") || t.contains("Ruilen") || t.contains("Smithing") || t.contains("Grindstone") || t.contains("Op de plek gaan staan");
     }
     private long lastMoveKeyT;
+    private final Yield yield = new Yield();
+    /** Levert het werk iets op? Let op de inventaris, de tellers in de titel en of ik echt ergens heen ga. */
+    static final class Yield {
+        private long last, hitMs; private double x, y, z; private int inv = -1; private String title = "";
+        private long moveSpent, gainSpent;
+        /** Even iets anders (wachten, menu, eten): die tijd telt niet mee. */
+        String pause(long now) { last = now; return ""; }
+        String check(long now, double px, double py, double pz, int count, String t, boolean moving, boolean hitting) {
+            long dt = last == 0 ? 0 : Math.min(200, Math.max(0, now - last)); last = now;
+            double d = Math.sqrt((px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z));
+            if (count != inv) { gainSpent = 0; hitMs = 0; }
+            if (count != inv || !t.equals(title) || d > 12) { x = px; y = py; z = pz; title = t; moveSpent = 0; }
+            // Ver weg gevlogen: een nieuwe plek, dus de teller voor "niets erbij" ook opnieuw.
+            if (d > 32) { gainSpent = 0; hitMs = 0; }
+            inv = count;
+            if (moving || hitting) moveSpent += dt;
+            gainSpent += dt; if (hitting) hitMs += dt;
+            if (moveSpent > 40_000) { moveSpent = 0; return "Al 40 seconden bezig op dezelfde plek zonder voortgang"; }
+            if (gainSpent > 90_000 && hitMs > 25_000) { gainSpent = 0; hitMs = 0; return "Al 90 seconden aan het hakken en er komt niets bij"; }
+            return "";
+        }
+    }
     private boolean boxed(Minecraft c, Skills.Task run) {
         var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String t = run.titel() + "|" + run.doing();
@@ -624,6 +646,21 @@ public final class Brain {
                 s = Skills.Status.fail(why);
             }
         }
+        // Druk bezig zonder dat het iets oplevert (timon 24-12: hij bleef boven het water naar clay hakken, en timon moest dat zelf
+        // zien): zelf een andere aanpak kiezen.
+        if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck)) {
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+            int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+            String why = exempt ? yield.pause(System.currentTimeMillis()) : yield.check(System.currentTimeMillis(), p.getX(), p.getY(), p.getZ(), inv, run.titel(), hands.moving(), hands.holding(Hands.Key.AANVAL));
+            if (!why.isEmpty()) {
+                Log.d("VOORTGANG", why + ": " + run.titel() + " (" + run.doing() + "), ik kies een andere aanpak");
+                note(why + ". " + run.titel());
+                if (run.unstick(why + ".")) { hands.releaseAll(c); return; }
+                // Alleen als er echt niets gebeurt opgeven; breekt hij wel blocks maar raapt hij niets op, dan mag dat doorgaan.
+                if (!why.contains("hakken")) s = Skills.Status.fail(why + ".");
+            }
+        } else yield.pause(System.currentTimeMillis());
         if (s.state() == Skills.State.KLAAR && s.info() != null && (s.info().startsWith("Deels") || s.info().contains("Ik stop"))) partial = true;
         if (s.state() != Skills.State.BEZIG) Log.d("TAAK", s.state() + " " + run.titel() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()));
         switch (s.state()) {
