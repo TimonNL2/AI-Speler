@@ -1110,6 +1110,7 @@ public class Tests {
         ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
         ok(Gather.order(false, true, true) < Gather.order(false, true, false) && Gather.order(false, true, false) < Gather.order(false, false, true) && Gather.order(false, false, true) < Gather.order(true, true, true), "volgorde: smelten, craften, zelf halen, eerder mislukt");
         ok("fletcher".equals(Stations.Trade.seller("minecraft:bow")) && Stations.Trade.seller("minecraft:diamond") == null, "bows alleen bij de fletcher");
+        ok(new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("verzamel 20 clay_ball")) && new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("haal 20 clay")) && new Plan.Maak("oak_log", 32).equals(Plan.quickCollect("hak 32 oak logs")) && Plan.quickCollect("haal 3 chests") == null && Plan.quickCollect("verzamel de materialen") == null, "verzamel 20 clay_ball: zelf halen, niet alleen erheen");
         ok(!Brain.needAir(200, 300, 20, false, true) && Brain.needAir(119, 300, 20, false, true) && Brain.needAir(200, 300, 9, false, true) && Brain.needAir(200, 300, 20, false, false) && Brain.needAir(200, 300, 20, true, true), "onder water: met Respiration tot 40% lucht, daarna tot vol");
         {
             // Voortgang per taak: slaan zonder dat er iets bijkomt, gewoon werk, en een lange vlucht.

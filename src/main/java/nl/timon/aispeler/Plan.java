@@ -305,6 +305,17 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         var m = java.util.regex.Pattern.compile("^(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(p.strip());
         return m.matches() ? new Pos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))) : null;
     }
+    /** "verzamel 20 clay_ball", "haal 64 sand", "hak 32 oak logs": iets uit de wereld (of je kisten) halen, of null. Gezien: het
+     * taalmodel maakte hier alleen "ga naar clay" van en zei toen "Klaar". */
+    static Maak quickCollect(String text) {
+        var m = java.util.regex.Pattern.compile("(?:kan je |kun je |wil je |ga )?(?:verzamel|haal|pak|zoek|mine|mijn|graaf|hak|farm)(?:en)? (?:even |nog |mij |me )?(\\d{1,4})x? (?:stuks? |blokken )?([a-z_ ]+?)(?: (?:halen|minen|hakken|verzamelen))?[.!?]?")
+            .matcher(text.toLowerCase(Locale.ROOT).strip());
+        if (!m.matches()) return null;
+        String w = m.group(2).strip().replace(' ', '_'); w = SMELT_NL.getOrDefault(w, w);
+        for (var id : new String[] { w, w.replaceAll("s$", ""), w.equals("clay") ? "clay_ball" : w, w.equals("moss") ? "moss_block" : w })
+            if (Resources.blockFor(id) != null) return new Maak(id, Math.max(1, Math.min(Integer.parseInt(m.group(1)), 64 * 36)));
+        return null;
+    }
     /** "maak een iron pickaxe", "craft 16 torches", "kan je een stone axe maken": direct craften, of null. */
     static Maak quickCraft(String text, Context ctx) {
         String t = text.toLowerCase(Locale.ROOT);

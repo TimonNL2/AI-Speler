@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.24
+
+- Veranderd: `Plan.quickCollect`; `Plan.Maak` zonder craftstappen stopt na het ophalen.
+- Getest: bouw en controles.
+- Nog in het spel testen: "verzamel 200 clay_ball" (meer dan er in de kisten ligt), clay per minuut noteren.
+
 ## 2026-12-24 0.15.23
 
 - Veranderd: `Brain.Yield` (voortgang per taak), `Seq/Optional.unstick`, `Mine` gaat van zweven naar vaste grond en laat een blok los waar hij te lang op slaat.

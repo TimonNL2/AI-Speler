@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.24
+
+- "verzamel 20 clay_ball", "haal 64 sand" en "hak 32 oak logs" werken nu direct, zonder taalmodel: eerst uit de kisten, de rest haalt hij zelf. Eerder vloog hij alleen naar de clay en zei hij "Klaar".
+
 ## 0.15.23
 
 - Hij let nu zelf op of zijn werk iets oplevert. Is hij 40 seconden bezig op dezelfde plek zonder voortgang, of hakt hij 90 seconden zonder dat er iets bijkomt, dan kiest hij zelf een andere aanpak. Dat staat als VOORTGANG in het logboek en in het pauzelogboek.
