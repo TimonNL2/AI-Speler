@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.97 books in porties
+
+- **Door** Claude
+- **Aanleiding** Review van 0.9.96: enchanted books stapelen niet, dus met 63 books zou de inventory vollopen.
+- **Wat veranderde**
+  - `Books`: porties van 20, of eerder als er minder dan 4 vakken vrij zijn. Daarna het anvil.
+  - Books die `useless` zijn gaan in een chest binnen 32 blocks. Wat in `KEEP` staat (Sharpness, Efficiency, Feather Falling, Sweeping Edge, Aqua Affinity) houdt hij.
+  - `Plan.Boeken(alleenOpZetten)` met de opdracht "books op de gear".
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.9.96 books enchanten
 
 - **Door** Claude

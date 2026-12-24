@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.97
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books in porties:** hij enchant hooguit 20 books per keer, of minder als zijn inventory bijna vol zit. Die zet hij eerst op de gear. Books die nergens op passen en die hij niet bewaart om samen te voegen, legt hij in een chest vlakbij; hij gooit ze nooit weg. Daarna enchant hij verder.
+- **Nieuwe opdracht "@ai books op de gear":** hij zet de books die hij bij zich heeft meteen met het anvil op de gear, zonder eerst te enchanten.
+
 ## 0.9.96
 
 Voor Minecraft 26.3 met Fabric API. Je gear is netherite. Dit is voor de laatste enchants.

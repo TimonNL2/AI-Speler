@@ -172,8 +172,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return "Door een gang naar " + x + " " + y + " " + z; }
     }
     /** Books enchanten op de table en nuttige enchants met het anvil op de netherite gear zetten. */
-    record Boeken() implements Step {
-        public String titel() { return "Books enchanten en op de gear zetten"; }
+    record Boeken(boolean alleenOpZetten) implements Step {
+        public String titel() { return alleenOpZetten ? "Books op de gear zetten" : "Books enchanten en op de gear zetten"; }
     }
     record Netherite() implements Step {
         public String titel() { return "Gear naar netherite: ingots maken (zo nodig ancient debris halen) en upgraden"; }

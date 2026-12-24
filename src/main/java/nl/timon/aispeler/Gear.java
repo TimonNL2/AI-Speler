@@ -396,8 +396,17 @@ final class Gear implements Skills.Task {
         static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
             "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3);
         private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
-        private final Set<String> bad = new HashSet<>(); private int phase, made; private boolean worn;
+        private final Set<String> bad = new HashSet<>(); private int phase, made, batch; private boolean worn, onlyApply, again;
         Books(Brain b) { this.b = b; }
+        /** "books op de gear": meteen naar het anvil, niet eerst enchanten. */
+        Books(Brain b, boolean onlyApply) { this.b = b; this.onlyApply = onlyApply; if (onlyApply) phase = 1; }
+        static final Set<String> KEEP = Set.of("minecraft:sharpness", "minecraft:efficiency", "minecraft:feather_falling", "minecraft:sweeping_edge", "minecraft:aqua_affinity");
+        /** Een book dat geen enkel stuk iets geeft en dat ik ook niet bewaar om samen te voegen. */
+        static boolean useless(List<ItemStack> all, ItemStack book) {
+            for (var p : all) if (netherite(p) && useful(p, book)) return false;
+            for (var e : Stations.enchantsOf(book).keySet()) if (KEEP.contains(e)) return false;
+            return true;
+        }
         public String titel() { return "Books enchanten (" + made + " gemaakt" + (sub != null ? ": " + sub.titel() : "") + ")"; }
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
         public void reset() { if (sub != null) sub.reset(); }
@@ -442,6 +451,8 @@ final class Gear implements Skills.Task {
                 if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.fetchTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (fails.getOrDefault("enchanten", 0) >= 4 || fails.getOrDefault("levels halen", 0) >= 6) { phase = 1; return Skills.Status.BUSY; }
+                // In porties: enchanted books stapelen niet. Na 20 (of bijna vol) eerst op de gear zetten en opruimen.
+                if (made - batch >= 20 || Resources.Toss.free(c) < 4) { batch = made; again = true; phase = 1; Log.d("BOOKS", "portie klaar (" + made + " gemaakt): op de gear zetten"); return Skills.Status.BUSY; }
                 if (c.player.experienceLevel < 30) {
                     if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return Skills.Status.BUSY; }
                     var t = b.levelsTask(c, 36); if (t == null) { phase = 1; return Skills.Status.BUSY; }
@@ -488,6 +499,17 @@ final class Gear implements Skills.Task {
                         start(k, new Skills.Seq(List.of(near || farm == null ? new Skills.Wait(0) : Skills.travel(c, farm, "de xp farm"), a)));
                         return Skills.Status.BUSY;
                     }
+                }
+                // Wat nergens op past en wat ik niet bewaar: in een kist (nooit weggooien), dan verder met enchanten.
+                if (again) {
+                    again = false;
+                    var junk = new ArrayList<ItemStack>(); for (var bk : books) if (useless(all, bk)) junk.add(bk);
+                    var box = b.chestNear(c, 32);
+                    if (!junk.isEmpty() && box != null && fails.getOrDefault("books wegleggen", 0) < 2) {
+                        start("books wegleggen", new Skills.Chest(box, false, st -> st.is(Items.ENCHANTED_BOOK) && useless(all(Minecraft.getInstance()), st), 64, "Overige books in de kist leggen"));
+                        phase = 0; return Skills.Status.BUSY;
+                    }
+                    if (Resources.Toss.free(c) >= 4) { phase = 0; return Skills.Status.BUSY; }
                 }
                 phase = 2; return Skills.Status.BUSY;
             }
