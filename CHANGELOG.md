@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.31.1
+
+- Wat al in shulkers in de doelkist ligt (ook met de hand erin gelegd) telt als binnen; hij haalt het niet opnieuw.
+- Van ver weg haalt hij alleen wat hier echt ontbreekt (eerst: 1100 blokken vliegen voor 1 stick met planks bij zich).
+- Een shulker of kist zet hij niet meer binnen 8 blokken van een netherportaal neer.
+
 ## 0.15.31
 
 - Hij vindt materialen nu zelf, ook als ze niet in de buurt liggen. Zeg één keer `@ai seed <seed van je wereld>`. Daarna weet hij waar elke biome ligt: ice, packed ice, moss, powder snow, clay, warped en crimson stem, alle houtsoorten, terracotta, mud en meer.

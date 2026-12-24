@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.31.1
+
+- Veranderd: `Gather.start` telt `@shulker`-inhoud van doelkisten; `Gather` mengt verre voorraad alleen voor ontbrekende grondstoffen; `Skills.freeSpot` mijdt portalen.
+- Getest: bouw en controles.
+- Nog in het spel testen: hoofdopdracht met een handmatig gevulde shulker in "materials"; comparators zonder verre vlucht.
+
 ## 2026-12-24 0.15.31
 
 - Gezien (logs van de dag): ice, moss_block, powder_snow_bucket, clay en warped_stem mislukten elke keer, omdat hij alleen in de buurt zocht. UITGANG werkte 9 van de 9 keer.
