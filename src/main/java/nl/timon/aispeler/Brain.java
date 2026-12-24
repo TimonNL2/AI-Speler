@@ -1334,6 +1334,8 @@ public final class Brain {
                     // Niet pauzeren: als mislukte stap melden, dan gaat het plan door (en slaat deze stap over).
                     yield Skills.failing("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit.");
                 }
+                // Niets te craften (clay_ball, sand): met ophalen of zelf halen is het klaar.
+                if (pl.steps().isEmpty() && !tasks.isEmpty()) yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
                 tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
                 // Na het craften nakijken of ze er echt bij zijn gekomen; zo niet, één keer de rest craften.
                 int start = Skills.count(c, Skills.item(mk.item())), target = start + mk.aantal();

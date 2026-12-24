@@ -2,11 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-24 0.15.23.1
+## 2026-12-24 0.15.24.1
 
 - Veranderd: `Gather.totalFor` (ontbrekend, tussenproduct of toObtain, het grootste).
 - Getest: bouw en controles.
 - Nog in het spel testen: logregel "totaal zelf halen" voor moss_block, ice en quartz.
+
+## 2026-12-24 0.15.24
+
+- Veranderd: `Plan.quickCollect`; `Plan.Maak` zonder craftstappen stopt na het ophalen.
+- Getest: bouw en controles.
+- Nog in het spel testen: "verzamel 200 clay_ball" (meer dan er in de kisten ligt), clay per minuut noteren.
 
 ## 2026-12-24 0.15.23
 
