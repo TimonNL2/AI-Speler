@@ -1202,6 +1202,9 @@ public class Tests {
         var want = Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5, unb, 3, "minecraft:mending", 1);
         var po = Plan.pieceOrder("maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op -10 64 -20");
         ok(po != null && po.stuk().equals(shovel) && po.wens().equals(want) && "-10 64 -20".equals(po.plek()) && po.diamond() && po.extra(), "één stuk met enchants, voor in een vaste shulker");
+        for (var t : List.of("maak een fortune 3 pickaxe en een silk touch pickaxe voor jezelf", "Maak een silk touch pickaxe en fortune pickaxe voor jezelf.")) { var pk = Plan.pieceOrder(t); ok(pk != null && pk.pickaxes() && !pk.extra() && !pk.armor(), "twee pickaxes voor de bot zelf: " + t); }
+        Gear.wish("minecraft:diamond_pickaxe", null); ok(Gear.wish == null, "pickaxe-opdracht heeft geen lijst met enchants nodig");
+        ok(!po.pickaxes() && Plan.pieceOrder("maak een fortune 3 pickaxe") == null, "één stuk voor timon is geen pickaxe-opdracht voor de bot");
         ok(Plan.wishes("shovel", "silk touch efficency 5 unbresking 3 en mending").equals(want), "enchants met typefouten en zonder komma's");
         ok(Plan.pieceOrder("maak een diamond armor set") == null && Plan.pieceOrder("maak een diamond shovel") == null, "andere opdrachten blijven zoals ze waren");
         for (var wrong : List.of("silk touch en fortune 3", "sharpness 5", "efficiency 9", "banaan")) {

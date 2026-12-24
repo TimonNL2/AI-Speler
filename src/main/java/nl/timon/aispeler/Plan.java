@@ -188,7 +188,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond, String stuk, Map<String, Integer> wens, String plek) implements Step {
         GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond) { this(aantal, armor, tools, extra, verder, diamond, null, null, null); }
         GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder) { this(aantal, armor, tools, extra, verder, false); }
+        /** Alleen de twee pickaxes voor de bot zelf: Fortune 3 en Silk Touch, met books op wat hij al heeft. */
+        boolean pickaxes() { return stuk != null && wens == null; }
         public String titel() {
+            if (pickaxes()) return (verder ? "Verder met: " : "Maken: ") + "een Fortune 3 en een Silk Touch pickaxe voor mezelf";
             if (stuk != null) return (verder ? "Verder met: " : "Maken: ") + stuk.replace("minecraft:", "").replace('_', ' ') + " met " + wishText(wens) + (plek == null ? "" : ", in de kist bij " + plek);
             String w = (diamond ? "diamond " : "netherite ") + (armor && tools ? "gear set" : armor ? "armor set" : "tool set");
             return (verder ? "Verder met: " : "Maken: ") + aantal + "x " + (extra ? "extra " : "") + w + " (enchanted)";
@@ -250,10 +253,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         Map.entry("minecraft:thorns", 3), Map.entry("minecraft:unbreaking", 3), Map.entry("minecraft:mending", 1), Map.entry("minecraft:respiration", 3), Map.entry("minecraft:aqua_affinity", 1), Map.entry("minecraft:feather_falling", 4),
         Map.entry("minecraft:depth_strider", 3), Map.entry("minecraft:sharpness", 5), Map.entry("minecraft:smite", 5), Map.entry("minecraft:bane_of_arthropods", 5), Map.entry("minecraft:knockback", 2), Map.entry("minecraft:fire_aspect", 2),
         Map.entry("minecraft:looting", 3), Map.entry("minecraft:sweeping_edge", 3), Map.entry("minecraft:efficiency", 5), Map.entry("minecraft:silk_touch", 1), Map.entry("minecraft:fortune", 3));
+    /** "maak een fortune 3 pickaxe en een silk touch pickaxe voor jezelf". */
+    private static final java.util.regex.Pattern PICKS = java.util.regex.Pattern.compile("(?:maak|craft) (?:een )?(?:fortune(?: 3)? (?:diamond )?pickaxe en (?:een )?silk touch (?:diamond )?pickaxe|silk touch (?:diamond )?pickaxe en (?:een )?fortune(?: 3)? (?:diamond )?pickaxe) voor (?:jezelf|mezelf|jou|de bot)");
     private static final java.util.regex.Pattern PIECE = java.util.regex.Pattern.compile("^(?:kan je |kun je |wil je )?(?:maak|craft) (?:een |1 )?(?:extra |nieuwe )?diamond (helmet|chestplate|leggings|boots|sword|pickaxe|axe|shovel) met (.+?)(?: (?:voor )?in (?:de |het |mijn )?(.+))?$");
     /** "maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op x y z": één stuk met
      * precies deze enchants (Mending komt er altijd bij). Null = geen zo'n opdracht; een fout in de enchants geeft een melding. */
     static GearSet pieceOrder(String text) {
+        if (PICKS.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " ")).matches()) return new GearSet(1, false, true, false, false, true, "minecraft:diamond_pickaxe", null, null);
         var m = PIECE.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " "));
         if (!m.matches()) return null;
         String kind = m.group(1), plek = m.group(3);

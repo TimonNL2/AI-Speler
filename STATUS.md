@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.61
+
+- Aanleiding uit het spel: de bot heeft drie eigen diamond pickaxes, maar geen Fortune en geen Silk Touch (Fortune kwam toevallig van de table op de shovel). Voor de materialen heeft hij beide nodig.
+- Nieuw: `Plan.PICKS`, `GearSet.picks`, `Gear.picks` (alleen de twee books, dan het anvil).
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.60
 
 - Aanleiding uit het spel: vanaf de xp farm vergat hij alle 16 labels van zijn eigen opslag. Oorzaak: `ClientLevel.hasChunk` is altijd waar, dus een niet geladen chunk telde als lucht. Dat zat op 36 plekken, ook bij de lava-controle van kisten.
