@@ -502,7 +502,8 @@ final class Skills {
                 chain = 0; return Status.BUSY;
             }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
-            if (++ticks > 20 * 12) {
+            // Slaan telt hier niet: hoe lang dat mag hangt af van het blok en mijn tool (hitT hieronder). Steen met de hand duurt 7,5 s, zwevend 37 s.
+            if ((!h.holding(Hands.Key.AANVAL) || !current.equals(hitFor)) && ++ticks > 20 * 12) {
                 skipped++; note("te lang bezig met " + current.toShortString());
                 // Het blokje ernaast lukt dan meestal ook niet (plafond, geen pad): die ook laten (gezien: elk blok van een
                 // quartz-ader 12 s tegen een plafond duwen). Drie keer achter elkaar niets: deze hele plek laten.

@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.47
+
+- Diep onder de grond zoekt hij eerst een open weg naar boven (zijn eigen trap of een grot). Pas als die er niet is hakt hij.
+- Zonder pickaxe hakt hij een trap vanaf de grond in plaats van zwevend recht omhoog. Hij wisselt niet meer na 12 seconden van blok: hoe lang hij mag slaan hangt af van het blok en zijn tool.
+- In de mijn stopt hij als zijn pickaxes samen nog 25 blokken aankunnen en hij geen nieuwe kan maken.
+- Voorbereiding op een mijnreis: eerst een crafting table en sticks, dan pas de iron pickaxes. Gaat hij na een onderbreking verder terwijl hij nog in de mijn zit, dan gaat hij hiervoor eerst naar boven.
+- Craften zonder werkbank en zonder hout: hij haalt of maakt eerst een crafting table.
+
 ## 0.15.46
 
 - Voor een mijnreis naar diamonds of lapis zorgt hij voor genoeg pickaxes (samen goed voor zo'n 500 blokken) en neemt hij sticks en een crafting table mee.

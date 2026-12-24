@@ -23,7 +23,9 @@ final class DigOut implements Skills.Task {
         /** Alleen bij "helemaal naar boven": wanneer ben ik er, en hoe hoog ligt de grond (stuurt het zoeken recht omhoog). */
         private Grid top; private int surface = Integer.MIN_VALUE;
         Search(int x, int y, int z, Grid grid, Grid top, int surface) { this(x, y, z, grid); this.top = top; this.surface = surface; }
-        private double guess(int y) { return top == null ? 0 : 5.2 * Math.max(0, surface - y); }
+        /** Alleen door open ruimte (mijn eigen trap, een grot): niets hakken. */
+        boolean openOnly;
+        private double guess(int y) { return top == null ? 0 : openOnly ? Math.max(0, surface - y) : 5.2 * Math.max(0, surface - y); }
         Search(int x, int y, int z, Grid grid) { this.grid = grid; start = new int[] { x, y, z }; best.put(key(start), new double[] { 0 }); open.add(new double[] { 0, x, y, z }); }
         private static long key(int[] p) { return ((long) (p[0] & 0x3ffffff) << 38) | ((long) (p[2] & 0x3ffffff) << 12) | (p[1] & 0xfff); }
         private boolean free(int x, int y, int z) { return grid.at(x, y, z) == 0 && grid.at(x, y + 1, z) == 0; }
@@ -55,7 +57,7 @@ final class DigOut implements Skills.Task {
                     var n = new int[] { p[0] + d[0], p[1] + d[1], p[2] + d[2] };
                     if (done.contains(key(n))) continue;
                     int feet = grid.at(n[0], n[1], n[2]), head = grid.at(n[0], n[1] + 1, n[2]);
-                    if (feet < 0 || head < 0) continue;
+                    if (feet < 0 || head < 0 || openOnly && feet + head > 0) continue;
                     // Liever omhoog of opzij dan omlaag; elk blok hakken telt als twee vakjes extra vliegen.
                     double cost = best.get(key(p))[0] + 1 + 2 * (feet + head) + (d[1] < 0 ? .5 : 0);
                     var b = best.get(key(n));
@@ -86,11 +88,11 @@ final class DigOut implements Skills.Task {
         var me = c.player.blockPosition();
         return c.level.dimension().identifier().toString().equals("minecraft:overworld") && me.getY() < 56 && ground(c, me.getX(), me.getZ()) - me.getY() >= 12;
     }
-    private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private Skills.Task sub; private boolean mining;
+    private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private boolean noOpen, noStairs, stairs; private Skills.Task sub; private boolean mining;
     private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
     public String titel() { return up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
-    public String doing() { return path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
-    public void reset() { sub = null; }
+    public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
+    public void reset() { if (stairs) sub.reset(); else sub = null; }
 
     private int look(Minecraft c, BlockPos q) {
         var l = c.level; if (!l.hasChunkAt(q)) return -1;
@@ -112,7 +114,7 @@ final class DigOut implements Skills.Task {
     }
     /** Naar boven door een plafond boven water: water eronder (of vlak bij het begin ernaast) mag dan. */
     private boolean may(Minecraft c, BlockPos q) { return mayDig(c, q, up, up && q.getY() <= startY + 3); }
-    private void again(String why) { Log.d("UITGANG", why + ": opnieuw zoeken"); path = null; search = null; sub = null; memo.clear(); tries++; }
+    private void again(String why) { Log.d("UITGANG", why + ": opnieuw zoeken"); path = null; search = null; sub = null; memo.clear(); tries++; noOpen = false; }
 
     public Skills.Status tick(Minecraft c, Hands h) {
         busyT = System.currentTimeMillis();
@@ -122,15 +124,34 @@ final class DigOut implements Skills.Task {
     }
     private Skills.Status run(Minecraft c, Hands h) {
         var me = c.player.blockPosition(); if (startY == Integer.MIN_VALUE) startY = me.getY();
+        if (stairs) {
+            var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s;
+            stairs = false; sub = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+            if (s.state() == Skills.State.KLAAR && !deep(c)) return Skills.Status.done("");
+            return Skills.Status.BUSY;
+        }
         if (path == null) {
             if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
             if (search == null) {
                 h.releaseAll(c);
                 search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))),
                     up ? (x, y, z) -> y >= ground(c, x, z) ? 1 : 0 : null, up ? ground(c, me.getX(), me.getZ()) : 0);
+                // Eerst kijken of er al een open weg is: mijn eigen trap of een grot (gezien 24-12: hij hakte recht omhoog tot zijn pickaxe
+                // brak, terwijl zijn trap nog open lag).
+                search.openOnly = up && !noOpen;
             }
             int r = search.step(400);
             if (r == 0) return Skills.Status.BUSY;
+            if (r < 0 && search.openOnly) {
+                noOpen = true; search = null;
+                // Zonder pickaxe: een trap hakken vanaf de grond. Zwevend recht omhoog duurt met de hand vijf keer zo lang.
+                var left = Resources.Kit.uses(c, "minecraft:stone");
+                if (!noStairs && left[0] + left[1] <= 0) {
+                    noStairs = stairs = true; Log.d("UITGANG", "geen open weg en geen pickaxe: ik hak een trap met de hand");
+                    sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Resources.TunnelTo(new BlockPos(me.getX(), ground(c, me.getX(), me.getZ()), me.getZ()))));
+                }
+                return Skills.Status.BUSY;
+            }
             if (r < 0) { Log.d("UITGANG", "geen veilige weg naar buiten vanaf " + me.toShortString()); return Skills.Status.fail("Ik vind geen veilige weg uit het gat bij " + me.toShortString() + "."); }
             path = search.path.stream().map(a -> new BlockPos(a[0], a[1], a[2])).toList(); search = null; i = 1;
             if (path.size() < 2) return Skills.Status.done("");

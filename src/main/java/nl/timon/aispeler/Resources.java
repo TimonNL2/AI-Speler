@@ -80,13 +80,31 @@ final class Resources {
         /** Vóór een mijnreis: wat ik mis uit de kisten halen of craften, of null als ik genoeg heb. */
         static Skills.Task before(Minecraft c, String block) {
             if (supply == null) return null;
-            int n = extra(uses(c, block)[0]); if (n == 0) return null;
+            int had = uses(c, block)[0], n = extra(had);
+            boolean bare = Skills.count(c, Skills.item("crafting_table")) == 0 || Skills.count(c, Skills.item("stick")) < 4;
+            if (n == 0 && (!bare || had >= 1500)) return null;
             var seq = new ArrayList<Skills.Task>();
-            seq.add(new Skills.Optional(new Skills.Later("Iron pickaxes maken", () -> supply.apply("iron_pickaxe", n)), "Pickaxes voor de mijnreis"));
-            seq.add(new Skills.Optional(new Skills.Later("Sticks maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("stick")) >= 8 ? new Skills.Wait(0) : supply.apply("stick", 8)), "Sticks voor de mijnreis"));
+            // Verder na een onderbreking terwijl ik nog in de mijn zit: eerst naar boven, daar liggen de spullen.
+            if (below(c)) seq.add(new Skills.Optional(DigOut.toSurface(), "Naar boven voor pickaxes"));
+            // De crafting table eerst: zonder werkbank lukt de pickaxe niet (gezien 24-12: 7 iron en 2 sticks, en geen hout).
             seq.add(new Skills.Optional(new Skills.Later("Crafting table maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("crafting_table")) > 0 ? new Skills.Wait(0) : supply.apply("crafting_table", 1)), "Crafting table voor de mijnreis"));
-            Log.d("GEREEDSCHAP", "voor de mijnreis: " + n + " iron pickaxes erbij, plus sticks en een crafting table");
+            seq.add(new Skills.Optional(new Skills.Later("Sticks maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("stick")) >= 8 + 2 * n ? new Skills.Wait(0) : supply.apply("stick", 8 + 2 * n)), "Sticks voor de mijnreis"));
+            if (n > 0) seq.add(new Skills.Optional(new Skills.Later("Iron pickaxes maken", () -> supply.apply("iron_pickaxe", n)), "Pickaxes voor de mijnreis"));
+            seq.add(takeTable());
+            Log.d("GEREEDSCHAP", "voor de mijnreis: nog " + had + " blokken met deze pickaxes, " + n + " iron pickaxes erbij, plus sticks en een crafting table");
             return new Skills.Seq(seq);
+        }
+        /** Mijn eigen neergezette werkbank hier weer oppakken. */
+        static Skills.Task takeTable() {
+            return new Skills.Later("Crafting table meenemen", () -> {
+                    var mc = Minecraft.getInstance(); var seq = new ArrayList<Skills.Task>();
+                    for (var t : new ArrayList<>(Workbench.Craft.OWN)) {
+                        if (t.distSqr(mc.player.blockPosition()) > 6 * 6 || !World.id(mc.level.getBlockState(t)).equals("minecraft:crafting_table")) continue;
+                        Workbench.Craft.OWN.remove(t);
+                        seq.add(new Skills.Optional(new Skills.Mine(List.of(t), st -> World.id(st).equals("minecraft:crafting_table"), "Eigen werkbank opruimen", new AABB(t).inflate(1)), "Crafting table meenemen"));
+                    }
+                    return seq.isEmpty() ? new Skills.Wait(0) : new Skills.Seq(seq);
+                });
         }
         /** Hier een nieuwe pickaxe craften met wat ik bij me heb (daarna de werkbank weer mee), of null als dat niet kan. */
         static Skills.Task here(Minecraft c, List<String> ids) {
@@ -95,15 +113,7 @@ final class Resources {
             for (var id : ids) {
                 if (!Skills.missing(c, id, 1).isEmpty()) continue;
                 Log.d("GEREEDSCHAP", "pickaxe bijna op: ik craft hier een " + id.replace("minecraft:", ""));
-                return new Skills.Seq(List.of(Skills.craft(c, id, 1), new Skills.Later("Crafting table meenemen", () -> {
-                    var mc = Minecraft.getInstance(); var seq = new ArrayList<Skills.Task>();
-                    for (var t : new ArrayList<>(Workbench.Craft.OWN)) {
-                        if (t.distSqr(mc.player.blockPosition()) > 6 * 6 || !World.id(mc.level.getBlockState(t)).equals("minecraft:crafting_table")) continue;
-                        Workbench.Craft.OWN.remove(t);
-                        seq.add(new Skills.Optional(new Skills.Mine(List.of(t), st -> World.id(st).equals("minecraft:crafting_table"), "Eigen werkbank opruimen", new AABB(t).inflate(1)), "Crafting table meenemen"));
-                    }
-                    return seq.isEmpty() ? new Skills.Wait(0) : new Skills.Seq(seq);
-                })));
+                return new Skills.Seq(List.of(Skills.craft(c, id, 1), takeTable()));
             }
             return null;
         }
@@ -879,7 +889,8 @@ final class Resources {
                     if (craft != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
                     craftWait = System.currentTimeMillis() + 5_000;
                 }
-                if (left[0] <= 0) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn pickaxe is op en ik kan hier geen nieuwe maken. " + got + " gehaald."); }
+                // Iets overhouden voor de weg terug: die ligt meestal open, maar er kan gravel of een blok in de weg zitten.
+                if (left[0] <= 0 || left[0] + left[1] <= 25) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn pickaxe is bijna op en ik kan hier geen nieuwe maken. " + got + " gehaald."); }
             }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
             if (toss != null) {

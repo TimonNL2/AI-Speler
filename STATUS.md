@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.47
+
+- Gezien op de laptop (0.15.46): pickaxe brak tijdens recht omhoog hakken op y 16, daarna met de hand zwevend hakken zonder dat er iets brak.
+- Verbeterd: `DigOut.Search.openOnly`, trap met de hand via `TunnelTo`, tijdslimiet in `Mine`, volgorde in `Resources.Kit.before`, `Workbench.Craft` haalt zelf een crafting table.
+- Getest: bouw en controles. Nog in het spel testen: uit een mijn komen met en zonder pickaxe.
+
 ## 2026-12-24 0.15.46
 
 - Gezien op de laptop: iron pickaxe op y 3 bijna op, geen crafting table, hij kwam niet meer weg.

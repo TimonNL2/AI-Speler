@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable; private Skills.Task sub; private int approach;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -90,6 +90,11 @@ final class Workbench {
                             sub = new Skills.Seq(tp.steps().stream().map(st -> (Skills.Task) new Craft(st)).toList());
                             return Skills.Status.BUSY;
                         }
+                    }
+                    // Geen planks bij me: er eerst een halen of maken (hout uit een kist of van een boom).
+                    if (!askedTable && Resources.supply != null) {
+                        askedTable = true; Log.d("CRAFT", "geen werkbank en geen hout bij me: eerst een crafting table halen");
+                        sub = new Skills.Optional(Resources.supply.apply("crafting_table", 1), "Crafting table halen"); return Skills.Status.BUSY;
                     }
                     return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
                 }

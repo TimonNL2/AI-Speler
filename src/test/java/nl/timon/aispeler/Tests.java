@@ -1223,6 +1223,13 @@ public class Tests {
             && !Resources.Kit.fits("minecraft:iron_pickaxe", "minecraft:ancient_debris") && !Resources.Kit.fits("minecraft:iron_axe", "minecraft:diamond_ore")
             && Resources.Kit.extra(8) == 2 && Resources.Kit.extra(250) == 1 && Resources.Kit.extra(1500) == 0
             && Resources.Kit.wanted(100, 0).isEmpty() && Resources.Kit.wanted(30, 100).isEmpty() && Resources.Kit.wanted(30, 0).getFirst().equals("minecraft:stone_pickaxe") && Resources.Kit.wanted(0, 100).equals(List.of("minecraft:iron_pickaxe")), "genoeg pickaxe voor een mijnreis");
+        {
+            // Mijn eigen trap ligt open, maar begint 30 blokken verderop: die nemen, niet recht omhoog hakken. Zonder trap: geen open weg.
+            DigOut.Grid stair = (x, y, z) -> y >= 64 ? 0 : z != 0 ? 1 : x >= 0 && x <= 30 && y >= 16 && y <= 18 ? 0 : x > 30 && y >= x - 14 && y <= x - 12 ? 0 : 1;
+            var so = new DigOut.Search(0, 16, 0, stair, (x, y, z) -> y >= 64 ? 1 : 0, 64); so.openOnly = true; int ro; do ro = so.step(400); while (ro == 0);
+            var sn = new DigOut.Search(0, 16, 0, (x, y, z) -> y >= 64 ? 0 : z == 0 && x >= 0 && x <= 30 && (y == 16 || y == 17) ? 0 : 1, (x, y, z) -> y >= 64 ? 1 : 0, 64); sn.openOnly = true; int rn; do rn = sn.step(400); while (rn == 0);
+            ok(ro == 1 && so.path.stream().allMatch(q -> stair.at(q[0], q[1], q[2]) == 0) && so.path.getLast()[0] > 60 && rn == -1, "naar boven door mijn eigen trap: " + ro + " " + so.path.size() + " " + rn);
+        }
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }
