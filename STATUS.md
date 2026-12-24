@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.93 gang-opdracht, niet wegvliegen
+
+- **Door** Claude
+- **Aanleiding** Review van 0.9.92: bij "geen veilige gang" gaf `TunnelTo` klaar terug, en dan vloog de volgende stap vanuit de gang langs lava. In de nether was er ook geen opdracht om alleen door een gang te gaan.
+- **Wat veranderde**
+  - `TunnelTo` mislukt met "Ik stop:" (geen herhaling, geen taalmodel).
+  - `Plan.Gang` met de opdracht "door een gang naar x y z".
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** gang naar het portaal.
+
 ## 2026-12-24 · KLAAR · 0.9.92 netherrack weg, gang terug
 
 - **Door** Claude

@@ -1050,6 +1050,7 @@ public final class Brain {
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new Gear(this);
             case Plan.Netherite u -> new Gear.Netherite(this);
+            case Plan.Gang g -> new Resources.TunnelTo(new BlockPos(g.x(), g.y(), g.z()));
             case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());

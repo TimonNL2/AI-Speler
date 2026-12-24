@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.93
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Nieuwe opdracht:** "@ai door een gang naar x y z" (ook "ga door de gang naar ..."). Hij graaft een te lopen trap naar dat punt, nooit binnen 2 blocks van lava, en vliegt niet.
+- **Geen gang gevonden of vast in de gang:** hij blijft staan en meldt het. Eerder vloog hij dan alsnog weg, en zo kwam hij eerder in het lavameer.
+
 ## 0.9.92
 
 Voor Minecraft 26.3 met Fabric API.

@@ -385,14 +385,15 @@ final class Resources {
                 if (st.state() == Skills.State.BEZIG) return st;
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 if (st.state() == Skills.State.KLAAR) return Skills.Status.done("");
-                if (++tries > 3) return Skills.Status.done("");
+                // Niet opgeven door weg te vliegen (zo stierf hij in het lavameer): stil blijven staan en melden.
+                if (++tries > 3) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
                 return Skills.Status.BUSY;
             }
             if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 260; route.maxExpanded = 200_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
             int res = route.step(c, 5000);
             if (res == 0) return Skills.Status.BUSY;
             var r = route; route = null;
-            if (res < 0) { Log.d("GRAVEN", "geen veilige gang terug (" + r.expanded + " stappen bekeken), ik vlieg"); return Skills.Status.done(""); }
+            if (res < 0) { Log.d("GRAVEN", "geen veilige gang (" + r.expanded + " stappen bekeken)"); return Skills.Status.fail("Ik stop: geen veilige gang naar " + to.toShortString() + " gevonden; ik blijf hier staan."); }
             Log.d("GRAVEN", "gang terug: " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             steps = Dig.stepsFor(c, r);
             return steps == null ? Skills.Status.done("") : Skills.Status.BUSY;
