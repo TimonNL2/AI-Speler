@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.95";
+    static final String VERSION = "0.9.96";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -956,6 +956,7 @@ public final class AiSpeler implements ClientModInitializer {
         }
         // "craft alle items van deze schematic": direct, zonder taalmodel.
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(gear|uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) enchanten( en op de gear zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken()), "", null)); return; }
         var gangM = java.util.regex.Pattern.compile("(?:ga |graaf )?door (?:een |de )?gang naar (-?\\d+) (-?\\d+) (-?\\d+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
         if (lastQuestion == null && gangM.matches()) { start(c, new Plan(List.of(new Plan.Gang(Integer.parseInt(gangM.group(1)), Integer.parseInt(gangM.group(2)), Integer.parseInt(gangM.group(3)))), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |upgrade )?(de |mijn )?(gear )?(naar )?netherite( gear| maken| upgraden)?[.!]?")) { start(c, new Plan(List.of(new Plan.Netherite()), "", null)); return; }

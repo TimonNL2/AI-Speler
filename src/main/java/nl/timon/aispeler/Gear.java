@@ -379,6 +379,124 @@ final class Gear implements Skills.Task {
             return Skills.Status.BUSY;
         }
     }
+    /** Books enchanten op de table (30 levels, levels uit de xp farm) en wat nuttig is met het anvil op de netherite
+     * stukken zetten (timon wilde o.a. Feather Falling, Aqua Affinity, Sweeping Edge, Sharpness 5 en Efficiency 5). Nooit de
+     * grindstone, nooit iets wat een enchant weghaalt, anvil hooguit 38 levels. */
+    static final class Books implements Skills.Task {
+        /** Wat per stuk welkom is (een book met iets anders erop gebruik ik niet voor dat stuk). */
+        static final Map<String, Set<String>> OK = Map.of(
+            "sword", Set.of("minecraft:sharpness", "minecraft:sweeping_edge", "minecraft:unbreaking", "minecraft:mending", "minecraft:looting"),
+            "pickaxe", Set.of("minecraft:efficiency", "minecraft:unbreaking", "minecraft:mending"),
+            "axe", Set.of("minecraft:efficiency", "minecraft:unbreaking", "minecraft:mending"),
+            "shovel", Set.of("minecraft:efficiency", "minecraft:unbreaking", "minecraft:mending"),
+            "helmet", Set.of("minecraft:aqua_affinity", "minecraft:protection", "minecraft:respiration", "minecraft:unbreaking", "minecraft:mending"),
+            "boots", Set.of("minecraft:feather_falling", "minecraft:protection", "minecraft:depth_strider", "minecraft:unbreaking", "minecraft:mending"),
+            "leggings", Set.of("minecraft:protection", "minecraft:unbreaking", "minecraft:mending"),
+            "chestplate", Set.of("minecraft:unbreaking", "minecraft:mending"));
+        static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
+            "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3);
+        private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
+        private final Set<String> bad = new HashSet<>(); private int phase, made; private boolean worn;
+        Books(Brain b) { this.b = b; }
+        public String titel() { return "Books enchanten (" + made + " gemaakt" + (sub != null ? ": " + sub.titel() : "") + ")"; }
+        public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
+        public void reset() { if (sub != null) sub.reset(); }
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        static String kind(ItemStack s) { var i = id(s); int u = i.lastIndexOf('_'); return u < 0 ? "" : i.substring(u + 1); }
+        static boolean netherite(ItemStack s) { return id(s).startsWith("minecraft:netherite_") && !kind(s).equals("ingot") && !kind(s).equals("scrap"); }
+        private void start(String k, Skills.Task t) {
+            // Naar de farm nooit zonder armor (guardians): eerst aantrekken wat los in de inventaris zit.
+            if (k.equals("levels halen") && fails.getOrDefault("aantrekken", 0) < 2) {
+                var c = Minecraft.getInstance();
+                for (var st : c.player.getInventory().getNonEquipmentItems()) { if (st.isEmpty()) continue; var eq = c.player.getEquipmentSlotForItem(st); if (eq.isArmor() && c.player.getItemBySlot(eq).isEmpty()) { k = "aantrekken"; t = new Wear(); break; } }
+            }
+            key = k; sub = t; Log.d("BOOKS", k);
+        }
+        /** Levert dit book iets op voor dit stuk, en staat er niets ongewensts op? */
+        static boolean useful(ItemStack piece, ItemStack book) {
+            var ok = OK.getOrDefault(kind(piece), Set.of()); var have = Stations.enchantsOf(piece); var add = Stations.enchantsOf(book);
+            if (add.isEmpty()) return false;
+            boolean gain = false;
+            for (var e : add.entrySet()) {
+                if (!ok.contains(e.getKey())) return false;
+                int cur = have.getOrDefault(e.getKey(), 0), lv = e.getValue();
+                int res = lv == cur ? Math.min(cur + 1, MAX.getOrDefault(e.getKey(), cur)) : Math.max(cur, lv);
+                if (res > cur) gain = true;
+            }
+            return gain;
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) return s;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + " lukte niet (" + f + "x): " + s.info()); if (key.startsWith("anvil ")) bad.add(key); }
+                else { if (key.equals("enchanten")) made++; if (!s.info().isBlank()) Log.d("BOOKS", s.info()); }
+                return Skills.Status.BUSY;
+            }
+            if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            // Eerst ruimte: netherrack weg (één stapel houden).
+            if (Resources.Toss.free(c) < 4 && Resources.Toss.rubbleStacks(c) > 1 && fails.getOrDefault("weggooien", 0) < 2) { start("weggooien", new Resources.Toss(10)); return Skills.Status.BUSY; }
+            if (phase == 0) {
+                int plain = Skills.count(c, st -> st.is(Items.BOOK));
+                if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
+                if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.fetchTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
+                if (fails.getOrDefault("enchanten", 0) >= 4 || fails.getOrDefault("levels halen", 0) >= 6) { phase = 1; return Skills.Status.BUSY; }
+                if (c.player.experienceLevel < 30) {
+                    if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return Skills.Status.BUSY; }
+                    var t = b.levelsTask(c, 36); if (t == null) { phase = 1; return Skills.Status.BUSY; }
+                    start("levels halen", t); return Skills.Status.BUSY;
+                }
+                var farm = b.xpFarm();
+                var go = farm == null || Stations.find(c, "minecraft:enchanting_table", 24) != null || c.player.blockPosition().distSqr(farm) < 32 * 32 ? (Skills.Task) new Skills.Wait(0) : Skills.travel(c, farm, "de xp farm");
+                var e = new Stations.Enchant(st -> st.is(Items.BOOK), "book"); e.onlyTop = true;
+                start("enchanten", new Skills.Seq(List.of(go, e)));
+                return Skills.Status.BUSY;
+            }
+            if (phase == 1) {
+                var all = all(c);
+                var books = new ArrayList<ItemStack>(); for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK)) books.add(st);
+                // Gelijke Sharpness-books samenvoegen (3+3=4, 4+4=5).
+                for (int x = 0; x < books.size(); x++) for (int y = x + 1; y < books.size(); y++) {
+                    var bx = books.get(x); var by = books.get(y);
+                    int lx = Stations.level(bx, "minecraft:sharpness"), ly = Stations.level(by, "minecraft:sharpness");
+                    if (lx > 0 && lx == ly && lx < 5 && Stations.enchantsOf(bx).size() == 1 && Stations.enchantsOf(by).size() == 1) {
+                        String k = "anvil book sharpness " + lx;
+                        if (bad.contains(k) || fails.getOrDefault(k, 0) >= 2) continue;
+                        if (c.player.experienceLevel < 10) { var t = b.levelsTask(c, 36); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } }
+                        final int L = lx; var a = new Stations.Anvil(st -> st.is(Items.ENCHANTED_BOOK) && Stations.level(st, "minecraft:sharpness") == L && Stations.enchantsOf(st).size() == 1,
+                            st -> st.is(Items.ENCHANTED_BOOK) && Stations.level(st, "minecraft:sharpness") == L && Stations.enchantsOf(st).size() == 1, "sharpness " + L + " + " + L);
+                        a.maxCost = 39; start(k, a); return Skills.Status.BUSY;
+                    }
+                }
+                for (var piece : all) {
+                    if (!netherite(piece)) continue;
+                    for (var book : books) {
+                        if (!useful(piece, book)) continue;
+                        String sig = Stations.enchants(piece), bsig = Stations.enchants(book);
+                        String k = "anvil " + kind(piece) + " [" + sig + "] + [" + bsig + "]";
+                        if (bad.contains(k) || fails.getOrDefault(k, 0) >= 1) continue;
+                        if (c.player.experienceLevel < 20) { if (fails.getOrDefault("levels halen", 0) < 6) { var t = b.levelsTask(c, 36); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } } }
+                        // Gedragen armor eerst uittrekken (het anvil pakt alleen uit de inventaris).
+                        for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
+                            if (sl.isArmor() && c.player.getItemBySlot(sl) == piece) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }
+                        final String pid = id(piece);
+                        var a = new Stations.Anvil(st -> id(st).equals(pid) && Stations.enchants(st).equals(sig), st -> st.is(Items.ENCHANTED_BOOK) && Stations.enchants(st).equals(bsig), kind(piece) + " + " + bsig);
+                        a.maxCost = 39;
+                        var farm = b.xpFarm();
+                        boolean near = Stations.find(c, "minecraft:anvil", 24) != null || Stations.find(c, "minecraft:chipped_anvil", 24) != null || Stations.find(c, "minecraft:damaged_anvil", 24) != null;
+                        start(k, new Skills.Seq(List.of(near || farm == null ? new Skills.Wait(0) : Skills.travel(c, farm, "de xp farm"), a)));
+                        return Skills.Status.BUSY;
+                    }
+                }
+                phase = 2; return Skills.Status.BUSY;
+            }
+            if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
+            var sb = new StringBuilder("Books klaar (" + made + " gemaakt):");
+            for (var st : all(c)) if (netherite(st)) sb.append(" ").append(id(st).replace("minecraft:netherite_", "")).append(" [").append(Stations.enchants(st)).append("]");
+            return Skills.Status.done(sb.toString());
+        }
+    }
     /** Eén stuk armor uittrekken: inventaris open, shift-klik op het armorvak. */
     static final class Unwear implements Skills.Task {
         final net.minecraft.world.entity.EquipmentSlot slot; int t;
@@ -392,14 +510,14 @@ final class Gear implements Skills.Task {
             if (!(c.gui.screen() instanceof InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
             if (t % 4 != 0) return Skills.Status.BUSY;
             // Geen vrij vak (guardian drops vulden de laatste vakken): eerst een stapel rommel weggooien.
-            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, Access.left(inv) - 30, Access.top(inv) + 40); return Skills.Status.BUSY; }
+            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, 3, c.getWindow().getGuiScaledHeight() - 3); return Skills.Status.BUSY; }
             boolean free = false; for (int k = 0; k < 36; k++) if (p.getInventory().getItem(k).isEmpty()) free = true;
             if (!free) {
                 var order = new ArrayList<>(inv.getMenu().slots);
                 order.sort(Comparator.comparingInt((net.minecraft.world.inventory.Slot sl) -> -sl.getItem().getCount()));
                 for (var sl : order) {
                     if (sl.container != p.getInventory() || sl.getContainerSlot() >= 36 || sl.getItem().isEmpty()) continue;
-                    if (junk(sl.getItem())) { Log.d("GEAR", "inventaris vol: " + sl.getItem().getCount() + "x " + id(sl.getItem()).replace("minecraft:", "") + " weggooien"); Hands.click(c, sl, false); return Skills.Status.BUSY; }
+                    if (junk(sl.getItem())) { Log.d("GEAR", "inventaris vol: " + sl.getItem().getCount() + "x " + id(sl.getItem()).replace("minecraft:", "") + " weggooien"); Hands.throwStack(c, sl); return Skills.Status.BUSY; }
                 }
                 Hands.closeScreen(c); return Skills.Status.fail("Inventaris vol en niets om weg te gooien.");
             }

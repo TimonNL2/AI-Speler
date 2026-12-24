@@ -360,6 +360,8 @@ final class Stations {
     static final class Enchant extends Station {
         final java.util.function.Predicate<ItemStack> what; final String nice; int waited, clicks; boolean clicked;
         Enchant(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:enchanting_table", "enchantment table"); this.what = what; this.nice = nice; }
+        /** Alleen de onderste optie (30 levels): voor books, de rest is zonde van het book. */
+        boolean onlyTop;
         public String titel() { return "Enchanten: " + nice; }
         public Skills.Status tick(Minecraft c, Hands h) {
             var r = reach(c, h, net.minecraft.world.inventory.EnchantmentMenu.class);
@@ -368,7 +370,7 @@ final class Stations {
             if (++ticks % 4 != 0) return Skills.Status.BUSY;
             var item = m.slots.get(0); var lapis = m.slots.get(1);
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
-            if (!item.getItem().isEmpty() && item.getItem().isEnchanted()) {
+            if (!item.getItem().isEmpty() && (item.getItem().isEnchanted() || item.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK))) {
                 String got = enchants(item.getItem());
                 Hands.click(c, item, true);
                 if (!lapis.getItem().isEmpty()) Hands.click(c, lapis, true);
@@ -394,6 +396,7 @@ final class Stations {
                 return Skills.Status.BUSY;
             }
             if (m.costs[pick] < 20 && waited++ < 10) return Skills.Status.BUSY; // eerst even wachten tot de opties binnen zijn
+            if (onlyTop && (pick != 2 || m.costs[2] < 30)) { if (++waited > 40) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Geen optie van 30 levels."); } return Skills.Status.BUSY; }
             if (++clicks > 6) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Enchanten lukte niet."); }
             Log.d("ENCHANT", nice + ": optie " + (pick + 1) + " voor " + m.costs[pick] + " levels");
             Hands.clickAt(c, Access.left(s) + 60 + 54, Access.top(s) + 14 + 19 * pick + 9);
@@ -403,7 +406,7 @@ final class Stations {
 
     /** Aambeeld: item links, boek (of tweede item) rechts, resultaat eruit als ik de levels heb. */
     static final class Anvil extends Station {
-        final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited;
+        final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited; int maxCost = 40;
         Anvil(java.util.function.Predicate<ItemStack> what, java.util.function.Predicate<ItemStack> book, String nice) { super("minecraft:anvil", "anvil"); this.what = what; this.book = book; this.nice = nice; }
         public String titel() { return "Anvil: " + nice; }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -421,7 +424,11 @@ final class Stations {
                 if (++waited > 15) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil geeft niets voor " + nice + "."); }
                 return Skills.Status.BUSY;
             }
-            if (cost >= 40) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
+            // Raakt het resultaat iets kwijt wat het stuk al had (bv. een conflicterende enchant)? Dan niet.
+            var before = enchantsOf(a.getItem()); var after = enchantsOf(out.getItem());
+            for (var e : before.entrySet()) if (after.getOrDefault(e.getKey(), 0) < e.getValue()) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil zou " + e.getKey().replace("minecraft:", "") + " weghalen."); }
+            if (!after.entrySet().stream().anyMatch(e -> before.getOrDefault(e.getKey(), 0) < e.getValue()) && !a.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil voegt niets toe."); }
+            if (cost >= maxCost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
             if (c.player.experienceLevel < cost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor het anvil (" + c.player.experienceLevel + " van " + cost + ")."); }
             String got = enchants(out.getItem());
             Hands.click(c, out, true);

@@ -2,6 +2,21 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.96
+
+Voor Minecraft 26.3 met Fabric API. Je gear is netherite. Dit is voor de laatste enchants.
+
+- **Nieuwe opdracht "@ai books enchanten":** hij enchant gewone books op de enchantment table, alleen met de optie van 30 levels. Levels haalt hij in de xp farm, met armor aan. Daarna zet hij met het anvil op je netherite gear wat nuttig is:
+  - Sharpness en Sweeping Edge op het sword.
+  - Efficiency op de tools, ook 4 + 4 = 5.
+  - Aqua Affinity op de helmet.
+  - Feather Falling op de boots.
+  - Unbreaking en Protection waar dat past.
+  - Twee gelijke Sharpness-books voegt hij samen.
+  - Nooit Fire Aspect of Knockback, en nooit een book met iets ongewensts erop.
+- **Anvil:** hij weigert als het resultaat een enchant kwijtraakt of niets toevoegt, en bij 39 levels of meer.
+- **Ruimte maken** gooit de stapel direct uit het vak weg (zoals Ctrl+Q), ook als het receptenboek openstaat.
+
 ## 0.9.95
 
 Voor Minecraft 26.3 met Fabric API.

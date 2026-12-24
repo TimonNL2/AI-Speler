@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.96 books enchanten
+
+- **Door** Claude
+- **Aanleiding** Om 03:05 was de hele set netherite. Er is tijd over om dichter bij de lijst te komen (Feather Falling, Aqua Affinity, Sweeping Edge, Sharpness 5, Efficiency 5), zonder emeralds.
+- **Wat veranderde**
+  - `Gear.Books` met `Plan.Boeken`: books halen, `Enchant.onlyTop`, en levels met armor aan.
+  - Anvil met `useful` (`OK` per soort stuk) en Sharpness-books samenvoegen.
+  - `Anvil` controleert het resultaat (niets kwijt, iets erbij) en heeft `maxCost`.
+  - `Unwear` gebruikt `throwStack`.
+- **Getest** `java Build.java` (363 controles, met een nieuwe controle op `Books.OK`).
+- **Nog testen in het spel** alles hiervan.
+
 ## 2026-12-24 · KLAAR · 0.9.95 NO_ROUTE alleen na echt zoeken
 
 - **Door** Claude
