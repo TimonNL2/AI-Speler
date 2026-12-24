@@ -556,6 +556,11 @@ final class Stations {
             if (start < 0) start = books(c);
             got = books(c) - start;
             if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
+            // Geen emeralds meer: stoppen, niet de andere villagers langs (gezien bij "koop 10 bow").
+            if (Skills.count(c, Skills.item("minecraft:emerald")) == 0 && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs1 && !cs1.getMenu().getCarried().isEmpty())) {
+                if (c.gui.screen() != null) Hands.closeScreen(c);
+                return got > 0 ? Skills.Status.done(got + "x " + ench.replace("minecraft:", "") + " gekocht; mijn emeralds zijn op.") : Skills.Status.fail("Te weinig emeralds om " + ench.replace("minecraft:", "") + " te kopen.");
+            }
             if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.14.0 schematicnaam, kopen zonder emeralds
+
+- **Door** Claude (thread pumpkin-materialen)
+- **Aanleiding** Test van 0.13.5: "van de schematic NAAM" gaf naam "de", en daarna de geselecteerde schematic (17.422 items). "koop 10 bow" bleef villagers langslopen zonder emeralds. Spawn eggs stonden nog in het overzicht.
+- **Wat veranderde** `Plan.materials` slaat stopwoorden over en zoekt dan verder naar "schematic NAAM". `Brain` filtert met `Gather.notMaterial` ook in de melding. `Trade` stopt bij 0 emeralds.
+- **Getest** `java Build.java` (395 controles, nieuwe controle voor de naam).
+
 ## 2026-12-24 · BEZIG · 0.13.6 laatste iron verkopen
 
 - **Door** Claude

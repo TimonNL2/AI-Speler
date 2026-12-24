@@ -109,8 +109,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         // het volgende stukje opdracht (stop/doe/leg alles in ..., en daarna ...) of het einde. Tussen aanhalingstekens kan ook.
         var m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic|bouwwerk)\\s+(?:met\\s+(?:de\\s+|als\\s+)?naam|genaamd|die\\s+heet|named|called)\\s+(?:[\"'“]([^\"'”]+)[\"'”]|(.+?)(?=\\s+(?:en\\s+)?(?:stop|doe|leg|zet|stopt|daarna|dan|in\\s+(?:de\\s+|een\\s+|mijn\\s+)?shulker\\w*|in\\s+(?:de\\s+)?kist)\\b|\\s*[,;!?]|\\s*$))").matcher(t);
         if (m.find()) naam = (m.group(1) != null ? m.group(1) : m.group(2)).strip();
-        else if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find()) naam = m.group(1);
-        else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
+        else {
+            // "voor de X schematic", anders "schematic X". Gezien: "van de schematic Pumpkin..." gaf als naam "de" en dan
+            // nam hij de geselecteerde schematic.
+            String stop = "(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook|alle|al";
+            if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find() && !m.group(1).matches(stop)) naam = m.group(1);
+            if (naam.isEmpty()) { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); while (m.find()) if (!m.group(1).matches(stop)) { naam = m.group(1); break; } }
+        }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
         String sl = shulkerLabel(t);
         if (sl.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)?")) sl = "";

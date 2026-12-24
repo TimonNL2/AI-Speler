@@ -950,6 +950,8 @@ public class Tests {
             "books: sharpness en feather falling bewaren om samen te voegen, fire aspect niet");
         ok(Gather.notMaterial("minecraft:wither_skeleton_spawn_egg") && Gather.notMaterial("minecraft:soul_fire") && !Gather.notMaterial("minecraft:fire_charge") && !Gather.notMaterial("minecraft:nether_bricks"),
             "schematic: spawn eggs en vuur zijn geen materiaal");
+        ok(Plan.materials("verzamel de materialen van de schematic Pumpkin_Dispensing_Variant en doe ze in shulkerboxen in de kist materials").naam().equals("Pumpkin_Dispensing_Variant"),
+            "schematic: 'van de schematic NAAM' geeft de naam, niet 'de'");
         ok(Gear.Books.applies("axe", "minecraft:sharpness") && !Gear.Books.applies("pickaxe", "minecraft:sharpness") && Gear.Books.applies("sword", "minecraft:fire_aspect")
             && Gear.Books.conflicts(java.util.Map.of("minecraft:fire_protection", 4), "minecraft:protection") && !Gear.Books.conflicts(java.util.Map.of("minecraft:unbreaking", 3), "minecraft:protection"),
             "books: sharpness past op de axe, niet op de pickaxe; protection botst met fire protection");

@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.14.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **De goede schematic:** "verzamel de materialen van de schematic Pumpkin_Dispensing_Variant" pakt nu die schematic. Eerder las hij "de" als naam en nam hij de geselecteerde schematic.
+- **Spawn eggs ook niet in het overzicht** dat hij vooraf geeft.
+- **Kopen stopt als de emeralds op zijn,** met "Te weinig emeralds". Eerder liep hij de andere villagers nog langs.
+
 ## 0.13.6
 
 Voor Minecraft 26.3 met Fabric API.
