@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.10
+
+- Veranderd: `Fly.lookAhead` (minstens 8 blokken) voor `Fly` en `Follow`; controle in de richting van de vaart; inhouden voor niet geladen chunks.
+- Getest: bouw en controles.
+- Nog in het spel testen: vliegen in de nether langs een lavafall.
+
 ## 2026-12-24 0.15.9
 
 - Veranderd: `Brain.lavaEscape` herschreven (`WorldMap.shore`, pas klaar op land); `Brain.lavaFloor` na elke taakstap; `fallCatch` direct boven lava.

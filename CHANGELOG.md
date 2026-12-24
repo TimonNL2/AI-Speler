@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.10
+
+- Vliegend kijkt hij verder vooruit naar lava en vuur: minstens 8 blokken en op volle vaart zijn hele remweg plus reactietijd. Eerst kon dat maar 3 blokken zijn, en vloog hij door een lavafall die nog niet op de kaart stond.
+- Hij kijkt ook waar zijn vaart hem heen brengt (in een bocht), en houdt in voor een stuk wereld dat nog niet geladen is.
+
 ## 0.15.9
 
 - In lava breekt hij meteen alles af en vliegt hij langs de kortste vrije weg naar het dichtstbijzijnde land waar hij echt kan komen. Hij gaat pas verder met zijn opdracht als hij op land staat.

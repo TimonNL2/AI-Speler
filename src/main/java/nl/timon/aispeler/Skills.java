@@ -1566,7 +1566,9 @@ final class Skills {
          * doel schieten en heen en weer pendelen. */
         static double glide = 0.91;
         static double brakeDistance(double speed, double keep) { return speed * keep / Math.max(.05, 1 - keep); }
-        private Vec3 prevV; private boolean coasting;
+        private Vec3 prevV; private boolean coasting; private int unseen, drift;
+        /** Zo ver kijk ik vooruit naar lava en vuur: mijn remweg plus vijf tikken reactie, minstens 8 blokken. */
+        static double lookAhead(double speed) { return Math.max(8, brakeDistance(speed, glide) + 5 * speed + 2.5); }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
@@ -1589,7 +1591,17 @@ final class Skills {
             // Vooruitkijken: lava of vuur op de weg (ook een lavafall)? Remmen en niet verder (gezien 23-12: dwars door een
             // lavafall gevlogen, in het lavameer eronder gevallen en dood). Niet als ik er al in zit: dan moet ik er juist uit.
             if (!p.isInLava() && !escaping) {
-                var hot = hotAhead(c, new Vec3(ex, ey, ez), Math.max(3, brakeDistance(p.getDeltaMovement().horizontalDistance(), glide) + 2.5));
+                var mv = p.getDeltaMovement(); double fast = mv.length();
+                // Ruim vooruit: op volle vaart is 3 blokken te laat (gezien 24-12: door een lavafall die nog niet op de kaart stond).
+                double far = lookAhead(fast);
+                // Een stuk dat nog niet geladen is kan ik niet zien: even inhouden tot het er is.
+                var ahead = p.position().add(fast > .3 ? mv.scale((far + 8) / fast) : Vec3.ZERO);
+                if (fast > .3 && !c.level.hasChunkAt(BlockPos.containing(ahead)) && Math.hypot(ex, ez) > far && ++unseen < 60) { stop(c, h); return Status.BUSY; }
+                if (fast <= .3) unseen = Math.max(0, unseen - 1);
+                // Ook waar mijn vaart mij heen brengt (in een bocht is dat niet waar ik heen stuur): eerst uitremmen.
+                if (fast > .4 && ++drift < 40 && hotAhead(c, mv.scale(far / fast), brakeDistance(fast, glide) + 2 * fast + 1) != null && hotAhead(c, new Vec3(ex, ey, ez), far) == null) { stop(c, h); return Status.BUSY; }
+                if (fast <= .4) drift = 0;
+                var hot = hotAhead(c, new Vec3(ex, ey, ez), far);
                 if (hot != null) {
                     stop(c, h);
                     WorldMap.markDanger(c.level.dimension().identifier().toString(), hot.getX(), hot.getY(), hot.getZ());
@@ -2052,7 +2064,7 @@ final class Skills {
             if (hd < (end ? flying ? 1 : .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
             // Ook op jouw route vooruitkijken: er kan sindsdien lava zijn gaan stromen. Dan plant Go er zelf omheen.
             if (flying && !p.isInLava()) {
-                var hot = Fly.hotAhead(c, new Vec3(ex, ey, ez), Math.max(3, Fly.brakeDistance(p.getDeltaMovement().horizontalDistance(), Fly.glide) + 2.5));
+                var hot = Fly.hotAhead(c, new Vec3(ex, ey, ez), Fly.lookAhead(p.getDeltaMovement().length()));
                 if (hot != null) {
                     Fly.stop(c, h);
                     WorldMap.markDanger(c.level.dimension().identifier().toString(), hot.getX(), hot.getY(), hot.getZ());
