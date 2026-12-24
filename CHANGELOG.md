@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.99
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Geen "Los komen" meer als hij stilstaat:** hij denkt alleen dat hij vastzit als hij ook echt probeert te bewegen. Eerder draaide hij zich op de krappe plek in de xp farm om, terwijl hij alleen een toets indrukte.
+- **Na "Los komen" kijkt hij weer zoals ervoor.**
+
 ## 0.9.98
 
 Voor Minecraft 26.3 met Fabric API.

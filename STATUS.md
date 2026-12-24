@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.99 loskomen alleen bij bewegen
+
+- **Door** Claude
+- **Aanleiding** Test: "druk_toets" op de xp-farm-plek gaf na 10 s `Unstuck`, en de camera draaide 150° weg.
+- **Wat veranderde**
+  - `Brain.boxed` telt alleen als er in de laatste 2 s een bewegingstoets vastgehouden werd (`Hands.moving`).
+  - `Unstuck` draait aan het eind terug naar de kijkhoek van het begin.
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.9.98 zakken als landen niet lukt
 
 - **Door** Claude

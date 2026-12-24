@@ -223,10 +223,15 @@ public final class Brain {
         String t = run.titel();
         return t.contains("xp-farm") || t.contains("Enchanten") || t.contains("Anvil") || t.contains("Ruilen") || t.contains("Smithing") || t.contains("Grindstone") || t.contains("Op de plek gaan staan");
     }
+    private long lastMoveKeyT;
     private boolean boxed(Minecraft c, Skills.Task run) {
         var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String t = run.titel() + "|" + run.doing();
         long now = System.currentTimeMillis();
+        // Alleen "vast" als ik ook echt probeer te bewegen. Gezien: een toets indrukken op de xp-farm-plek (1 block ruimte)
+        // gaf na 10 s "Los komen" en een omgedraaide camera.
+        if (hands.moving()) lastMoveKeyT = now;
+        if (now - lastMoveKeyT > 2000) { anchor = null; return false; }
         if (anchor == null || p.position().distanceToSqr(anchor) > 2 * 2 || inv != anchorInv || !t.equals(anchorTitle)) {
             anchor = p.position(); anchorT = now; anchorInv = inv; anchorTitle = t; return false;
         }

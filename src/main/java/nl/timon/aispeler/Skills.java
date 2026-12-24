@@ -2493,9 +2493,11 @@ final class Skills {
     /** Los komen als ik al een tijd op dezelfde plek hang (tegen een plafond duwen, heen en weer schuiven, tegen een wandje
      * springen). Zit er iets boven me: opzij naar een plek met ruimte erboven. Anders: omhoog. Hooguit 5 seconden. */
     static final class Unstuck implements Task {
-        private BlockPos to; private boolean up; private int ticks; private Vec3 from;
+        private BlockPos to; private boolean up; private int ticks, back; private Vec3 from; private float yaw0, pitch0; private boolean restoring;
         public String titel() { return "Los komen (ik hing vast)"; }
         public void reset() { ticks = 0; to = null; }
+        /** Klaar met loskomen: eerst weer kijken zoals ervoor (de taak die doorgaat rekent daar soms op). */
+        private Status finish(Minecraft c, Hands h) { h.releaseAll(c); restoring = true; return Status.BUSY; }
         static boolean free(Minecraft c, BlockPos q) {
             var l = c.level;
             return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty()
@@ -2504,8 +2506,12 @@ final class Skills {
         static int headroom(Minecraft c, BlockPos q) { int n = 0; while (n < 6 && free(c, q.above(n))) n++; return n; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player; var me = p.blockPosition();
+            if (restoring) {
+                if (turn(c, yaw0, pitch0, 2) || ++back > 40) return Status.done("");
+                return Status.BUSY;
+            }
             if (from == null) {
-                from = p.position();
+                from = p.position(); yaw0 = p.getYRot(); pitch0 = p.getXRot();
                 up = headroom(c, me) >= 4;
                 if (!up) {
                     double bd = -1e9;
@@ -2519,14 +2525,14 @@ final class Skills {
                 }
                 Log.d("LOSKOMEN", up ? "ruimte boven me: omhoog" : to == null ? "geen plek gevonden" : "opzij naar " + to.toShortString());
             }
-            if (++ticks > 100 || !up && to == null) { h.releaseAll(c); return Status.done(""); }
+            if (++ticks > 100 || !up && to == null) return finish(c, h);
             if (up) {
                 h.hold(c, Hands.Key.SPRING, true);
-                if (p.getY() - from.y > 3) { h.releaseAll(c); return Status.done(""); }
+                if (p.getY() - from.y > 3) return finish(c, h);
                 return Status.BUSY;
             }
             var target = Vec3.atBottomCenterOf(to);
-            if (p.position().distanceToSqr(target) < .6 * .6) { h.releaseAll(c); return Status.done(""); }
+            if (p.position().distanceToSqr(target) < .6 * .6) return finish(c, h);
             look(c, target.add(0, p.getEyeHeight(), 0), 10);
             h.hold(c, Hands.Key.VOORUIT, true);
             h.hold(c, Hands.Key.SPRING, to.getY() > me.getY() || p.horizontalCollision);

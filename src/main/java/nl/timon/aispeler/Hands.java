@@ -22,6 +22,11 @@ public final class Hands {
         for (var e : held.entrySet()) if (e.getValue()) sb.append(sb.isEmpty() ? "" : "+").append(e.getKey().name().toLowerCase(java.util.Locale.ROOT));
         return sb.isEmpty() ? "-" : sb.toString();
     }
+    /** Houdt de AI een bewegingstoets vast (lopen, opzij, springen)? */
+    boolean moving() {
+        for (var k : new Key[]{Key.VOORUIT, Key.ACHTERUIT, Key.LINKS, Key.RECHTS, Key.SPRING}) if (held.getOrDefault(k, false)) return true;
+        return false;
+    }
     private static double pendingX, pendingY;
     private static boolean injected;
     /** Menselijke muisbeweging in deze frame, gemeten vóór de AI iets toevoegt. */
