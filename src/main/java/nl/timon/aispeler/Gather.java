@@ -178,6 +178,14 @@ final class Gather implements Skills.Task {
         if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > FAR) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
     }
+    /** Lege shulkers mag ik ook uit een doelkist pakken (gezien: "Ik ken er 0 lege" met 12 lege in de kist materials). */
+    private boolean emptySource(Memory.Chest ch) {
+        if (source(ch)) return true;
+        var p = new BlockPos(ch.x(), ch.y(), ch.z());
+        if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p)) return false;
+        String r = Memory.role(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()));
+        return !r.equals("invoer") && !r.equals("niet aanraken");
+    }
     static final int FAR = 2000;
     /** Een kist in deze wereld, verder dan RANGE van het begin (timon 23-12: 12.600 oak logs bij zijn tree farm op 750 blokken). */
     private boolean far(Memory.Chest ch) {
@@ -458,7 +466,7 @@ final class Gather implements Skills.Task {
             if (need > 0) fetch(c, r.getKey(), need, tasks);
         }
         if (needShulker && !hasUsableShulker(c)) {
-            var from = memory.chests().stream().filter(ch -> source(ch)
+            var from = memory.chests().stream().filter(ch -> (label.isEmpty() ? emptySource(ch) : source(ch))
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
             if (from == null && label.isEmpty() && shulkerCrafts < 6 && shulkerCraftFails < 4) {
@@ -947,7 +955,7 @@ final class Gather implements Skills.Task {
         if (shulkers && label.isEmpty()) {
             int empties = 0;
             for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && usable(st)) empties += st.getCount();
-            for (var ch : memory.chests()) if (source(ch)) empties += ch.items().getOrDefault("shulker:leeg", 0);
+            for (var ch : memory.chests()) if (emptySource(ch)) empties += ch.items().getOrDefault("shulker:leeg", 0);
             int need = shulkersNeeded();
             say.accept("Daar zijn ongeveer " + need + " shulkers voor nodig. Ik ken er " + empties + " lege" + (empties < need ? "; de rest maak ik als het kan, anders zeg ik hoeveel er nog missen." : "."));
         }

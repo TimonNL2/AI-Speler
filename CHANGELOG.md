@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.12.1
+
+- Lege shulkers in de doelkist (zoals "materials") tellen nu mee en worden gebruikt bij het inpakken.
+- Met "zelf graven uit" plant hij geen reis meer naar de nether om te graven.
+
 ## 0.15.12
 
 - Elke geladen chunk binnen je render distance komt meteen op de kaart, nieuwe stukken eerst en te beginnen waar hij heen vliegt. Eerst was dat één chunk per tik, en liep de kaart op volle vaart achter.

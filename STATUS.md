@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.12.1
+
+- Veranderd: `Gather.emptySource` (lege shulkers ook uit doelkisten); `Resources` geen netherreis zonder `digAllowed`.
+- Getest: bouw en controles.
+- Nog in het spel testen: inpakken met lege shulkers uit de kist materials. Open: ontbrekend item blokkeert inpakken van klare items; breek_blok raapt shulker niet op; smelter bleef op 8/9.
+
 ## 2026-12-24 0.15.12
 
 - Veranderd: `WorldMap.tick/collect` (wachtrij, nieuwe chunks eerst, 8 ms per tik zolang er iets ontbreekt), `WorldMap.current`, `FlyRoute.smooth` toetst de hele rest van de route (`allClear`).

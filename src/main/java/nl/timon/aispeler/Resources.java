@@ -58,6 +58,8 @@ final class Resources {
         // Uit de nether (timon 23-12: "voortaan ook in de nether quartz enzo gaan halen"). De MiniHUD-box geldt alleen in de overworld.
         if (NETHER.contains(block)) {
             var c = Minecraft.getInstance(); String here = c.level.dimension().identifier().toString();
+            // "zelf graven uit": ook geen reis naar de nether om te graven (gezien: een netherreis voor 4 quartz ore).
+            if (!AiSpeler.digAllowed()) return null;
             var nb = netherBases();
             if (here.equals("minecraft:the_nether")) return block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb);
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
