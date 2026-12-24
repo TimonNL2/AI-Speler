@@ -72,9 +72,9 @@ final class WorldMap {
         var me = c.player.blockPosition(); int pcx = me.getX() >> 4, pcz = me.getZ() >> 4;
         long now = System.currentTimeMillis();
         LevelChunk pick = null; long pickKey = 0;
-        outer:
         // Tot de render distance (timon 24-12: elk blok in zijn render distance), dichtbij het vaakst.
         int far = Math.max(8, Math.min(24, c.options.getEffectiveRenderDistance()));
+        outer:
         for (int r = 0; r <= far; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
             int cx = pcx + dx, cz = pcz + dz;
