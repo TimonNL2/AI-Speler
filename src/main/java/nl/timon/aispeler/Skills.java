@@ -493,6 +493,7 @@ final class Skills {
             if (idleAt == null || idleAt.distanceToSqr(now) > .3 * .3 || h.holding(Hands.Key.AANVAL) || land != null) { idleAt = now; idleT = 0; }
             else if (++idleT > 45 && !todo.isEmpty()) {
                 idleT = 0; Log.d("MINEN", "2 s stil bij " + current.toShortString() + " (" + doing() + "): eerst een ander blok");
+                noThrough.add(current);
                 if (!retried) later.add(current); else { skipped++; note("niet gelukt " + current.toShortString()); }
                 if (fly != null) Fly.stop(c, h);
                 walk = null; fly = null; current = null; release(c, h); return Status.BUSY;
@@ -507,7 +508,8 @@ final class Skills {
             // Eén mikpunt aanhouden zolang het te zien is: elke tik een ander punt geeft een vizier dat nooit stil staat.
             Vec3 eye0 = c.player.getEyePosition();
             boolean keep = keepAim != null && current.equals(keepFor) && World.seesPoint(c, eye0, keepAim, current, REACH);
-            Vec3 aim = keep ? keepAim : World.aim(c, current, REACH);
+            // Een punt waar een klein beetje mis nog steeds raak is: op de rand bleef zijn vizier net naast het blok hangen (17 s).
+            Vec3 aim = keep ? keepAim : World.aimUse(c, current, REACH);
             // Mijn vizier staat er al op: dat punt is dus goed (gezien: 10 keer heen en weer tussen de ore en het blok ervoor).
             if (aim == null && c.hitResult instanceof BlockHitResult hb && hb.getType() == HitResult.Type.BLOCK && hb.getBlockPos().equals(current)) aim = hb.getLocation();
             keepAim = aim; keepFor = current;
@@ -591,7 +593,7 @@ final class Skills {
                 hitT = 0; badSpots.add(c.player.blockPosition()); release(c, h);
                 Log.d("MINEN", "ik sla te lang op " + current.toShortString() + " " + World.id(state) + (moved ? ": eerst een ander blok" : ": dichterbij gaan staan"));
                 if (!moved && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { moved = relocating = true; return Status.BUSY; }
-                if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("lukt niet " + current.toShortString()); }
+                noThrough.add(current); if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("lukt niet " + current.toShortString()); }
                 current = null; return Status.BUSY;
             }
             int tool = bestTool(c, state);
@@ -619,8 +621,8 @@ final class Skills {
                     // (Bijna) recht boven of onder mij. Sta ik eronder, dan recht omhoog; anders echt naar dat punt draaien. look()
                     // hield hier de oude richting aan en keek er dan naast (gezien: tot 17 s mikken op quartz 3 tot 5 blocks hoger).
                     double[] g = steep(eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, current.getX(), current.getZ(), c.player.getYRot());
-                    turn(c, g[0], g[1], .5);
-                } else look(c, aim, 1);
+                    turn(c, g[0], g[1], .2);
+                } else look(c, aim, .2);
                 if (++aimStuck > 20) {
                     // Een seconde gemikt en nog niet raak: een ander punt, daarna een andere plek, daarna een ander blok.
                     aimStuck = 0; keepAim = null; aimMiss = current.equals(missFor) ? aimMiss + 1 : 1; missFor = current;
@@ -629,7 +631,7 @@ final class Skills {
                         Log.d("MINEN", "mikken op " + current.toShortString() + " lukt niet vanaf " + c.player.blockPosition().toShortString() + (aimMiss == 2 ? ": andere plek" : ": eerst een ander blok"));
                         release(c, h); badSpots.add(c.player.blockPosition());
                         if (aimMiss == 2 && Fly.canFly(c) && (!noFly || through != null) && toSpot(c)) { relocating = true; return Status.BUSY; }
-                        if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("niet te raken " + current.toShortString()); }
+                        noThrough.add(current); if (!retried && !todo.isEmpty()) later.add(current); else { skipped++; note("niet te raken " + current.toShortString()); }
                         current = null; return Status.BUSY;
                     }
                 }
@@ -645,7 +647,7 @@ final class Skills {
         }
         private final List<BlockPos> later = new ArrayList<>();
         /** Blokken die weg mogen als ze voor de ore zitten (gezet door Dig); null: nooit iets anders weghakken. */
-        java.util.function.Predicate<BlockPos> through; private int throughN; private BlockPos throughFor;
+        java.util.function.Predicate<BlockPos> through; private final Set<BlockPos> noThrough = new HashSet<>(); private int throughN; private BlockPos throughFor;
         private BlockPos spot; private int spotFails, flyT; private final Set<BlockPos> badSpots = new HashSet<>();
         /** Is het blok dichtbij genoeg maar zit er een ander blok voor? Dan is dat nu eerst aan de beurt. */
         private boolean through(Minecraft c) {
@@ -656,7 +658,7 @@ final class Skills {
             var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, mid, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, c.player));
             if (hit.getType() != HitResult.Type.BLOCK) return false;
             var b = hit.getBlockPos().immutable();
-            if (b.equals(current) || !through.test(b) || !safe(c, b) || underFalling(c, b)) return false;
+            if (b.equals(current) || noThrough.contains(b) || !through.test(b) || !safe(c, b) || underFalling(c, b)) return false;
             throughN++; tunnel.add(b); todo.add(0, current); current = b; ticks = 0; walk = null;
             Log.d("MINEN", "blok ervoor: eerst " + b.toShortString() + " weg");
             return true;

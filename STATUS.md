@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.25
+
+- Gezien op 0.15.23: quartz 16 per minuut; bij "mikken" was de aanvalstoets maar 58% van de tijd ingedrukt. Twee pauzes van 13 en 17 s: vizier 1 graad naast de rand van het blok.
+- Veranderd: `Mine` met één robuust mikpunt (`aimUse`, 0,2 graad), `steep`, `relocating`, `noThrough`; `Dig` met opbrengst per minuut (`poor`), aders eerst en vuur per ore.
+- Getest: bouw en controles.
+- Nog in het spel testen: quartz per minuut en het aandeel van de aanvalstoets vergelijken.
+
 ## 2026-12-24 0.15.24.1
 
 - Veranderd: `Gather.totalFor` (ontbrekend, tussenproduct of toObtain, het grootste).

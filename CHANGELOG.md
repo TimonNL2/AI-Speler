@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.25
+
+- Minen: hij mikt niet meer op de uiterste rand van een block. Daar bleef zijn vizier er net naast hangen (gezien: 17 seconden zonder te slaan). Lukt mikken niet, dan probeert hij na een seconde een ander punt, daarna een andere plek en daarna een ander block.
+- Hij blijft niet meer wisselen tussen de ore en het block ervoor, en maakt een vlucht naar een betere plek nu af.
+- Aders gaan voor losse ores. Gaat vuur niet uit, dan laat hij alleen de ores vlak ernaast zitten.
+- Komt er in een minuut bijna niets bij van wat hij zoekt, dan gaat hij naar een ander stuk.
+
 ## 0.15.24.1
 
 - Het totaal voor zelf halen telt nu alle items van de lijst mee (moss_block en blue_ice gaven nog "totaal 0").
