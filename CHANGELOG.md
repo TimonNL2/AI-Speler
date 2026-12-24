@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.92
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Netherrack weggooien:** heeft hij bij het debris graven minder dan 4 vakken vrij, dan gooit hij stapels netherrack, blackstone en basalt weg. Eén stapel houdt hij, en hij gaat er niet voor naar huis.
+- **Terug door een gang:** zit hij diep in de nether, dan graaft hij eerst een te lopen trap terug naar het portaal. Die trap komt nooit binnen 2 blocks van lava. Pas daarna vliegt hij het laatste stuk. Vindt hij geen veilige gang, dan vliegt hij zoals eerst.
+
 ## 0.9.91
 
 Voor Minecraft 26.3 met Fabric API. Debris komt binnen: de eerste 6 zijn er.

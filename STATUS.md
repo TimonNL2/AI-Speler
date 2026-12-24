@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.92 netherrack weg, gang terug
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.91: 34 stappen in 40 s, 9 van de 34 debris, zonder te herstarten. Wel liep de inventaris vol met netherrack, en de weg terug omhoog naar het portaal gaat langs lava.
+- **Wat veranderde**
+  - `Resources.Toss`: bij minder dan 4 vrije vakken weggooien, tot er 6 vrij zijn.
+  - `TunnelTo`: A* (max g 260, 200.000 stappen) en `stepsFor`. `Nether` fase 2 gebruikt het als hij meer dan 8 blocks onder de aankomst zit.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** weggooien, en de gang terug naar het portaal.
+
 ## 2026-12-24 · KLAAR · 0.9.91 niet wachten op netherrack
 
 - **Door** Claude

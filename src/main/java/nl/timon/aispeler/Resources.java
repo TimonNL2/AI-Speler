@@ -322,6 +322,8 @@ final class Resources {
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h);
                     Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
                     sub = cruise(arrival, "het portaal terug");
+                    // Diep in een gang (debris)? Eerst via een te lopen gang omhoog naar het portaal, niet vliegend langs lava.
+                    if (c.player.getBlockY() < arrival.getY() - 8) { final var back = sub; sub = new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), back))); }
                     phase = 3; return Skills.Status.BUSY;
                 }
                 case 3 -> { // terug naar het portaal in de nether
@@ -344,6 +346,56 @@ final class Resources {
                     return have > 0 ? Skills.Status.done("Uit de nether: " + result) : Skills.Status.fail("In de nether niets gevonden: " + result);
                 }
             }
+        }
+    }
+
+    /** Stapels netherrack, blackstone en basalt weggooien tot er genoeg vakken vrij zijn (één stapel houd ik, om lava dicht te maken). */
+    static final class Toss implements Skills.Task {
+        final int wantFree; int t;
+        Toss(int wantFree) { this.wantFree = wantFree; }
+        static boolean rubble(net.minecraft.world.item.ItemStack s) { var i = World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState()); return i.endsWith(":netherrack") || i.endsWith(":blackstone") || i.endsWith(":basalt") || i.endsWith(":soul_soil") || i.endsWith(":gravel"); }
+        static int free(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) n++; return n; }
+        static int rubbleStacks(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (rubble(c.player.getInventory().getItem(k))) n++; return n; }
+        public String titel() { return "Netherrack weggooien"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (free(c) >= wantFree || rubbleStacks(c) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (!(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
+            if (t % 4 != 0) return Skills.Status.BUSY;
+            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, Access.left(inv) - 30, Access.top(inv) + 40); return Skills.Status.BUSY; }
+            for (var sl : inv.getMenu().slots)
+                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && rubble(sl.getItem())) { Hands.click(c, sl, false); return Skills.Status.BUSY; }
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Door een te lopen gang (trap, nooit naast lava) naar een plek, bv. terug naar het portaal. Lukt de route niet, dan klaar
+     * (en vliegt de volgende stap er gewoon heen). */
+    static final class TunnelTo implements Skills.Task {
+        final BlockPos to; private Dig.Route route; private Skills.Task steps; private int tries;
+        TunnelTo(BlockPos to) { this.to = to; }
+        public String titel() { return "Door een gang naar " + to.toShortString(); }
+        public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
+        public void reset() { if (steps != null) steps.reset(); }
+        @Override public boolean unstick(String why) { if (steps == null) return false; steps = null; route = null; return true; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (c.player.blockPosition().distSqr(to) < 3 * 3) return Skills.Status.done("");
+            if (steps != null) {
+                var st = steps.tick(c, h);
+                if (st.state() == Skills.State.BEZIG) return st;
+                steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                if (st.state() == Skills.State.KLAAR) return Skills.Status.done("");
+                if (++tries > 3) return Skills.Status.done("");
+                return Skills.Status.BUSY;
+            }
+            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 260; route.maxExpanded = 200_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
+            int res = route.step(c, 5000);
+            if (res == 0) return Skills.Status.BUSY;
+            var r = route; route = null;
+            if (res < 0) { Log.d("GRAVEN", "geen veilige gang terug (" + r.expanded + " stappen bekeken), ik vlieg"); return Skills.Status.done(""); }
+            Log.d("GRAVEN", "gang terug: " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
+            steps = Dig.stepsFor(c, r);
+            return steps == null ? Skills.Status.done("") : Skills.Status.BUSY;
         }
     }
 
@@ -394,6 +446,9 @@ final class Resources {
             if (start < 0) start = have(c);
             int got = have(c) - start;
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
+            // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
+            if (toss != null) { if (toss.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; toss = null; }
+            if (debris() && Toss.free(c) < 4 && Toss.rubbleStacks(c) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(6); Log.d("GRAVEN", "inventaris bijna vol: netherrack weggooien"); return Skills.Status.BUSY; }
             if (steps != null) {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
@@ -542,26 +597,30 @@ final class Resources {
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
             // hij door naar diepere blocks die hij niet kon zien).
-            var seq = new ArrayList<Skills.Task>();
-            for (int i = 1; i < r.path.size(); i++) {
-                final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
-                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
-                seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
-            }
-            steps = seq.isEmpty() ? null : new Skills.Seq(seq); stepsGoal = r.goal;
+            steps = stepsFor(c, r); stepsGoal = r.goal;
             var out = new ArrayList<BlockPos>(); out.add(r.goal);
             for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
             return out;
         }
         /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
         static final Set<BlockPos> NO_ROUTE = java.util.Collections.synchronizedSet(new HashSet<>());
+        static Skills.Task stepsFor(Minecraft c, Route r) {
+            var seq = new ArrayList<Skills.Task>();
+            for (int i = 1; i < r.path.size(); i++) {
+                final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
+                seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
+            }
+            return seq.isEmpty() ? null : new Skills.Seq(seq);
+        }
+        private Toss toss;
         boolean pending; private Route route; private Skills.Task steps; private BlockPos stepsGoal; private final Map<BlockPos, Integer> reroutes = new HashMap<>();
         /** A* door steen: alleen te lopen stappen (rechtdoor of één trede op/af met ruimte voor je hoofd), vaste vloer,
          * elk blok minstens 2 van lava. Bestaande gang (lucht) is goedkoop. */
         static final class Route {
             final BlockPos start, goal; final PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
             final Map<Long, Long> prev = new HashMap<>(); final Map<Long, Double> g = new HashMap<>(); final Map<Long, Boolean> dig = new HashMap<>();
-            int expanded; List<BlockPos> path = List.of();
+            int expanded; List<BlockPos> path = List.of(); double maxG = 90; int maxExpanded = 40_000;
             Route(BlockPos start, BlockPos goal) { this.start = start; this.goal = goal; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
             double h(BlockPos p) { return Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
             boolean pass(Minecraft c, BlockPos q) {
@@ -573,7 +632,7 @@ final class Resources {
             int step(Minecraft c, int budget) {
                 for (int k = 0; k < budget; k++) {
                     var top = open.poll();
-                    if (top == null || expanded > 40_000) return -1;
+                    if (top == null || expanded > maxExpanded) return -1;
                     var cur = BlockPos.of((long) top[1]); double gc = g.getOrDefault(cur.asLong(), 1e9);
                     if (top[0] > gc + h(cur) + 1e-6) continue; // verouderd
                     expanded++;
@@ -581,7 +640,7 @@ final class Resources {
                         var out = new ArrayList<BlockPos>(); for (Long at = cur.asLong(); at != null; at = prev.get(at)) out.add(BlockPos.of(at));
                         java.util.Collections.reverse(out); path = out; return 1;
                     }
-                    if (gc > 90) continue;
+                    if (gc > maxG) continue;
                     for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dy = -1; dy <= 1; dy++) {
                         var n = cur.relative(hd).above(dy);
                         if (!pass(c, n) || !pass(c, n.above()) || !floor(c, n)) continue;
