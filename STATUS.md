@@ -12,6 +12,10 @@ Het bovenste bericht is het meest recente.
 - Beperking: valt het spel uit tijdens de eerste stap van een dubbele gear-opdracht, dan gaat "verder" alleen met die stap door; de tweede moet dan opnieuw gegeven worden.
 - Nog in het spel testen: diamond tools en extra armor set op het tweede account, testronde 3.
 
+## 2026-12-24 0.15.41.2
+
+- Veranderd: `Config.netheriteLenen` (standaard uit) met opdracht "netherite lenen aan/uit". Getest: bouw en controles.
+
 ## 2026-12-24 0.15.41.1
 
 - Veranderd: `Skills.lendSilk` en `Skills.mine` (netherite overslaan); Gather en de kistscan gebruiken die. Getest: bouw en controles. Nog in het spel: alt zonder netherite, ice met een diamond Silk Touch pickaxe.

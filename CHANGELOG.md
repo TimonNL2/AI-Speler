@@ -8,6 +8,10 @@ Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en 
 - Netherite tools en wapens blijven voorlopig van jou: hij pakt ze niet uit een kist en hakt of vecht er niet mee. Uitzondering: als hij stikt onder zand of gravel. Mag het later wel: "@ai netherite lenen aan" (en "uit").
 - Heeft hij geen pickaxe die hij mag gebruiken, dan maakt hij eerst zelf een iron pickaxe. Voor gear maakt hij ook een iron sword als hij geen zwaard heeft.
 
+## 0.15.41.2
+
+- "@ai netherite lenen aan/uit": standaard uit. Zet je het aan, dan mag hij ook netherite tools uit kisten lenen.
+
 ## 0.15.41.1
 
 - Netherite tools en wapens leent hij nooit uit een kist: die zijn van jou. Voor Silk Touch zoekt hij een pickaxe van een ander materiaal.

@@ -1377,7 +1377,7 @@ public final class Brain {
                 if (need > 0) tasks.add(new Skills.Chop(h.aantal(), h.straal()));
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
-            case Plan.Pak p when Skills.mineId(p.item()) && !AiSpeler.lendNetherite() -> Skills.failing("Je netherite tools pak ik niet. Mag het wel, zeg dan \"" + AiSpeler.prefix() + " netherite lenen aan\".");
+            case Plan.Pak p when Skills.mineId(p.item()) && !AiSpeler.netheriteAllowed() -> Skills.failing("Je netherite tools pak ik niet. Mag het wel, zeg dan \"" + AiSpeler.prefix() + " netherite lenen aan\".");
             case Plan.Pak p when p.plek() != null -> {
                 // Een vaste kist (coördinaten of naam): precies daar pakken, niet de dichtstbijzijnde (gezien: stone uit een
                 // opslagkist gepakt in plaats van uit de uitvoerkist van de smelter).

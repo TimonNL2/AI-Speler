@@ -143,7 +143,7 @@ final class Skills {
      * mee hakken of slaan, tot hij "netherite lenen aan" zegt. Ingots, scrap, templates en armor vallen hier niet onder. */
     static boolean mine(ItemStack s) {
         var k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem());
-        return k != null && mineId(k.getPath()) && !AiSpeler.lendNetherite();
+        return k != null && mineId(k.getPath()) && !AiSpeler.netheriteAllowed();
     }
     static boolean mineId(String path) { return path.replace("minecraft:", "").matches("netherite_(pickaxe|axe|shovel|hoe|sword|spear)"); }
     static boolean silk(ItemStack s) {

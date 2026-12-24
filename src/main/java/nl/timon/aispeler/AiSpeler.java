@@ -67,7 +67,7 @@ public final class AiSpeler implements ClientModInitializer {
     private int externalLeft;
     private final Map<String, Boolean> externalKeys = new HashMap<>();
 
-    static boolean lendNetherite() { return self != null && self.cfg.netheriteLenen; }
+    static boolean netheriteAllowed() { return self != null && self.cfg.netheriteLenen; }
     static boolean digAllowed() { return self != null && self.cfg.zelfGraven; }
     static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
     static void question(String q) { lastQuestion = q; }
