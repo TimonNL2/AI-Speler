@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.88
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Route naar debris:** hij rekent vanaf zijn voeten een gang uit naar de dichtstbijzijnde veilige debris. Het is een trap die je kunt lopen: met vaste grond, ruimte voor je hoofd, en elk block minstens 2 blocks van lava. Bestaande gang telt als goedkoop. Hij rekent hooguit 5000 stappen per tick, zodat het spel niet vastloopt. Lukt het niet, dan probeert hij de volgende debris.
+- **Zelf een gang graven** (als er geen route is): kan hij geen trede omlaag, dan gaat hij rechtdoor. Twee stappen zijn genoeg.
+
 ## 0.9.87
 
 Voor Minecraft 26.3 met Fabric API. Veiliger graven naar debris.

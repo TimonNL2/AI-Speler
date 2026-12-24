@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.88 A* naar debris
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.87: veilig (geen lava, geen vuur), van y 38 naar y 30. Daarna "geen debris" terwijl hij er 17 veilig zag: de gangzoeker vanaf de debris stopte te vroeg, en `strip` vond geen 6 treden.
+- **Wat veranderde**
+  - `Dig.Route`: A* van mijn voeten naar een block naast de debris, verdeeld over tikken (`pending`), hooguit 40.000 stappen per debris, g ≤ 90.
+  - `strip`: treden omlaag of rechtdoor, minstens 2 stappen.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** route en hakken naar de debris, en terug.
+
 ## 2026-12-24 · KLAAR · 0.9.87 begin vlakbij, nooit naast lava lopen
 
 - **Door** Claude

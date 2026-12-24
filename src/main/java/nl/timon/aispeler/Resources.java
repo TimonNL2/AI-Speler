@@ -395,6 +395,7 @@ final class Resources {
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
             if (mine == null || mine.empty()) {
                 var found = debris() ? findDebris(c) : find(c, goal * per(item) - got);
+                if (found.isEmpty() && debris() && pending) return Skills.Status.BUSY; // nog aan het rekenen
                 // Geen debris te zien: zelf een gang graven op y 15 (timon 23-12, zo doe je dat), en dan opnieuw kijken.
                 if (found.isEmpty() && debris() && strips < 40) {
                     var plan = strip(c);
@@ -488,7 +489,7 @@ final class Resources {
         }
         /** Ancient debris: de dichtstbijzijnde (y 8-24, 64 blokken), met een gang van 2 hoog vanaf de lucht (tot 32 lang),
          * nergens binnen 2 blokken van lava. Eerder zocht hij alleen een rechte gang van 8: "geen vrijliggend debris". */
-        private List<BlockPos> findDebris(Minecraft c) {
+        private List<BlockPos> debrisCandidates(Minecraft c) {
             var lvl = c.level; var feet = c.player.blockPosition();
             var cands = new ArrayList<BlockPos>(); int raw = 0;
             var mp = new BlockPos.MutableBlockPos();
@@ -502,21 +503,82 @@ final class Resources {
             cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
             if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", "ancient debris in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
             aim = cands.isEmpty() ? null : cands.getFirst();
-            // Alleen lucht waar ik echt kan komen (gezien: een dichte holte op y 17 onder 33 blocks steen als "ingang").
-            var reach = reachableAir(c);
-            int n = 0;
-            for (var cand : cands) {
-                if (++n > 12) break;
-                boolean open = false;
-                for (var dir : Direction.values()) if (reach.contains(cand.relative(dir).asLong())) open = true;
-                var w = open ? List.<BlockPos>of() : bfsTunnel(c, cand, 32, reach);
-                if (w == null) { tried.add(cand); continue; }
-                way = w;
-                var out = new ArrayList<BlockPos>(); out.add(cand);
-                for (var dir : Direction.values()) { var q = cand.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
+            return cands;
+        }
+        /** Volgende debris met een te lopen gang erheen, uitgerekend over meerdere tikken (A* vanaf mijn voeten). Leeg en
+         * pending: nog aan het rekenen. Leeg en niet pending: niets (meer). */
+        private List<BlockPos> findDebris(Minecraft c) {
+            var lvl = c.level;
+            pending = false;
+            if (route == null) {
+                var cands = debrisCandidates(c);
+                if (cands.isEmpty()) return List.of();
+                route = new Route(c.player.blockPosition(), cands.getFirst());
+                Log.d("GRAVEN", "route zoeken naar debris bij " + cands.getFirst().toShortString() + " (" + cands.size() + " kandidaten)");
+            }
+            var r = route;
+            int res = r.step(c, 5000);
+            if (res == 0) { pending = true; return List.of(); }
+            route = null;
+            if (res < 0) { tried.add(r.goal); Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            way = r.tunnel(c);
+            Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + way.size() + " blocks hakken");
+            var out = new ArrayList<BlockPos>(); out.add(r.goal);
+            for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
+            return out;
+        }
+        boolean pending; private Route route;
+        /** A* door steen: alleen te lopen stappen (rechtdoor of één trede op/af met ruimte voor je hoofd), vaste vloer,
+         * elk blok minstens 2 van lava. Bestaande gang (lucht) is goedkoop. */
+        static final class Route {
+            final BlockPos start, goal; final PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
+            final Map<Long, Long> prev = new HashMap<>(); final Map<Long, Double> g = new HashMap<>(); final Map<Long, Boolean> dig = new HashMap<>();
+            int expanded; List<BlockPos> path = List.of();
+            Route(BlockPos start, BlockPos goal) { this.start = start; this.goal = goal; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
+            double h(BlockPos p) { return Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
+            boolean pass(Minecraft c, BlockPos q) {
+                return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) : diggable(c, q); });
+            }
+            boolean floor(Minecraft c, BlockPos q) { var st = c.level.getBlockState(q.below()); return !st.isAir() && st.getFluidState().isEmpty(); }
+            boolean done(BlockPos n) { return Math.abs(n.getX() - goal.getX()) + Math.abs(n.getZ() - goal.getZ()) == 1 && Math.abs(n.getY() - goal.getY()) <= 1; }
+            /** 1: gevonden, 0: nog bezig, -1: geen route. */
+            int step(Minecraft c, int budget) {
+                for (int k = 0; k < budget; k++) {
+                    var top = open.poll();
+                    if (top == null || expanded > 40_000) return -1;
+                    var cur = BlockPos.of((long) top[1]); double gc = g.getOrDefault(cur.asLong(), 1e9);
+                    if (top[0] > gc + h(cur) + 1e-6) continue; // verouderd
+                    expanded++;
+                    if (done(cur) && !cur.equals(start) || done(cur)) {
+                        var out = new ArrayList<BlockPos>(); for (Long at = cur.asLong(); at != null; at = prev.get(at)) out.add(BlockPos.of(at));
+                        java.util.Collections.reverse(out); path = out; return 1;
+                    }
+                    if (gc > 90) continue;
+                    for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dy = -1; dy <= 1; dy++) {
+                        var n = cur.relative(hd).above(dy);
+                        if (!pass(c, n) || !pass(c, n.above()) || !floor(c, n)) continue;
+                        if (dy > 0 && !pass(c, cur.above(2))) continue;
+                        if (dy < 0 && !pass(c, n.above(2))) continue;
+                        int solid = (c.level.getBlockState(n).isAir() ? 0 : 1) + (c.level.getBlockState(n.above()).isAir() ? 0 : 1);
+                        double ng = gc + 1 + .6 * solid;
+                        if (ng < g.getOrDefault(n.asLong(), 1e9)) { g.put(n.asLong(), ng); prev.put(n.asLong(), cur.asLong()); open.add(new double[] { ng + h(n), n.asLong() }); }
+                    }
+                }
+                return 0;
+            }
+            /** De blokken om te hakken, op volgorde, per stap van boven naar beneden. */
+            List<BlockPos> tunnel(Minecraft c) {
+                var out = new ArrayList<BlockPos>();
+                for (int i = 1; i < path.size(); i++) {
+                    var a = path.get(i - 1); var n = path.get(i);
+                    var cells = new ArrayList<BlockPos>();
+                    if (n.getY() > a.getY()) cells.add(a.above(2));
+                    if (n.getY() < a.getY()) cells.add(n.above(2));
+                    cells.add(n.above()); cells.add(n);
+                    for (var q : cells) if (!c.level.getBlockState(q).isAir() && !out.contains(q)) out.add(q.immutable());
+                }
                 return out;
             }
-            return List.of();
         }
         private int debrisLog;
         /** Kortste gang van 2 hoog door breekbaar steen van de lucht naar p (p zelf niet), of null. */
@@ -587,17 +649,21 @@ final class Resources {
             for (var dir : dirs) {
                 var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0;
                 for (int k = 0; k < 24; k++) {
-                    var nx = at.relative(dir); if (nx.getY() > 15) nx = nx.below();
-                    boolean ok = true;
-                    for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!diggable(c, nx.above(up))) ok = false;
-                    // Niet boven een gat (grot, lavameer) uitkomen.
-                    if (lvl.getBlockState(nx.below()).isAir() || World.lava(lvl.getBlockState(nx.below()))) ok = false;
-                    if (!ok || nearBase(nx) || built(lvl, nx)) break;
+                    BlockPos nx = null;
+                    // Liefst een trede omlaag (tot y 15); kan dat niet, dan rechtdoor.
+                    for (var opt : at.getY() > 15 ? List.of(at.relative(dir).below(), at.relative(dir)) : List.of(at.relative(dir))) {
+                        boolean ok = true;
+                        for (int up = 0; up <= (opt.getY() < at.getY() ? 2 : 1); up++) if (!diggable(c, opt.above(up))) ok = false;
+                        // Niet boven een gat (grot, lavameer) uitkomen.
+                        if (lvl.getBlockState(opt.below()).isAir() || World.lava(lvl.getBlockState(opt.below()))) ok = false;
+                        if (ok && !nearBase(opt) && !built(lvl, opt)) { nx = opt; break; }
+                    }
+                    if (nx == null) break;
                     for (int up = (nx.getY() < at.getY() ? 2 : 1); up >= 0; up--) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable()); // van boven naar beneden
                     at = nx; steps++;
                 }
-                if (steps >= 6 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
-                if (steps >= 6 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
+                if (steps >= 2 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
+                if (steps >= 2 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
             }
             if (best != null && !best.isEmpty()) { lastStrip = lastDir; return best; }
             return null;
