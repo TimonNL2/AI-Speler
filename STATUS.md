@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.11.3 reservestukken en alle enchants
+
+- **Door** Claude
+- **Aanleiding** timon: extra diamond gear, enchanten op de table, rerollen met de grindstone, combineren op het anvil, Mending na alle enchants, dan pas netherite.
+- **Wat veranderde** `Gear.tick`: stukken enchanten → `donors` (hooguit 3 rolls per stuk) → `shop` → `donors` (tot 8) → `books` → Mending. `WANT` bevat nu alle doelen. `REPAIR_COST` 31 is de grens voor alles behalve Mending. `GearSet` mint ook diamonds voor de reservestukken.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.11.2 samengevoegd met 0.10.12
 
 - **Door** Claude

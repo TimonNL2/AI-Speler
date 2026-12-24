@@ -40,9 +40,37 @@ final class Gear implements Skills.Task {
     /** Klaar: geënchant en met Mending, en (zwaard) zonder Fire Aspect. */
     static boolean ready(ItemStack s) { return s.isEnchanted() && Skills.mending(s) && !bad(s); }
     static boolean bad(ItemStack s) { return Stations.level(s, "minecraft:fire_aspect") > 0 || Stations.level(s, "minecraft:binding_curse") > 0 || Stations.level(s, "minecraft:vanishing_curse") > 0; }
-    /** Armor zonder Protection: de table gaf iets anders. Zolang er nog geen Mending op zit is opnieuw enchanten goedkoop
-     * (3 levels en 3 lapis); gezien: een chestplate met Fire Protection die daarna niet meer te wisselen was. */
-    static boolean poor(ItemStack s) { return !id(s).contains("netherite") && s.isEnchanted() && !Skills.mending(s) && armor(id(s)) && Stations.level(s, "minecraft:protection") < 3; }
+    /** Er zit iets op dat een gewenste enchant blokkeert (Fire Protection op een chestplate, Smite op een sword). Zolang er
+     * nog geen Mending op zit: grindstone en opnieuw. */
+    static boolean poor(ItemStack s) { return !id(s).contains("netherite") && s.isEnchanted() && !Skills.mending(s) && blocked(kind(s), Stations.enchantsOf(s)); }
+    static boolean blocked(String kind, Map<String, Integer> have) {
+        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) if (!have.containsKey((String) w[0]) && Books.conflicts(have, (String) w[0])) return true;
+        return false;
+    }
+    static String kind(ItemStack s) { return nice(id(s)); }
+    /** Hoeveel van de gewenste levels erop zitten; het beste stuk van een soort is het stuk waar ik mee verder ga. */
+    static int value(String kind, Map<String, Integer> have) {
+        int v = 0;
+        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) v += 10 * Math.min((Integer) w[1], have.getOrDefault((String) w[0], 0));
+        for (var e : List.of("minecraft:fortune", "minecraft:silk_touch")) if (kind.equals("pickaxe") && have.containsKey(e)) v += 25;
+        return v;
+    }
+    /** Wat ik nooit van een reservestuk op het echte stuk wil krijgen. */
+    static final Set<String> UNWANTED = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:binding_curse", "minecraft:vanishing_curse", "minecraft:fire_protection",
+        "minecraft:blast_protection", "minecraft:projectile_protection", "minecraft:smite", "minecraft:bane_of_arthropods", "minecraft:frost_walker", "minecraft:silk_touch", "minecraft:fortune");
+    /** Wat een reservestuk oplevert op het anvil: levels van enchants die nog missen (need), 0 = niets, -1 = er komt iets
+     * ongewensts bij. Wat botst met wat er al op zit, slaat het anvil over. */
+    static int donorGain(String kind, Map<String, Integer> have, Map<String, Integer> add, Map<String, Integer> need) {
+        int g = 0;
+        for (var e : add.entrySet()) {
+            String n = e.getKey(); int cur = have.getOrDefault(n, 0), lv = e.getValue();
+            if (!Books.applies(kind, n) || Books.conflicts(have, n)) continue;
+            if (!need.containsKey(n)) { if (cur == 0 && UNWANTED.contains(n)) return -1; continue; }
+            int res = Math.min(need.get(n), lv == cur ? cur + 1 : Math.max(cur, lv));
+            g += Math.max(0, res - cur);
+        }
+        return g;
+    }
     static boolean armor(String id) { return id.endsWith("_helmet") || id.endsWith("_chestplate") || id.endsWith("_leggings") || id.endsWith("_boots"); }
     /** Alles wat ik heb: inventaris en wat ik draag. */
     static List<ItemStack> all(Minecraft c) {
@@ -64,7 +92,7 @@ final class Gear implements Skills.Task {
     /** Welk stuk hoort bij welke plek in de lijst (twee pickaxes: twee verschillende), null = heb ik niet. Beste eerst. */
     static ItemStack[] assign(Minecraft c, List<String> pieces, java.util.function.Predicate<ItemStack> only) {
         var out = new ItemStack[pieces.size()]; var left = mine(c, only);
-        left.sort(Comparator.comparingInt((ItemStack s) -> (id(s).contains("netherite") ? 1000 : 0) + (ready(s) ? 500 : 0) + Stations.enchants(s).length()).reversed());
+        left.sort(Comparator.comparingInt((ItemStack s) -> (id(s).contains("netherite") ? 1000 : 0) + (Skills.mending(s) ? 500 : 0) + (bad(s) ? -100 : 0) + value(kind(s), Stations.enchantsOf(s)) + (s.isEnchanted() ? 1 : 0)).reversed());
         for (int k = 0; k < out.length; k++) for (var it = left.iterator(); it.hasNext(); ) { var s = it.next(); if (base(id(s)).equals(pieces.get(k))) { out[k] = s; it.remove(); break; } }
         return out;
     }
@@ -81,6 +109,7 @@ final class Gear implements Skills.Task {
             sub = null;
             if (s.state() != Skills.State.KLAAR) {
                 int f = fails.merge(subKey, 1, Integer::sum);
+                if (subKey.startsWith("koop ") && s.info().contains("Geen librarian")) fails.merge(subKey, 2, Integer::sum);
                 Log.d("GEAR", "stap " + subKey + " lukte niet (" + f + "x): " + s.info());
                 // Een stap van één stuk: alleen dat stuk overslaan. Wat voor alle stukken geldt, telt gewoon door.
                 if (cur >= 0 && f >= maxFails(subKey)) {
@@ -98,17 +127,21 @@ final class Gear implements Skills.Task {
         for (int k = 0; k < got.length; k++) {
             if (skip.contains(k)) continue;
             var s = got[k];
-            if (s != null && s.isEnchanted() && !bad(s) && !(poor(s) && f("opnieuw " + k) < 3 && f("grindstone") < 2)) continue;
+            if (s != null && s.isEnchanted() && !bad(s) && !(poor(s) && f("opnieuw " + k) < 5 && f("grindstone") < 2)) continue;
             cur = k; stage1(c, k, s); return Skills.Status.BUSY;
         }
         cur = -1;
-        // Ronde 2 en 3: books kopen en op het anvil.
-        if (System.currentTimeMillis() > until && extraSkip.add("*")) skipped.add("de rest van de books (te weinig tijd)");
-        if (!extraSkip.contains("*")) { extra(c); return Skills.Status.BUSY; }
+        // timon 24-12: "alle enchants via de enchantment table, met de grindstone steeds rerollen, combinen met de anvil, en
+        // Mending na alle enchants". Eerst reservestukken, dan de books die nog missen, dan zo nodig nog meer reservestukken.
+        if (donors(c, shopped ? 8 : 3)) return Skills.Status.BUSY;
+        if (!shopped) { if (shop(c)) return Skills.Status.BUSY; shopped = true; return Skills.Status.BUSY; }
+        if (books(c, false)) return Skills.Status.BUSY;
+        if (books(c, true)) return Skills.Status.BUSY; // Mending als laatste
         if (only == null && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
         var sb = new StringBuilder("Enchanten klaar:");
         for (var s : assign(c, pieces, only)) if (s != null) sb.append(" ").append(nice(id(s))).append(" [").append(Stations.enchants(s)).append("]");
-        if (!skipped.isEmpty()) sb.append(". Niet gelukt: ").append(String.join(", ", skipped));
+        for (var e : extras(c)) skipped.add(e.key().substring(6));
+        if (!skipped.isEmpty()) sb.append(". Niet gelukt: ").append(String.join(", ", new LinkedHashSet<>(skipped)));
         return Skills.Status.done(sb.toString());
     }
     private void stage1(Minecraft c, int k, ItemStack work) {
@@ -135,16 +168,22 @@ final class Gear implements Skills.Task {
     /** Een enchant die nog op een stuk moet, met een book van de librarians. Eén pickaxe krijgt Fortune, de andere Silk Touch. */
     record Extra(ItemStack stack, String ench, int lv) { String key() { return "extra " + nice(id(stack)) + " " + ench.replace("minecraft:", "") + " " + lv; } }
     static final Map<String, List<Object[]>> WANT = Map.of(
-        "minecraft:diamond_leggings", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_sword", List.<Object[]>of(new Object[] { "minecraft:sharpness", 5 }, new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_pickaxe", List.<Object[]>of(new Object[] { "minecraft:efficiency", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_shovel", List.<Object[]>of(new Object[] { "minecraft:efficiency", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_helmet", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_chestplate", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_boots", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }),
-        "minecraft:diamond_axe", List.<Object[]>of(new Object[] { "minecraft:unbreaking", 3 }));
-    /** Belangrijkste eerst, voor als er te weinig emeralds zijn. */
-    static final List<String> PRIO = List.of(MENDING, "minecraft:sharpness", "minecraft:fortune", "minecraft:efficiency", "minecraft:unbreaking", "minecraft:silk_touch");
+        "minecraft:diamond_helmet", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:respiration", 3 }, new Object[] { "minecraft:aqua_affinity", 1 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_chestplate", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_leggings", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_boots", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:feather_falling", 4 }, new Object[] { "minecraft:depth_strider", 3 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_sword", List.<Object[]>of(new Object[] { "minecraft:sharpness", 5 }, new Object[] { "minecraft:looting", 3 }, new Object[] { "minecraft:sweeping_edge", 3 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_pickaxe", List.<Object[]>of(new Object[] { "minecraft:efficiency", 5 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_shovel", List.<Object[]>of(new Object[] { "minecraft:efficiency", 5 }, new Object[] { "minecraft:unbreaking", 3 }),
+        "minecraft:diamond_axe", List.<Object[]>of(new Object[] { "minecraft:efficiency", 5 }, new Object[] { "minecraft:unbreaking", 3 }));
+    /** Belangrijkste eerst, voor als er te weinig emeralds zijn. Mending vooraan: die geeft de table nooit. */
+    static final List<String> PRIO = List.of(MENDING, "minecraft:protection", "minecraft:sharpness", "minecraft:feather_falling", "minecraft:looting", "minecraft:fortune", "minecraft:efficiency", "minecraft:unbreaking",
+        "minecraft:silk_touch", "minecraft:respiration", "minecraft:sweeping_edge", "minecraft:depth_strider", "minecraft:aqua_affinity");
+    /** Boven deze anvil-straf komt er niets meer bij behalve Mending: nog een beurt en het stuk is te duur (40 levels). */
+    static final int FULL = 31;
+    private static int penalty(ItemStack s) { return s.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0); }
+    static int price(String ench, int lv) { return lv >= 5 ? 64 : BOOK_PRICE; }
+    private boolean shopped;
     private final Set<String> extraSkip = new HashSet<>(), noBuy = new HashSet<>();
     List<Extra> extras(Minecraft c) {
         var out = new ArrayList<Extra>(); var picks = new ArrayList<ItemStack>();
@@ -152,10 +191,11 @@ final class Gear implements Skills.Task {
             if (s == null || !s.isEnchanted() || bad(s)) continue;
             String kind = base(id(s));
             if (kind.equals("minecraft:diamond_pickaxe")) picks.add(s);
-            if (!Skills.mending(s)) out.add(new Extra(s, MENDING, 1));
+            if (!Skills.mending(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));
+            if (penalty(s) >= FULL) continue;
             for (var w : WANT.getOrDefault(kind, List.of())) {
                 String e = (String) w[0];
-                if (Stations.level(s, e) < (Integer) w[1] && !Books.conflicts(Stations.enchantsOf(s), e)) out.add(new Extra(s, e, (Integer) w[1]));
+                if (Stations.level(s, e) < (Integer) w[1] && !Books.conflicts(Stations.enchantsOf(s), e)) out.add(new Extra(s, e, bookLevel(e, (Integer) w[1])));
             }
         }
         if (picks.size() >= 2) {
@@ -173,49 +213,121 @@ final class Gear implements Skills.Task {
         return out;
     }
     private int bookCount(Minecraft c, String ench, int lv) { return Skills.count(c, s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv); }
-    /** Eerst alle books kopen in één keer bij de librarians, daarna alles op het anvil (gezien: per book heen en weer, 2 minuten per stuk). */
-    private void extra(Minecraft c) {
-        var list = extras(c);
-        var groups = new LinkedHashMap<String, Integer>();
-        for (var e : list) groups.merge(e.ench() + "#" + e.lv(), 1, Integer::sum);
-        int buy = 0;
-        for (var g : groups.entrySet()) if (!noBuy.contains(g.getKey())) { var k = g.getKey().split("#"); buy += Math.max(0, g.getValue() - bookCount(c, k[0], Integer.parseInt(k[1]))); }
-        if (buy > 0) {
-            // Vóór de reis naar de hal: genoeg levels voor alle anvil-beurten (de hal heeft zelf een anvil), emeralds, books en
-            // een leeg vak per book. De inventaris zit vol vulsel van de xp farm.
-            int lv = Math.min(32, 4 * list.size() + 8);
-            if (c.player.experienceLevel < lv && f("levels halen") < 2 && f("levels vooraf") == 0) { fails.merge("levels vooraf", 1, Integer::sum); toFarm(c, lv); return; }
-            if (count(c, "minecraft:emerald") < buy * BOOK_PRICE && f("emeralds") < 2) { var t = b.emeraldsTask(c, buy * BOOK_PRICE); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return; } }
-            if (Resources.Toss.free(c) < Math.min(buy + 1, 12) && Resources.Toss.stacks(c, Gear::junk) > 1 && f("ruimte") < 3) { fails.merge("ruimte", 1, Integer::sum); start("ruimte maken", new Resources.Toss(Math.min(buy + 2, 12), Gear::junk)); return; }
-            if (count(c, "minecraft:book") < buy && f("books halen") < 2) { var t = b.fetchTask(c, "minecraft:book", buy - count(c, "minecraft:book")); fails.merge("books halen", 1, Integer::sum); if (t != null) { start("books halen", t); return; } }
-            // Geen kist met books bekend: zelf maken (3 paper en 1 leather).
-            if (count(c, "minecraft:book") < buy && f("books maken") < 2) { fails.merge("books maken", 1, Integer::sum); start("books maken", b.makeTask(c, new Plan.Maak("book", buy - count(c, "minecraft:book")))); return; }
+    /** Welk book ik zoek: het hoogste level, of als dat niet te koop is één lager (twee keer Sweeping Edge 2 wordt 3). */
+    private int bookLevel(String ench, int full) { return full > 1 && noBuy.contains(ench + "#" + full) && !noBuy.contains(ench + "#" + (full - 1)) ? full - 1 : full; }
+    /** De reservestukken: diamond stukken van deze soort die niet het beste stuk zijn, zonder Mending. */
+    private List<ItemStack> spares(Minecraft c, String piece) {
+        var used = assign(c, pieces, only); var out = new ArrayList<ItemStack>();
+        for (var s : mine(c, only)) if (id(s).equals(piece) && !Skills.mending(s) && Arrays.stream(used).noneMatch(u -> u == s)) out.add(s);
+        return out;
+    }
+    private final int[] rolls = new int[16];
+    /** Rondes met reservestukken: enchanten op de table, wat iets oplevert op het anvil bij het echte stuk, de rest in de
+     * grindstone en opnieuw. Geeft true als er een stap begon. */
+    private boolean donors(Minecraft c, int cap) {
+        if (System.currentTimeMillis() > until - 50 * 60_000L && until != Long.MAX_VALUE) return false;
+        var main = assign(c, pieces, only); var missing = extras(c);
+        ItemStack plain = null, dull = null; int plainK = -1, dullK = -1, plains = 0; var seen = Collections.newSetFromMap(new IdentityHashMap<ItemStack, Boolean>());
+        for (int k = 0; k < main.length; k++) {
+            var m = main[k];
+            if (m == null || skip.contains(k) || !id(m).equals(pieces.get(k)) || Skills.mending(m)) continue;
+            var need = new HashMap<String, Integer>();
+            for (var e : missing) if (e.stack() == m && !e.ench().equals(MENDING) && bookCount(c, e.ench(), e.lv()) == 0) need.put(e.ench(), fullLevel(e));
+            if (need.isEmpty()) continue;
+            for (var d : spares(c, pieces.get(k))) {
+                if (!seen.add(d)) continue;
+                if (!d.isEnchanted()) { if (rolls[k] < cap) { plains++; if (plain == null) { plain = d; plainK = k; } } continue; }
+                final String ms = Stations.enchants(m), ds = Stations.enchants(d), p = pieces.get(k); String key = "combineren " + nice(p) + " [" + ms + "] + [" + ds + "]";
+                if (donorGain(kind(m), Stations.enchantsOf(m), Stations.enchantsOf(d), need) > 0 && f(key) < 2) {
+                    int lv = Math.min(39, penalty(m) + penalty(d) + 16);
+                    if (c.player.experienceLevel < lv) { if (f("levels halen") < 8) { toFarm(c, Math.max(30, lv)); return true; } return false; }
+                    if (unwear(c, m)) return true;
+                    start(key, new Skills.Seq(List.of(nearAnvil(c), new Stations.Anvil(s -> id(s).equals(p) && Stations.enchants(s).equals(ms) && mayUse(s), s -> id(s).equals(p) && Stations.enchants(s).equals(ds) && mayUse(s), nice(p) + " + reserve [" + ds + "]"))));
+                    return true;
+                }
+                if (dull == null && rolls[k] < cap) { dull = d; dullK = k; }
+            }
         }
+        // Grindstone en table staan naast elkaar: eerst alles schoon, dan alles opnieuw.
+        if (dull != null && f("reserve schoonmaken") < 3) {
+            final String p = id(dull), ds = Stations.enchants(dull);
+            if (Resources.Toss.free(c) == 0 && unwear(c, dull)) return true;
+            start("reserve schoonmaken", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(s -> id(s).equals(p) && Stations.enchants(s).equals(ds) && mayUse(s), nice(p) + " (reserve)"))));
+            return true;
+        }
+        if (plain == null || f("reserve enchanten") >= 3) return false;
+        if (count(c, "minecraft:lapis_lazuli") < 3) {
+            if (f("reserve lapis") >= 2) return false;
+            fails.merge("reserve lapis", 1, Integer::sum);
+            var t = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 48);
+            if (t == null) return false;
+            start("lapis halen", new Skills.Optional(t, "Lapis halen")); return true;
+        }
+        if (c.player.experienceLevel < 30) { if (f("levels halen") >= 8) return false; toFarm(c, 30 + 3 * Math.min(2, plains - 1)); return true; }
+        if (Resources.Toss.free(c) == 0 && unwear(c, plain)) return true;
+        final String p = id(plain); final int pk = plainK;
+        start("reserve enchanten", new Skills.Seq(List.of(nearXp(c), new Stations.Enchant(s -> !s.isEnchanted() && id(s).equals(p) && mayUse(s), nice(p) + " (reserve)"), new Skills.Later("Tellen", () -> { rolls[pk]++; return new Skills.Wait(0); }))));
+        return true;
+    }
+    private boolean mayUse(ItemStack s) { return only == null || only.test(s); }
+    /** Het gewenste eindlevel van deze enchant (het book kan één level lager zijn). */
+    private static int fullLevel(Extra e) {
+        for (var w : WANT.getOrDefault(base(id(e.stack())), List.of())) if (w[0].equals(e.ench())) return (Integer) w[1];
+        return e.lv();
+    }
+    /** Een anvil vlakbij (bv. in de hal) is ook goed; anders naar die bij de xp farm. */
+    private Skills.Task nearAnvil(Minecraft c) {
+        for (var a : List.of("minecraft:anvil", "minecraft:chipped_anvil", "minecraft:damaged_anvil")) if (Stations.find(c, a, 24) != null) return new Skills.Wait(0);
+        return nearXp(c);
+    }
+    /** Alle books die nog missen in één keer kopen bij de librarians (gezien: per book heen en weer, 2 minuten per stuk). */
+    private boolean shop(Minecraft c) {
+        boolean late = System.currentTimeMillis() > until;
+        var list = extras(c);
+        if (late) list.removeIf(e -> !e.ench().equals(MENDING));
+        var groups = new LinkedHashMap<String, Integer>();
+        // Eén level lager dan gewenst: twee books, die samen het hoogste level geven.
+        for (var e : list) groups.merge(e.ench() + "#" + e.lv(), e.lv() < fullLevel(e) && Stations.level(e.stack(), e.ench()) < e.lv() ? 2 : 1, Integer::sum);
+        int buy = 0, cost = 0;
+        for (var g : groups.entrySet()) if (!noBuy.contains(g.getKey())) { var k = g.getKey().split("#"); int lv = Integer.parseInt(k[1]), n = Math.max(0, g.getValue() - bookCount(c, k[0], lv)); buy += n; cost += n * price(k[0], lv); }
+        if (buy == 0) return false;
+        // Vóór de reis naar de hal: levels voor de anvil-beurten, emeralds, books en een leeg vak per book. De inventaris zit
+        // vol vulsel van de xp farm.
+        int lv0 = Math.min(32, 4 * list.size() + 8);
+        if (c.player.experienceLevel < lv0 && f("levels vooraf") == 0) { fails.merge("levels vooraf", 1, Integer::sum); toFarm(c, lv0); return true; }
+        if (count(c, "minecraft:emerald") < cost && f("emeralds") < 2) { var t = b.emeraldsTask(c, cost); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return true; } }
+        if (Resources.Toss.free(c) < Math.min(buy + 1, 12) && Resources.Toss.stacks(c, Gear::junk) > 1 && f("ruimte") < 3) { fails.merge("ruimte", 1, Integer::sum); start("ruimte maken", new Resources.Toss(Math.min(buy + 2, 12), Gear::junk)); return true; }
+        if (count(c, "minecraft:book") < buy && f("books halen") < 2) { var t = b.fetchTask(c, "minecraft:book", buy - count(c, "minecraft:book")); fails.merge("books halen", 1, Integer::sum); if (t != null) { start("books halen", t); return true; } }
+        // Geen kist met books bekend: zelf maken (3 paper en 1 leather).
+        if (count(c, "minecraft:book") < buy && f("books maken") < 1) { fails.merge("books maken", 1, Integer::sum); start("books maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("book", buy - count(c, "minecraft:book"))), "Books maken")); return true; }
         for (var g : groups.entrySet()) {
             String ench = g.getKey().split("#")[0]; int lv = Integer.parseInt(g.getKey().split("#")[1]);
             int miss = g.getValue() - bookCount(c, ench, lv);
             if (miss <= 0 || noBuy.contains(g.getKey())) continue;
             String gkey = "koop " + ench.replace("minecraft:", "") + " " + lv;
-            if (f(gkey) >= 2) { noBuy.add(g.getKey()); b.sayGear("Ik kan niet genoeg " + ench.replace("minecraft:", "") + " " + lv + " books kopen (" + miss + " te weinig)."); return; }
+            // Geen book of te weinig emeralds: dan komt deze enchant van een reservestuk.
+            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < 5) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
             start(gkey, new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel")));
-            return;
+            return true;
         }
-        for (var ex : list) {
+        return false;
+    }
+    /** De gekochte books op het anvil. last: alleen Mending (als laatste, vlak voor netherite); anders al het andere. */
+    private boolean books(Minecraft c, boolean last) {
+        for (var ex : extras(c)) {
             final String ench = ex.ench(), key = ex.key(); final int lv = ex.lv();
-            if (bookCount(c, ench, lv) == 0) { extraSkip.add(key); skipped.add(key.substring(6) + " (geen book)"); continue; }
-            if (f(key) >= 3) { extraSkip.add(key); skipped.add(key.substring(6)); b.sayGear("'" + key.substring(6) + "' lukte niet; ik sla het over."); return; }
+            if (ench.equals(MENDING) != last || bookCount(c, ench, lv) == 0) continue;
+            if (f(key) >= 3) { extraSkip.add(key); skipped.add(key.substring(6)); return true; }
             final String piece = id(ex.stack()), sig = Stations.enchants(ex.stack());
-            // De straf voor eerdere anvil-beurten telt mee; Mending en Unbreaking zelf kosten hooguit 8 levels.
-            int need = Math.min(39, ex.stack().getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0) + 8);
-            if (c.player.experienceLevel < need && f("levels halen") < 8) { toFarm(c, Math.max(30, need)); return; }
-            if (unwear(c, ex.stack())) return;
-            // Een anvil vlakbij (bv. in de hal) is ook goed; anders naar die bij de xp farm.
-            boolean near = Stations.find(c, "minecraft:anvil", 24) != null || Stations.find(c, "minecraft:chipped_anvil", 24) != null || Stations.find(c, "minecraft:damaged_anvil", 24) != null;
-            start(key, new Skills.Seq(List.of(near ? new Skills.Wait(0) : nearXp(c), new Stations.Anvil(s -> id(s).equals(piece) && Stations.enchants(s).equals(sig) && (only == null || only.test(s)),
+            // De straf voor eerdere anvil-beurten telt mee.
+            int need = Math.min(39, penalty(ex.stack()) + 8);
+            if (c.player.experienceLevel < need && f("levels halen") < 8) { toFarm(c, Math.max(30, need)); return true; }
+            if (unwear(c, ex.stack())) return true;
+            start(key, new Skills.Seq(List.of(nearAnvil(c), new Stations.Anvil(s -> id(s).equals(piece) && Stations.enchants(s).equals(sig) && mayUse(s),
                 s -> s.is(Items.ENCHANTED_BOOK) && Stations.level(s, ench) >= lv, nice(piece) + " + " + ench.replace("minecraft:", "") + " " + lv))));
-            return;
+            return true;
         }
-        extraSkip.add("*");
+        return false;
     }
     /** Naar de xp-farm voor levels, maar eerst armor aan (gezien 23-12: zonder armor van 20 naar 5 levens door de guardians). */
     private void toFarm(Minecraft c, int lv) {
@@ -258,6 +370,15 @@ final class Gear implements Skills.Task {
             else if (k >= 20 && k < 20 + pieces.size()) {
                 // Wat er niet in een kist lag: craften (diamonds uit je kisten).
                 if (got[k - 20] == null) { t = b.makeTask(c, new Plan.Maak(pieces.get(k - 20).replace("minecraft:", ""), 1)); key = "craften"; }
+            } else if (k >= 30 && k < 30 + pieces.size()) {
+                // Een reservestuk van elke soort, om te enchanten en op het anvil te combineren.
+                String piece = pieces.get(k - 30); var m = got[k - 30]; int mains = 0, spare = spares(c, piece).size();
+                for (int j = 0; j <= k - 30; j++) if (pieces.get(j).equals(piece)) mains++;
+                if (m != null && id(m).equals(piece) && !Skills.mending(m) && spare < mains) {
+                    t = b.fetchTask(c, piece, 1);
+                    if (t == null && count(c, GearSet.DIAMOND) + b.known(GearSet.DIAMOND) >= GearSet.diamonds(piece)) t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1));
+                    key = "reserve maken";
+                }
             } else if (k == 40) { int n = 64 - count(c, "minecraft:lapis_lazuli"); if (table && n > 32) { t = b.fetchTask(c, "minecraft:lapis_lazuli", n); key = "lapis halen"; } }
             else if (k == 41) {
                 if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken",
@@ -423,9 +544,9 @@ final class Gear implements Skills.Task {
             "helmet", Set.of("minecraft:aqua_affinity", "minecraft:protection", "minecraft:respiration", "minecraft:unbreaking", "minecraft:mending"),
             "boots", Set.of("minecraft:feather_falling", "minecraft:protection", "minecraft:depth_strider", "minecraft:unbreaking", "minecraft:mending"),
             "leggings", Set.of("minecraft:protection", "minecraft:unbreaking", "minecraft:mending"),
-            "chestplate", Set.of("minecraft:unbreaking", "minecraft:mending"));
+            "chestplate", Set.of("minecraft:protection", "minecraft:unbreaking", "minecraft:mending"));
         static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
-            "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3);
+            "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3, "minecraft:looting", 3, "minecraft:respiration", 3);
         private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
         private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore, fetchedFrom; private boolean worn, onlyApply, again; private BlockPos home;
         Books(Brain b) { this.b = b; }

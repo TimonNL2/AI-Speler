@@ -937,7 +937,13 @@ public class Tests {
         { var r = GearSet.DupTemplate.recipe(all.get(GearSet.TEMPLATE)); var ch = r == null ? List.<String>of() : GearSet.DupTemplate.chosen(r);
           ok(r != null && r.count() == 2 && Collections.frequency(ch, GearSet.DIAMOND) == 7 && Collections.frequency(ch, GearSet.TEMPLATE) == 1 && Collections.frequency(ch, "minecraft:netherrack") == 1, "template verdubbelen: 7 diamonds, 1 netherrack, 1 template geeft er 2: " + ch); }
         ok(!Gear.Books.OK.get("sword").contains("minecraft:fire_aspect") && !Gear.Books.OK.get("sword").contains("minecraft:knockback") && Gear.Books.OK.get("boots").contains("minecraft:feather_falling")
-            && !Gear.Books.OK.get("chestplate").contains("minecraft:protection"), "books: nooit fire aspect of knockback op het sword, geen protection op de chestplate (fire protection)");
+            && Gear.Books.gain("chestplate", Map.of("minecraft:fire_protection", 4), Map.of("minecraft:protection", 4)) == 0, "books: nooit fire aspect of knockback op het sword, protection levert niets op bij fire protection");
+        ok(Gear.donorGain("boots", Map.of("minecraft:protection", 4), Map.of("minecraft:feather_falling", 4, "minecraft:unbreaking", 3), Map.of("minecraft:feather_falling", 4, "minecraft:unbreaking", 3, "minecraft:depth_strider", 3)) == 7
+            && Gear.donorGain("pickaxe", Map.of("minecraft:efficiency", 4), Map.of("minecraft:efficiency", 4), Map.of("minecraft:efficiency", 5)) == 1
+            && Gear.donorGain("sword", Map.of("minecraft:sharpness", 4), Map.of("minecraft:looting", 3, "minecraft:fire_aspect", 2), Map.of("minecraft:looting", 3)) == -1
+            && Gear.donorGain("leggings", Map.of("minecraft:protection", 4), Map.of("minecraft:fire_protection", 4), Map.of("minecraft:unbreaking", 3)) == 0
+            && Gear.donorGain("leggings", Map.of("minecraft:unbreaking", 3), Map.of("minecraft:fire_protection", 4), Map.of("minecraft:protection", 4)) == -1, "reservestuk: alleen combineren als het een gewenste enchant oplevert en niets ongewensts");
+        ok(Gear.blocked("chestplate", Map.of("minecraft:fire_protection", 4)) && !Gear.blocked("chestplate", Map.of("minecraft:unbreaking", 3)) && Gear.value("boots", Map.of("minecraft:protection", 4)) == 40, "fire protection blokkeert protection: opnieuw enchanten");
         ok(Gear.Books.KEEP.contains("minecraft:sharpness") && Gear.Books.KEEP.contains("minecraft:feather_falling") && !Gear.Books.KEEP.contains("minecraft:fire_aspect"),
             "books: sharpness en feather falling bewaren om samen te voegen, fire aspect niet");
         ok(Gear.Books.applies("axe", "minecraft:sharpness") && !Gear.Books.applies("pickaxe", "minecraft:sharpness") && Gear.Books.applies("sword", "minecraft:fire_aspect")

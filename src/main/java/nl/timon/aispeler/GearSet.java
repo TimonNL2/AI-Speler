@@ -181,7 +181,9 @@ final class GearSet implements Skills.Task {
         int diaNeed = 0; { var got = Gear.assign(c, pcs, only()); for (int k = 0; k < got.length; k++) if (got[k] == null && b.known(pcs.get(k)) == 0) diaNeed += diamonds(pcs.get(k)); }
         int tmpl = stock(c, TEMPLATE);
         // Diamonds op: zelf minen, meteen ook voor de templates. Een reis die niets opleverde telt als mislukt.
-        int diaMiss = diaNeed + (tmpl > 0 ? 7 * Math.max(0, todo - tmpl) : 0) - stock(c, DIAMOND);
+        // Ook voor een reservestuk van elke soort, om te enchanten en te combineren (timon 24-12).
+        int spare = 0; if (f("diamonds") == 0 && st.ronde == 0) for (var p : pcs) spare += diamonds(p);
+        int diaMiss = diaNeed + spare + (tmpl > 0 ? 7 * Math.max(0, todo - tmpl) : 0) - stock(c, DIAMOND);
         if (!st.thuis && !gearDone && diaMiss > 0 && f("diamonds") < 2) {
             var t = b.mineTask(DIAMOND, diaMiss);
             fails.merge("diamonds", 1, Integer::sum);

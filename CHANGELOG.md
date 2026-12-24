@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.11.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Alle enchants op je gear:** van elk stuk maakt hij ook een reservestuk van diamond. Dat enchant hij op de enchantment table, en als het iets oplevert combineert hij het met het echte stuk op het anvil. Anders gaat het door de grindstone en probeert hij het opnieuw.
+- **Volgorde:** eerst alle andere enchants, dan Mending, en pas daarna netherite.
+- **Wat hij erop zet:** armor krijgt Protection 4 en Unbreaking 3, de helmet ook Respiration 3 en Aqua Affinity, de boots ook Feather Falling 4 en Depth Strider 3. Het sword krijgt Sharpness 5, Looting 3, Sweeping Edge 3 en Unbreaking 3, nooit Fire Aspect. Tools krijgen Efficiency 5 en Unbreaking 3, en van de twee pickaxes krijgt er één Fortune 3 en één Silk Touch.
+- **Books alleen voor wat dan nog mist:** die koopt hij in één keer. Is het hoogste level niet te koop, dan koopt hij één level lager en voegt hij samen.
+- **Niet te duur worden:** hij stopt op tijd met het anvil, zodat Mending er altijd nog op past.
+
 ## 0.11.2
 
 Voor Minecraft 26.3 met Fabric API.
