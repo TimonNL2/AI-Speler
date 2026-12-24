@@ -257,11 +257,13 @@ final class GearSet implements Skills.Task {
         int diaMiss = diaNeed + spare + (tmpl > 0 ? 7 * Math.max(0, todo - tmpl) : 0) - stock(c, DIAMOND);
         if (!st.thuis && !gearDone && diaMiss > 0 && f("diamonds") < 2) {
             // Niet met een volle inventory gaan minen (gezien: na 9 diamonds vol): prismarine in een kist, het puin gaat weg.
-            if (Resources.Toss.free(c) < 12 && f("ruimte voor minen") == 0) {
+            // Eten boven één stapel en alles wat de opdracht niet gebruikt gaat in mijn eigen opslag (24-12: 8 stapels porkchop mee).
+            int over = count(c, GearSet::needless);
+            if (f("ruimte voor minen") < 2 && (over > 2 && Resources.Toss.free(c) < 24 || Resources.Toss.free(c) < 12 && Resources.Toss.stacks(c, Resources.Dig::stone) > 1)) {
                 fails.merge("ruimte voor minen", 1, Integer::sum);
                 var seq = new ArrayList<Skills.Task>();
-                if (count(c, s -> Gear.id(s).contains("prismarine_")) > 0) seq.add(new Skills.Optional(b.storeTask(c, s -> Gear.id(s).contains("prismarine_")), "Prismarine wegleggen"));
-                seq.add(new Skills.Optional(new Resources.Toss(16, Resources.Dig::stone), "Puin weggooien"));
+                if (over > 0) seq.add(new Skills.Optional(new OwnStore(b, GearSet::needless), "Overbodige spullen in mijn eigen opslag"));
+                seq.add(new Skills.Optional(new Resources.Toss(24, Resources.Dig::stone), "Puin weggooien"));
                 start("ruimte voor minen", new Skills.Seq(seq)); return Skills.Status.BUSY;
             }
             var t = b.mineTask(DIAMOND, diaMiss);
@@ -357,6 +359,17 @@ final class GearSet implements Skills.Task {
         if (st.armor && c.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()) { if (fails.merge("set aantrekken", 1, Integer::sum) > 3) return cancelTrip("ik kreeg de diamond armor niet aan"); start("set aantrekken", new Gear.Wear()); return Skills.Status.BUSY; }
         st.thuis = true; ready = true; save();
         return null;
+    }
+    /** Wat een mijnreis alleen maar vol maakt: eten boven de grootste stapel, en wat de opdracht niet gebruikt. */
+    static boolean needless(ItemStack s) {
+        if (s.isEmpty() || s.isDamageableItem() || Skills.shulker(s) || Owned.enchanted(s) || Resources.Dig.stone(s)) return false;
+        if (!Skills.food(s)) return !needed(Gear.id(s));
+        ItemStack best = null; var p = Minecraft.getInstance().player; if (p == null) return false;
+        for (var x : p.getInventory().getNonEquipmentItems()) if (!x.isEmpty() && Skills.food(x) && (best == null || x.getCount() > best.getCount())) best = x;
+        return s != best;
+    }
+    static boolean needed(String id) {
+        return id.matches("minecraft:(diamond|lapis_lazuli|emerald|book|bookshelf|.*_ingot|raw_iron|iron_block|netherite_.*|ancient_debris|coal|charcoal|crafting_table|furnace|blast_furnace|flint_and_steel|stick|torch|chest|.*_planks|.*_log|.*bucket|totem_of_undying|ender_pearl|paper|leather)");
     }
     private final Set<BlockPos> fullBoxes = new HashSet<>();
     private Skills.Status cancelTrip(String why) { problems.add("geen nether-reis: " + why); Log.d("GEARSET", "nether-reis gaat niet door: " + why); st.reisKlaar = true; save(); return Skills.Status.BUSY; }

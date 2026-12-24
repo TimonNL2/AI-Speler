@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.53
+
+- Aanleiding uit het spel: een diamonds-reis zonder opbrengst door een volle inventaris (8 stapels eten), en 6 s zweven vlak bij de crafting table.
+- Aangepast: `GearSet.needless` (vóór de reis opbergen), `Dig.makeRoom` (puin weg midden in de gang), `Workbench.Craft` (`toTable`).
+- Getest: bouw en controles. Nog open: de eerste uitgang bij de xp farm na het inloggen (12 s achteruit tegen een blok, daarna lost hij het zelf op).
+
 ## 2026-12-24 0.15.52
 
 - In het spel met 0.15.51: de eigen opslag staat er (4x3), maar met hulp: geen plek gevonden, tweede helft gemist door gras, hout van twee verre plekken.

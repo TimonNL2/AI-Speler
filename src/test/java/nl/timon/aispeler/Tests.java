@@ -1225,6 +1225,8 @@ public class Tests {
         var eo = Plan.ownStoreOrder("bouw eigen opslag"); var eq = Plan.ownStoreOrder("maak een eigen opslag van 10 dubbele kisten op 5 64 -7");
         ok(eo != null && eo.aantal() == 12 && !eo.kijk() && eo.plek() == null && eq != null && eq.aantal() == 10 && eq.plek().z() == -7 && Plan.ownStoreOrder("waar komt je eigen opslag?").kijk() && Plan.ownStoreOrder("maak een kist") == null, "opdracht voor de eigen opslag");
         ok(Resources.Kit.upgrade(true, "minecraft:diamond", 3, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 2, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 9, true) && !Resources.Kit.upgrade(false, "minecraft:diamond", 9, false), "na 3 diamonds een diamond pickaxe, alleen als de opdracht er toch een maakt");
+        ok(Resources.Dig.wasteId("minecraft:gravel") && !Resources.Dig.wasteId("minecraft:diamond") && !Resources.Dig.wasteId("minecraft:raw_iron") && !Resources.Dig.wasteId("minecraft:lapis_lazuli"), "volle inventaris in de gang: alleen puin weg");
+        ok(GearSet.needed("minecraft:diamond") && GearSet.needed("minecraft:stick") && GearSet.needed("minecraft:oak_log") && !GearSet.needed("minecraft:prismarine_shard") && !GearSet.needed("minecraft:glass"), "vóór het minen: alleen meenemen wat de opdracht gebruikt");
         Gear.wish(null, null); ok(Gear.lacks("shovel", Map.of("minecraft:efficiency", 5, unb, 3)).isEmpty(), "na de opdracht geldt de gewone lijst weer");
     }
     static void coach() {

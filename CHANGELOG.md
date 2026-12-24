@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.53
+
+- Vóór het minen gaat alles wat de gear-opdracht niet gebruikt in zijn eigen opslag. Hij neemt nog één stapel eten mee.
+- Raakt zijn inventaris vol in een mijngang, dan gooit hij daar puin weg en graaft hij verder, in plaats van zonder diamonds naar boven te gaan.
+- Craften: zodra hij de crafting table kan aanklikken, stopt hij met vliegen en opent hij hem.
+
 ## 0.15.52
 
 - Eigen opslag: hij zoekt verder rond je base naar een plek (tot 110 blokken) en gras telt niet meer als obstakel. Zijn er geen 12 plekken, dan zijn 10 dubbele kisten ook goed.

@@ -47,15 +47,18 @@ final class Workbench {
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
         final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private Skills.Task sub; private int approach;
+        private net.minecraft.core.BlockPos toTable;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            // Al in open-afstand van de werkbank: aangekomen (24-12: 6 s zweven op minder dan één blok van het punt).
+            if (sub != null && toTable != null && World.aimUse(c, toTable, Skills.REACH) != null) { sub = null; toTable = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
             if (sub != null) {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG) return s;
-                sub = null;
+                sub = null; toTable = null;
                 if (s.state() == Skills.State.MISLUKT) return s;
             }
             var screen = c.gui.screen();
@@ -109,7 +112,7 @@ final class Workbench {
             }
             Vec3 aim = World.aimUse(c, table, Skills.REACH);
             if (aim == null) {
-                sub = new Skills.Go(table, "de werkbank");
+                sub = new Skills.Go(table, "de werkbank"); toTable = table;
                 // Deze werkbank is niet te bereiken (bv. ingebouwd met een blok erop): een andere nemen, of er zelf een neerzetten.
                 if (++wait > 3) { BAD.add(table); wait = 0; Log.d("CRAFT", "werkbank " + table.toShortString() + " is niet te bereiken, ik neem een andere"); sub = null; return Skills.Status.BUSY; }
                 return Skills.Status.BUSY;

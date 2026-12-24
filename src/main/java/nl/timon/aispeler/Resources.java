@@ -935,6 +935,8 @@ final class Resources {
                 var st = steps.tick(c, h);
                 if (st.state() == Skills.State.BEZIG) return st;
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                // Vol midden in de gang: puin eruit en verder (24-12: 38 nieuwe gangen in 2 s en toen zonder diamonds naar boven).
+                if (st.state() == Skills.State.OPSLAG_NODIG) return makeRoom(c) ? Skills.Status.BUSY : st;
                 if (st.state() == Skills.State.MISLUKT) {
                     // Niet meteen opgeven: opnieuw rekenen vanaf waar ik nu sta (3 keer per debris).
                     int n = reroutes.merge(stepsGoal, 1, Integer::sum);
@@ -1038,7 +1040,7 @@ final class Resources {
                 }
             }
             var s = mine.tick(c, h);
-            if (s.state() == Skills.State.OPSLAG_NODIG) return s;
+            if (s.state() == Skills.State.OPSLAG_NODIG) return debris() && makeRoom(c) ? Skills.Status.BUSY : s;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
             if (s.state() != Skills.State.BEZIG) mine = null;
             return Skills.Status.BUSY;
@@ -1383,7 +1385,16 @@ final class Resources {
             var out = new ArrayList<>(best); java.util.Collections.reverse(out); return out;
         }
         private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
-        private int spent0; private boolean upgrading;
+        private int spent0; private boolean upgrading; private int rooms; private long roomAt;
+        /** Inventaris vol in een eigen gang: alles van puin weg. Onwaar als er niets weg kan of het steeds niets oplevert. */
+        private boolean makeRoom(Minecraft c) {
+            if (System.currentTimeMillis() - roomAt > 120_000) rooms = 0;
+            if (Toss.stacks(c, Dig::waste) <= 1 || rooms >= 3) return false;
+            rooms++; roomAt = System.currentTimeMillis(); toss = new Toss(14, Dig::waste); Log.d("GRAVEN", "inventaris vol in de gang: puin weggooien (" + rooms + ")"); return true;
+        }
+        /** Wat in een mijngang weg mag: steen, en ook aarde, gravel, flint en raw copper. */
+        static boolean waste(net.minecraft.world.item.ItemStack s) { return stone(s) || wasteId(Workbench.id(s)); }
+        static boolean wasteId(String id) { return id.matches("minecraft:(dirt|coarse_dirt|gravel|flint|raw_copper|cobblestone|cobbled_deepslate|deepslate|tuff|granite|diorite|andesite|calcite)"); }
         private boolean deepDiamond() { return item.equals("minecraft:diamond"); }
         private boolean nearBase(BlockPos p) {
             // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
