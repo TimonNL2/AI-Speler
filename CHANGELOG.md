@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.22
+
+- Clay minen: met een helm met Respiration gaat hij het water in en hakt hij onder water, staand op de bodem als dat kan. Bij minder dan 40% lucht of 5 hartjes gaat hij omhoog tot zijn lucht weer vol is. Drops haalt hij vliegend uit het water.
+- Dit geldt alleen voor water. Lava blijft verboden.
+
 ## 0.15.21
 
 - Minen: zit er een ander blok voor de ore en is hij dichtbij genoeg, dan hakt hij dat eerst weg. Anders vliegt hij in één keer naar een plek waar hij de ore kan zien en raken, nooit boven lava. Is er geen looppad, dan blijft hij niet meer wachten (gezien: 154 seconden bij quartz zonder één ore).

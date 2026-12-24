@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.22
+
+- Veranderd: `Skills.diver`, `Mine.wet` (clay, Respiration), `Mine.flyTo` voor drops, `Dig.ok`, `Brain.needAir`. Voorheen zwom hij al na 2 s onder water omhoog en sloeg `Dig` clay naast water over.
+- Getest: bouw en controles.
+- Nog in het spel testen: clay in een rivier (diepte 2 tot 5), lucht en drops in de gaten houden.
+
 ## 2026-12-24 0.15.21
 
 - Gezien op 0.15.20: quartz 154 s, 0 ore; `Mine` wilde steeds lopen naar een plek terwijl de ore al binnen bereik zat.

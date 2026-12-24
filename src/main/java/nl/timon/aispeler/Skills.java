@@ -419,6 +419,11 @@ final class Skills {
         private void note(String s) { if (notes.size() < 5) notes.add(s); }
 
         public Status tick(Minecraft c, Hands h) {
+            if (!wetLooked) {
+                wetLooked = true;
+                wet = diver(c) && todo.stream().anyMatch(q -> World.id(c.level.getBlockState(q)).equals("minecraft:clay") && wanted.test(c.level.getBlockState(q)));
+                if (wet) Log.d("MINEN", "clay en een helm met Respiration: ik mag het water in");
+            }
             if (fetch != null) {
                 var s = fetch.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
@@ -449,7 +454,7 @@ final class Skills {
             var state = lvl.getBlockState(current);
             if (state.isAir() || !want(current, state)) {
                 // Kwam er lava of water vrij? Dan dichtmaken zoals jij dat doet, voor hij verder hakt.
-                boolean water = Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
+                boolean water = !wet && Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
                 for (var q : List.of(current, current.above(), current.below(), current.north(), current.south(), current.east(), current.west())) {
                     var fs = c.level.getBlockState(q).getFluidState();
                     if (fs.isEmpty() || leaks.contains(q)) continue;
@@ -506,7 +511,7 @@ final class Skills {
                 boolean high = current.getY() - c.player.getBlockY() > 3;
                 // Dichtbij maar er zit een blok voor: dat eerst weghakken, niet omlopen.
                 if (!under && through(c)) return Status.BUSY;
-                if (walk == null && (!noFly || through != null) && Fly.canFly(c) && flownFor != current && (Fly.flying(c) && far > 6 || far > 14 || high)) {
+                if (walk == null && (!noFly || through != null) && Fly.canFly(c) && flownFor != current && (wet && c.player.isInWater() || Fly.flying(c) && far > 6 || far > 14 || high)) {
                     flownFor = current; if (toSpot(c)) return Status.BUSY;
                 }
                 if (walk == null) {
@@ -623,7 +628,7 @@ final class Skills {
             for (int dx = -4; dx <= 4; dx++) for (int dy = -5; dy <= 3; dy++) for (int dz = -4; dz <= 4; dz++) {
                 var q = t.offset(dx, dy, dz);
                 if (badSpots.contains(q) || new Vec3(q.getX() + .5, q.getY() + 1.62, q.getZ() + .5).distanceTo(Vec3.atCenterOf(t)) > REACH - .2) continue;
-                if (!open(l, q) || !open(l, q.above()) || World.hot(l, q) || !floorNotLava(l, q)) continue;
+                if (!open(l, q, wet) || !open(l, q.above(), wet) || World.hot(l, q) || !floorNotLava(l, q)) continue;
                 boolean ground = !l.getBlockState(q.below()).getCollisionShape(l, q.below()).isEmpty();
                 cand.add(new Cand(q, me.distanceTo(Vec3.atBottomCenterOf(q)) + (ground ? 0 : 3) + (dx == 0 && dz == 0 ? 6 : 0)));
             }
@@ -631,7 +636,12 @@ final class Skills {
             for (var k : cand) if (!sight || World.aimFrom(c, new Vec3(k.at.getX() + .5, k.at.getY() + 1.62, k.at.getZ() + .5), t, REACH - .1) != null) return k.at;
             return null;
         }
-        private static boolean open(net.minecraft.world.level.Level l, BlockPos q) { return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getFluidState(q).isEmpty(); }
+        /** Voor clay met Respiration op: onder water staan en vliegen mag (alleen water, nooit lava). */
+        private boolean wet, wetLooked;
+        private static boolean open(net.minecraft.world.level.Level l, BlockPos q, boolean wet) {
+            var f = l.getFluidState(q);
+            return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && (f.isEmpty() || wet && f.is(net.minecraft.tags.FluidTags.WATER));
+        }
         /** Onder deze plek eerst een vloer, geen lava of een diepte die ik niet zie. */
         private static boolean floorNotLava(net.minecraft.world.level.Level l, BlockPos q) {
             for (int k = 1; k <= 64; k++) {
@@ -653,10 +663,11 @@ final class Skills {
             if (area == null || free(c) == 0 || noPickup || pickOnly != null) return false;
             if (collectT == 0 && broken - collectedAt < 20) return false;
             var p = c.player;
-            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround() && !skipItems.contains(e.getId()));
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < (wet ? 6 : 2.5) && (wet || e.onGround()) && !skipItems.contains(e.getId()));
             if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }
             release(c, h);
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+            if (wet) { if (!flyTo(c, h, near)) skipItems.add(near.getId()); return true; }
             if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) collectWalk = new Walk(near.blockPosition(), .6, null);
             var s = collectWalk.tick(c, h);
             // "Aangekomen" maar het ligt er nog (bv. een blok lager in een gat, buiten oppakbereik): niet blijven
@@ -789,7 +800,15 @@ final class Skills {
             double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
             return Math.hypot(wrap(yaw - yRot), pitch - xRot);
         }
-        private int pickWait;
+        private int pickWait, dropT, dropId = -1; private Task dropFly;
+        /** Drops in het water (ze drijven): erheen vliegen. False: na 5 s nog niet, laat maar. */
+        private boolean flyTo(Minecraft c, Hands h, ItemEntity e) {
+            if (dropId != e.getId()) { dropId = e.getId(); dropT = 0; dropFly = null; }
+            if (++dropT > 100) { Fly.stop(c, h); dropFly = null; return false; }
+            if (dropFly == null) { var q = e.blockPosition(); dropFly = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Drops ophalen uit het water").precise(.4); }
+            if (dropFly.tick(c, h).state() != State.BEZIG) dropFly = null;
+            return true;
+        }
         private Status pickup(Minecraft c, Hands h) {
             release(c, h);
             if (area == null || noPickup) return Status.done(summary()); // gangstap: netherrack laten liggen
@@ -799,6 +818,7 @@ final class Skills {
             if (items.isEmpty()) { Walk.stop(c, h); return Status.done(summary()); }
             var p = c.player;
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+            if (wet) { if (!flyTo(c, h, near)) skipItems.add(near.getId()); return Status.BUSY; }
             if (walk == null || walk.target.distSqr(near.blockPosition()) > 2) { walk = new Walk(near.blockPosition(), .6, null); walk.quick = true; }
             var s = walk.tick(c, h);
             // Erbij en toch niet opgeraapt, of geen pad: laten liggen (gezien: 23 s wachten bij 0 blokken te gaan).
@@ -1822,6 +1842,8 @@ final class Skills {
         }
     }
 
+    /** Draag ik een helm met Respiration? Dan mag ik onder water werken. */
+    static boolean diver(Minecraft c) { return c.player != null && Stations.level(c.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD), "minecraft:respiration") > 0; }
     /** Vliegen uitzetten om te staan, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative). */
     static final class Land implements Task {
         private int t;

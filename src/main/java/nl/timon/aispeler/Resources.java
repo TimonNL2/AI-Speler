@@ -665,7 +665,7 @@ final class Resources {
                 mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
                 if (!debris()) mine.through = q -> { var st = c.level.getBlockState(q); float hard = st.getDestroySpeed(c.level, q);
                     return st.getFluidState().isEmpty() && hard >= 0 && hard <= 5 && c.level.getBlockEntity(q) == null && !World.id(st).matches(".*(gravel|sand|concrete_powder)$")
-                        && safe(c, q) && !hotNear(c.level, q, 2) && !nearBase(q) && (area == null || inArea(q)) && !built(c.level, q); };
+                        && ok(c, q) && !hotNear(c.level, q, 2) && !nearBase(q) && (area == null || inArea(q)) && !built(c.level, q); };
                 if (debris()) mine.pickOnly = Skills.item(item);
                 approach = null;
                 if (!debris() && foot != null) { mine.noFly = true; if (c.player.blockPosition().distSqr(foot) > 2) approach = Skills.travel(c, foot, "vaste grond bij de ore"); }
@@ -703,6 +703,7 @@ final class Resources {
         }
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
         private List<BlockPos> find(Minecraft c, int want) {
+            wet = block.equals("minecraft:clay") && Skills.diver(c);
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
             BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of(); foot = null;
             var mp = new BlockPos.MutableBlockPos();
@@ -720,13 +721,13 @@ final class Resources {
                 double d = x * x + z * z + y * y * 3;
                 if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
-                for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
+                for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir() || wet && World.id(lvl.getBlockState(n)).equals("minecraft:water")) { open = true; break; } }
                 // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
                 List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp, debris() ? 8 : 3) : null;
                 if (way == null) continue;
                 d += way.size() * 40;
                 if (d >= bd) continue;
-                if (!safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                if (!ok(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 // Een gangetje kan alleen vanaf vaste grond, en boven open lava hak ik niets zonder vaste grond onder mij.
                 var entry = way.isEmpty() ? mp.immutable() : way.getFirst(); BlockPos ft = null;
                 if (!way.isEmpty() || overLava(c, entry)) { ft = footing(c, entry); if (ft == null) continue; }
@@ -741,7 +742,7 @@ final class Resources {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);
-                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
+                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && ok(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
                 }
             }
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
@@ -1047,6 +1048,13 @@ final class Resources {
                 if (id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*") && !id.endsWith("grass_block") && !id.endsWith("snow_block")) return true;
             }
             return false;
+        }
+        /** Clay met een helm met Respiration op: water ernaast mag dan (lava nooit). */
+        private boolean wet;
+        private boolean ok(Minecraft c, BlockPos p) {
+            if (!wet) return safe(c, p);
+            for (var dir : Direction.values()) if (World.lava(c.level.getBlockState(p.relative(dir)))) return false;
+            return true;
         }
         /** Geen lava of water ernaast. */
         private static boolean safe(Minecraft c, BlockPos p) {

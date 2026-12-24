@@ -275,10 +275,16 @@ public final class Brain {
         }
         return false;
     }
+    /** Moet ik naar boven? Zonder Respiration al bij een beetje minder lucht; met Respiration mag ik onder water werken tot 40%
+     * lucht of 5 hartjes (timon 24-12: voor clay mag hij het water in). Eenmaal onderweg: tot de lucht weer vol is. */
+    static boolean needAir(int air, int max, float health, boolean rescuing, boolean diver) {
+        if (rescuing) return air < max - 10;
+        return diver ? air < max * 2 / 5 || health <= 10 && air < max - 40 : air < max * 3 / 4;
+    }
     private boolean lifeguard(Minecraft c) {
         var p = c.player;
         boolean need = p != null && p.isAlive() && c.gui.screen() == null && p.isUnderWater()
-            && p.getAirSupply() < (rescuing ? p.getMaxAirSupply() - 10 : p.getMaxAirSupply() * 3 / 4) && !Hands.physicalMoveKey(c);
+            && needAir(p.getAirSupply(), p.getMaxAirSupply(), p.getHealth(), rescuing, false) && !Hands.physicalMoveKey(c);
         if (need) {
             if (!rescuing) { rescuing = true; Log.d("VEILIG", "onder water met weinig lucht (" + p.getAirSupply() + "): ik zwem omhoog"); }
             hands.hold(c, Hands.Key.SPRING, true);
@@ -468,8 +474,13 @@ public final class Brain {
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
         if (plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
-            && c.player != null && c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40) {
-            boolean was = rescuing; rescuing = true; if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
+            && c.player != null && !c.player.isInLava() && (Skills.diver(c)
+                ? (c.player.isUnderWater() || rescuing) && needAir(c.player.getAirSupply(), c.player.getMaxAirSupply(), c.player.getHealth(), rescuing, true)
+                : c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40)) {
+            boolean was = rescuing; rescuing = true;
+            if (!was) hands.releaseAll(c);
+            // Met mijn hoofd boven water en vliegend: daar blijven hangen tot de lucht vol is.
+            if (!c.player.isUnderWater() && Skills.Fly.flying(c)) { hands.hold(c, Hands.Key.SPRING, false); return; } if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
             hands.hold(c, Hands.Key.SPRING, true); return;
         }
         if (rescuing && plan != null && !paused && !waitingHelp) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht"); }
@@ -504,7 +515,7 @@ public final class Brain {
                 }
             } else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
         } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
-        if (p.isUnderWater() && p.getAirSupply() < 90) { stop("Noodstop: bijna geen lucht meer."); return; }
+        if (p.isUnderWater() && p.getAirSupply() < 60) { stop("Noodstop: bijna geen lucht meer."); return; }
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
         if (screen != null) hands.settle();
