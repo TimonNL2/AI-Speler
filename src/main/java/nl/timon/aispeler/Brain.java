@@ -1453,7 +1453,16 @@ public final class Brain {
                 var pos0 = l.plek() == null ? null : Plan.coords(l.plek());
                 var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
                 if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
-                yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = l.item() == null ? s -> true : Skills.item(l.item());
+                var put = new Skills.Chest(box, false, what, l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
+                // Kist vol (gezien 24-12: "Niets weggelegd" en klaar): wat er over is in een andere opslagkist met ruimte.
+                yield new Skills.Seq(List.of(put, new Skills.Later("Rest wegleggen", () -> {
+                    var mc = Minecraft.getInstance();
+                    int left = Skills.count(mc, s -> what.test(s) && !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s));
+                    if (left == 0 || !box.equals(Skills.Chest.lastFull)) return new Skills.Wait(0);
+                    say.accept("De kist bij " + box.toShortString() + " is vol. Ik leg de rest (" + left + ") in een andere kist.");
+                    return storeTask(mc, what);
+                })));
             }
             case Plan.Eet e -> new Skills.Eat();
             case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield new Skills.Seq(List.of(Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()), new Skills.Optional(new Skills.PickUp(at), "Oprapen"))); }

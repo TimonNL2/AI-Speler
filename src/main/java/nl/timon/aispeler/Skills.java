@@ -883,7 +883,7 @@ final class Skills {
             double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
             return Math.hypot(wrap(yaw - yRot), pitch - xRot);
         }
-        private int pickWait, dropT, dropId = -1; private Task dropFly;
+        private int pickWait, dropT, dropId = -1, flyDrop = -1; private Task dropFly;
         /** Drops in het water (ze drijven): erheen vliegen. False: na 5 s nog niet, laat maar. */
         private boolean flyTo(Minecraft c, Hands h, ItemEntity e) {
             if (dropId != e.getId()) { dropId = e.getId(); dropT = 0; dropFly = null; }
@@ -901,12 +901,14 @@ final class Skills {
             if (items.isEmpty()) { Walk.stop(c, h); return Status.done(summary()); }
             var p = c.player;
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
-            if (wet) { if (!flyTo(c, h, near)) skipItems.add(near.getId()); return Status.BUSY; }
+            if (wet || flyDrop == near.getId()) { if (!flyTo(c, h, near)) skipItems.add(near.getId()); return Status.BUSY; }
             if (walk == null || walk.target.distSqr(near.blockPosition()) > 2) { walk = new Walk(near.blockPosition(), .6, null); walk.quick = true; }
             var s = walk.tick(c, h);
             // Erbij en toch niet opgeraapt, of geen pad: laten liggen (gezien: 23 s wachten bij 0 blokken te gaan).
             if (s.state() != State.BEZIG) {
                 walk = null;
+                // Geen pad erheen (achter een hek of in een kuil): eroverheen vliegen, en pas dan laten liggen.
+                if (s.state() == State.MISLUKT && Fly.canFly(c) && !noFly) { flyDrop = near.getId(); return Status.BUSY; }
                 if (s.state() == State.MISLUKT || ++pickWait > 15) { pickWait = 0; skipItems.add(near.getId()); }
             }
             return Status.BUSY;
@@ -1282,6 +1284,8 @@ final class Skills {
         }
         /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
+        /** De kist waar bij het laatste wegleggen geen leeg vak meer was. */
+        static volatile BlockPos lastFull;
         /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
         Chest strict() { strict = true; return this; }
         public String titel() { return titel; }
@@ -1345,6 +1349,7 @@ final class Skills {
                     return Status.BUSY;
                 }
                 int real = Math.abs(count(c, what) - base);
+                if (!take) lastFull = menu.slots.stream().noneMatch(q -> q.container != c.player.getInventory() && q.getItem().isEmpty()) ? box : null;
                 // Niets gevonden om te pakken: de inhoud kan nog onderweg zijn van de server (gezien: "geklikt 0", en daarna
                 // lag het er gewoon). Eén keer een seconde wachten en opnieuw kijken.
                 if (take && real == 0 && moved == 0 && clicks == 0 && !rescanned) { rescanned = true; opened = Math.max(6, opened - 20); return Status.BUSY; }
@@ -3034,21 +3039,33 @@ final class Skills {
         return new Seq(List.of(
             new Later(titel, () -> { before[0] = count(Minecraft.getInstance(), Skills::shulker); return area(at, at, st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), titel); }),
             new Task() {
-                int t; Walk walk;
+                int t, moveT, mode; Task move; BlockPos goal;
                 public String titel() { return titel + " (oprapen)"; }
-                public void reset() { t = 0; walk = null; }
+                public void reset() { move = null; }
+                /** Lopen lukt niet (gezien 24-12: de shulker lag achter een hek en hij liet hem liggen): eroverheen vliegen. */
+                @Override public boolean unstick(String why) { other("vast"); return true; }
+                private void other(String why) { mode = mode == 0 && Fly.canFly(Minecraft.getInstance()) ? 1 : mode == 1 ? 2 : 0; move = null; moveT = 0; Log.d("SHULKER", "nog niet opgeraapt bij " + at.toShortString() + " (" + why + "), nu " + (mode == 0 ? "lopend" : mode == 1 ? "vliegend" : "van bovenaf")); }
                 public Status tick(Minecraft c, Hands h) {
-                    if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); return Status.done(""); }
-                    if (++t > 20 * 20) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
+                    if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); Fly.stop(c, h); return Status.done(""); }
+                    boolean there = !c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(10), e -> shulker(e.getItem())).isEmpty();
+                    // Zolang hij er ligt geef ik niet op (een item verdwijnt pas na 5 minuten); ligt er niets, dan na 20 s wel.
+                    if (++t > 20 * (there ? 240 : 20)) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
                     var p = c.player;
-                    var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(6), e -> shulker(e.getItem()));
+                    var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(10), e -> shulker(e.getItem()));
                     if (items.isEmpty()) return Status.BUSY;
                     var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
                     // Dichtbij en op dezelfde hoogte: even wachten tot hij opgeraapt is. Ligt hij lager (gezien: één blok lager
                     // dan waar ik stond, nooit opgeraapt), dan erheen tot op het blok zelf.
-                    if (near.distanceToSqr(p) < 1.2 && Math.abs(near.getY() - p.getY()) < .6) return Status.BUSY;
-                    if (walk == null || walk.target.distSqr(near.blockPosition()) > 1) walk = new Walk(near.blockPosition(), .2, null);
-                    if (walk.tick(c, h).state() != State.BEZIG) walk = null;
+                    if (near.distanceToSqr(p) < 1.2 && Math.abs(near.getY() - p.getY()) < .6 && ++moveT < 60) return Status.BUSY;
+                    if (++moveT > 20 * 8) { Walk.stop(c, h); Fly.stop(c, h); other("8 s niet gelukt"); return Status.BUSY; }
+                    var q = near.blockPosition();
+                    if (move == null || goal.distSqr(q) > 1) {
+                        goal = q;
+                        move = mode == 0 ? new Walk(q, .2, null) : mode == 1 ? FlyRoute.of(c, q, titel)
+                            : new Seq(List.of(FlyRoute.of(c, q.above(3), titel), new Later(titel, () -> { var f = Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), titel).precise(.2); f.raw = true; return f; })));
+                    }
+                    var s = move.tick(c, h);
+                    if (s.state() == State.MISLUKT) { Walk.stop(c, h); Fly.stop(c, h); other(s.info()); } else if (s.state() == State.KLAAR) move = null;
                     return Status.BUSY;
                 }
             }));

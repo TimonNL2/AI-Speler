@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.37
+
+- Gezien op 0.15.35: een shulker achter een hek bleef liggen na het breken, en een volle kist gaf "Niets weggelegd" zonder een andere kist te kiezen.
+- Veranderd: `Skills.pickUpShulker` (lopen, vliegen, van bovenaf), `Mine.pickup` (vliegen als er geen pad is), `Plan.Leg` met `Skills.Store` voor de rest.
+- Getest: bouw en controles.
+- Nog in het spel testen: beide gevallen hierboven.
+
 ## 2026-12-24 0.15.36.1
 
 - Veranderd: `Plan.Lijst` + `Plan.quickList`; `Brain` start daarmee `Gather` met shulkers en doelkist; `Gather.fresh` slaat voorraad over voor lijst-items en grondstoffen.
