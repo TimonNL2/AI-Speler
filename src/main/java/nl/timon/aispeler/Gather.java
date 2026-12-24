@@ -552,7 +552,7 @@ final class Gather implements Skills.Task {
             // select box in de overworld hakken").
             var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
             boolean mayObtain = AiSpeler.digAllowed() || box != null;
-            for (var m : toObtain(p).entrySet()) {
+            for (var m : toObtain(p, obtainTries.keySet()).entrySet()) {
                 if (!mayObtain && !Resources.deep(m.getKey())) continue; // diamonds en lapis: ver van de base, dat mag altijd
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
@@ -722,19 +722,24 @@ final class Gather implements Skills.Task {
     static int order(boolean failed, boolean easy, boolean smelts) { return failed ? 3 : !easy ? 2 : smelts ? 0 : 1; }
     /** Wat ik zelf ga halen als er iets ontbreekt: kan een tussenproduct zelf afgegraven worden (andesiet in plaats van
      * keien plus kwarts om het te craften), dan dat; anders de ontbrekende grondstoffen die te halen zijn. */
-    static Map<String, Integer> toObtain(Crafting.Result p) {
+    static Map<String, Integer> toObtain(Crafting.Result p) { return toObtain(p, Set.of()); }
+    /** Tried: tussenproducten die ik al probeerde af te graven. Lukte dat niet (gezien: "geen vrijliggend blue_ice"), dan de
+     *  ontbrekende grondstof zelf (323 ice) in plaats van het tussenproduct opnieuw. */
+    static Map<String, Integer> toObtain(Crafting.Result p, Set<String> tried) {
         var out = new LinkedHashMap<String, Integer>();
         if (p.missing().isEmpty()) return out;
         var steps = p.steps();
         for (int i = steps.size() - 1; i >= 0; i--) {
             var st = steps.get(i); String r = st.recipe().result();
-            if (Resources.blockFor(r) != null && !Resources.log(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
+            if (Resources.blockFor(r) != null && !Resources.log(r) && !RARE.contains(r) && !tried.contains(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
         }
         p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null) out.put(k, v); });
         return out;
     }
     /** Hoeveel van dit item ik voor de hele lijst zelf moet halen: als ontbrekende grondstof of als tussenproduct dat ik
      * afgraaf. toObtain geeft maar één item terug (gezien: "totaal 0" voor moss_block en blue_ice). */
+    /** Komt in de wereld te weinig vrijliggend voor om op te rekenen: altijd uit de grondstof craften. */
+    static final Set<String> RARE = Set.of("minecraft:blue_ice");
     static int totalFor(Crafting.Result all, String key) {
         int n = all.missing().getOrDefault(key, 0);
         int made = 0;
