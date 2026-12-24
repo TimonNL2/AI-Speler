@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.15.2 kaart en korte vliegroutes
+
+- **Door** Claude
+- **Aanleiding** timon wil dat de wereld zo is ingekaart dat de bot altijd weet welk blok waar is.
+- **Wat veranderde** `WorldMap` (water, sneller verversen, `near`), `FlyRoute.near`, `Walk` plant het korte stukje pas bij het begin. Kaartbestand: negatief aantal = nieuw formaat met water; oude bestanden blijven leesbaar.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog open** `Dig`, `Follow` en de tussenstukken in `Mine` gebruiken de kaart nog niet.
+
 ## 2026-12-24 · BEZIG · 0.15.1 water en ronddraaiende camera
 
 - **Door** Claude

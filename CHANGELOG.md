@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Korte stukken vliegen op de echte blokken:** binnen 24 blocks plant hij nu blok voor blok om bomen, muren en water heen. Eerder vloog hij binnen 12 blocks altijd rechtdoor.
+- **Water op de kaart:** de wereldkaart onthoudt nu ook water, en lange vliegroutes gaan er niet meer doorheen als dat niet hoeft.
+- **Kaart sneller bij:** de chunks om hem heen kijkt hij elke seconde opnieuw na in plaats van elke 5 seconden.
+- **Kort vliegen na een laag dak** ging soms naar een verkeerd punt; dat klopt nu.
+
 ## 0.15.1
 
 Voor Minecraft 26.3 met Fabric API.

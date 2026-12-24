@@ -255,7 +255,9 @@ final class Skills {
                     // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
                     if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
                         var q = hopCell(c);
-                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); hop = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Kort vliegen naar " + titel().substring(11)).precise(.3);
+                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); // Pas plannen als ik eraan begin (na Rise sta ik ergens anders), en om wat er in de weg staat heen.
+                            final BlockPos hq = q; final String ht = "Kort vliegen naar " + titel().substring(11);
+                            hop = new Later(ht, () -> { var t = FlyRoute.of(Minecraft.getInstance(), hq, ht); return t instanceof Fly f ? f.precise(.3) : ((FlyRoute) t).precise(.3); });
                             // Een plafond boven mijn hoofd (gezien: uit de nis in de xp farm naar de table botste hij tegen het dak): eerst
                             // naar een open kolom en daar recht omhoog.
                             var up = Rise.of(c, q.getY());
@@ -1812,8 +1814,26 @@ final class Skills {
         static Task of(Minecraft c, BlockPos to, String title) {
             String dim = c.level.dimension().identifier().toString();
             var from = c.player.blockPosition();
-            if (from.distSqr(to) < 12 * 12 || WorldMap.clear(dim, from, to)) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
-            return new FlyRoute(to, title);
+            if (WorldMap.clear(dim, from, to)) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            var near = near(c, to);
+            if (near == null && from.distSqr(to) < 12 * 12) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            var r = new FlyRoute(to, title);
+            if (near != null) { r.legs = near; r.exact = true; Log.d("VLIEGROUTE", "blok voor blok: " + near.size() + " stukken naar " + to.toShortString()); }
+            return r;
+        }
+        private boolean exact; double precision = .6;
+        FlyRoute precise(double p) { precision = p; return this; }
+        /** Binnen 24 blocks: een route over de echte blokken (de wereld is hier geladen), om bomen, muren en water heen. */
+        static List<BlockPos> near(Minecraft c, BlockPos to) {
+            var l = c.level; var me = c.player.blockPosition();
+            if (me.distSqr(to) > 24 * 24 || me.equals(to) || !l.hasChunkAt(to)) return null;
+            String dim = l.dimension().identifier().toString(); var w = new World(l);
+            var r = WorldMap.near(new int[] { me.getX(), me.getY(), me.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() }, p -> {
+                var q = new BlockPos(p[0], p[1], p[2]);
+                return w.loaded(p[0], p[1], p[2]) && l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty() && !WorldMap.hot(dim, p[0], p[1], p[2]);
+            }, p -> w.water(p[0], p[1], p[2]) || w.water(p[0], p[1] + 1, p[2]), 15_000);
+            if (r == null || r.isEmpty()) return null;
+            var out = new ArrayList<BlockPos>(); for (var p : r) out.add(new BlockPos(p[0], p[1], p[2])); return out;
         }
         public String titel() { return title; }
         public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
@@ -1825,7 +1845,10 @@ final class Skills {
             planning = java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.plan(dim, from, to, 150_000, minY, maxY));
         }
         public Status tick(Minecraft c, Hands h) {
-            if (legs == null && planning == null) plan(c);
+            if (legs == null && planning == null) {
+                var near = replans < 2 ? near(c, to) : null; exact = near != null;
+                if (near != null) { legs = near; leg = 0; fly = null; } else plan(c);
+            }
             if (planning != null) {
                 if (!planning.isDone()) {
                     Walk.stop(c, h);
@@ -1839,10 +1862,10 @@ final class Skills {
             }
             if (leg >= legs.size()) return Status.done("");
             var wp = legs.get(leg);
-            if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title);
+            if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6);
             boolean last = leg == legs.size() - 1;
             // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
-            if (!last && c.player.position().distanceToSqr(Vec3.atBottomCenterOf(wp)) < 1.5 * 1.5) { leg++; fly = null; return Status.BUSY; }
+            if (!last && !exact && c.player.position().distanceToSqr(Vec3.atBottomCenterOf(wp)) < 1.5 * 1.5) { leg++; fly = null; return Status.BUSY; }
             var s = fly.tick(c, h);
             if (s.state() == State.BEZIG) return s;
             fly = null;

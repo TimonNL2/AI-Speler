@@ -19,9 +19,11 @@ import java.util.zip.GZIPOutputStream;
 final class WorldMap {
     private WorldMap() {}
 
-    /** Eén stuk van 16x16x16: twee bitsets van 4096 bits. Wordt nooit aangepast, alleen vervangen (veilig voor de planner-thread). */
-    record Section(long[] solid, long[] danger) {
-        static final Section AIR = new Section(new long[64], new long[64]);
+    /** Eén stuk van 16x16x16: drie bitsets van 4096 bits (dicht, gevaarlijk, water). Wordt nooit aangepast, alleen vervangen (veilig voor de planner-thread). */
+    record Section(long[] solid, long[] danger, long[] water) {
+        static final Section AIR = new Section(new long[64], new long[64], new long[64]);
+        Section(long[] solid, long[] danger) { this(solid, danger, new long[64]); }
+        boolean water(int i) { return (water[i >> 6] >>> (i & 63) & 1) != 0; }
         boolean solid(int i) { return (solid[i >> 6] >>> (i & 63) & 1) != 0; }
         boolean danger(int i) { return (danger[i >> 6] >>> (i & 63) & 1) != 0; }
     }
@@ -42,9 +44,13 @@ final class WorldMap {
         var s = map(dim).get(key(x >> 4, y >> 4, z >> 4));
         return s != null && s.danger(((y & 15) << 8) | ((z & 15) << 4) | (x & 15));
     }
+    static boolean water(String dim, int x, int y, int z) {
+        var s = map(dim).get(key(x >> 4, y >> 4, z >> 4));
+        return s != null && s.water(((y & 15) << 8) | ((z & 15) << 4) | (x & 15));
+    }
     static int sections(String dim) { return map(dim).size(); }
 
-    /** 0 = vrij, 1 = dicht, 2 = gevaarlijk (en vrij), 3 = gevaarlijk en dicht. */
+    /** Bits: 1 = dicht, 2 = gevaarlijk, 4 = water. */
     private static byte kind(BlockState st) { // alleen op de client-thread
         {
             Byte k = KIND.get(st);
@@ -53,7 +59,7 @@ final class WorldMap {
             String id = World.id(st);
             boolean danger = st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || id.endsWith(":fire") || id.endsWith("soul_fire")
                 || id.endsWith("magma_block") || id.endsWith("cactus") || id.endsWith("powder_snow") || id.endsWith("sweet_berry_bush") || id.endsWith("wither_rose");
-            byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0));
+            byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0) | (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? 4 : 0));
             KIND.put(st, b);
             return b;
         }
@@ -72,7 +78,7 @@ final class WorldMap {
             int cx = pcx + dx, cz = pcz + dz;
             long k = key(cx, 0, cz) ^ dim.hashCode();
             Long t = scanned.get(k);
-            if (t != null && now - t < (r <= 1 ? 5_000 : 60_000)) continue;
+            if (t != null && now - t < (r <= 1 ? 1_000 : r <= 3 ? 10_000 : 60_000)) continue;
             var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (ch == null) continue;
             pick = ch; pickKey = k; break outer;
@@ -88,15 +94,16 @@ final class WorldMap {
         for (int i = from; i <= to; i++) {
             var sec = secs[i]; int sy = i + minSy;
             if (sec == null || sec.hasOnlyAir()) { m.put(key(cx, sy, cz), Section.AIR); continue; }
-            long[] so = new long[64], da = new long[64];
+            long[] so = new long[64], da = new long[64], wa = new long[64];
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 byte k = kind(sec.getBlockState(x, y, z));
                 if (k == 0) continue;
                 int idx = (y << 8) | (z << 4) | x;
                 if ((k & 1) != 0) so[idx >> 6] |= 1L << (idx & 63);
                 if ((k & 2) != 0) da[idx >> 6] |= 1L << (idx & 63);
+                if ((k & 4) != 0) wa[idx >> 6] |= 1L << (idx & 63);
             }
-            m.put(key(cx, sy, cz), new Section(so, da));
+            m.put(key(cx, sy, cz), new Section(so, da, wa));
         }
         dirty = true;
         maybeSave();
@@ -112,13 +119,15 @@ final class WorldMap {
                 String dim = f.getFileName().toString().substring((server + "-kaart-").length()).replace(".bin.gz", "").replace('_', ':');
                 try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f))))) {
                     int n = in.readInt(); var m = map(dim);
+                    boolean wet = n < 0; n = Math.abs(n); // een negatief aantal: het nieuwe formaat, met water
                     for (int i = 0; i < n; i++) {
                         long k = in.readLong(); boolean air = in.readBoolean();
                         if (air) { m.put(k, Section.AIR); continue; }
                         long[] so = new long[64], da = new long[64];
                         for (int j = 0; j < 64; j++) so[j] = in.readLong();
                         for (int j = 0; j < 64; j++) da[j] = in.readLong();
-                        m.put(k, new Section(so, da));
+                        long[] wa = new long[64]; if (wet) for (int j = 0; j < 64; j++) wa[j] = in.readLong();
+                        m.putIfAbsent(k, new Section(so, da, wa));
                     }
                     Log.d("KAART", dim + ": " + n + " stukken geladen");
                 } catch (IOException | RuntimeException e) { Log.d("KAART", "lezen mislukt " + f.getFileName() + ": " + e); }
@@ -136,12 +145,13 @@ final class WorldMap {
                 Files.createDirectories(dir);
                 try (var out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(tmp))))) {
                     var snap = new ArrayList<>(e.getValue().entrySet());
-                    out.writeInt(snap.size());
+                    out.writeInt(-snap.size());
                     for (var s : snap) {
                         out.writeLong(s.getKey()); boolean air = s.getValue() == Section.AIR; out.writeBoolean(air);
                         if (air) continue;
                         for (long l : s.getValue().solid()) out.writeLong(l);
                         for (long l : s.getValue().danger()) out.writeLong(l);
+                        for (long l : s.getValue().water()) out.writeLong(l);
                     }
                 }
                 Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -165,7 +175,7 @@ final class WorldMap {
         var sol = old == null ? new long[64] : old.solid().clone(); var dan = old == null ? new long[64] : old.danger().clone();
         int i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
         dan[i >> 6] |= 1L << (i & 63);
-        m.put(k, new Section(sol, dan)); dirty = true;
+        m.put(k, new Section(sol, dan, old == null ? new long[64] : old.water())); dirty = true;
     }
     /** Zuiver Java (te testen zonder Minecraft): punten als {x, y, z}. */
     static List<int[]> plan(String dim, int[] from, int[] to, int maxNodes, int minY, int maxY) {
@@ -225,11 +235,12 @@ final class WorldMap {
     private static double sq(double d) { return d * d; }
     /** -1 = dicht of gevaarlijk; anders de kosten (1 = bekend vrij, 2.5 = onbekend, 4 = vlak boven of naast gevaar). */
     private static double cellCost(String dim, int x0, int y0, int z0, int s) {
-        boolean unknown = false;
+        boolean unknown = false, wet = false;
         for (int x = x0; x < x0 + s; x++) for (int y = y0; y < y0 + s; y++) for (int z = z0; z < z0 + s; z++) {
             var so = solid(dim, x, y, z);
             if (so == null) { unknown = true; continue; }
             if (so || danger(dim, x, y, z)) return -1;
+            if (water(dim, x, y, z)) wet = true;
         }
         // Een blok afstand van lava en vuur, ook van een lavafall naast de route (gezien 23-12: dwars erdoor, dood in het lavameer).
         for (int x = x0 - 1; x <= x0 + s; x++) for (int y = y0 - 1; y <= y0 + s; y++) for (int z = z0 - 1; z <= z0 + s; z++)
@@ -243,7 +254,47 @@ final class WorldMap {
                 if (danger(dim, q[0], y0 - dy, q[1])) { if (dy <= 12) return -1; return 4; }
             }
         }
-        return unknown ? 2.5 : 1;
+        return wet ? 6 : unknown ? 2.5 : 1; // onder water vliegen is traag en hij kan er blijven hangen
+    }
+    /** Gevaar op of vlak naast dit punt, of lava eronder zonder vloer ertussen. */
+    static boolean hot(String dim, int x, int y, int z) {
+        for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++) if (danger(dim, x + ox, y + oy, z + oz)) return true;
+        for (int dy = 1; dy <= 12; dy++) { var so = solid(dim, x, y - dy, z); if (so != null && so) return false; if (danger(dim, x, y - dy, z)) return true; }
+        return false;
+    }
+    /** Dichtbij: een route die op elk blok klopt. free = kan ik hier staan of zweven (2 hoog). Null als er geen weg is. Puur Java. */
+    static List<int[]> near(int[] from, int[] to, java.util.function.Predicate<int[]> free, java.util.function.Predicate<int[]> wet, int maxNodes) {
+        record E(long n, double f) {}
+        var open = new PriorityQueue<E>(Comparator.comparingDouble(E::f)); var g = new HashMap<Long, Double>(); var prev = new HashMap<Long, Long>(); var ok = new HashMap<Long, Boolean>();
+        java.util.function.ToLongFunction<int[]> id = p -> ((long) (p[0] - from[0] + 512) << 40) | ((long) (p[1] - from[1] + 512) << 20) | (p[2] - from[2] + 512);
+        java.util.function.LongFunction<int[]> at = k -> new int[] { (int) (k >> 40) - 512 + from[0], (int) (k >> 20 & 0xFFFFF) - 512 + from[1], (int) (k & 0xFFFFF) - 512 + from[2] };
+        java.util.function.Predicate<int[]> fr = p -> ok.computeIfAbsent(id.applyAsLong(p), k -> free.test(p));
+        java.util.function.ToDoubleFunction<int[]> h = p -> Math.sqrt(sq(p[0] - to[0]) + sq(p[1] - to[1]) + sq(p[2] - to[2]));
+        long s = id.applyAsLong(from), goal = id.applyAsLong(to); g.put(s, 0.0); open.add(new E(s, 0)); int seen = 0;
+        while (!open.isEmpty() && seen++ < maxNodes) {
+            long n = open.poll().n(); var p = at.apply(n);
+            if (n == goal) {
+                var out = new LinkedList<int[]>(); for (Long k = n; k != null && k != s; k = prev.get(k)) out.addFirst(at.apply(k));
+                // Alleen de knikken houden.
+                var thin = new ArrayList<int[]>(); int[] a = from;
+                for (int i = 0; i < out.size(); i++) {
+                    var b = out.get(i); var c = i + 1 < out.size() ? out.get(i + 1) : null;
+                    if (c == null || b[0] - a[0] != c[0] - b[0] || b[1] - a[1] != c[1] - b[1] || b[2] - a[2] != c[2] - b[2]) thin.add(b);
+                    a = b;
+                }
+                return thin;
+            }
+            double gn = g.get(n);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                if (dx == 0 && dy == 0 && dz == 0 || dy != 0 && (dx != 0 || dz != 0)) continue; // omhoog of omlaag alleen recht
+                var q = new int[] { p[0] + dx, p[1] + dy, p[2] + dz };
+                if (Math.abs(q[0] - from[0]) > 40 || Math.abs(q[1] - from[1]) > 40 || Math.abs(q[2] - from[2]) > 40 || !fr.test(q)) continue;
+                if (dx != 0 && dz != 0 && !(fr.test(new int[] { p[0] + dx, p[1], p[2] }) && fr.test(new int[] { p[0], p[1], p[2] + dz }))) continue;
+                double ng = gn + Math.sqrt(dx * dx + dy * dy + dz * dz) + (wet.test(q) ? 4 : 0); long k = id.applyAsLong(q);
+                if (ng < g.getOrDefault(k, Double.MAX_VALUE) - 1e-9) { g.put(k, ng); prev.put(k, n); open.add(new E(k, ng + h.applyAsDouble(q))); }
+            }
+        }
+        return null;
     }
     /** Is de rechte lijn tussen twee punten vrij (op de kaart, met een marge voor het lichaam)? Onbekend telt als vrij. */
     static boolean clear(String dim, int[] a, int[] b) { return clear(dim, a, b, false); }
@@ -251,6 +302,7 @@ final class WorldMap {
     static boolean clear(String dim, int[] a, int[] b, boolean unknownBlocks) {
         double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
         double len = Math.sqrt(dx * dx + dy * dy + dz * dz); int steps = (int) Math.ceil(len * 2);
+        boolean wetEnd = water(dim, a[0], a[1], a[2]) || water(dim, b[0], b[1], b[2]);
         for (int i = 0; i <= steps; i++) {
             double t = steps == 0 ? 0 : (double) i / steps;
             double x = a[0] + .5 + dx * t, y = a[1] + dy * t, z = a[2] + .5 + dz * t;
@@ -258,7 +310,7 @@ final class WorldMap {
                 int bx = (int) Math.floor(x), by = (int) Math.floor(y) + oy, bz = (int) Math.floor(z);
                 var so = solid(dim, bx, by, bz);
                 if (so == null && unknownBlocks) return false;
-                if (so != null && so) return false;
+                if (so != null && so || !wetEnd && water(dim, bx, by, bz)) return false;
             }
             // Gevaar met een blok marge rondom.
             int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);

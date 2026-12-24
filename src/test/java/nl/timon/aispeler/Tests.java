@@ -913,6 +913,9 @@ public class Tests {
             for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++)
                 if (sx != 0 || sy != 0 || sz != 0) WorldMap.map("test:lava").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
             int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            // Dichtbij, blok voor blok: om een muur heen, en geen route als alles dicht is.
+            var nr = WorldMap.near(new int[] { 0, 5, 0 }, new int[] { 6, 5, 0 }, q -> q[0] != 3 || q[2] == 4, q -> false, 15_000);
+            ok(nr != null && nr.getLast()[0] == 6 && nr.stream().anyMatch(q -> q[2] == 4) && WorldMap.near(new int[] { 0, 5, 0 }, new int[] { 6, 5, 0 }, q -> q[0] != 3, q -> false, 5_000) == null, "korte vliegroute om een muur");
             var r = WorldMap.plan("test:lava", a, b, 50_000, -64, 200);
             boolean ok = !WorldMap.clear("test:lava", a, b) && r != null;
             var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:lava", prev, q); prev = q; }
