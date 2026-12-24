@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Veiliger omlaag naar een plek:** staat hij te hoog, dan kiest hij alleen een opening met een bodem op de hoogte van de plek. Hij zakt er vliegend met sneak doorheen en loopt nooit van een rand. Eerder viel hij in de xp farm door een opening zonder bodem tot in zee.
+- **Op de plek staan telt pas als ook de hoogte klopt.** Staat hij lager, dan meldt hij dat.
+- **Levels halen en repareren stoppen meteen** als hij niet op de plek in de xp farm staat (verder dan 1,5 block) of in het water ligt.
+- **Vangen bij een val:** valt hij snel met meer dan 6 blocks lucht onder zich, dan zet hij meteen vliegen aan.
+- **Onder water tijdens een taak** die niets met water te maken heeft, zwemt hij meteen omhoog, niet pas als de lucht bijna op is.
+- Met 0.10.3 (geleende shulker altijd terug).
+
 ## 0.10.3
 
 Voor Minecraft 26.3 met Fabric API.

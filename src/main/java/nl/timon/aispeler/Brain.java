@@ -183,6 +183,19 @@ public final class Brain {
         }
         return best;
     }
+    private int fallKey;
+    /** Ik val diep (niet vliegend, geen elytra): meteen vliegen aanzetten met de vliegtoets. */
+    private boolean fallCatch(Minecraft c) {
+        var p = c.player; String key = ClientMods.flightKey();
+        if (p == null || key == null) return false;
+        if (fallKey > 0) { if (++fallKey == 3) Hands.pressRaw(c, key, false); if (fallKey > 6) fallKey = 0; return true; }
+        if (p.getDeltaMovement().y < -.8 && !Skills.Fly.flying(c) && !p.isFallFlying() && !p.isInWater()) {
+            int air = 0; var q = p.blockPosition().mutable();
+            while (air < 8 && c.level.getBlockState(q.move(0, -1, 0)).getCollisionShape(c.level, q).isEmpty() && c.level.getFluidState(q).isEmpty()) air++;
+            if (air > 6) { Log.d("VEILIG", "ik val (" + String.format(java.util.Locale.ROOT, "%.1f", p.getDeltaMovement().y) + "): vliegen aan"); hands.releaseAll(c); Hands.pressRaw(c, key, true); fallKey = 1; return true; }
+        }
+        return false;
+    }
     private boolean lifeguard(Minecraft c) {
         var p = c.player;
         boolean need = p != null && p.isAlive() && c.gui.screen() == null && p.isUnderWater()
@@ -342,7 +355,15 @@ public final class Brain {
             return;
         }
         if (unbury(c)) return;
+        if (plan != null && !paused && fallCatch(c)) return;
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
+        // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
+        if (plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
+            && c.player != null && c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40) {
+            boolean was = rescuing; rescuing = true; if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
+            hands.hold(c, Hands.Key.SPRING, true); return;
+        }
+        if (rescuing && plan != null && !paused && !waitingHelp) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht"); }
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }

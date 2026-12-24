@@ -1863,8 +1863,18 @@ final class Skills {
                 if (p.getY() > spot.y() + .6 && Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ()) < 4) {
                     if (gap == null) gap = gap(c);
                     if (gap == null) { stopAll(c, h); return Status.fail("Ik sta te hoog en zie geen opening naar de plek."); }
-                    steer(c, h, gap.getX() + .5, gap.getZ() + .5);
-                    h.hold(c, Hands.Key.SNEAK, Fly.flying(c)); // op de grond niet sneaken: dan val ik de opening niet in
+                    // Alleen vliegend omlaag: eerst vliegen aan, dan boven de opening en met sneak zakken. Nooit van een rand lopen.
+                    if (!Fly.flying(c)) {
+                        stopAll(c, h);
+                        if (flyOn == null) flyOn = Fly.to(c, p.getBlockX(), p.getBlockY(), p.getBlockZ(), "Vliegen aanzetten");
+                        var fs = flyOn.tick(c, h);
+                        if (fs.state() == State.MISLUKT) return Status.fail("Ik sta te hoog en kan niet vliegend zakken: " + fs.info());
+                        return Status.BUSY;
+                    }
+                    flyOn = null;
+                    double gd = Math.hypot(gap.getX() + .5 - p.getX(), gap.getZ() + .5 - p.getZ());
+                    if (gd > .2) steer(c, h, gap.getX() + .5, gap.getZ() + .5); else stopAll(c, h);
+                    h.hold(c, Hands.Key.SNEAK, gd < .3);
                     return Status.BUSY;
                 }
                 gap = null;
@@ -1883,17 +1893,29 @@ final class Skills {
                 stopAll(c, h);
                 h.hold(c, Hands.Key.SNEAK, pose.equals("sneaken"));
             }
+            if (!pose.startsWith("in ") && Math.abs(p.getY() - spot.y()) > .6) {
+                if (p.getY() < spot.y() - .6) { stopAll(c, h); return Status.fail("Ik sta lager dan de plek (" + Math.round(spot.y() - p.getY()) + " blocks)."); }
+                return Status.BUSY; // nog aan het zakken
+            }
             return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
         }
-        private BlockPos gap;
+        private BlockPos gap; private Fly flyOn;
         /** Een open kolom vlak bij de plek, van mijn hoogte tot op de hoogte van de plek. */
         private BlockPos gap(Minecraft c) {
             var p = c.player; var l = c.level; int y0 = (int) Math.floor(spot.y() + .01), y1 = (int) Math.floor(p.getY() + .01);
             BlockPos best = null; double bd = 1e9;
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-                int x = (int) Math.floor(spot.x()) + dx, z = (int) Math.floor(spot.z()) + dz; boolean open = true;
-                for (int y = y0; y <= y1 + 1 && open; y++) { var q = new BlockPos(x, y, z); open = l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getFluidState(q).isEmpty(); }
-                if (!open) continue;
+                int x = (int) Math.floor(spot.x()) + dx, z = (int) Math.floor(spot.z()) + dz;
+                // Van boven naar beneden: waar land ik? Dat moet op de hoogte van de plek zijn (gezien: een kolom zonder
+                // bodem, 115 blocks naar beneden de zee in).
+                double land = Double.NaN; boolean wet = false;
+                for (int y = y1 + 1; y >= y0 - 2; y--) {
+                    var q = new BlockPos(x, y, z);
+                    if (!l.getFluidState(q).isEmpty()) { wet = true; break; }
+                    var sh = l.getBlockState(q).getCollisionShape(l, q);
+                    if (!sh.isEmpty()) { land = y + sh.max(net.minecraft.core.Direction.Axis.Y); break; }
+                }
+                if (wet || Double.isNaN(land) || Math.abs(land - spot.y()) > .6 || land > p.getY() - .5) continue;
                 double d = Math.hypot(x + .5 - p.getX(), z + .5 - p.getZ());
                 if (d < bd) { bd = d; best = new BlockPos(x, y0, z); }
             }
@@ -2330,6 +2352,11 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            // Niet op de plek (gezien: na een val 115 blocks lager in zee bleef hij "levels halen"): meteen stoppen.
+            if (spot != null && (p.isInWater() || p.position().distanceTo(new Vec3(spot.x(), spot.y(), spot.z())) > 1.5)) {
+                h.hold(c, Hands.Key.AANVAL, false);
+                return Status.fail("Ik sta niet op de plek in de xp farm" + (p.isInWater() ? " (in het water)" : "") + ".");
+            }
             var inv = p.getInventory();
             int slot = -1;
             if (levels > 0) {

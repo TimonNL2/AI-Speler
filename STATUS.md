@@ -2,6 +2,20 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.4 val in de xp farm voorkomen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.10.2. `Assume.gap()` koos een kolom zonder bodem en hij liep erin: een val van ongeveer 115 blocks in zee. Daarna telde `Assume` als klaar (alleen horizontaal gemeten), en "levels halen" wachtte door tot de noodstop voor lucht.
+- **Wat veranderde**
+  - `gap()`: hij zoekt van boven naar beneden het landingspunt. Dat moet binnen 0.6 van spot.y liggen, zonder vloeistof.
+  - Omlaag gaat alleen vliegend (`Fly.to` om vliegen aan te zetten) en met sneak boven het midden.
+  - `Assume` is klaar als |y - spot.y| ≤ 0.6, en mislukt als hij lager staat.
+  - `Repair` mislukt meteen bij > 1.5 van de spot of in water.
+  - `Brain.fallCatch`: bij vy < -0.8 met > 6 lucht eronder zet hij vliegen aan met de vliegtoets.
+  - Onder water tijdens een niet-watertaak: omhoog bij lucht < max - 40.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** van de trapdoor naar de plek; een val (vliegen gaat aan).
+
 ## 2026-12-24 · KLAAR · 0.10.3 shulker altijd terug
 
 - **Door** Claude
