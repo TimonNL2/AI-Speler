@@ -127,61 +127,99 @@ public final class Brain {
         if (p == null || !p.onGround() || p.isInLava() || p.isOnFire() || p.isInWater() || nearLava(c)) return;
         lastSafe = p.blockPosition(); lastSafeDim = dimKey(c);
     }
+    private List<BlockPos> shore = List.of(); private int shoreI, out; private long shoreT; private BlockPos escapeTo;
     private boolean lavaEscape(Minecraft c) {
         var p = c.player;
         markSafe(c);
-        boolean in = p != null && p.isAlive() && (p.isInLava() || lavaSince != 0 && p.isOnFire() && System.currentTimeMillis() - lavaSince < 20_000 && nearLava(c));
-        if (!in || Hands.physicalMoveKey(c)) {
-            if (lavaSince != 0) { lavaSince = 0; escape = null; hands.releaseAll(c); Log.d("VEILIG", "uit de lava"); }
+        if (p == null || !p.isAlive() || Hands.physicalMoveKey(c) || !p.isInLava() && lavaSince == 0) {
+            if (lavaSince != 0) { lavaSince = 0; escape = null; hands.releaseAll(c); Log.d("VEILIG", "ontsnappen uit lava gestopt: " + (p == null || !p.isAlive() ? "niet meer in leven" : "je stuurt zelf")); }
             return false;
         }
-        if (lavaSince == 0) { lavaSince = System.currentTimeMillis(); escape = null; Log.d("VEILIG", "in de lava" + hazard(c) + ": ik ga eruit"); }
-        if (c.gui.screen() != null) Hands.closeScreen(c);
-        var safe = dry(c);
-        // Geen droge plek vlakbij (gezien 23-12: midden in het lavameer van de nether, alleen springen hield hem drijvend):
-        // vliegen naar de laatste plek waar ik veilig stond, of anders recht omhoog.
-        if (safe == null && Skills.Fly.canFly(c)) {
-            if (escape == null) {
-                var me = p.blockPosition();
-                // Opzij naar de kant, niet omhoog: brandend in de nether zak je elke tik, ook als je snel omhoog gaat (timon 23-12).
-                var shore = dry(c, 24);
-                var to = shore != null ? shore.above(1)
-                    : lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(1) : me.above(8);
-                var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen"); f.escaping = true; escape = f;
-                Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (shore != null ? "de kant" : to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
-            }
-            var st = escape.tick(c, hands);
-            if (st.state() != Skills.State.BEZIG) escape = null;
-            return true;
+        if (lavaSince == 0) {
+            lavaSince = System.currentTimeMillis(); escape = null; shore = List.of(); shoreT = 0; out = 0; hands.releaseAll(c);
+            Log.d("VEILIG", "in de lava" + hazard(c) + " op " + p.blockPosition().toShortString() + (Skills.Fly.flying(c) ? ", vliegend" : ", niet vliegend") + ": alles afbreken, naar het dichtstbijzijnde land");
         }
-        escape = null;
-        if (safe != null) Skills.look(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(safe).add(0, 1, 0), 8);
-        hands.hold(c, Hands.Key.SPRING, true);
-        hands.hold(c, Hands.Key.VOORUIT, safe != null);
-        hands.hold(c, Hands.Key.SPRINT, safe != null);
+        // Pas klaar als ik echt op land sta (niet al zodra ik boven de lava hang: dan ging de opdracht weer door en viel hij terug).
+        if (!p.isInLava() && p.onGround()) {
+            if (++out > 5) { Log.d("VEILIG", "uit de lava, op land bij " + p.blockPosition().toShortString() + " na " + (System.currentTimeMillis() - lavaSince) / 100 / 10.0 + " s"); lavaSince = 0; escape = null; hands.releaseAll(c); return false; }
+        } else out = 0;
+        if (c.gui.screen() != null) Hands.closeScreen(c);
+        long now = System.currentTimeMillis();
+        if (shoreT == 0 || now - shoreT > 1500) { shoreT = now; shore = findShore(c); shoreI = 0; }
+        // Het verste punt van de weg dat ik met mijn echte hitbox in één rechte lijn haal.
+        int best = shoreI;
+        for (int i = shore.size() - 1; i > shoreI; i--) if (Skills.FlyRoute.bodyFree(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(shore.get(i)), 48)) { best = i; break; }
+        shoreI = best;
+        var me = p.blockPosition();
+        var to = !shore.isEmpty() ? shore.get(shoreI) : lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe : me.above(8);
+        var at = net.minecraft.world.phys.Vec3.atBottomCenterOf(to);
+        double hd = Math.hypot(at.x - p.getX(), at.z - p.getZ());
+        boolean fly = Skills.Fly.canFly(c), flying = Skills.Fly.flying(c);
+        if (hd < .4 && Math.abs(at.y - p.getY()) < 1.2 && shoreI < shore.size() - 1) { shoreI++; return true; }
+        if (fly) {
+            // Een nieuw doel pas als vliegen aanstaat: een nieuwe Fly drukt de vliegtoets opnieuw in en zet het dan juist weer uit.
+            if (escape == null || flying && !to.equals(escapeTo)) { escapeTo = to; var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen").precise(.3); f.escaping = true; escape = f; }
+            if (escape.tick(c, hands).state() != Skills.State.BEZIG) escape = null;
+            // Boven het land: zakken tot ik sta.
+            if (flying && !p.isInLava() && shoreI == shore.size() - 1 && hd < .5) { hands.hold(c, Hands.Key.SPRING, false); hands.hold(c, Hands.Key.SNEAK, true); return true; }
+        }
+        // Zolang vliegen nog niet aanstaat ook al zwemmen. En in lava zak je elke tik: omhoog vasthouden zolang het doel niet lager ligt.
+        if (!flying) {
+            Skills.look(c, at.add(0, 1, 0), 8);
+            hands.hold(c, Hands.Key.VOORUIT, hd > .3); hands.hold(c, Hands.Key.SPRINT, hd > 2);
+        }
+        if (p.isInLava() && at.y > p.getY() - .5 && (flying || !p.getAbilities().mayfly)) { hands.hold(c, Hands.Key.SNEAK, false); hands.hold(c, Hands.Key.SPRING, true); }
         return true;
+    }
+    /** De weg naar het dichtstbijzijnde land waar ik kan komen: vaste vloer, geen lava erin, erboven of ernaast. */
+    private static List<BlockPos> findShore(Minecraft c) {
+        var l = c.level; var me = c.player.blockPosition(); long t = System.nanoTime();
+        java.util.function.Predicate<BlockPos> open = q -> l.getBlockState(q).getCollisionShape(l, q).isEmpty();
+        var path = WorldMap.shore(new int[] { me.getX(), me.getY(), me.getZ() },
+            a -> { var q = new BlockPos(a[0], a[1], a[2]); return l.hasChunkAt(q) && open.test(q) && open.test(q.above()); },
+            a -> {
+                var q = new BlockPos(a[0], a[1], a[2]); var under = l.getBlockState(q.below());
+                if (open.test(q.below()) || World.danger(under) || World.danger(l.getBlockState(q)) || World.danger(l.getBlockState(q.above()))) return 0;
+                for (var n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 3, 1))) if (World.danger(l.getBlockState(n))) return 1;
+                return 2;
+            }, 40, 40_000);
+        Log.d("VEILIG", path == null ? "geen land binnen 40 blokken gevonden" : "land bij " + java.util.Arrays.toString(path.getLast()) + ", " + (path.size() - 1) + " blokken weg (" + (System.nanoTime() - t) / 1_000_000 + " ms)");
+        if (path == null) return List.of();
+        var out = new java.util.ArrayList<BlockPos>(); for (var a : path) out.add(new BlockPos(a[0], a[1], a[2]));
+        return out;
+    }
+    private long guardT; private boolean guardUp;
+    /** Na elke stap van een taak: nooit zakken naar lava zonder vloer ertussen, en te laag erboven weer omhoog. Welke taak er ook
+     * loopt (gezien: landen of zakken met sneak boven lava). */
+    private void lavaFloor(Minecraft c) {
+        var p = c.player;
+        if (guardUp && p != null && p.onGround()) { guardUp = false; hands.hold(c, Hands.Key.SPRING, false); }
+        if (p == null || p.onGround() || p.isInLava() || lavaSince != 0 || !Skills.Fly.flying(c) || Hands.physicalMoveKey(c)) return;
+        int gap = lavaBelow(c);
+        if (guardUp && gap >= 3) { guardUp = false; hands.hold(c, Hands.Key.SPRING, false); }
+        if (gap >= WorldMap.ABOVE_LAVA) return;
+        boolean sneak = hands.holding(Hands.Key.SNEAK);
+        if (sneak) hands.hold(c, Hands.Key.SNEAK, false);
+        if (gap < 3) { guardUp = true; hands.hold(c, Hands.Key.SPRING, true); }
+        if ((sneak || gap < 3) && System.currentTimeMillis() - guardT > 2000) { guardT = System.currentTimeMillis(); Log.d("VEILIG", "maar " + gap + " blokken boven lava bij " + p.blockPosition().toShortString() + ": niet lager"); }
+    }
+    /** Lucht tussen mijn voeten en lava eronder, voor de hele breedte van mijn lichaam; groot als er een vloer of geen lava is. */
+    private static int lavaBelow(Minecraft c) {
+        var p = c.player; var l = c.level; int best = 99;
+        for (double ox : new double[] { -.3, .3 }) for (double oz : new double[] { -.3, .3 }) {
+            var q = BlockPos.containing(p.getX() + ox, p.getY(), p.getZ() + oz);
+            for (int dy = 1; dy <= 24; dy++) {
+                var b = q.below(dy);
+                if (l.getFluidState(b).is(net.minecraft.tags.FluidTags.LAVA)) { best = Math.min(best, dy - 1); break; }
+                if (!l.getBlockState(b).getCollisionShape(l, b).isEmpty()) break;
+            }
+        }
+        return best;
     }
     private static boolean nearLava(Minecraft c) {
         var b = c.player.blockPosition();
         for (var q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 1, 1))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
         return false;
-    }
-    /** Dichtstbijzijnde plek binnen 6 blokken om op te staan: vaste grond, twee blokken vrij, geen lava of vuur. */
-    private static BlockPos dry(Minecraft c) { return dry(c, 6); }
-    private static BlockPos dry(Minecraft c, int r) {
-        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
-        for (var q : BlockPos.betweenClosed(me.offset(-r, -1, -r), me.offset(r, Math.max(3, r / 3), r))) {
-            var lv = c.level;
-            if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) || lv.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.LAVA)) continue;
-            if (!lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() || !lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty()) continue;
-            var below = q.below(); var bs = lv.getBlockState(below);
-            if (bs.getCollisionShape(lv, below).isEmpty() || lv.getFluidState(below).is(net.minecraft.tags.FluidTags.LAVA)) continue;
-            String id = World.id(lv.getBlockState(q));
-            if (id.endsWith("fire") || World.id(bs).endsWith("magma_block")) continue;
-            double d = q.distSqr(me);
-            if (d < bd) { bd = d; best = q.immutable(); }
-        }
-        return best;
     }
     private int fallKey;
     /** Ik val diep (niet vliegend, geen elytra): meteen vliegen aanzetten met de vliegtoets. */
@@ -189,6 +227,8 @@ public final class Brain {
         var p = c.player; String key = ClientMods.flightKey();
         if (p == null || key == null) return false;
         if (fallKey > 0) { if (++fallKey == 3) Hands.pressRaw(c, key, false); if (fallKey > 6) fallKey = 0; return true; }
+        // Boven lava zonder vloer: meteen, niet pas na een lange val (vliegen viel uit).
+        if (p.getDeltaMovement().y < -.15 && !p.onGround() && !Skills.Fly.flying(c) && !p.isFallFlying() && lavaBelow(c) < 99) { Log.d("VEILIG", "ik val boven lava bij " + p.blockPosition().toShortString() + ": vliegen aan"); hands.releaseAll(c); Hands.pressRaw(c, key, true); fallKey = 1; return true; }
         if (p.getDeltaMovement().y < -.8 && !Skills.Fly.flying(c) && !p.isFallFlying() && !p.isInWater()) {
             int air = 0; var q = p.blockPosition().mutable();
             while (air < 8 && c.level.getBlockState(q.move(0, -1, 0)).getCollisionShape(c.level, q).isEmpty() && c.level.getFluidState(q).isEmpty()) air++;
@@ -347,7 +387,8 @@ public final class Brain {
         hands.hold(c, Hands.Key.AANVAL, true);
         return true;
     }
-    void tick(Minecraft c, Memory m, String dimension) {
+    void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp) lavaFloor(c); }
+    private void step(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
             if (memory == null) return null;
@@ -379,7 +420,7 @@ public final class Brain {
             return;
         }
         if (unbury(c)) return;
-        if (plan != null && !paused && fallCatch(c)) return;
+        if ((plan != null && !paused || fallKey > 0) && fallCatch(c)) return;
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
         if (plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")

@@ -345,6 +345,29 @@ public final class WorldMap {
         }
         return null;
     }
+    /** De kortste weg naar land, blok voor blok door alles waar mijn lichaam past (ook door lava): 2 = goed land, 1 = land vlak
+     * naast lava, 0 = geen land. Land naast lava alleen als er niets beters binnen 8 stappen meer is. Null als er geen land is. */
+    static List<int[]> shore(int[] from, java.util.function.Predicate<int[]> free, java.util.function.ToIntFunction<int[]> land, int radius, int maxNodes) {
+        record N(int x, int y, int z) {}
+        var prev = new HashMap<N, N>(); var dist = new HashMap<N, Integer>(); var q = new ArrayDeque<N>();
+        var s = new N(from[0], from[1], from[2]); q.add(s); dist.put(s, 0); N any = null, found = null;
+        while (!q.isEmpty() && dist.size() < maxNodes) {
+            var n = q.poll(); int d = dist.get(n);
+            if (any != null && d > dist.get(any) + 8) break;
+            int l = land.applyAsInt(new int[] { n.x, n.y, n.z });
+            if (l == 2) { found = n; break; }
+            if (l == 1 && any == null) any = n;
+            for (int[] o : new int[][] { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 }, { 0, -1, 0 } }) {
+                var m = new N(n.x + o[0], n.y + o[1], n.z + o[2]);
+                if (dist.containsKey(m) || Math.abs(m.x - s.x) > radius || Math.abs(m.y - s.y) > radius || Math.abs(m.z - s.z) > radius || !free.test(new int[] { m.x, m.y, m.z })) continue;
+                dist.put(m, d + 1); prev.put(m, n); q.add(m);
+            }
+        }
+        if (found == null) found = any;
+        if (found == null) return null;
+        var out = new LinkedList<int[]>(); for (var n = found; n != null; n = prev.get(n)) out.addFirst(new int[] { n.x, n.y, n.z });
+        return out;
+    }
     /** Is de rechte lijn tussen twee punten vrij (op de kaart, met een marge voor het lichaam)? Onbekend telt als vrij. */
     static boolean clear(String dim, int[] a, int[] b) { return clear(dim, a, b, false); }
     /** unknownBlocks: onbekend telt als niet vrij (zo vliegt hij niet blind rechtdoor door een stuk dat hij niet kent). */

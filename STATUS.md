@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.9
+
+- Veranderd: `Brain.lavaEscape` herschreven (`WorldMap.shore`, pas klaar op land); `Brain.lavaFloor` na elke taakstap; `fallCatch` direct boven lava.
+- Getest: bouw en controles.
+- Nog in het spel testen: ontsnappen uit lava. Niet expres in lava gaan om dit te testen.
+
 ## 2026-12-24 0.15.8
 
 - Veranderd: `Skills.Whereabouts` (ineens verplaatst) en `offLine` in `FlyRoute`; `Walk` maakt een nieuw pad als hij verplaatst of van zijn pad af is.

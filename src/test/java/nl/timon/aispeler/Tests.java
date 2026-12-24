@@ -939,6 +939,13 @@ public class Tests {
                 ok(lo != null && lo.getLast()[0] == 100 && lo.stream().allMatch(q -> q[0] < 8 || q[1] >= 6), "van laag boven lava eerst omhoog: " + (lo == null ? null : lo.stream().map(java.util.Arrays::toString).toList()));
             }
             ok(!Skills.Whereabouts.jumped(1.5, .6) && !Skills.Whereabouts.jumped(3, 1.2) && Skills.Whereabouts.jumped(8, 1.2) && Skills.Whereabouts.jumped(2.5, 0), "teruggezet door de server herkennen");
+            {   // Uit de lava: het dichtste land waar ik echt kan komen, om een muur heen, liever niet vlak naast lava.
+                java.util.function.Predicate<int[]> vrij = q -> q[1] >= 0 && q[1] < 20 && !(q[0] == 2 && q[2] < 3);
+                var sh = WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> q[0] == 4 && q[1] == 2 ? 1 : q[0] == 6 && q[1] == 2 ? 2 : 0, 40, 40_000);
+                ok(sh != null && sh.getLast()[0] == 6 && sh.stream().allMatch(vrij) && sh.stream().anyMatch(q -> q[0] == 2 && q[2] >= 3), "uit de lava naar het dichtstbijzijnde veilige land");
+                var rand = WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> q[0] == -3 ? 1 : 0, 10, 40_000);
+                ok(rand != null && rand.getLast()[0] == -3 && WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> 0, 10, 40_000) == null, "alleen land naast lava: dan dat; geen land: null");
+            }
             {   // Gangstappen samen: recht 3, trap 2, bocht niet.
                 var pt = List.of(new int[][] { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 0, 1 }, { 4, -1, 2 }, { 4, -2, 3 }, { 4, -3, 4 } });
                 ok(Resources.Dig.batchEnd(pt, 1, 3) == 3 && Resources.Dig.batchEnd(pt, 4, 3) == 4 && Resources.Dig.batchEnd(pt, 5, 3) == 5 && Resources.Dig.batchEnd(pt, 6, 3) == 7 && Resources.Dig.batchEnd(pt, 8, 3) == 8 && Resources.Dig.batchEnd(pt, 1, 1) == 1, "gangstappen samen hakken");

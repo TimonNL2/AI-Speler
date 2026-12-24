@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.9
+
+- In lava breekt hij meteen alles af en vliegt hij langs de kortste vrije weg naar het dichtstbijzijnde land waar hij echt kan komen. Hij gaat pas verder met zijn opdracht als hij op land staat.
+- Valt het vliegen uit boven lava, dan zet hij het meteen weer aan.
+- Geen enkele taak kan hem nog laten zakken naar lava zonder vloer ertussen. Zit hij te laag, dan gaat hij omhoog.
+
 ## 0.15.8
 
 - Hij controleert elke tik of zijn echte plek nog bij de route past. Zet de server hem terug, gaat hij door een portaal of raakt hij van zijn lijn, dan maakt hij meteen een nieuwe route vanaf waar hij echt is.
