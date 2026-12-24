@@ -944,6 +944,7 @@ public final class Brain {
     }
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
+        g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
         g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
         return g;
     }
@@ -1061,6 +1062,16 @@ public final class Brain {
         }, () -> stashTask(c));
         boolean own = memory != null && !memory.labelled(dim, "armor sets").isEmpty();
         st.labelOf = pos -> { String l = memory == null ? "opslag" : label(c, pos); return own ? l.equalsIgnoreCase("armor sets") ? "opslag" : "niet aanraken" : l; };
+        return st;
+    }
+    /** Dubbel gereedschap in een opslagkist, voor een lange reis. */
+    private Skills.Task toolStore(Minecraft c) {
+        var st = new Skills.Store(s -> Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
+            if (memory == null) return null;
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
+            return null;
+        }, () -> Skills.failing("Geen kist met ruimte voor los gereedschap."));
+        st.labelOf = pos -> memory == null ? "opslag" : label(c, pos);
         return st;
     }
     /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.30
+
+- Aan het eind van een materialenlijst opent hij de chests en shulkers en telt hij alles na, ook wat in shulkers zit. Ligt er minder dan hij dacht, dan haalt hij dat alsnog. In het verslag staat hoeveel soorten echt compleet zijn.
+- Voor een reis legt hij dubbele tools in een chest bij de base. Van elke soort houdt hij de beste bij zich, en bij pickaxes ook de beste met Silk Touch.
+
 ## 0.15.29
 
 - Armor set hervatten met `@ai verder`: liggen de stukken in een chest bij de base, dan pakt hij die eerst zelf. Eerst begon hij dan aan nieuwe stukken.

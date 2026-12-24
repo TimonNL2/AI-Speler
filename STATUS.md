@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.30
+
+- Opdracht: materialen halen moet eerst altijd werken; de armor set wacht.
+- Veranderd: `Gather.recount/Count/gaps` (natellen aan het eind), `Gather.spares` en `Brain.toolStore` (dubbel gereedschap opbergen).
+- Getest: bouw en controles.
+- Nog in het spel testen: logregel "nageteld in", en of hij een tekort alsnog haalt; "dubbel gereedschap wegleggen".
+
 ## 2026-12-24 0.15.29
 
 - Opdracht: alleen bouwen wat de materialen en de armor set nodig hebben; leren van video's komt later.

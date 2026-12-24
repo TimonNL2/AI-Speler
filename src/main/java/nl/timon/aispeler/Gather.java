@@ -79,6 +79,102 @@ final class Gather implements Skills.Task {
     }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
+    /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
+    java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed;
+    /** Wat op een reis thuis kan blijven: van elke soort gereedschap alles behalve het beste stuk, en bij pickaxes ook het beste
+     * met Silk Touch. Op identiteit, zodat van twee gelijke stukken er altijd één bij me blijft. */
+    static Set<ItemStack> spares(Minecraft c) {
+        var out = Collections.<ItemStack>newSetFromMap(new IdentityHashMap<>());
+        if (c.player == null) return out;
+        var tools = new ArrayList<ItemStack>(); var spec = new ArrayList<int[]>(); var kinds = new ArrayList<String>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) {
+            String k = toolKind(Workbench.id(s)); if (s.isEmpty() || k == null) continue;
+            int v = tier(Workbench.id(s)) * 10; for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
+            tools.add(s); kinds.add(k); spec.add(new int[] { v, Stations.level(s, "minecraft:silk_touch") > 0 ? 1 : 0 });
+        }
+        for (int i : spareIndex(kinds, spec)) out.add(tools.get(i));
+        return out;
+    }
+    static String toolKind(String id) { for (var k : List.of("_pickaxe", "_axe", "_shovel", "_hoe", "_sword")) if (id.endsWith(k)) return k; return null; }
+    private static int tier(String id) { return id.contains("netherite") ? 6 : id.contains("diamond") ? 5 : id.contains("iron") ? 3 : id.contains("copper") || id.contains("stone") ? 2 : 1; }
+    static List<Integer> spareIndex(List<String> kinds, List<int[]> spec) {
+        var keep = new HashSet<Integer>();
+        for (var k : new HashSet<>(kinds)) for (int silk = 0; silk <= (k.equals("_pickaxe") ? 1 : 0); silk++) {
+            int best = -1;
+            for (int i = 0; i < kinds.size(); i++) if (kinds.get(i).equals(k) && (!k.equals("_pickaxe") || spec.get(i)[1] == silk) && (best < 0 || spec.get(i)[0] > spec.get(best)[0])) best = i;
+            if (best >= 0) keep.add(best);
+        }
+        var out = new ArrayList<Integer>(); for (int i = 0; i < kinds.size(); i++) if (!keep.contains(i)) out.add(i);
+        return out;
+    }
+    // ------------------------------------------------------------------ natellen
+    private int recounts; private String recounted = "";
+    /** Opent een kist of neergezette shulker en telt wat er echt in zit, ook in de shulkers daarin. */
+    private static final class Count implements Skills.Task {
+        final BlockPos at; final Map<String, Integer> into; final Set<BlockPos> failed; private Skills.Open open; private int ticks; private boolean marked;
+        Count(BlockPos at, Map<String, Integer> into, Set<BlockPos> failed) { this.at = at; this.into = into; this.failed = failed; }
+        public String titel() { return "Natellen wat er in de kist ligt"; }
+        public void reset() { open = null; ticks = 0; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s && !(s.getMenu() instanceof net.minecraft.world.inventory.InventoryMenu)) {
+                if (!marked) { AiSpeler.usedBlock(at); marked = true; }
+                if (++ticks < 16 || s.getMenu().getStateId() == 0 && ticks < 100) return Skills.Status.BUSY;
+                for (var slot : s.getMenu().slots) if (!(slot.container instanceof net.minecraft.world.entity.player.Inventory)) add(slot.getItem(), into);
+                Hands.closeScreen(c); return Skills.Status.done("");
+            }
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (ticks > 0) { failed.add(at); return Skills.Status.done(""); } // ging dicht voordat ik kon tellen
+            if (open == null) open = new Skills.Open(at);
+            if (open.tick(c, h).state() == Skills.State.MISLUKT) { failed.add(at); return Skills.Status.done(""); }
+            return Skills.Status.BUSY;
+        }
+    }
+    private static void add(ItemStack s, Map<String, Integer> into) {
+        if (s.isEmpty()) return;
+        into.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> into.merge(Workbench.id(x), x.getCount(), Integer::sum));
+    }
+    /** Hoeveel er minder ligt dan ik dacht: gemeld (hooguit wat gevraagd was) min wat ik echt telde. */
+    static Map<String, Integer> gaps(Map<String, Integer> asked, Map<String, Integer> claimed, Map<String, Integer> real) {
+        var out = new LinkedHashMap<String, Integer>();
+        asked.forEach((k, n) -> { int gap = Math.min(n, claimed.getOrDefault(k, 0)) - real.getOrDefault(k, 0); if (gap > 0) out.put(k, gap); });
+        return out;
+    }
+    /** Aan het eind de doelkisten openen en alles natellen. Ligt er minder dan ik dacht, dan haal ik dat alsnog (één keer). */
+    private Skills.Task recount(Minecraft c) {
+        if (recounts >= 2 || total() + already.size() <= 0) return null;
+        recounts++;
+        var spots = new LinkedHashSet<BlockPos>();
+        if (!storeIn.isEmpty()) for (var ch : memory.labelled(dim, storeIn)) spots.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        for (var q : ours) spots.add(q);
+        // Een kist die nog niet geladen of te ver is, telt niet; van een dubbele kist is één helft genoeg.
+        var list = new ArrayList<BlockPos>();
+        for (var q : spots) {
+            if (base != null && q.distSqr(base) > 96 * 96 || !c.level.hasChunkAt(q) || !(c.level.getBlockEntity(q) instanceof Container)) continue;
+            var st = c.level.getBlockState(q); var tp = net.minecraft.world.level.block.ChestBlock.TYPE;
+            if (st.hasProperty(tp) && st.getValue(tp) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE && list.contains(q.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)))) continue;
+            list.add(q);
+        }
+        if (list.isEmpty()) return null;
+        var real = new HashMap<String, Integer>(); var failed = new HashSet<BlockPos>(); var tasks = new ArrayList<Skills.Task>();
+        for (var q : list) tasks.add(new Count(q, real, failed));
+        tasks.add(new Skills.Later("Natellen", () -> { counted(Minecraft.getInstance(), real, failed.size(), list.size()); return new Skills.Wait(0); }));
+        return new Skills.Seq(tasks);
+    }
+    private void counted(Minecraft c, Map<String, Integer> real, int failed, int boxes) {
+        // Ook wat ik bij me heb: pakketten van een eerdere poging, en wat niet meer paste.
+        for (var s : c.player.getInventory().getNonEquipmentItems()) add(s, real);
+        var claimed = new HashMap<String, Integer>(delivered); already.forEach((k, v) -> claimed.merge(k, v, Integer::sum));
+        var gap = gaps(orig, claimed, real);
+        int ok = 0; for (var e : orig.entrySet()) if (real.getOrDefault(e.getKey(), 0) >= e.getValue()) ok++;
+        recounted = " Nageteld: " + ok + " van " + orig.size() + " soorten compleet" + (failed > 0 ? " (" + failed + " van " + boxes + " kisten kon ik niet openen)" : "") + ".";
+        Log.d("GATHER", "nageteld in " + (boxes - failed) + " kisten: " + ok + " van " + orig.size() + " soorten compleet; minder dan gedacht: " + Log.items(gap));
+        if (failed > 0 || gap.isEmpty() || recounts >= 2) return; // niet alles gezien: dan is een verschil geen bewijs
+        say.accept("Bij het natellen mis ik nog " + Log.items(gap) + ". Dat haal ik nu.");
+        gap.forEach((k, n) -> { if (indexOf(k) < 0) { items.add(Map.entry(k, n)); already.merge(k, -n, Integer::sum); } else delivered.merge(k, -n, Integer::sum); missing.remove(k); obtainTries.remove(k); if (!revisit.contains(k)) revisit.add(k); });
+        returning = storing = false;
+    }
     private int clears;
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
@@ -370,6 +466,7 @@ final class Gather implements Skills.Task {
             }
             if (!tasks.isEmpty()) { batch = new Skills.Seq(tasks); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         }
+        if (idx >= items.size()) { var t = recount(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
         if (idx >= items.size()) { finished = true; return Skills.Status.done(summary()); }
         var e = items.get(idx);
         String item = e.getKey();
@@ -452,6 +549,10 @@ final class Gather implements Skills.Task {
                     batch = Stations.Trade.item("minecraft:bow", bows, hall); batchItem = null; fetching = false;
                     return Skills.Status.BUSY;
                 }
+            }
+            if (!get.isEmpty() && !stashed && stashTools != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
+                stashed = true; var t = stashTools.get();
+                if (t != null) { Log.d("GATHER", "dubbel gereedschap wegleggen voor de reis"); get.addFirst(new Skills.Optional(t, "Dubbel gereedschap wegleggen")); }
             }
             if (!get.isEmpty()) {
                 say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
@@ -1224,6 +1325,7 @@ final class Gather implements Skills.Task {
         ids.removeAll(stored);
         if (shulkers && !ids.isEmpty()) sb.append(" In shulker").append(ids.size() == 1 ? " " : "s ").append(String.join(", ", ids)).append('.');
         if (!already.isEmpty()) sb.append(" Was al klaar (in shulkers bij je of van een eerdere poging): ").append(String.join(", ", already.entrySet().stream().limit(8).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
+        sb.append(recounted);
         if (!missing.isEmpty()) sb.append(" Niet gelukt: ").append(String.join(", ", missing.entrySet().stream().limit(12).map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList())).append('.');
         if (!problems.isEmpty()) sb.append(" (").append(String.join("; ", problems.stream().limit(5).toList())).append(')');
         return sb.toString();

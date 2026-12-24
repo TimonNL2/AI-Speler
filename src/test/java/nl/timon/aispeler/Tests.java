@@ -1173,6 +1173,9 @@ public class Tests {
         ok(GearSet.belongs(List.of("x [a]"), "x [a]", true, false) && !GearSet.belongs(List.of("x [a]"), "x [b]", true, true) && GearSet.belongs(List.of(), "y", true, true) && !GearSet.belongs(List.of(), "y", true, false), "set hervatten: alleen stukken van de set uit de kist");
         Stations.Trade.PRICES.put("minecraft:depth_strider#3", 37);
         ok(Gear.price("minecraft:depth_strider", 3) == 37 && Gear.price("minecraft:mending", 1) == Gear.BOOK_PRICE, "books: de echte prijs onthouden"); Stations.Trade.PRICES.clear();
+        ok(Gather.gaps(Map.of("a", 64, "b", 10, "c", 5), Map.of("a", 70, "b", 10), Map.of("a", 60, "b", 12)).equals(Map.of("a", 4)), "natellen: alleen wat ik dacht te hebben en er niet ligt");
+        ok(Gather.spareIndex(List.of("_pickaxe", "_pickaxe", "_pickaxe", "_axe", "_shovel", "_shovel"), List.of(new int[] { 70, 0 }, new int[] { 75, 1 }, new int[] { 50, 0 }, new int[] { 60, 0 }, new int[] { 60, 0 }, new int[] { 60, 0 })).equals(List.of(2, 5)),
+            "tools opbergen: beste en Silk Touch blijven, van twee gelijke blijft er een");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }
