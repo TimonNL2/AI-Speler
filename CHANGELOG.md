@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.27
+
+- De bot kijkt nu zelf mee. Komt er 90 seconden niets bij van wat je vroeg, of blijft hij 60 seconden op dezelfde plek zonder dat er iets verandert, dan grijpt hij zelf in.
+- Hij neemt eerst wat bij dit probleem eerder hielp, dan de vaste oplossingen (andere plek, naar open ruimte). Intussen kiest je eigen AI-model op de achtergrond wat hij daarna probeert. De bot wacht daar niet op.
+- Het model kiest alleen uit zes vaste acties. Lava, vuur, lucht en vallen blijven vaste code.
+- Wat hielp en wat niet, onthoudt hij in `aispeler/meekijken.json`. Regels in het logboek: MEEKIJKEN.
+- Mislukt een stap in de nether, dan probeert hij nu ook daar een andere aanpak voordat hij de stap overslaat.
+
 ## 0.15.26
 
 - Zit hij in een gat zonder vrije weg, dan zoekt hij meteen de kortste veilige weg naar buiten en hakt hij die zelf open. Vóór elk block kijkt hij of er geen lava of water bij zit. Naast gebouwen en binnen 16 blocks van een chest hakt hij nooit.

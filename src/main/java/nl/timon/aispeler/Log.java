@@ -16,10 +16,14 @@ final class Log {
     private static final ConcurrentLinkedQueue<String> QUEUE = new ConcurrentLinkedQueue<>();
     private static final DateTimeFormatter T = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS");
     private static volatile Path dir;
+    private static final java.util.ArrayDeque<String> RECENT = new java.util.ArrayDeque<>();
+    /** De laatste regels zonder de bewegingen, voor het taalmodel. */
+    static java.util.List<String> recent() { synchronized (RECENT) { return new java.util.ArrayList<>(RECENT); } }
     private static Thread writer;
 
     /** Een regel: soort (STAP, KIST, PLAN, BEWEGING, ...) en tekst. */
     static void d(String kind, String text) {
+        if (!kind.equals("BEWEGING")) synchronized (RECENT) { RECENT.addLast(kind + "  " + text.replace('\n', ' ')); if (RECENT.size() > 12) RECENT.removeFirst(); }
         QUEUE.add(LocalDateTime.now().format(T) + "  " + String.format("%-8s", kind) + "  " + text.replace('\n', ' '));
         start();
     }

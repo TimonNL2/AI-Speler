@@ -1139,5 +1139,31 @@ public class Tests {
         }
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
+        coach();
+    }
+    static void coach() {
+        var all = java.util.EnumSet.allOf(Coach.Act.class);
+        var y1 = new Coach.Watch(); var y2 = new Coach.Watch(); var y3 = new Coach.Watch(); var y4 = new Coach.Watch(); long hole = -1, junk = -1, work = -1, fly = -1;
+        for (int t = 0; t < 20 * 300; t++) {
+            long now = 1000 + t * 50L;
+            if (hole < 0 && !y1.check(now, t / 20 % 4, 64, 0, 5, -1, false).isEmpty()) hole = t / 20;
+            // Wel bijvangst en heen en weer, maar het gevraagde item komt er niet bij.
+            if (junk < 0 && !y2.check(now, t / 100 % 2 * 20, 64, 0, t / 40, 7, false).isEmpty()) junk = t / 20;
+            if (work < 0 && !y3.check(now, 0, 64, 0, t / 600, t / 600, false).isEmpty()) work = t / 20;
+            if (fly < 0 && !y4.check(now, t * .5, 64, 0, 5, -1, false).isEmpty()) fly = t / 20;
+        }
+        ok(hole >= 58 && hole <= 63 && junk >= 88 && junk <= 92 && work < 0 && fly < 0, "meekijken: gat na 60 s, alleen bijvangst na 90 s, gewoon werk en vliegen nooit: " + hole + " " + junk + " " + work + " " + fly);
+        String k = Coach.key("minecraft:the_nether", "Afgraven: nether_quartz_ore (12/900)", "er komt niets bij");
+        ok(k.equals(Coach.key("minecraft:the_nether", "Afgraven: nether_quartz_ore (640/900)", "er komt niets bij")) && !k.matches(".*\\d.*"), "meekijken: zelfde probleem zonder aantallen of plekken: " + k);
+        var a = new Coach();
+        ok(a.next(k, all, false) == Coach.Act.ANDERE_PLEK && a.next(k, all, false) == Coach.Act.OPEN_RUIMTE, "meekijken: eerst de vaste oplossingen");
+        a.advice = Coach.parse("Hier: {\"actie\": \"opnieuw\", \"waarom\": \"x\"}", all);
+        ok(a.next(k, all, false) == Coach.Act.OPNIEUW && a.solved() == Coach.Act.OPNIEUW, "meekijken: daarna de keuze van het taalmodel");
+        var b = new Coach(); b.fromJson(a.toJson());
+        ok(b.next(k, all, false) == Coach.Act.OPNIEUW, "meekijken: wat hielp komt de volgende keer meteen, ook na opnieuw starten");
+        int n = 1; while (b.next(k, all, false) != null) n++;
+        ok(n == Coach.MAX, "meekijken: stopt na " + Coach.MAX + " pogingen: " + n);
+        ok(Coach.parse("{\"actie\":\"spring_in_lava\"}", all) == null && Coach.parse("geen idee", all) == null && Coach.parse("{\"actie\":\"overslaan\"}", java.util.EnumSet.of(Coach.Act.TERUG)) == null, "meekijken: alleen acties uit de lijst");
+        b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

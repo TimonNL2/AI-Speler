@@ -38,6 +38,10 @@ final class Skills {
         default void reset() {}
         /** Vastgelopen (25 s geen voortgang): kan de taak zelf verder (alleen het huidige onderdeel opgeven)? */
         default boolean unstick(String why) { return false; }
+        /** Hoeveel ik nu heb van wat deze taak moet opleveren, of -1 als dat hier niet te tellen is. */
+        default int gained(Minecraft c) { return -1; }
+        /** Dit onderdeel laten zitten en verdergaan met de rest. Geeft false als dat hier niet kan. */
+        default boolean defer(String why) { return false; }
     }
 
     // ------------------------------------------------------------------ kijken
@@ -2950,6 +2954,7 @@ final class Skills {
         public String titel() { return clean != null ? clean.titel() : main.titel(); }
         public void reset() { if (clean != null) clean.reset(); else main.reset(); }
         @Override public boolean unstick(String why) { return clean == null && main.unstick(why); }
+        @Override public int gained(Minecraft c) { return clean == null ? main.gained(c) : -1; }
         public Status tick(Minecraft c, Hands h) {
             if (clean == null) {
                 var s = main.tick(c, h);
@@ -3001,6 +3006,7 @@ final class Skills {
         public String titel() { return t == null ? titel : t.titel(); }
         public String doing() { return t == null ? titel : t.doing(); }
         @Override public boolean unstick(String why) { return t != null && t.unstick(why); }
+        @Override public int gained(Minecraft c) { return t == null ? -1 : t.gained(c); }
         public void reset() { if (t != null) t.reset(); }
         public Status tick(Minecraft c, Hands h) { if (t == null) t = make.get(); return t.tick(c, h); }
     }
@@ -3009,6 +3015,7 @@ final class Skills {
     static final class Seq implements Task {
         private final List<Task> tasks; private int i;
         @Override public boolean unstick(String why) { return i < tasks.size() && tasks.get(i).unstick(why); }
+        @Override public int gained(Minecraft c) { return i < tasks.size() ? tasks.get(i).gained(c) : -1; }
         Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
         public String titel() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
         public String doing() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
@@ -3278,6 +3285,7 @@ final class Skills {
     static final class Optional implements Task {
         final Task inner; final String title;
         @Override public boolean unstick(String why) { return inner.unstick(why); }
+        @Override public int gained(Minecraft c) { return inner.gained(c); }
         Optional(Task inner, String title) { this.inner = inner; this.title = title; }
         public String titel() { return title + ": " + inner.titel(); }
         public void reset() { inner.reset(); }

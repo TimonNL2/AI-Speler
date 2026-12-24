@@ -98,10 +98,12 @@ final class Planner {
         De mod regelt zelf gereedschap kiezen, eten bij honger, een volle inventaris wegbrengen en repareren; plan dat niet apart.
         Grote klussen (een gebied uitgraven, bomen hakken, materialen van een schematic) zijn één bouwsteen: gebruik die in plaats van blok voor blok.
         """;
-    CompletableFuture<String> agent(Config cfg, String prompt) {
+    CompletableFuture<String> agent(Config cfg, String prompt) { return once(cfg, AGENT, prompt); }
+    /** Eén losse vraag, zonder de gespreksgeschiedenis. */
+    CompletableFuture<String> once(Config cfg, String system, String prompt) {
         return model(cfg).thenCompose(model -> {
             var messages = new JsonArray();
-            messages.add(msg("system", AGENT));
+            messages.add(msg("system", system));
             messages.add(msg("user", prompt));
             var body = new JsonObject();
             body.addProperty("model", model);

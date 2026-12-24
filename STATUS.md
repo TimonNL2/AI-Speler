@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.27
+
+- Opdracht: de bewaking hoort in de mod en bij het eigen taalmodel, niet bij een sessie op de pc.
+- Was er al: loskomen na 6 s, andere plek na 25/40/90 s, en na twee mislukkingen een vrij plan van het taalmodel (niet in de nether; de bot stond dan stil).
+- Veranderd: `Coach` (meten, kiezen, onthouden, vraag aan het taalmodel), `Brain.coachTick/coachFailed`, `Task.gained/defer`, `Planner.once`.
+- Getest: bouw en controles.
+- Nog in het spel testen: logregels MEEKIJKEN, of het taalmodel een bruikbare keuze geeft, en of hij niet ingrijpt terwijl het werk goed gaat.
+- Bekend: buiten de nether staat hij bij een vrij plan van het taalmodel nog stil tot het antwoord er is.
+
 ## 2026-12-24 0.15.26
 
 - Gezien op 0.15.23: ruim 3 minuten vast in een zelf uitgehakt gat in de nether; ongeveer 650 keer "geen route op de kaart", geen poging om zich eruit te hakken.

@@ -33,6 +33,11 @@ public final class Brain {
 
     /** Laat het taalmodel meedenken als een stap mislukt: krijgt de stap en de reden, true als het gaat nadenken. */
     java.util.function.BiPredicate<String, String> helper;
+    /** Meekijken: zie Coach. Het taalmodel wordt op de achtergrond gevraagd; de bot werkt intussen door. */
+    final Coach coach = new Coach(); private final Coach.Watch watch = new Coach.Watch();
+    java.util.function.Function<String, java.util.concurrent.CompletableFuture<String>> adviser; java.util.function.Supplier<String> describe; java.nio.file.Path coachFile;
+    private java.util.concurrent.CompletableFuture<String> advising; private Set<Coach.Act> adviseFrom = Set.of();
+    private BlockPos goodAt; private String goodDim = ""; private int goodCount = -1, coachInv = -1; private net.minecraft.world.phys.Vec3 coachFrom;
     private boolean waitingHelp; private int rethinks, recovering; private String failedMsg;
     boolean waitingHelp() { return waitingHelp; }
     /** Het taalmodel had een oplossing: die stappen eerst, daarna de rest van het plan na de mislukte stap. */
@@ -45,7 +50,7 @@ public final class Brain {
         if (steps.isEmpty()) { waitingHelp = true; unhelped(""); return; }
         // De mislukte stap daarna opnieuw: anders zei hij "Klaar" terwijl het eigenlijke werk nooit gebeurde.
         steps.addAll(plan.steps().subList(Math.min(step, plan.steps().size()), plan.steps().size()));
-        recovering = p.steps().size();
+        recovering = p.steps().size(); coachReset();
         plan = new Plan(steps, plan.uitleg(), null); step = 0; task = null; extra.clear(); hands.settle();
         say.accept("Nieuwe aanpak: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse("")
             + (p.uitleg() == null || p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")"));
@@ -55,7 +60,7 @@ public final class Brain {
         if (!waitingHelp) return;
         waitingHelp = false;
         // Niet pauzeren maar doorgaan (timon 23-12): deze stap overslaan, de rest van het plan wel doen.
-        partial = true; task = null; extra.clear(); step++; stepRetries = 0; hands.settle();
+        partial = true; task = null; extra.clear(); step++; stepRetries = 0; coachReset(); hands.settle();
         say.accept(failedMsg.replaceAll(" Zeg \".*$", "") + (extraInfo == null || extraInfo.isBlank() ? "" : " " + extraInfo) + (plan != null && step < plan.steps().size() ? " Ik ga door met de volgende stap." : ""));
     }
 
@@ -302,7 +307,7 @@ public final class Brain {
         if (plan != null && orderTicks > 0) Log.d("TIJD", "opdracht \"" + orderName + "\": " + (System.currentTimeMillis() - orderT) / 1000 + " s, bezig " + orderTicks / 20 + " s, stil " + orderStill / 20 + " s"
             + (step >= plan.steps().size() ? "" : " (gestopt bij stap " + (step + 1) + " van " + plan.steps().size() + ")"));
         orderTicks = orderStill = 0;
-        plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; recovering = 0; release();
+        plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; recovering = 0; coachReset(); release();
     }
     void release() {
         var c = Minecraft.getInstance();
@@ -665,6 +670,11 @@ public final class Brain {
                 if (!why.contains("hakken")) s = Skills.Status.fail(why + ".");
             }
         } else yield.pause(System.currentTimeMillis());
+        if (s.state() == Skills.State.BEZIG) {
+            var gave = coachTick(c, run);
+            if (gave == null) return;
+            if (!gave.isEmpty()) s = Skills.Status.fail(gave);
+        }
         if (s.state() == Skills.State.KLAAR && s.info() != null && (s.info().startsWith("Deels") || s.info().contains("Ik stop"))) partial = true;
         if (s.state() != Skills.State.BEZIG) Log.d("TAAK", s.state() + " " + run.titel() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()));
         switch (s.state()) {
@@ -672,7 +682,7 @@ public final class Brain {
             case KLAAR -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) extra.pop();
-                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; stepRetries = 0; if (recovering > 0) recovering--; else rethinks = 0; }
+                else { if (!s.info().isEmpty()) say.accept(s.info()); coachSolved(); coachReset(); task = null; step++; stepRetries = 0; if (recovering > 0) recovering--; else rethinks = 0; }
             }
             case MISLUKT -> {
                 hands.releaseAll(c);
@@ -683,6 +693,7 @@ public final class Brain {
                     // Eerst meteen nog een keer (zonder stil te staan), pas daarna nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
                     // Niet in de nether (gezien: het taalmodel stuurde hem naar een fortress en daarna naar het lavameer).
                     boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
+                    if (!s.info().startsWith("Ik stop:") && !s.info().startsWith(GAVE_UP) && coachFailed(c, run, s.info(), nether)) { partial = true; return; }
                     if (!nether && stepRetries >= 1 && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
                         say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
@@ -692,7 +703,7 @@ public final class Brain {
                         stepRetries++; task = null; partial = true;
                         say.accept("Dat lukte niet (" + s.info() + "). Ik probeer het nog een keer.");
                     } else if (step + 1 < plan.steps().size()) {
-                        stepRetries = 0; task = null; step++; partial = true;
+                        coachReset(); stepRetries = 0; task = null; step++; partial = true;
                         say.accept("Dit lukte niet: " + s.info() + " Ik sla deze stap over en ga door met de volgende.");
                     } else {
                         partial = true; task = null; step++;
@@ -702,6 +713,95 @@ public final class Brain {
             }
             case OPSLAG_NODIG -> storage(c);
         }
+    }
+
+    // ------------------------------------------------------------------ meekijken (zie Coach)
+    private static final String GAVE_UP = "Ik probeerde alles";
+    private void coachReset() { coach.clear(); watch.reset(); advising = null; goodAt = null; goodCount = -1; coachInv = -1; coachFrom = null; }
+    private void coachSolved() {
+        var a = coach.solved();
+        if (a == null) return;
+        advising = null; Log.d("MEEKIJKEN", "opgelost met " + a.id); coach.save(coachFile);
+    }
+    private static int items(Minecraft c) { int n = 0; for (var st : c.player.getInventory().getNonEquipmentItems()) n += st.getCount(); return n; }
+    private static boolean unsafe(Minecraft c) { return c.player.isInLava() || c.player.isOnFire() || c.player.isUnderWater() && !Skills.diver(c); }
+    private Set<Coach.Act> actsFor(Minecraft c, boolean failed) {
+        var out = EnumSet.of(Coach.Act.LOSKOMEN, Coach.Act.OPNIEUW);
+        if (!failed) out.add(Coach.Act.ANDERE_PLEK);
+        if (Skills.Fly.canFly(c) && !DigOut.hopeless(c.player.blockPosition())) out.add(Coach.Act.OPEN_RUIMTE);
+        if (goodAt != null && goodDim.equals(dim) && goodAt.distSqr(c.player.blockPosition()) > 8 * 8) out.add(Coach.Act.TERUG);
+        if (!failed && task instanceof Gather) out.add(Coach.Act.OVERSLAAN);
+        return out;
+    }
+    /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
+    private String coachTick(Minecraft c, Skills.Task run) {
+        long now = System.currentTimeMillis(); collectAdvice();
+        boolean skip = !extra.isEmpty() || unsafe(c) || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+            || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || stationary(run);
+        if (skip) { watch.pause(now); coachFrom = null; return ""; }
+        var p = c.player; int inv = items(c), got = run.gained(c);
+        // Weer resultaat? Telt pas vanaf het moment dat de gekozen actie klaar is en de taak zelf weer loopt.
+        if (coachFrom == null) { coachFrom = p.position(); coachInv = inv; }
+        boolean gain = got >= 0 ? goodCount >= 0 && got > goodCount : inv != coachInv || p.position().distanceToSqr(coachFrom) > 24 * 24;
+        if (got >= 0 && (goodCount < 0 || got != goodCount)) goodCount = got;
+        if (got < 0) goodCount = -1;
+        if (gain) { goodAt = p.blockPosition(); goodDim = dim; coachSolved(); coachFrom = p.position(); coachInv = inv; }
+        String why = watch.check(now, p.getX(), p.getY(), p.getZ(), inv, got, coach.open());
+        if (why.isEmpty()) return "";
+        var allowed = actsFor(c, false); String key = Coach.key(dim, run.titel(), why);
+        for (int i = 0; i < Coach.Act.values().length; i++) {
+            var a = coach.next(key, allowed, why.startsWith("op dezelfde"));
+            if (a == null) break;
+            if (!act(c, run, a, why)) { coach.impossible(); continue; }
+            Log.d("MEEKIJKEN", why + ": " + run.titel() + " (" + run.doing() + "), ik kies " + a.id); note("Meekijken: " + why + ", ik kies " + a.id + ". " + run.titel());
+            coach.save(coachFile); ask(c, run, why, allowed);
+            return null;
+        }
+        coach.save(coachFile);
+        return GAVE_UP + ", maar " + why + ".";
+    }
+    /** Een stap mislukte. Eerst wat bij dit probleem eerder hielp; in de nether ook de andere vaste acties en de keuze van het
+     * taalmodel (een vrij plan van het taalmodel mag daar niet: dat stuurde hem een keer naar het lavameer). */
+    private boolean coachFailed(Minecraft c, Skills.Task run, String why, boolean nether) {
+        if (unsafe(c)) return false;
+        collectAdvice();
+        var allowed = actsFor(c, true); String key = Coach.key(dim, run.titel(), why);
+        if (coach.known(key, allowed) == null && (!nether || stepRetries < 1)) { if (nether) ask(c, run, why, allowed); return false; }
+        var a = coach.next(key, allowed, true);
+        if (a == null) { coach.save(coachFile); return false; }
+        if (!act(c, run, a, why)) { coach.impossible(); return false; }
+        Log.d("MEEKIJKEN", "mislukt (" + why + "): " + run.titel() + ", ik kies " + a.id); coach.save(coachFile);
+        say.accept("Dat lukte niet (" + why + "). Ik probeer: " + a.uitleg + ".");
+        task = null; ask(c, run, why, allowed);
+        return true;
+    }
+    private boolean act(Minecraft c, Skills.Task run, Coach.Act a, String why) {
+        switch (a) {
+            case ANDERE_PLEK -> { if (!run.unstick(why)) return false; hands.releaseAll(c); }
+            case OVERSLAAN -> { if (!run.defer(why)) return false; hands.releaseAll(c); }
+            case OPNIEUW -> { hands.releaseAll(c); task = null; }
+            case OPEN_RUIMTE -> { hands.releaseAll(c); run.reset(); extra.push(new DigOut()); }
+            case LOSKOMEN -> { hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); }
+            case TERUG -> { hands.releaseAll(c); run.reset(); extra.push(new Skills.Go(goodAt, "de plek waar het wel lukte")); }
+        }
+        coachFrom = null; return true;
+    }
+    /** Vraag het taalmodel alvast wat het zou kiezen als dit niet helpt. De bot wacht er niet op. */
+    private void ask(Minecraft c, Skills.Task run, String why, Set<Coach.Act> allowed) {
+        if (adviser == null || describe == null || advising != null || coach.advice != null) return;
+        try {
+            adviseFrom = EnumSet.copyOf(allowed); adviseFrom.removeAll(coach.tried());
+            if (adviseFrom.isEmpty()) return;
+            advising = adviser.apply(Coach.prompt(run.titel(), run.doing(), why, describe.get(), Log.recent(), coach.tried(), adviseFrom));
+        } catch (RuntimeException e) { advising = null; Log.d("MEEKIJKEN", "vragen lukte niet: " + e); }
+    }
+    private void collectAdvice() {
+        if (advising == null || !advising.isDone()) return;
+        var f = advising; advising = null;
+        try {
+            String answer = f.getNow(null); coach.advice = Coach.parse(answer, adviseFrom);
+            Log.d("MEEKIJKEN", "taalmodel: " + (coach.advice == null ? "geen bruikbare keuze" : coach.advice.id) + " | " + (answer == null ? "" : answer.substring(0, Math.min(200, answer.length()))));
+        } catch (RuntimeException e) { Log.d("MEEKIJKEN", "taalmodel antwoordt niet (" + e.getClass().getSimpleName() + "), ik ga door met de vaste acties"); }
     }
 
     private int repairWait, logTick;

@@ -90,6 +90,11 @@ final class Gather implements Skills.Task {
         Log.d("GATHER", "vastgelopen bij " + (batchItem == null ? batch.titel() : batchItem) + ": " + why);
         stuck = why; return true;
     }
+    @Override public int gained(Minecraft c) { return batch == null ? -1 : batch.gained(c); }
+    @Override public boolean defer(String why) {
+        if (batch == null || batchItem == null) return false;
+        Log.d("GATHER", batchItem + " laat ik zitten: " + why); stuck = why; return true;
+    }
     private volatile boolean finished;
 
     // --- aanpassen vanuit de webinterface (op de client-thread) ---

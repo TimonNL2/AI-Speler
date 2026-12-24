@@ -190,6 +190,7 @@ final class Resources {
         Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
         /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
         static Nether doing(String item, String what, java.util.function.Supplier<Skills.Task> work) { var n = new Nether(item, "", 0, List.of()); n.work = work; n.what = what; return n; }
         /** Ik sta in de nether terwijl de opdracht in de overworld is: terug door het dichtstbijzijnde portaal. */
         static Nether back(Minecraft c) {
@@ -484,6 +485,7 @@ final class Resources {
         public String doing() { return sub != null ? sub.doing() : "een plek zoeken om te minen"; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
         /** Plekken rondom mij, dichtbij eerst, die ver genoeg van je kisten en labels liggen. */
         static List<int[]> spots(int mx, int mz, Collection<int[]> base) {
             var out = new ArrayList<int[]>();
@@ -595,6 +597,7 @@ final class Resources {
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         public String doing() { return steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
+        @Override public int gained(Minecraft c) { return start < 0 ? -1 : have(c); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
             if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }

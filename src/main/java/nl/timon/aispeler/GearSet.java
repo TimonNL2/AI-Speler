@@ -69,6 +69,7 @@ final class GearSet implements Skills.Task {
     public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
     public void reset() { if (sub != null) sub.reset(); }
     @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+    @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
 
     static String minutes(long ms) { long m = Math.max(0, Math.round(ms / 60_000.0)); return m < 60 ? m + " min" : m / 60 + " uur" + (m % 60 == 0 ? "" : " " + m % 60 + " min"); }
     /** De stukken van één set, met de belangrijkste eerst. */

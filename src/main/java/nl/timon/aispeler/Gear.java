@@ -32,6 +32,7 @@ final class Gear implements Skills.Task {
     public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
     public void reset() { if (sub != null) sub.reset(); }
     @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
 
     static String id(ItemStack s) { return Brain.itemId(s); }
     /** Het diamond-stuk waar dit bij hoort: een netherite helmet telt als een (al opgewaardeerde) diamond helmet. */
@@ -496,6 +497,7 @@ final class Gear implements Skills.Task {
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
         private void start(String key, Skills.Task t) { subKey = key; sub = t; Log.d("GEAR", "netherite " + (now.isEmpty() ? "" : nice(now) + ": ") + key); }
         private int f(String key) { return fails.getOrDefault(key, 0); }
         private static int have(Minecraft c, String id) { return Skills.count(c, Skills.item(id)); }
@@ -656,6 +658,7 @@ final class Gear implements Skills.Task {
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
         static String kind(ItemStack s) { var i = id(s); int u = i.lastIndexOf('_'); return u < 0 ? "" : i.substring(u + 1); }
         static boolean netherite(ItemStack s) { return id(s).startsWith("minecraft:netherite_") && !kind(s).equals("ingot") && !kind(s).equals("scrap"); }
         private void start(String k, Skills.Task t) {
