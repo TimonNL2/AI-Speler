@@ -1927,7 +1927,7 @@ final class Skills {
             var from = c.player.blockPosition();
             if (WorldMap.clear(dim, from, to) && bodyFree(c, Vec3.atBottomCenterOf(to), 24)) { var d = new FlyRoute(to, title); d.legs = List.of(to); return d; }
             var near = near(c, to);
-            if (near == null && from.distSqr(to) < 12 * 12) { var f = Fly.to(c, to.getX(), to.getY(), to.getZ(), title); f.raw = true; return f; }
+            if (near == null && from.distSqr(to) < 12 * 12 && bodyFree(c, Vec3.atBottomCenterOf(to), 12)) { var f = Fly.to(c, to.getX(), to.getY(), to.getZ(), title); f.raw = true; return f; }
             var r = new FlyRoute(to, title);
             if (near != null) { r.legs = near; r.exact = true; Log.d("VLIEGROUTE", "blok voor blok: " + near.size() + " stukken naar " + to.toShortString()); }
             return r;
@@ -1941,6 +1941,17 @@ final class Skills {
         FlyRoute precise(double p) { precision = p; return this; }
         /** Binnen 24 blocks: een route over de echte blokken (de wereld is hier geladen), om bomen, muren en water heen. */
         static List<BlockPos> near(Minecraft c, BlockPos to) {
+            var r = nearTo(c, to); if (r != null) return r;
+            // Het doel zelf is half dicht (slab, trapdoor, rand van een blok): naar het vrije vakje ernaast, en het laatste stukje recht.
+            var l = c.level; if (!l.hasChunkAt(to) || Unstuck.free(c, to)) return null;
+            BlockPos best = null; double bd = 1e9;
+            for (var q : BlockPos.betweenClosed(to.offset(-2, -1, -2), to.offset(2, 2, 2))) { double d = q.distSqr(to); if (d < bd && Unstuck.free(c, q)) { bd = d; best = q.immutable(); } }
+            if (best == null || (r = nearTo(c, best)) == null) return null;
+            var p = c.player;
+            if (l.noCollision(p, p.getBoundingBox().deflate(.03).move(Vec3.atBottomCenterOf(to).subtract(p.position())))) r.add(to);
+            return r;
+        }
+        private static List<BlockPos> nearTo(Minecraft c, BlockPos to) {
             var l = c.level; var me = c.player.blockPosition();
             if (me.distSqr(to) > 24 * 24 || me.equals(to) || !l.hasChunkAt(to)) return null;
             String dim = l.dimension().identifier().toString(); var w = new World(l);
@@ -1966,7 +1977,7 @@ final class Skills {
             return true;
         }
         private final Whereabouts where = new Whereabouts(); private Vec3 legFrom; private BlockPos legOf;
-        private int check, bumps; private Vec3 replanAt; private boolean blocked;
+        private int check, bumps; private Vec3 replanAt;
         /** De rest van de route, al uitgerekend terwijl ik nog vlieg; nextFrom = null: vanaf waar ik was (hele route nieuw). */
         private java.util.concurrent.CompletableFuture<List<BlockPos>> next; private BlockPos nextFrom; private long nextT;
         private java.util.concurrent.CompletableFuture<List<BlockPos>> planFrom(Minecraft c, BlockPos from) {
@@ -2004,7 +2015,14 @@ final class Skills {
             planT = System.currentTimeMillis(); next = null;
             planning = planFrom(c, c.player.blockPosition());
         }
+        /** Boven of onder het bedrock-dak van de nether: daar is geen weg tussen, alleen via een ander portaal. */
+        static boolean acrossRoof(String dim, int y0, int y1) { return dim.endsWith("the_nether") && y0 < 127 != y1 < 127; }
+        private int noRoute;
         public Status tick(Minecraft c, Hands h) {
+            if (acrossRoof(c.level.dimension().identifier().toString(), c.player.getBlockY(), to.getY())) {
+                Fly.stop(c, h);
+                return Status.fail("Ik kan niet naar " + to.toShortString() + ": dat ligt aan de andere kant van het bedrock-dak van de nether. Daar kom je alleen door een ander portaal.");
+            }
             if (legs == null && planning == null) {
                 var near = replans < 2 ? near(c, to) : null; exact = near != null;
                 if (near != null) { legs = near; leg = 0; fly = null; } else plan(c);
@@ -2012,22 +2030,28 @@ final class Skills {
             if (planning != null) {
                 if (!planning.isDone()) {
                     Walk.stop(c, h);
-                    if (System.currentTimeMillis() - planT > 1000) { planning.cancel(true); planning = null; legs = List.of(to); leg = 0; Log.d("VLIEGROUTE", "plannen duurde te lang, rechtdoor"); }
+                    if (System.currentTimeMillis() - planT > 1000) { planning.cancel(true); planning = java.util.concurrent.CompletableFuture.completedFuture(null); Log.d("VLIEGROUTE", "plannen duurde te lang"); }
                     return Status.BUSY;
                 }
                 List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
                 planning = null;
-                legs = r != null ? r : List.of(to); leg = 0; fly = null;
-                // Geen route en er zit iets voor me: eerst zo ver mogelijk omhoog en vandaar verder.
-                if (r == null && blocked) {
-                    var me = c.player.blockPosition(); int up = Math.min(12, clearUp(c, me)), down = 0; var l = c.level;
-                    if (up > 2) legs = List.of(me.above(up), to);
-                    else { // onder een bladerdak: omlaag als daar ruimte is, met een vloer en geen lava eronder
+                leg = 0; fly = null;
+                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
+                if (r != null) legs = r;
+                else {
+                    // Geen route: nooit blind rechtdoor (gezien 24-12: 23 s tegen het plafond van de nether). Alleen recht als dat vrij is.
+                    var me = c.player.blockPosition(); String dim = c.level.dimension().identifier().toString(); var l = c.level;
+                    if (WorldMap.clear(dim, me, to, false) && bodyFree(c, Vec3.atBottomCenterOf(to), 64)) legs = List.of(to);
+                    else if (++noRoute > 2) { Fly.stop(c, h); return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + "."); }
+                    else {
+                        // Eerst een andere hoogte en vandaar opnieuw zoeken.
+                        int up = Math.min(12, clearUp(c, me)), down = 0;
                         while (down < 6 && l.getBlockState(me.below(down + 1)).getCollisionShape(l, me.below(down + 1)).isEmpty() && l.getFluidState(me.below(down + 1)).isEmpty()) down++;
-                        if (down > 1 && down < 6 && !World.hot(l, me.below(down))) legs = List.of(me.below(down), to);
+                        if (up > 2) legs = List.of(me.above(up));
+                        else if (down > 1 && down < 6 && !World.hot(l, me.below(down))) legs = List.of(me.below(down));
+                        else { Fly.stop(c, h); return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + "."); }
                     }
                 }
-                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
             }
             if (leg >= legs.size()) return Status.done("");
             // Klopt mijn echte plek nog met de route? Teruggezet of ver van de lijn: meteen opnieuw vanaf hier.
@@ -2049,7 +2073,7 @@ final class Skills {
                     if (replanAt != null && c.player.position().distanceTo(replanAt) < 3) replans++; else replans = 0;
                     if (replans > 5) { Fly.stop(c, h); return Status.fail("Ik kom er niet door; er zit iets in de weg bij " + c.player.blockPosition().toShortString() + "."); }
                     Log.d("VLIEGROUTE", (bumps > 4 ? "gebotst" : "blok in de weg") + " bij " + c.player.blockPosition().toShortString() + ": nieuwe route");
-                    Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; blocked = true; legs = null; fly = null; return Status.BUSY;
+                    Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; legs = null; fly = null; return Status.BUSY;
                 }
             }
             if (fly == null) { fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6); fly.raw = true; }

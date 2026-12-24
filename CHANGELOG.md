@@ -2,9 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
-## 0.15.15.1
+## 0.15.16.1
 
 - "Verzamel/mine 900 quartz" werd "Minen: 640x diamond". Nu verzamelt hij quartz (met de netherreis als het moet); alleen diamond en lapis gebruiken de mijnopdracht.
+
+## 0.15.16
+
+- Is er geen vrije weg, dan vliegt hij niet meer blind rechtdoor. Hij probeert het vanaf een andere hoogte en stopt anders met een duidelijke melding.
+- Ligt een plek aan de andere kant van het bedrock-dak van de nether, dan zegt hij dat meteen. Eerst duwde hij daar tegen het plafond.
 
 ## 0.15.15
 

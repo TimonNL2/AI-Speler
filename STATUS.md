@@ -2,11 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-24 0.15.15.1
+## 2026-12-24 0.15.16.1
 
 - Veranderd: `mine_erts` met een ander item dan diamond/lapis wordt `Plan.Maak`; `Plan.Maak quartz` loopt via `Gather`.
 - Getest: bouw en controles (nieuwe controle: mine_erts quartz).
 - Nog in het spel testen: "verzamel 900 quartz" via de netherreis.
+
+## 2026-12-24 0.15.16
+
+- Veranderd: `FlyRoute` zonder route nooit rechtdoor (`noRoute`), `acrossRoof`, `near` met een half dicht doel.
+- Getest: bouw en controles.
+- Nog in het spel testen: alles van 0.15.15 en 0.15.16 (laag plafond, randen, stijgen, onbereikbaar doel).
 
 ## 2026-12-24 0.15.15
 
