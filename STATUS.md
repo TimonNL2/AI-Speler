@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.15.5 kaart tot de render distance
+
+- **Door** Claude
+- **Oorzaak van de nether-boom (0.15.1)** Het plannen duurde langer dan 4 s en daarna vloog hij blind rechtdoor ("plannen duurde te lang, rechtdoor"), steeds opnieuw. Opgelost met 0.15.3 (proefvlucht) en 0.15.4 (binnen 1 s, deelroutes).
+- **Wat veranderde** `WorldMap.tick` tot de render distance en de hele hoogte, bewaren op de achtergrond, `FlyRoute` en `Unstuck` ook omlaag.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.15.4 route binnen 1 seconde
 
 - **Door** Claude

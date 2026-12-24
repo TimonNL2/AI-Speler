@@ -1879,7 +1879,14 @@ final class Skills {
                 planning = null;
                 legs = r != null ? r : List.of(to); leg = 0; fly = null;
                 // Geen route en er zit iets voor me: eerst zo ver mogelijk omhoog en vandaar verder.
-                if (r == null && blocked) { var me = c.player.blockPosition(); int up = Math.min(12, clearUp(c, me)); if (up > 2) legs = List.of(me.above(up), to); }
+                if (r == null && blocked) {
+                    var me = c.player.blockPosition(); int up = Math.min(12, clearUp(c, me)), down = 0; var l = c.level;
+                    if (up > 2) legs = List.of(me.above(up), to);
+                    else { // onder een bladerdak: omlaag als daar ruimte is, met een vloer en geen lava eronder
+                        while (down < 6 && l.getBlockState(me.below(down + 1)).getCollisionShape(l, me.below(down + 1)).isEmpty() && l.getFluidState(me.below(down + 1)).isEmpty()) down++;
+                        if (down > 1 && down < 6 && !World.hot(l, me.below(down))) legs = List.of(me.below(down), to);
+                    }
+                }
                 Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
             }
             if (leg >= legs.size()) return Status.done("");
@@ -2862,7 +2869,7 @@ final class Skills {
                 up = headroom(c, me) >= 4;
                 if (!up) {
                     double bd = -1e9;
-                    for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = -2; dy <= 2; dy++) {
+                    for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = -5; dy <= 2; dy++) {
                         if (dx * dx + dz * dz < 4) continue;
                         var q = me.offset(dx, dy, dz);
                         if (!free(c, q)) continue;

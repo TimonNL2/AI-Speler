@@ -73,12 +73,14 @@ final class WorldMap {
         long now = System.currentTimeMillis();
         LevelChunk pick = null; long pickKey = 0;
         outer:
-        for (int r = 0; r <= 8; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+        // Tot de render distance (timon 24-12: elk blok in zijn render distance), dichtbij het vaakst.
+        int far = Math.max(8, Math.min(24, c.options.getEffectiveRenderDistance()));
+        for (int r = 0; r <= far; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
             int cx = pcx + dx, cz = pcz + dz;
             long k = key(cx, 0, cz) ^ dim.hashCode();
             Long t = scanned.get(k);
-            if (t != null && now - t < (r <= 1 ? 1_000 : r <= 3 ? 10_000 : 60_000)) continue;
+            if (t != null && now - t < (r <= 1 ? 1_000 : r <= 3 ? 10_000 : r <= 8 ? 60_000 : 300_000)) continue;
             var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (ch == null) continue;
             pick = ch; pickKey = k; break outer;
@@ -87,9 +89,8 @@ final class WorldMap {
         scanned.put(pickKey, now);
         var m = map(dim); var secs = pick.getSections();
         int minSy = c.level.getMinSectionY();
-        int from = Math.max(0, ((me.getY() - 64) >> 4) - minSy), to = Math.min(secs.length - 1, ((me.getY() + 64) >> 4) - minSy);
-        // In de nether de hele hoogte (128 + het dak), dat is maar 8-9 stukken.
-        if (dim.endsWith("the_nether")) { from = 0; to = Math.min(secs.length - 1, 8); }
+        int from = 0, to = secs.length - 1; // de hele hoogte, ook onder de grond
+        if (dim.endsWith("the_nether")) to = Math.min(to, 8); // 128 + het dak
         int cx = pick.getPos().x(), cz = pick.getPos().z();
         for (int i = from; i <= to; i++) {
             var sec = secs[i]; int sy = i + minSy;
@@ -134,7 +135,7 @@ final class WorldMap {
             }
         } catch (IOException ignored) {}
     }
-    private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) save(); }
+    private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) { lastSave = System.currentTimeMillis(); Thread.ofVirtual().start(WorldMap::save); } } // niet op de speltik: dat haperde bij een grote kaart
     static synchronized void save() {
         if (!dirty || dir == null || server.isEmpty()) return;
         dirty = false; lastSave = System.currentTimeMillis();

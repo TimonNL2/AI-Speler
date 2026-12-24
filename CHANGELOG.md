@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Kaart tot je render distance** (hooguit 24 chunks) en over de hele hoogte, dus ook onder de grond en achter andere blocks. Eerder was dat 8 chunks en 64 blocks omhoog en omlaag.
+- **Vast onder een boom:** hij probeert nu ook omlaag, niet alleen opzij en omhoog.
+- **Kaart bewaren** gebeurt op de achtergrond, zodat het spel niet hapert.
+
 ## 0.15.4
 
 Voor Minecraft 26.3 met Fabric API.
