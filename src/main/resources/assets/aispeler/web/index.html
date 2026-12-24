@@ -37,10 +37,10 @@
       </div>
       <div id="vraag" class="melding" hidden><strong>Vraag van de AI</strong><p id="vraag-tekst"></p><p class="muted">Typ je antwoord hieronder.</p></div>
       <form id="opdracht">
-        <input id="opdracht-tekst" maxlength="500" autocomplete="off" placeholder="Wat moet de AI doen? Bijvoorbeeld: hak 3 stacks hout bij de basis">
+        <textarea id="opdracht-tekst" maxlength="2000" rows="2" autocomplete="off" aria-label="Bericht aan de AI" placeholder="Praat gewoon, bijvoorbeeld: haal de materials voor de pumpkin schematic in shulkers, en ga als je klaar bent afk bij de slime farm"></textarea>
         <button class="primair" type="submit">Versturen</button>
       </form>
-      <p class="hint muted">Hetzelfde als <code>@ai …</code> in de chat. Korte commando's werken ook: <code>status</code>, <code>plekken</code>, <code>onthoud basis</code>.</p>
+      <p class="hint muted">Je mag meerdere dingen tegelijk zeggen en bijsturen terwijl hij bezig is. Enter = versturen, Shift+Enter = nieuwe regel. Hetzelfde als <code>@ai …</code> in de chat. Een schematic (.litematic) of video mag je overal op deze pagina laten vallen.</p>
     </div>
   </section>
 
@@ -54,6 +54,21 @@
         <button data-actie="overslaan">Stap overslaan</button>
         <button data-actie="stop" class="gevaar">Stop</button>
       </div>
+      <div id="wachtrij-blok" hidden><h3>Daarna</h3><ol id="wachtrij" class="stappen"></ol></div>
+    </div>
+
+    <div class="kaart" id="leren-kaart">
+      <div class="kop"><h2>Leren van een video</h2><span id="lessen-kop" class="muted"></span></div>
+      <p class="hint muted">Laat zien hoe iets werkt en leg het uit zoals je het aan een vriend vertelt. De AI maakt er een les van die hij meteen kan gebruiken. Zet MiniHUD aan met je coördinaten, dan weet hij precies waar het is.</p>
+      <label id="video-vak" class="dropvak" for="video-bestand"><strong id="video-naam">Sleep een video hierheen</strong><span class="muted klein">of klik om er een te kiezen</span></label>
+      <input id="video-bestand" type="file" accept="video/*,.mkv" class="verborgen">
+      <form id="leren" class="formulier">
+        <label>Uitleg (mag kort)<textarea id="les-info" maxlength="2000" rows="3" placeholder="Bijvoorbeeld: dit is mijn slime farm, hier moet je afk staan. De deuren moeten dicht. Slime balls komen in de kist links."></textarea></label>
+        <label>Naam (mag leeg)<input id="les-naam" maxlength="28" autocomplete="off" placeholder="slime farm"></label>
+        <div class="knoppen"><button class="primair" type="submit" id="les-knop" disabled>Leer dit</button><span id="les-stand" class="muted" aria-live="polite"></span></div>
+        <div class="balk" id="les-balk" hidden><i></i></div>
+      </form>
+      <ul id="lessen" class="lijst lessen"></ul>
     </div>
 
     <div class="kaart">
@@ -126,12 +141,18 @@
         <p id="i-map-echt" class="muted klein"></p>
         <label>Maximaal per server (MB)<input id="i-max" type="number" min="64" step="64"></label>
         <label class="rij"><input id="i-auto" type="checkbox"> Opname start vanzelf bij een nieuwe wereld</label>
+        <label class="rij"><input id="i-verbanden" type="checkbox"> AI legt zelf verbanden (farms en machines) uit wat hij jou ziet doen</label>
+        <label class="rij"><input id="i-thuis" type="checkbox"> Deze pagina ook openen op mijn andere pc's thuis</label>
+        <p id="i-links" class="muted klein" hidden></p>
         <div class="knoppen"><button class="primair" type="submit">Opslaan</button></div>
       </form>
     </div>
   </section>
 </main>
+<div id="sleep" class="sleep" hidden><strong>Laat maar los</strong><span>Video: de AI leert ervan. Schematic: komt in je map schematics.</span></div>
 <div id="fout" class="toast" hidden></div>
+<script src="lezer.js"></script>
 <script src="app.js"></script>
+<script src="leren.js"></script>
 </body>
 </html>

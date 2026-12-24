@@ -49,6 +49,10 @@ final class Memory {
         Map<String, Skill> vaardigheden = new TreeMap<>();
         /** Wat je hem in gewone taal uitlegde ("in die kist zitten mijn bouwblokken", "nooit silk touch op netherrack"). */
         List<String> uitleg = new ArrayList<>();
+        /** Wat de speler met een video leerde. */
+        Map<String, VideoLes.Les> lessen = new TreeMap<>();
+        /** Hoe ver rond een plek "niet aanraken ..." hij overal van afblijft (blokken), als dat niet 48 is. */
+        Map<String, Integer> stralen = new TreeMap<>();
         /** De seed van deze wereld, als de speler die noemde. Blijft op de pc. */
         Long seed;
         /** Waarvoor een kist is, ingesteld met de knop in het kistmenu. Niet ingesteld = opslag. */
@@ -310,12 +314,46 @@ final class Memory {
     void hotAt(String dim, int x, int y, int z) { if (data.heet.add(key(dim, x, y, z))) dirty = true; }
     void hot(Chest ch, boolean on) { String k = key(ch.dim(), ch.x(), ch.y(), ch.z()); if (on ? data.heet.add(k) : data.heet.remove(k)) dirty = true; }
     void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
+    boolean untarget(String label) { boolean weg = data.doelLabels.remove(label.strip().toLowerCase(Locale.ROOT)); dirty |= weg; return weg; }
+    Set<String> targets() { return Collections.unmodifiableSet(data.doelLabels); }
+    /** Rond deze plek nooit iets pakken. */
+    String verboden(String naam, String dim, int x, int y, int z, int straal, long now) {
+        String n = VideoLes.naam("niet aanraken " + naam);
+        remember(n, dim, x, y, z, now); data.stralen.put(n, Math.max(2, Math.min(256, straal))); return n;
+    }
+    /** Alle verschillende labels die op kisten staan. */
+    Set<String> labels() { return data.labels == null ? Set.of() : new TreeSet<>(data.labels.values()); }
+    Map<String, VideoLes.Les> lessen() { return Collections.unmodifiableMap(data.lessen); }
+    /** De les die hij bedoelt: precies die naam, anders de naam die er het meest op lijkt. */
+    VideoLes.Les les(String naam) {
+        var l = data.lessen.get(VideoLes.naam(naam)); if (l != null) return l;
+        var n = List.copyOf(data.lessen.keySet()); int i = Wachtrij.zoek(naam.matches("\\d+") ? "" : naam, n); return i < 0 ? null : data.lessen.get(n.get(i));
+    }
+    /** Een les is meteen bruikbaar: de plek, de precieze stand, de weg erheen en de stappen als vaardigheid. */
+    void les(VideoLes.Les l, List<int[]> weg, long now) {
+        if (!data.lessen.containsKey(l.naam()) && data.lessen.size() >= 100) throw new IllegalArgumentException("Ik heb al 100 lessen. Vergeet er eerst een.");
+        var s = l.hier();
+        if (s != null) {
+            remember(l.naam(), l.dim(), (int) Math.floor(s.x()), (int) Math.floor(s.y()), (int) Math.floor(s.z()), now);
+            String effect = l.levert().isEmpty() ? "" : l.levert().getFirst().equals("xp") ? "xp" : "item:minecraft:" + l.levert().getFirst();
+            if (l.soort().equals("farm") || !l.doen().equals("staan")) spot(l.naam(), new Spot(l.dim(), s.x(), s.y(), s.z(), VideoLes.yaw(s.kant()), VideoLes.pitch(l.kijkt()), "staan", l.doen().equals("staan") ? "" : l.doen(), effect, 1, now));
+            purpose(l.naam(), l.wanneer().isBlank() ? l.samenvatting() : l.wanneer());
+        }
+        if (weg != null && weg.size() > 1) trail(l.naam() + "|" + l.dim() + "#les", new Trail(l.dim(), weg));
+        if (l.uitvoerbaar()) skill(l.naam(), new Skill(l.samenvatting(), l.stappen(), 1, 0, now)); else data.vaardigheden.remove(l.naam());
+        data.lessen.put(l.naam(), l); dirty = true;
+    }
+    boolean lesWeg(String naam) {
+        var l = data.lessen.remove(naam); if (l == null) return false;
+        data.vaardigheden.remove(naam); data.paden.remove(naam + "|" + l.dim() + "#les"); forget(naam); return true;
+    }
     boolean forbidden(String dim, int x, int y, int z) {
         for (var e : places().entrySet()) {
             var p = e.getValue(); String n = e.getKey().toLowerCase(Locale.ROOT);
             if (!p.dim().equals(dim) || !(n.startsWith("niet aanraken") || n.startsWith("verboden") || n.contains("niet pakken"))) continue;
             long dx = p.x() - x, dy = p.y() - y, dz = p.z() - z;
-            if (dx * dx + dy * dy + dz * dz <= 48L * 48) return true;
+            long r = data.stralen.getOrDefault(e.getKey(), 48);
+            if (dx * dx + dy * dy + dz * dz <= r * r) return true;
         }
         return false;
     }
@@ -572,6 +610,8 @@ final class Memory {
                 if (d.aanpak != null) m.data.aanpak.putAll(d.aanpak);
                 if (d.vaardigheden != null) m.data.vaardigheden.putAll(d.vaardigheden);
                 if (d.uitleg != null) m.data.uitleg.addAll(d.uitleg);
+                if (d.lessen != null) m.data.lessen.putAll(d.lessen);
+                if (d.stralen != null) m.data.stralen.putAll(d.stralen);
                 m.data.seed = d.seed;
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
@@ -627,6 +667,11 @@ final class Memory {
                 String doel = data.doelen.get(e.getKey());
                 if (doel != null) sb.append(" (jij gaat hierheen voor: ").append(doel).append(')');
             }
+        }
+        if (!data.lessen.isEmpty()) {
+            sb.append("\nLessen die de speler je met een video gaf (zijn woord gaat voor; doen met {\"actie\":\"vaardigheid\",\"naam\":\"...\"}):");
+            data.lessen.values().stream().sorted(Comparator.comparingLong(VideoLes.Les::gemaakt).reversed()).limit(25)
+                .forEach(l -> sb.append("\n- ").append(l.text()).append(l.uitvoerbaar() ? "" : " (alleen om te weten)"));
         }
         if (!data.aanpak.isEmpty()) {
             sb.append("\nHoe jij klussen aanpakt (geleerd door mee te kijken; doe het net zo):");

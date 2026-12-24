@@ -134,3 +134,22 @@ td.let { color: #e0a040; }
 input.shid { width: 86px; }
 .kaart.breed { grid-column: 1 / -1; }
 .kaart.breed .tabelrol { max-height: 50vh; }
+
+textarea { font: inherit; color: inherit; background: #0b0e12; border: 1px solid var(--rand); border-radius: 8px; padding: .5rem .65rem; width: 100%; resize: vertical; }
+textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#opdracht textarea { flex: 1; min-width: 0; }
+#opdracht button { align-self: flex-end; }
+button.mini { padding: .05rem .5rem; font-size: .8rem; }
+.let { color: var(--geel); }
+.verborgen { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.dropvak { display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: 1.3rem 1rem; margin: .7rem 0; border: 2px dashed var(--rand); border-radius: 10px; cursor: pointer; text-align: center; overflow-wrap: anywhere; }
+.dropvak:hover, .dropvak.gekozen, .verborgen:focus-visible + form { border-color: var(--accent); }
+.sleep { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; background: rgba(15,18,22,.88); border: 3px dashed var(--accent); pointer-events: none; }
+.sleep strong { font-size: 1.4rem; }
+.sleep[hidden] { display: none; }
+#les-balk i { background: var(--accent); }
+.lijst.lessen { max-height: none; margin-top: .8rem; }
+.lijst.lessen li { display: block; padding: .8rem 0; line-height: 1.4; }
+.lijst.lessen li > * + * { margin-top: .35rem; }
+.leskop { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.verbeter { display: flex; gap: .5rem; }

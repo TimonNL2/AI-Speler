@@ -31,6 +31,13 @@ final class Config {
     boolean zelfGraven = true;
     /** Mag de bot timons netherite tools en wapens gebruiken? Voorlopig niet (24-12: "nu even niet, straks natuurlijk wel"). */
     boolean netheriteLenen = false;
+    /** Legt de bot zelf verbanden (farms en machines) uit wat hij jou ziet doen? Standaard niet (timon 24-12: "hij hoeft niet steeds
+     * zelf de links te leggen, ik kan het hem beter vertellen"): dat gaat met een video, "kijk je mee" of gewoon zeggen. */
+    boolean zelfVerbanden = false;
+    /** Webinterface ook openen op een andere pc in je eigen thuisnetwerk (met de sleutel in de link). Standaard alleen deze pc. */
+    boolean webThuisnetwerk = false;
+    /** Vaste sleutel voor de webinterface zodra die in het thuisnetwerk open staat, zodat je link blijft werken. Blijft lokaal. */
+    String webSleutel = "";
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;
@@ -57,6 +64,7 @@ final class Config {
         if (!adres.endsWith("/v1")) adres = adres + "/v1";
         if (model == null) model = "";
         if (sleutel == null) sleutel = "";
+        if (webSleutel == null) webSleutel = "";
         if (voorvoegsel == null || voorvoegsel.isBlank()) voorvoegsel = "@ai";
         if (wachttijdSeconden < 10 || wachttijdSeconden > 600) wachttijdSeconden = 120;
         if (maxOpnameMbPerServer < 64) maxOpnameMbPerServer = 64;

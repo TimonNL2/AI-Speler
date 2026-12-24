@@ -332,7 +332,7 @@ public final class AiSpeler implements ClientModInitializer {
             (g, dt) -> ChestLabels.draw(g, dt, memory, cfg.kistlabelsTonen));
 
         ClientLifecycleEvents.CLIENT_STARTED.register(c -> {
-            try { bridge = new Bridge(configDir); LOG.info("Lokale koppeling op {}", bridge.address()); }
+            try { bridge = new Bridge(configDir, cfg.webThuisnetwerk ? cfg.webSleutel : ""); if (cfg.webThuisnetwerk) bridge.thuisnetwerk(true, cfg.webSleutel); LOG.info("Lokale koppeling op {}", bridge.address()); }
             catch (Exception | LinkageError e) { LOG.error("Lokale koppeling kon niet starten", e); }
         });
         ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); WorldMap.save(); /* hier echt op wachten: de achtergrondtaak werd halverwege afgebroken */ if (bridge != null) bridge.close(); saver.shutdown(); });
@@ -410,6 +410,7 @@ public final class AiSpeler implements ClientModInitializer {
         loadWaypoints();
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
         GearSet.where = server; GearSet.dir = dataDir;
+        if (!server.equals(rijVan)) { rijVan = server; try { rij = Files.isRegularFile(rijBestand()) ? Wachtrij.fromJson(Files.readString(rijBestand())) : new Wachtrij(); } catch (IOException e) { rij = new Wachtrij(); } }
         Memory.current = memory; Biomes.use(memory.seed());
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         { var g = dataDir.resolve("geheugen"); var srv = server; Thread.ofVirtual().start(() -> WorldMap.use(g, srv)); }
@@ -417,6 +418,7 @@ public final class AiSpeler implements ClientModInitializer {
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
         String lostTask = brain.lost(server);
+        if (lostTask == null && !rij.leeg() && allowed()) tell("Ik was nog bezig met: " + String.join(", ", rij.alles().stream().map(Wachtrij.Taak::naam).toList()) + ". Zeg \"" + prefix() + " verder\" of druk op F10, dan ga ik verder.");
         if (lostTask != null && allowed()) tell("De verbinding viel weg tijdens: " + lostTask + ". Zeg \"" + prefix() + " verder\" of druk op F10 om verder te gaan.");
         if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
     }
@@ -465,7 +467,7 @@ public final class AiSpeler implements ClientModInitializer {
         Recorder.stop(why);
         learnStyle(false);
         saveMemory(true);
-        pendingPlan = null; thinking = null;
+        pendingPlan = null; thinking = null; pratend = false; nogTeDoen.clear(); rijOpslaan();
     }
     private boolean allowed() { return kind.equals("singleplayer") || cfg.toegestaneServers.contains(server); }
     Path recordingsDir() { return cfg.recordings(dataDir.resolve("opnames")); }
@@ -515,6 +517,8 @@ public final class AiSpeler implements ClientModInitializer {
         if (thinking != null && thinking.isDone()) finishThinking(c);
         Crumbs.tick(c);
         brain.tick(c, memory, dim);
+        if (thinking == null && !nogTeDoen.isEmpty()) { var n = nogTeDoen.pollFirst(); plan(c, n[0], n[1]); }
+        if (!brain.active() && brain.netKlaar()) { lopend = null; if (agent == null && !rij.leeg()) volgende(c); else rijOpslaan(); }
         if (agent != null && agent.running && !brain.active() && thinking == null && pendingPlan == null) {
             agent.outcome(true, "");
             if (agent.finishAfter) completeAgent(c, true, null); else askAgent(c);
@@ -524,7 +528,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (tick % 1200 == 0) saveMemory(false);
         if (escort != null) escort.step(dim, c.player.getBlockX(), c.player.getBlockY(), c.player.getBlockZ(), c.player.getAbilities().flying);
         if (memory != null && Routes.current() != trailsIn) { trailsIn = Routes.current(); for (var t : memory.trails().values()) trailsIn.addTrail(t.dim(), t.stappen()); }
-        if (tick % 20 == 7 && c.player != null && memory != null) { if (escort != null) watchEscort(c); else watchEffects(c); }
+        if (tick % 20 == 7 && c.player != null && memory != null) { if (escort != null) watchEscort(c); else if (cfg.zelfVerbanden) watchEffects(c); }
         if (!uses.isEmpty()) placements(c);
         if (tick % 20 == 11 && memory != null) watchJobs(c);
         if (tick % 1200 == 600) loadWaypoints();
@@ -541,12 +545,12 @@ public final class AiSpeler implements ClientModInitializer {
     /** Alles stoppen: de taak, het nadenken, de AI die zelf speelt, en meekijken. Eén knop (F10), "@ai stop" of de webinterface. */
     void stopAll(Minecraft c, String why) {
         boolean any = brain.active() || externalLeft > 0 || thinking != null || agent != null || pendingPlan != null;
-        brain.stop(why); endExternal(c); thinking = null; pendingPlan = null; agent = null; agentThinking = false; lastQuestion = null;
+        brain.stop(why); endExternal(c); thinking = null; pratend = false; nogTeDoen.clear(); pendingPlan = null; straks = null; lopend = null; agent = null; agentThinking = false; lastQuestion = null; rijOpslaan();
         if (!any) tell(why + " (er liep niets).");
     }
     /** F10: bezig → pauzeren; gepauzeerd → verder; wacht een plan op "ja" → beginnen. Shift+F10 stopt alles helemaal. */
     private void f10(Minecraft c) {
-        if (c.hasShiftDown()) { stopAll(c, "Alles gestopt (Shift+F10)."); return; }
+        if (c.hasShiftDown()) { rij.wis(); stopAll(c, "Alles gestopt (Shift+F10)."); return; }
         if (pendingPlan != null && !watchOnly()) { command(c, "ja", "toets"); return; }
         if (brain.active()) {
             if (brain.paused()) brain.resume();
@@ -555,6 +559,7 @@ public final class AiSpeler implements ClientModInitializer {
         }
         if (thinking != null || agent != null) { stopAll(c, "Gestopt."); return; }
         if (brain.resumeLost(server, memory)) return;
+        if (!rij.leeg()) { volgende(c); return; }
         tell("Er loopt geen taak. Geef een opdracht met \"" + prefix() + " ...\"; daarna start en pauzeer je hem met F10.");
     }
     private void keys(Minecraft c) {
@@ -600,7 +605,7 @@ public final class AiSpeler implements ClientModInitializer {
         var p = c.player; boolean snap = snapshotNow;
         if (!snapshotNow && memory.visit(dim, p.getBlockX(), p.getBlockZ()) && !brain.active()) {
             memory.suggested(dim, p.getBlockX(), p.getBlockZ());
-            tell("Je bent hier vaak. Wil je deze plek een naam geven? Zeg \"" + prefix() + " onthoud <naam>\".");
+            if (cfg.zelfVerbanden) tell("Je bent hier vaak. Wil je deze plek een naam geven? Zeg \"" + prefix() + " onthoud <naam>\".");
         }
         // Portalen tussen overworld en nether.
         if (!snapshotNow && lastDim != null && !lastDim.equals(dim) && lastPos != null && (lastDim.endsWith("nether") || dim.endsWith("nether"))) {
@@ -808,7 +813,7 @@ public final class AiSpeler implements ClientModInitializer {
     /** Kist dicht: wat stopte je erin en wat haalde je eruit? Daaruit volgen invoer en uitvoer van een machine. */
     private void closeContainer(Minecraft c) {
         var at = openPos; openPos = null;
-        if (at == null || lastC == null || brain.active()) return;
+        if (at == null || lastC == null || brain.active() || !cfg.zelfVerbanden) return;
         long now = System.currentTimeMillis();
         var keys = new TreeSet<String>(); keys.addAll(openC0.keySet()); keys.addAll(lastC.keySet());
         for (String id : keys) {
@@ -881,15 +886,20 @@ public final class AiSpeler implements ClientModInitializer {
         if (Gather.current != null && sub.matches()) {
             String to = sub.group(1) != null ? sub.group(1) : sub.group(4), from = sub.group(1) != null ? sub.group(2) : sub.group(3);
             String fi = Gather.itemId(from), ti = Gather.itemId(to);
-            if (fi == null || ti == null) { tell("Dat item ken ik niet: " + (fi == null ? from : to) + ". Gebruik de Engelse naam, bv. cobbled_deepslate."); return; }
-            tell(Gather.current.substitute(fi, ti) ? "Oké, ik haal " + ti.replace("minecraft:", "") + " in plaats van " + fi.replace("minecraft:", "") + "." : fi.replace("minecraft:", "") + " staat niet (meer) open op de lijst.");
-            return;
+            if (fi != null && ti != null) { tell(Gather.current.substitute(fi, ti) ? "Oké, ik haal " + ti.replace("minecraft:", "") + " in plaats van " + fi.replace("minecraft:", "") + "." : fi.replace("minecraft:", "") + " staat niet (meer) open op de lijst.");
+            return; }
         }
         if (low.strip().matches("netherite (tools )?(lenen|gebruiken) (aan|uit)")) {
             cfg.netheriteLenen = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
             tell(cfg.netheriteLenen ? "Ik mag nu ook je netherite tools en wapens gebruiken." : "Ik blijf van je netherite tools en wapens af.");
             return;
         }
+        if (low.strip().matches("zelf (verbanden|links) (leggen )?(aan|uit)")) {
+            cfg.zelfVerbanden = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
+            tell(cfg.zelfVerbanden ? "Ik leid farms en machines weer zelf af uit wat ik je zie doen." : "Ik leg zelf geen verbanden meer. Jij vertelt het me, of je laat het zien met een video of \"kijk je mee\".");
+            return;
+        }
+        if (low.strip().matches("(web|webinterface|dashboard) (in het |in mijn )?(thuisnetwerk|netwerk) (aan|uit)")) { thuisnetwerk(low.strip().endsWith("aan")); return; }
         if (low.strip().matches("zelf (graven|halen|hakken) (aan|uit)")) {
             cfg.zelfGraven = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
             var bx = ClientMods.minihudBoxes().stream().findFirst().orElse(null);
@@ -949,16 +959,22 @@ public final class AiSpeler implements ClientModInitializer {
             startJob(c, new Approach.Intent("", what.isEmpty() ? "iets doet" : what, sel));
             return;
         }
-        String[] w = low.split("\\s+", 2);
-        String arg = w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
+        if (Gesprek.voortgang(text)) { tell(voortgang()); return; }
+        // Alleen een los kort commando geldt meteen. Gezien 24-12: "stop de materials in shulkers en dan weer in een kist" stopte alles.
+        String kort = Gesprek.kort(text);
+        if (kort != null && lastQuestion != null && pendingPlan == null && (kort.equals("ja") || kort.equals("nee"))) kort = null; // antwoord op mijn vraag
+        if (kort != null && kort.equals("ja") && pendingPlan == null && !low.strip().equals("ja")) kort = null;
+        String[] w = kort != null ? new String[] { kort.equals("hoek wis") ? "hoek" : kort } : Gesprek.beheer(text) ? low.strip().split("\\s+", 2) : new String[] { "(gesprek)" };
+        String arg = "hoek wis".equals(kort) ? "wis" : w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
             case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
-            case "stop" -> stopAll(c, "Gestopt.");
+            case "stop" -> { rij.wis(); stopAll(c, "Gestopt."); }
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> {
                 // Ook na opnieuw opstarten: een gear-opdracht die nog niet af was, staat op schijf.
                 var open = brain.active() || brain.lost(server) != null ? null : GearSet.open(server);
                 if (open != null) start(c, new Plan(List.of(open), "", null));
+                else if (!brain.active() && brain.lost(server) == null && !rij.leeg()) volgende(c);
                 else if (brain.active() || !brain.resumeLost(server, memory)) brain.resume();
             }
             case "overslaan" -> brain.skip();
@@ -967,9 +983,9 @@ public final class AiSpeler implements ClientModInitializer {
                 if (watchOnly()) { pendingPlan = null; tell("Ik kijk alleen mee, dus ik doe zelf niets. Zeg \"" + prefix() + " klaar\" en geef dan je opdracht."); return; }
                 var p = pendingPlan; pendingPlan = null;
                 if (agent != null) { agent.riskOk = true; agent.running = true; }
-                brain.start(p, memory);
+                begin(c, p);
             }
-            case "nee" -> { if (pendingPlan != null) { pendingPlan = null; tell("Oké, niet uitgevoerd."); if (agent != null) { agent = null; tell("Ik stop met dit doel."); } } }
+            case "nee" -> { if (pendingPlan != null) { pendingPlan = null; straks = null; tell("Oké, niet uitgevoerd."); if (agent != null) { agent = null; tell("Ik stop met dit doel."); } } }
             case "onthoud" -> {
                 if (arg.isBlank()) { tell("Zeg \"" + prefix() + " onthoud <naam>\"."); return; }
                 // "onthoud birch op -1960 70 -2499": een plek op afstand (bv. een biome van Chunkbase), zonder er te staan.
@@ -1026,57 +1042,74 @@ public final class AiSpeler implements ClientModInitializer {
             case "status" -> tell((brain.active() ? brain.status() : "Geen taak.") + " • geheugen: " + memory.places().size() + " plekken, "
                 + memory.chests().size() + " kisten, " + memory.chunkCount() + " chunks • opname " + (Recorder.recording() ? "aan" : "uit")
                 + " • taalmodel " + cfg.adres + (cfg.model.isBlank() ? "" : " (" + cfg.model + ")"));
-            default -> plan(c, text);
+            default -> plan(c, text, source);
         }
     }
 
-    private void plan(Minecraft c, String text) {
+    private void plan(Minecraft c, String text, String source) {
         // Een nieuwe opdracht van jou: dan is het meekijken voorbij (wat ik zag wordt opgeslagen), en ga ik aan de slag.
         if (watchOnly()) { tell("Ik stop met meekijken en ga aan de slag."); endWatch(); }
         if (!allowed()) { tell("AI-opdrachten staan uit op deze server. Zeg \"" + prefix() + " server toestaan\" als bots hier mogen."); return; }
-        if (thinking != null) { tell("Ik ben nog aan het nadenken over de vorige opdracht."); return; }
+        tekstNu = text;
+        if (thinking != null) { if (nogTeDoen.size() < 8) nogTeDoen.addLast(new String[] { text, source }); return; } // hij typte door: straks op volgorde
+        // Een losse, duidelijke opdracht herken ik meteen, zonder taalmodel. Een gesprek, of iets nieuws terwijl er al iets loopt, niet.
+        boolean praat = Gesprek.praat(text) || lastQuestion != null || brain.active() && !source.equals("extern") || !rij.leeg();
+        if (!praat && quick(c, text)) return;
+        // Antwoord op een vraag van de AI die zelf speelt.
+        if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
+        // Verder speelt de AI zelf: het taalmodel kiest stap voor stap, ziet wat er gebeurt en past zich aan.
+        var zelf = java.util.regex.Pattern.compile("(?i)^(?:zelf|speel zelf|speel|probeer zelf)[:,]?\\s+(.+)$").matcher(text.strip());
+        if (zelf.matches()) { startAgent(c, zelf.group(1)); return; }
+        if (cfg.stapVoorStap) { startAgent(c, text); return; }
+        String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
+        lastQuestion = null;
+        thinkingFor = text; retries = 0; pratend = true;
+        thinking = planner.praat(cfg, gespreksSituatie(c), cmd);
+    }
+    /** Herkent een losse opdracht zonder taalmodel. Onwaar: dan is het iets voor het gesprek. */
+    private boolean quick(Minecraft c, String text) {
         // "Mine het gebied in de minihud box uit" en dergelijke: direct, zonder taalmodel.
         String quick = lastQuestion == null ? Plan.quickArea(text) : null;
         if (quick != null) {
             try { String fl = Plan.fluidIn(text); start(c, fl == null ? Plan.area(quick, context(c)) : Plan.area(quick, fl, context(c))); }
             catch (IllegalArgumentException e) { tell(e.getMessage()); }
-            return;
+            return true;
         }
         // "craft alle items van deze schematic": direct, zonder taalmodel.
         var mineOrder = lastQuestion == null ? Plan.mineOrder(text) : null;
-        if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return; }
+        if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return true; }
         Plan.Step ownStore = lastQuestion == null ? Plan.ownStoreOrder(text) : null;
         if (ownStore == null) ownStore = Plan.ownGearOrder(text);
-        if (ownStore != null) { start(c, new Plan(List.of(ownStore), "", null)); return; }
-        try { var piece = lastQuestion == null ? Plan.pieceOrder(text) : null; if (piece != null) { start(c, new Plan(List.of(piece), "", null)); return; } }
-        catch (IllegalArgumentException e) { tell(e.getMessage()); return; }
+        if (ownStore != null) { start(c, new Plan(List.of(ownStore), "", null)); return true; }
+        try { var piece = lastQuestion == null ? Plan.pieceOrder(text) : null; if (piece != null) { start(c, new Plan(List.of(piece), "", null)); return true; } }
+        catch (IllegalArgumentException e) { tell(e.getMessage()); return true; }
         var gearOrder = lastQuestion == null ? Plan.gearOrders(text) : List.<Plan.Step>of();
-        if (!gearOrder.isEmpty()) { start(c, new Plan(gearOrder, "", null)); return; }
-        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }
-        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) enchanten( en op de gear zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(false)), "", null)); return; }
-        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) op (de |mijn )?gear( zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(true)), "", null)); return; }
+        if (!gearOrder.isEmpty()) { start(c, new Plan(gearOrder, "", null)); return true; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return true; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) enchanten( en op de gear zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(false)), "", null)); return true; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) op (de |mijn )?gear( zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(true)), "", null)); return true; }
         var verkoopM = java.util.regex.Pattern.compile("verkoop (?:voor )?(\\d{1,4}) (?:emeralds? )?(?:aan |met )?([a-z_]+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
-        if (lastQuestion == null && verkoopM.matches()) { start(c, new Plan(List.of(new Plan.Verkoop(Integer.parseInt(verkoopM.group(1)), verkoopM.group(2))), "", null)); return; }
+        if (lastQuestion == null && verkoopM.matches()) { start(c, new Plan(List.of(new Plan.Verkoop(Integer.parseInt(verkoopM.group(1)), verkoopM.group(2))), "", null)); return true; }
         var koopM = java.util.regex.Pattern.compile("koop (\\d{1,2}) ([a-z_]+)(?: (\\d))?[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
-        if (lastQuestion == null && koopM.matches()) { start(c, new Plan(List.of(new Plan.Koop(Integer.parseInt(koopM.group(1)), koopM.group(2), koopM.group(3) == null ? 0 : Integer.parseInt(koopM.group(3)))), "", null)); return; }
+        if (lastQuestion == null && koopM.matches()) { start(c, new Plan(List.of(new Plan.Koop(Integer.parseInt(koopM.group(1)), koopM.group(2), koopM.group(3) == null ? 0 : Integer.parseInt(koopM.group(3)))), "", null)); return true; }
         var gangM = java.util.regex.Pattern.compile("(?:ga |graaf )?door (?:een |de )?gang naar (-?\\d+) (-?\\d+) (-?\\d+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
-        if (lastQuestion == null && gangM.matches()) { start(c, new Plan(List.of(new Plan.Gang(Integer.parseInt(gangM.group(1)), Integer.parseInt(gangM.group(2)), Integer.parseInt(gangM.group(3)))), "", null)); return; }
-        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |upgrade )?(de |mijn )?(gear )?(naar )?netherite( gear| maken| upgraden)?[.!]?")) { start(c, new Plan(List.of(new Plan.Netherite()), "", null)); return; }
-        if (lastQuestion == null && Plan.quickMaterials(text)) { var mat = Plan.materials(text); start(c, new Plan(List.of(mat), mat.titel() + ".", null)); return; }
+        if (lastQuestion == null && gangM.matches()) { start(c, new Plan(List.of(new Plan.Gang(Integer.parseInt(gangM.group(1)), Integer.parseInt(gangM.group(2)), Integer.parseInt(gangM.group(3)))), "", null)); return true; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |upgrade )?(de |mijn )?(gear )?(naar )?netherite( gear| maken| upgraden)?[.!]?")) { start(c, new Plan(List.of(new Plan.Netherite()), "", null)); return true; }
+        if (lastQuestion == null && Plan.quickMaterials(text)) { var mat = Plan.materials(text); start(c, new Plan(List.of(mat), mat.titel() + ".", null)); return true; }
         // "gebruik xp farm": een bekende farm direct, zonder taalmodel.
         var gm = java.util.regex.Pattern.compile("(?i)^gebruik (?:de |mijn )?(.+?)(?: (\\d+) ?min(?:uten)?)?$").matcher(text.trim());
         if (lastQuestion == null && gm.matches() && memory.spot(Plan.name(gm.group(1))) != null) {
             start(c, new Plan(List.of(new Plan.GebruikFarm(Plan.name(gm.group(1)), gm.group(2) == null ? 5 : Math.max(1, Math.min(120, Integer.parseInt(gm.group(2)))))), "", null));
-            return;
+            return true;
         }
         // "ga naar <plek of waypoint>" en "maak een iron pickaxe": direct, zonder taalmodel (snel en voorspelbaar).
         if (lastQuestion == null && (agent == null || !agent.waiting)) {
             String go = Plan.quickGo(text);
             if (go != null) {
                 var at = Plan.coords(go);
-                if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return; }
+                if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return true; }
                 var pos = context(c).place(go);
-                if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
+                if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return true; }
             }
             // "pakket 84 tot 87": deze shulkers zijn klaargezette sets, geen voorraad voor een volgende opdracht ("geen pakket 85" haalt het weg).
             var pk = java.util.regex.Pattern.compile("(?i)^(geen\\s+)?pakket(?:ten)?\\s+(.+?)(?:\\s+(?:is|zijn)?\\s*(?:voor|van)\\s+(?:de\\s+)?(?:schematic\\s+)?(.+))?$").matcher(text.strip());
@@ -1089,7 +1122,7 @@ public final class AiSpeler implements ClientModInitializer {
                 }
                 for (var id : ids) { if (pk.group(1) == null && pk.group(3) != null) memory.packetOf(id, pk.group(3).strip()); else memory.packet(id, pk.group(1) == null); }
                 tell((pk.group(1) == null ? "Pakket (geen voorraad): shulker " : "Weer gewone voorraad: shulker ") + String.join(", ", ids) + ".");
-                return;
+                return true;
             }
             // "ruim lege shulkers op": lege shulkers die ergens neergezet staan en die ik niet ken (bijvoorbeeld door een
             // mislukte plaatsing), binnen 24 blokken, weer oppakken. Alleen lege, nooit die met een ID of label.
@@ -1102,36 +1135,294 @@ public final class AiSpeler implements ClientModInitializer {
                     steps.add(new Plan.Breek(new Plan.Pos(q.getX(), q.getY(), q.getZ()))); where.add(q.toShortString());
                     if (steps.size() >= 8) break;
                 }
-                if (steps.isEmpty()) { tell("Ik zie geen lege, onbekende shulkers binnen 24 blokken."); return; }
+                if (steps.isEmpty()) { tell("Ik zie geen lege, onbekende shulkers binnen 24 blokken."); return true; }
                 tell("Lege shulkers gevonden op: " + String.join("; ", where) + ".");
                 if (text.toLowerCase(java.util.Locale.ROOT).contains("op")&& !text.toLowerCase(java.util.Locale.ROOT).contains("in de buurt")) start(c, new Plan(steps, "Lege shulkers oppakken", null));
-                return;
+                return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+)?(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
-            if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return; }
+            if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return true; }
             var back = Plan.quickShulkerBack(text);
-            if (back != null) { start(c, new Plan(List.of(back), "", null)); return; }
+            if (back != null) { start(c, new Plan(List.of(back), "", null)); return true; }
             var sm = Plan.quickSmelt(text);
-            if (sm != null) { start(c, sm); return; }
+            if (sm != null) { start(c, sm); return true; }
             var lst = Plan.quickList(text);
-            if (lst != null) { start(c, new Plan(List.of(lst), "", null)); return; }
+            if (lst != null) { start(c, new Plan(List.of(lst), "", null)); return true; }
             var col = Plan.quickCollect(text);
-            if (col != null) { start(c, new Plan(List.of(col), "", null)); return; }
+            if (col != null) { start(c, new Plan(List.of(col), "", null)); return true; }
             var mk = Plan.quickCraft(text, context(c));
-            if (mk != null) { start(c, Plan.withDestination(new Plan(List.of(mk), "", null), text)); return; }
+            if (mk != null) { start(c, Plan.withDestination(new Plan(List.of(mk), "", null), text)); return true; }
         }
-        // Antwoord op een vraag van de AI die zelf speelt.
-        if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
-        // Verder speelt de AI zelf: het taalmodel kiest stap voor stap, ziet wat er gebeurt en past zich aan.
-        var zelf = java.util.regex.Pattern.compile("(?i)^(?:zelf|speel zelf|speel|probeer zelf)[:,]?\\s+(.+)$").matcher(text.strip());
-        if (zelf.matches()) { startAgent(c, zelf.group(1)); return; }
-        if (cfg.stapVoorStap) { startAgent(c, text); return; }
-        String situation = situation(c);
-        String cmd = lastQuestion != null ? "(antwoord op jouw vraag \"" + lastQuestion + "\") " + text : text;
-        lastQuestion = null;
-        thinkingFor = text; retries = 0;
-        tell("Even nadenken…");
-        thinking = planner.ask(cfg, situation, cmd);
+        return false;
+    }
+
+    // ------------------------------------------------------------------ gesprek en wachtrij
+    private Wachtrij rij = new Wachtrij(); private String rijVan = "";
+    private boolean pratend;
+    /** Wat jij typte terwijl ik nog over het vorige bericht nadacht: {tekst, bron}. */
+    private final ArrayDeque<String[]> nogTeDoen = new ArrayDeque<>();
+    /** Hoe een plan dat op "ja" wacht begint: "nu", "erna" of "in_plaats_van", met de naam en de stappen als JSON. */
+    private String[] straks;
+    private Path rijBestand() { return dataDir.resolve("geheugen").resolve(rijVan + "-wachtrij.json"); }
+    private void rijOpslaan() {
+        if (rijVan.isEmpty()) return;
+        String json = rij.toJson(lopend); Path f = rijBestand();
+        saver.execute(() -> { try { Files.createDirectories(f.getParent()); Files.writeString(f, json); } catch (IOException e) { LOG.warn("Wachtrij niet opgeslagen", e); } });
+    }
+    /** Een plan begint. Loopt er al iets, dan gaat dat opzij en komt het daarna vanzelf terug. */
+    private void begin(Minecraft c, Plan p) {
+        var s = straks; straks = null;
+        String wanneer = s == null ? "nu" : s[0];
+        if (wanneer.equals("erna")) { rij.achteraan(new Wachtrij.Taak(s[1], "", s[2], null)); rijOpslaan(); tell("Staat in de wachtrij: " + s[1] + "."); if (!brain.active()) volgende(c); return; }
+        if (wanneer.equals("nu") && brain.active() && agent == null) opzij();
+        lopend = new Wachtrij.Taak(s != null ? s[1] : p.uitleg() == null || p.uitleg().isBlank() ? p.steps().getFirst().titel() : p.uitleg(), s != null || tekstNu == null ? "" : tekstNu, s != null ? s[2] : "", null);
+        rijOpslaan();
+        brain.start(p, memory);
+    }
+    /** Wat nu loopt, om het na opnieuw opstarten opnieuw te kunnen beginnen (staat dan vooraan in de wachtrij). */
+    private Wachtrij.Taak lopend; private String tekstNu;
+    private void opzij() {
+        var t = lopend; var r = brain.opzij(); if (r == null) return;
+        String naam = t != null ? t.naam() : r.titel();
+        rij.vooraan(new Wachtrij.Taak(naam, t == null ? "" : t.tekst(), t == null ? "" : t.json(), r)); note("Even opzij: " + naam + ".");
+    }
+    private void volgende(Minecraft c) {
+        var t = rij.volgende(); if (t == null) return;
+        lopend = new Wachtrij.Taak(t.naam(), t.tekst(), t.json(), null); rijOpslaan();
+        if (t.rest() != null) { brain.hervat(t.rest(), memory); return; }
+        if (t.json().isBlank()) { if (t.tekst().isBlank()) tell("\"" + t.naam() + "\" was half klaar, maar ik weet na het opstarten de stappen niet meer. Geef de opdracht nog een keer."); else if (!quick(c, t.tekst())) tell("\"" + t.naam() + "\" snap ik na het opstarten niet meer. Geef de opdracht nog een keer."); return; }
+        try { var p = Plan.parse(t.json(), context(c)); tell("Nu: " + t.naam() + "."); brain.start(p, memory); }
+        catch (IllegalArgumentException e) { tell("\"" + t.naam() + "\" uit de wachtrij kan ik niet doen: " + e.getMessage()); if (!rij.leeg()) volgende(c); }
+    }
+    /** Hoe ver ben ik: zonder taalmodel, met de echte tellers. */
+    String voortgang() {
+        var sb = new StringBuilder(); var g = Gather.current;
+        if (brain.active()) {
+            sb.append(brain.paused() ? "Ik sta op pauze. " : "").append(g != null && g.bezig() ? g.voortgang() : brain.status() + ".").append(" Ik ben ").append(brain.bezigMs() / 60_000).append(" minuten bezig");
+            var p = brain.plan(); if (p != null && p.steps().size() > 1) sb.append(" (stap ").append(Math.min(brain.step() + 1, p.steps().size())).append(" van ").append(p.steps().size()).append(")");
+            sb.append('.');
+        } else sb.append(thinking != null ? "Ik denk nog na over je bericht." : pendingPlan != null ? "Ik wacht op je \"ja\" om te beginnen." : "Ik doe nu niets." + (g != null ? " Het laatste was " + g.voortgang() : ""));
+        if (!rij.leeg()) sb.append(" Daarna: ").append(String.join(", ", rij.alles().stream().map(Wachtrij.Taak::naam).toList())).append('.');
+        return sb.toString();
+    }
+    private String gespreksSituatie(Minecraft c) {
+        var sb = new StringBuilder(situation(c));
+        sb.append("\nNu bezig: ").append(brain.active() ? (brain.plan().uitleg() == null || brain.plan().uitleg().isBlank() ? "" : brain.plan().uitleg() + " • ") + brain.status() + (brain.paused() ? " (gepauzeerd)" : "") + ", al " + brain.bezigMs() / 60_000 + " minuten" : "niets").append('\n');
+        var g = Gather.current;
+        if (g != null) sb.append(g.bezig() && brain.active() ? "Materialenlijst die loopt: " : "Laatste materialenlijst (loopt niet meer): ").append(g.voortgang()).append('\n');
+        if (rij.leeg()) sb.append("Wachtrij: leeg\n"); else { sb.append("Wachtrij:\n"); int i = 1; for (var t : rij.alles()) sb.append(i++).append(". ").append(t.naam()).append(t.rest() != null ? " (half klaar)" : "").append('\n'); }
+        var sch = schematics(); if (!sch.isEmpty()) sb.append("Schematics (nieuwste eerst): ").append(String.join(", ", sch)).append('\n');
+        var lb = memory.labels(); if (!lb.isEmpty()) sb.append("Labels op kisten: ").append(String.join(", ", lb)).append('\n');
+        if (!memory.targets().isEmpty()) sb.append("Uit kisten met deze labels pak je niets (klaargezet voor de speler): ").append(String.join(", ", memory.targets())).append('\n');
+        synchronized (log) {
+            // Wat er net gebeurde, zodat hij op "waarom deed je dat" kan antwoorden.
+            var l = log.stream().filter(x -> x.wie().equals("ai")).toList();
+            sb.append("Wat jij laatst meldde:\n"); for (var x : l.subList(Math.max(0, l.size() - 10), l.size())) sb.append("- ").append(x.tekst().length() > 220 ? x.tekst().substring(0, 220) + "…" : x.tekst()).append('\n');
+        }
+        return sb.toString();
+    }
+    /** Namen van de schematics in de map, nieuwste eerst. */
+    static List<String> schematics() {
+        Path dir = FabricLoader.getInstance().getGameDir().resolve("schematics");
+        if (!Files.isDirectory(dir)) return List.of();
+        try (var w = Files.walk(dir, 4)) {
+            return w.filter(p -> p.toString().endsWith(".litematic")).sorted(Comparator.comparingLong((Path p) -> p.toFile().lastModified()).reversed()).limit(40).map(p -> p.getFileName().toString().replaceAll("\\.litematic$", "")).toList();
+        } catch (IOException | java.io.UncheckedIOException e) { return List.of(); }
+    }
+    private void nieuweSchematic(String bestand) {
+        String n = bestand.replaceAll("\\.litematic$", "");
+        planner.gebeurd("(Ik heb net een schematic in je map gezet: " + n + ")", "Die heb ik: " + n + ".");
+        tell("Schematic ontvangen: " + n + ". Zeg wat ik ermee moet doen, bijvoorbeeld \"haal de materialen van deze schematic en doe ze in shulkers in de kist " + n.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").strip().split(" ")[0] + "\".");
+    }
+    private void modelWeg(Throwable e) {
+        var cause = e.getCause() != null ? e.getCause() : e;
+        LOG.warn("Taalmodel niet bereikbaar", cause);
+        boolean answered = cause.getMessage() != null && cause.getMessage().startsWith("De taalmodel-server draait");
+        tell(answered ? cause.getMessage()
+            : "Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait de server? Staat hij op een ander adres, vul dat dan in op de webinterface (F12).");
+    }
+    private void finishGesprek(Minecraft c, CompletableFuture<String> f) {
+        String answer;
+        try { answer = f.getNow(null); }
+        catch (CompletionException | CancellationException e) {
+            // Zonder taalmodel werken de duidelijke opdrachten nog wel.
+            if (thinkingFor != null && quick(c, thinkingFor)) return;
+            modelWeg(e); return;
+        }
+        Log.d("GESPREK", thinkingFor + " → " + answer.replaceAll("\\s+", " "));
+        Gesprek.Antwoord a; var plannen = new IdentityHashMap<Gesprek.Handeling, Plan>();
+        try {
+            a = Gesprek.lees(answer);
+            // Eerst alles controleren, dan pas iets doen: anders is de helft gedaan als er een fout in zit.
+            for (var h : a.doe()) if (h.op().equals("opdracht")) plannen.put(h, Plan.parse(h.o().toString(), context(c)));
+        } catch (IllegalArgumentException e) {
+            if (retries++ < 2) {
+                note("Dat klopte niet (" + e.getMessage() + "); ik denk er nog eens over na.");
+                pratend = true;
+                thinking = planner.praat(cfg, gespreksSituatie(c), "(Je vorige antwoord kon niet: " + e.getMessage() + " Antwoord opnieuw, met alleen handelingen en bouwstenen die bestaan en namen uit de situatie. Kan het echt niet, zeg dan in \"zeg\" waarom.) " + thinkingFor);
+                return;
+            }
+            tell("Dat kan ik niet: " + e.getMessage()); return;
+        }
+        if (!a.zeg().isBlank()) tell(a.zeg());
+        if (a.doe().isEmpty() && a.zeg().endsWith("?")) lastQuestion = a.zeg();
+        nuGedaan = 0;
+        for (var h : a.doe()) try { doe(c, h, plannen.get(h)); } catch (IllegalArgumentException e) { tell(e.getMessage()); }
+    }
+    private int nuGedaan;
+    private void doe(Minecraft c, Gesprek.Handeling h, Plan p) {
+        switch (h.op()) {
+            case "opdracht" -> {
+                String naam = h.s("naam").isBlank() ? p.steps().getFirst().titel() : h.s("naam");
+                var o = new JsonObject(); o.add("stappen", h.o().get("stappen")); o.addProperty("uitleg", naam);
+                p = new Plan(p.steps(), naam, null);
+                String wanneer = h.s("wanneer"); if (!Set.of("erna", "in_plaats_van").contains(wanneer)) wanneer = "nu";
+                // Een tweede "nu" in hetzelfde bericht, of terwijl er al iets op "ja" wacht, komt erachter.
+                if (pendingPlan != null) { rij.achteraan(new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
+                // Twee dingen "nu" in één bericht: op volgorde, en vóór wat opzij ging.
+                if (wanneer.equals("nu") && nuGedaan++ > 0) { rij.opPlek(nuGedaan - 2, new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
+                straks = new String[] { wanneer, naam, o.toString() };
+                // Materialen halen heeft hij net zelf gevraagd: niet nog eens "ja" laten zeggen. Graven wel, dat is niet terug te draaien.
+                if (p.steps().stream().anyMatch(s -> s.risico() && !(s instanceof Plan.Materialen) && !(s instanceof Plan.Pak))) start(c, p); else begin(c, p);
+            }
+            case "stop" -> { rij.wis(); stopAll(c, "Gestopt."); }
+            case "pauze" -> brain.pause("Ik wacht.");
+            case "verder" -> command(c, "verder", "gesprek");
+            case "sla_stap_over" -> brain.skip();
+            case "haal_weg" -> {
+                String wat = h.s("wat");
+                if (wat.equalsIgnoreCase("nu")) { if (brain.active()) { brain.abandon(); lopend = null; rijOpslaan(); if (!rij.leeg()) volgende(c); } return; }
+                String n = rij.weg(wat);
+                if (n == null) { tell("\"" + wat + "\" vind ik niet in de wachtrij."); return; }
+                rijOpslaan(); note("Uit de wachtrij: " + n + ".");
+            }
+            case "lijst" -> {
+                var g = Gather.current; if (g == null) throw new IllegalArgumentException("Er is nu geen materialenlijst.");
+                String id = Gather.itemId(h.s("item")); if (id == null) throw new IllegalArgumentException("Het item " + h.s("item") + " ken ik niet.");
+                if (h.o().has("aantal")) g.setWant(id, Math.max(0, h.n("aantal", 0)));
+                if (h.o().has("vervang") && !h.s("vervang").isBlank()) { String to = Gather.itemId(h.s("vervang")); if (to == null || !g.substitute(id, to)) tell(id.replace("minecraft:", "") + " staat niet (meer) open op de lijst."); }
+                if (h.o().has("overslaan")) g.setSkip(id, h.ja("overslaan"));
+                lastLists = Map.of();
+            }
+            case "onthoud" -> { memory.note(h.s("tekst")); saveMemory(false); note("Onthouden: " + h.s("tekst")); }
+            case "vergeet_uitleg" -> memory.forgetNote(h.n("nummer", 0) - 1);
+            case "afblijven" -> afblijven(c, h);
+            case "mag_weer" -> {
+                String w = h.s("waarvan"); boolean weg = memory.untarget(w);
+                var namen = memory.places().keySet().stream().filter(n -> n.startsWith("niet aanraken")).toList(); int i = Wachtrij.zoek(w.matches("\\d+") ? "" : w, namen);
+                if (i >= 0) { memory.forget(namen.get(i)); weg = true; }
+                tell(weg ? "Van " + w + " mag ik weer pakken." : "Ik bleef niet van \"" + w + "\" af.");
+            }
+            case "label" -> {
+                var at = plekVan(h); BlockPos b = at != null ? new BlockPos(at.x(), at.y(), at.z()) : c.hitResult instanceof BlockHitResult r && r.getType() == HitResult.Type.BLOCK ? r.getBlockPos() : null;
+                if (b == null || !(c.level.getBlockEntity(b) instanceof Container)) throw new IllegalArgumentException("Daar zie ik geen kist om een naam te geven. Kijk naar de kist of noem de coördinaten.");
+                memory.label(dim, b.getX(), b.getY(), b.getZ(), h.s("label")); note("Kist bij " + b.toShortString() + " heet nu " + h.s("label") + ".");
+            }
+            case "les_verbeteren" -> verbeterLes(c, h.s("naam"), h.s("verbetering"));
+            case "les_vergeten" -> vergeetLes(h.s("naam"));
+            case "andere_aanpak" -> { var fix = Coach.command(h.s("wat").toLowerCase(Locale.ROOT)); if (fix == null || !brain.active() || !brain.teach(c, fix)) tell("Dat kan hier nu niet."); }
+            default -> { }
+        }
+    }
+    private static Plan.Pos plekVan(Gesprek.Handeling h) {
+        if (!h.o().has("pos") || !h.o().get("pos").isJsonArray() || h.o().getAsJsonArray("pos").size() != 3) return null;
+        var a = h.o().getAsJsonArray("pos"); return new Plan.Pos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt());
+    }
+    /** "Blijf van X af": een kist met die naam, of alles rond een plek. */
+    private void afblijven(Minecraft c, Gesprek.Handeling h) {
+        String w = h.s("waarvan"); var at = plekVan(h); int straal = h.n("straal", 0); String d = dim;
+        if (at == null) {
+            var p = memory.place(w.toLowerCase(Locale.ROOT)); var les = p == null ? memory.les(w) : null;
+            var label = memory.labels().stream().filter(l -> Memory.sameLabel(l, w)).findFirst().orElse(null);
+            if (label != null) { memory.target(label); saveMemory(false); tell("Uit de kist " + label + " pak ik niets."); return; }
+            if (p != null) { at = new Plan.Pos(p.x(), p.y(), p.z()); d = p.dim(); }
+            else if (les != null && les.hier() != null) { var s = les.hier(); at = new Plan.Pos((int) s.x(), (int) s.y(), (int) s.z()); d = les.dim(); }
+            else if (w.matches("(?i)(hier|deze plek|dit)?")) { var b = c.player.blockPosition(); at = new Plan.Pos(b.getX(), b.getY(), b.getZ()); }
+        }
+        if (at == null) { memory.note("Afblijven van " + w + "."); tell("Ik weet nog niet waar \"" + w + "\" is. Noem de coördinaten, of zeg het nog eens als ik er sta, dan blijf ik er echt vanaf."); return; }
+        String n = memory.verboden(w.isBlank() || w.equalsIgnoreCase("hier") ? at.x() + " " + at.z() : w, d, at.x(), at.y(), at.z(), straal > 0 ? straal : 32, System.currentTimeMillis());
+        saveMemory(false);
+        tell("Binnen " + (straal > 0 ? straal : 32) + " blokken van " + at + " pak ik niets (\"" + n + "\").");
+    }
+
+    // ------------------------------------------------------------------ leren van een video
+    /** Voor de webinterface: waar het leren is ({"tekst":..., "bezig":true}), leeg als er niets loopt. */
+    private volatile Map<String, Object> leren = Map.of();
+    private void leerVideo(Minecraft c, VideoLes.Opname v) {
+        if (Boolean.TRUE.equals(leren.get("bezig"))) throw new IllegalArgumentException("Ik kijk nog naar je vorige video.");
+        leren = Map.of("bezig", true, "tekst", "Ik bekijk " + v.beelden().size() + " beelden uit je video…");
+        String wereld = server; var mem = memory;
+        // Een paar groepen tegelijk: de server kan er vier naast elkaar.
+        var delen = new ArrayList<CompletableFuture<String>>();
+        for (int i = 0; i < v.beelden().size(); i += VideoLes.PER_KEER) {
+            int van = i, tot = Math.min(v.beelden().size(), i + VideoLes.PER_KEER);
+            var beelden = new ArrayList<Map.Entry<String, String>>();
+            for (int k = van; k < tot; k++) beelden.add(Map.entry(VideoLes.bijschrift(v, k), v.beelden().get(k).jpeg()));
+            var wacht = delen.size() >= 3 ? delen.get(delen.size() - 3).handle((a, e) -> 0) : CompletableFuture.completedFuture(0);
+            delen.add(wacht.thenCompose(x -> planner.kijk(cfg, VideoLes.KIJK, VideoLes.kijkVraag(v, van, tot), beelden)));
+        }
+        CompletableFuture.allOf(delen.toArray(CompletableFuture[]::new)).thenCompose(x -> {
+            var antwoorden = delen.stream().map(CompletableFuture::join).toList();
+            var spoor = v.spoor().size() >= 2 ? v.spoor() : VideoLes.uitAntwoorden(antwoorden, v);
+            var stops = VideoLes.stops(spoor); String d = VideoLes.dimensie(antwoorden);
+            String gezien = String.join("", antwoorden.stream().map(a -> VideoLes.gezien(a, v)).toList());
+            leren = Map.of("bezig", true, "tekst", "Ik maak er een les van…");
+            return maakLes(v.naam(), v.info(), gezien, stops, d, null, null, 0).thenAccept(l -> c.execute(() -> bewaarLes(mem, wereld, l, VideoLes.weg(spoor), false)));
+        }).whenComplete((x, e) -> { if (e != null) lesMislukt(c, e); });
+    }
+    /** Vraagt de les; is het antwoord geen goede JSON, dan nog één keer. */
+    private CompletableFuture<VideoLes.Les> maakLes(String naam, String info, String gezien, List<VideoLes.Stop> stops, String d, String vorige, String verbetering, int keer) {
+        return planner.once(cfg, VideoLes.LES, VideoLes.lesVraag(naam, info, gezien, stops, vorige, verbetering)).thenCompose(a -> {
+            Log.d("LES", a.replaceAll("\\s+", " "));
+            try { return CompletableFuture.completedFuture(VideoLes.maak(a, naam, info, gezien, stops, d, id -> BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)), System.currentTimeMillis())); }
+            catch (RuntimeException e) { return keer < 1 ? maakLes(naam, info, gezien, stops, d, vorige, verbetering, keer + 1) : CompletableFuture.failedFuture(e); }
+        });
+    }
+    private void lesMislukt(Minecraft c, Throwable e) {
+        var t = e; while (t.getCause() != null && t instanceof CompletionException) t = t.getCause();
+        String why = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage(); LOG.warn("Les maken mislukt", e);
+        leren = Map.of("bezig", false, "fout", true, "tekst", "Dat lukte niet: " + why);
+        c.execute(() -> tell("Van je video leren lukte niet: " + why));
+    }
+    private void bewaarLes(Memory mem, String wereld, VideoLes.Les l, List<int[]> weg, boolean beter) {
+        if (mem != memory || !wereld.equals(server)) { leren = Map.of("bezig", false, "fout", true, "tekst", "Je bent van wereld gewisseld; geef de video daar nog een keer."); return; }
+        try { mem.les(l, weg, System.currentTimeMillis()); } catch (IllegalArgumentException e) { lesMislukt(Minecraft.getInstance(), e); return; }
+        if (weg != null && weg.size() > 1) Routes.current().addTrail(l.dim(), weg);
+        saveMemory(false);
+        leren = Map.of("bezig", false, "tekst", (beter ? "Verbeterd: " : "Geleerd: ") + l.naam());
+        String s = (beter ? "Verbeterd: " : "Geleerd: ") + l.naam() + ". " + l.samenvatting();
+        if (!l.vragen().isEmpty()) s += " Nog onduidelijk voor mij: " + String.join(" ", l.vragen());
+        tell(s + (l.uitvoerbaar() ? " Zeg \"gebruik " + l.naam() + "\" en ik doe het; heb ik het ergens voor nodig, dan ga ik zelf." : ""));
+        planner.gebeurd("(Ik leerde je net met een video: " + l.naam() + ")", s);
+    }
+    private void verbeterLes(Minecraft c, String naam, String wat) {
+        var l = memory.les(naam); if (l == null) throw new IllegalArgumentException("Ik ken geen les \"" + naam + "\".");
+        if (wat.isBlank()) throw new IllegalArgumentException("Zeg erbij wat er anders moet.");
+        if (Boolean.TRUE.equals(leren.get("bezig"))) throw new IllegalArgumentException("Ik ben nog met een les bezig.");
+        leren = Map.of("bezig", true, "tekst", "Ik pas " + l.naam() + " aan…");
+        String wereld = server; var mem = memory;
+        maakLes("", l.info() + "\nLater gezegd: " + wat, l.gezien(), l.stops(), l.dim(), l.antwoord(), wat, 0).whenComplete((n, e) -> {
+            if (e != null) { lesMislukt(c, e); return; }
+            c.execute(() -> { if (!n.naam().equals(l.naam())) mem.lesWeg(l.naam()); bewaarLes(mem, wereld, n, null, true); });
+        });
+    }
+    private void vergeetLes(String naam) {
+        var l = memory.les(naam); if (l == null) throw new IllegalArgumentException("Ik ken geen les \"" + naam + "\".");
+        memory.lesWeg(l.naam()); saveMemory(false); tell("Les vergeten: " + l.naam() + ".");
+    }
+    private List<String> lesStappen(VideoLes.Les l) {
+        if (!l.uitvoerbaar()) return List.of();
+        var out = new ArrayList<String>();
+        for (var e : com.google.gson.JsonParser.parseString(l.stappen()).getAsJsonArray()) try { out.add(Plan.parse("{\"stappen\":[" + e + "]}", context(Minecraft.getInstance())).steps().getFirst().titel()); } catch (RuntimeException x) { out.add(e.getAsJsonObject().get("actie").getAsString().replace('_', ' ') + " (andere dimensie)"); }
+        return out;
+    }
+    private void thuisnetwerk(boolean aan) {
+        cfg.webThuisnetwerk = aan;
+        if (aan && cfg.webSleutel.length() < 32) cfg.webSleutel = Bridge.nieuweSleutel();
+        Config.write(configDir.resolve("instellingen.json"), cfg);
+        if (bridge != null) bridge.thuisnetwerk(aan, cfg.webSleutel);
+        tell(aan ? "De webinterface werkt nu ook op je andere pc's in je thuisnetwerk. Open daar de link die bij Instellingen in de webinterface staat. Deel hem niet: wie hem heeft, kan mij besturen."
+            : "De webinterface werkt weer alleen op deze pc.");
     }
     // ------------------------------------------------------------------ zelf spelen
     private Agent agent;
@@ -1204,15 +1495,11 @@ public final class AiSpeler implements ClientModInitializer {
         var f = thinking; thinking = null;
         if (recovering) { recovering = false; finishRecovery(c, f); return; }
         if (agentThinking) { agentThinking = false; finishAgent(c, f); return; }
+        if (pratend) { pratend = false; finishGesprek(c, f); return; }
         String answer;
         try { answer = f.getNow(null); }
         catch (CompletionException | CancellationException e) {
-            var cause = e.getCause() != null ? e.getCause() : e;
-            LOG.warn("Taalmodel niet bereikbaar", cause);
-            boolean answered = cause.getMessage() != null && cause.getMessage().startsWith("De taalmodel-server draait");
-            tell(answered ? cause.getMessage()
-                : "Het taalmodel op " + planner.address(cfg) + " antwoordt niet (" + cause.getClass().getSimpleName() + (cause.getMessage() == null ? "" : ": " + cause.getMessage()) + "). Draait de server? Staat hij op een ander adres, vul dat dan in op de webinterface (F12).");
-            return;
+            modelWeg(e); return;
         }
         // Uitleg of een vraag in plaats van een opdracht: onthouden en/of antwoorden, en verder niets doen.
         try {
@@ -1276,7 +1563,7 @@ public final class AiSpeler implements ClientModInitializer {
             return;
         }
         if (watchOnly()) { tell("Ik kijk alleen mee, dus ik doe zelf niets."); return; }
-        brain.start(p, memory);
+        begin(c, p);
     }
 
     Plan.Context context(Minecraft c) {
@@ -1307,7 +1594,7 @@ public final class AiSpeler implements ClientModInitializer {
             public boolean item(String id) { return BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(id)); }
             public int minY() { return c.level.getMinY(); }
             public int maxY() { return c.level.getMaxY(); }
-            public String skill(String n) { var sk = memory.skill(Agent.skillName(n)); return sk == null ? null : sk.stappen(); }
+            public String skill(String n) { var sk = memory.skill(Agent.skillName(n)); if (sk != null) return sk.stappen(); var l = memory.les(n); return l != null && l.uitvoerbaar() ? l.stappen() : null; }
         };
     }
     Plan.Pos[] area(String source) {
@@ -1436,7 +1723,8 @@ public final class AiSpeler implements ClientModInitializer {
     private String bridgeRequest(Minecraft c, String path, JsonObject o) {
         switch (path) {
             case "/api/actie" -> { return webAction(c, o); }
-            case "/stop" -> { stopAll(c, "Gestopt door het externe programma."); return ""; }
+            case "/api/video" -> { leerVideo(c, VideoLes.lees(o)); return ""; }
+            case "/stop" -> { rij.wis(); stopAll(c, "Gestopt door het externe programma."); return ""; }
             case "/pauze" -> { brain.pause("Gepauzeerd door het externe programma."); return ""; }
             case "/verder" -> { brain.resume(); return ""; }
             case "/opdracht" -> {
@@ -1494,7 +1782,7 @@ public final class AiSpeler implements ClientModInitializer {
         String arg = o.has("tekst") ? o.get("tekst").getAsString().strip() : "";
         switch (a) {
             case "opdracht" -> {
-                if (arg.isEmpty() || arg.length() > 500) throw new IllegalArgumentException("Typ een opdracht (maximaal 500 tekens).");
+                if (arg.isEmpty() || arg.length() > 2000) throw new IllegalArgumentException("Typ een opdracht (maximaal 2000 tekens).");
                 command(c, arg, "web");
             }
             case "ja", "nee", "pauze", "verder", "overslaan", "stop", "status" -> command(c, a, "web");
@@ -1507,6 +1795,8 @@ public final class AiSpeler implements ClientModInitializer {
             case "hoeken_wissen" -> command(c, "hoek wis", "web");
             case "instellingen" -> {
                 if (o.has("adres")) { cfg.adres = o.get("adres").getAsString(); planner.forgetAddress(); }
+                if (o.has("zelfVerbanden")) cfg.zelfVerbanden = o.get("zelfVerbanden").getAsBoolean();
+                if (o.has("webThuisnetwerk") && o.get("webThuisnetwerk").getAsBoolean() != cfg.webThuisnetwerk) thuisnetwerk(!cfg.webThuisnetwerk);
                 if (o.has("model")) cfg.model = o.get("model").getAsString().strip();
                 if (o.has("opnameMap")) cfg.opnameMap = o.get("opnameMap").getAsString();
                 if (o.has("opnameStandaardAan")) cfg.opnameStandaardAan = o.get("opnameStandaardAan").getAsBoolean();
@@ -1532,6 +1822,16 @@ public final class AiSpeler implements ClientModInitializer {
                 lastLists = Map.of();
             }
             case "shulker_uit" -> { memory.shulkerOff(o.get("id").getAsString(), o.get("uit").getAsBoolean()); lastLists = Map.of(); }
+            case "les_verbeteren" -> verbeterLes(c, o.get("naam").getAsString(), arg);
+            case "les_vergeten" -> vergeetLes(o.get("naam").getAsString());
+            case "les_doen" -> {
+                var l = memory.lessen().get(o.get("naam").getAsString());
+                if (l == null || !l.uitvoerbaar()) throw new IllegalArgumentException("In deze les zit niets om te doen.");
+                if (!allowed()) throw new IllegalArgumentException("AI-opdrachten staan uit op deze server.");
+                start(c, Plan.parse("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":" + new com.google.gson.JsonPrimitive(l.naam()) + "}],\"uitleg\":\"\"}", context(c)));
+            }
+            case "rij_weg" -> { String n = rij.weg(String.valueOf(o.get("nr").getAsInt())); if (n != null) { rijOpslaan(); tell("Uit de wachtrij gehaald: " + n + "."); } }
+            case "schematic" -> nieuweSchematic(o.get("bestand").getAsString());
             case "model_installeren" -> installModel();
             case "stijl_leren" -> learnStyle(true);
             case "test_model" -> testModel();
@@ -1633,6 +1933,7 @@ public final class AiSpeler implements ClientModInitializer {
     private Map<String, Object> settings() {
         var s = new LinkedHashMap<String, Object>();
         s.put("adres", cfg.adres); s.put("model", cfg.model); s.put("voorvoegsel", cfg.voorvoegsel);
+        s.put("zelfVerbanden", cfg.zelfVerbanden); s.put("webThuisnetwerk", cfg.webThuisnetwerk); s.put("webLinks", bridge == null ? List.of() : bridge.links());
         s.put("opnameStandaardAan", cfg.opnameStandaardAan); s.put("opnameMap", cfg.opnameMap);
         s.put("opnameMapEcht", recordingsDir().toString()); s.put("maxOpnameMbPerServer", cfg.maxOpnameMbPerServer);
         return s;
@@ -1656,6 +1957,15 @@ public final class AiSpeler implements ClientModInitializer {
             m.put("plan", Map.of("stappen", plan.steps().stream().map(Plan.Step::titel).toList(), "stap", brain.step(),
                 "gepauzeerd", brain.paused(), "uitleg", plan.uitleg(), "status", brain.status()));
         }
+        m.put("wachtrij", rij.alles().stream().map(t -> t.naam() + (t.rest() != null ? " (half klaar)" : "")).toList());
+        m.put("leren", leren);
+        m.put("lessen", memory.lessen().values().stream().sorted(Comparator.comparingLong(VideoLes.Les::gemaakt).reversed()).map(l -> {
+            var x = new LinkedHashMap<String, Object>();
+            x.put("naam", l.naam()); x.put("soort", l.soort()); x.put("tekst", l.samenvatting()); x.put("wanneer", l.wanneer()); x.put("levert", l.levert()); x.put("regels", l.regels()); x.put("vragen", l.vragen());
+            x.put("stappen", lesStappen(l)); x.put("doen", l.uitvoerbaar());
+            var h = l.hier(); x.put("plek", h == null ? "" : Math.round(h.x()) + " " + Math.round(h.y()) + " " + Math.round(h.z()) + (l.dim().equals("minecraft:overworld") ? "" : " (" + l.dim().replace("minecraft:the_", "") + ")"));
+            return x;
+        }).toList());
         if (pendingPlan != null) m.put("bevestigen", Map.of("stappen", pendingPlan.steps().stream().map(Plan.Step::titel).toList(), "uitleg", pendingPlan.uitleg()));
         if (lastQuestion != null) m.put("vraag", lastQuestion);
         synchronized (Brain.pauses) { m.put("pauzes", new ArrayList<>(Brain.pauses)); }

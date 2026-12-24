@@ -114,6 +114,42 @@ final class Planner {
             return send(cfg, body);
         });
     }
+    /** Een vraag met beelden erbij: om en om een bijschrift en een JPEG. */
+    CompletableFuture<String> kijk(Config cfg, String system, String vraag, List<Map.Entry<String, String>> beelden) {
+        return model(cfg).thenCompose(model -> {
+            var inhoud = new JsonArray(); inhoud.add(deel(vraag));
+            for (var b : beelden) {
+                inhoud.add(deel(b.getKey()));
+                var url = new JsonObject(); url.addProperty("url", "data:image/jpeg;base64," + b.getValue());
+                var d = new JsonObject(); d.addProperty("type", "image_url"); d.add("image_url", url); inhoud.add(d);
+            }
+            var user = new JsonObject(); user.addProperty("role", "user"); user.add("content", inhoud);
+            var messages = new JsonArray(); messages.add(msg("system", system)); messages.add(user);
+            var body = new JsonObject();
+            body.addProperty("model", model); body.add("messages", messages); body.addProperty("temperature", 0.1); body.addProperty("stream", false);
+            noThinking(model, body);
+            return send(cfg, body);
+        });
+    }
+    private static JsonObject deel(String t) { var o = new JsonObject(); o.addProperty("type", "text"); o.addProperty("text", t); return o; }
+    /** Een bericht in het gesprek, met de laatste berichten erbij. */
+    CompletableFuture<String> praat(Config cfg, String situation, String bericht) {
+        return model(cfg).thenCompose(model -> {
+            var messages = new JsonArray(); messages.add(msg("system", Gesprek.SYSTEM));
+            synchronized (history) { for (var h : history) messages.add(h); }
+            messages.add(msg("user", "Situatie:\n" + situation + "\n" + Kennis.block(bericht, 4) + "\nBericht: " + bericht));
+            var body = new JsonObject();
+            body.addProperty("model", model); body.add("messages", messages); body.addProperty("temperature", 0.2); body.addProperty("stream", false);
+            noThinking(model, body);
+            return send(cfg, body).thenApply(content -> {
+                synchronized (history) {
+                    history.add(msg("user", "Bericht: " + bericht)); history.add(msg("assistant", content));
+                    while (history.size() > 12) history.removeFirst();
+                }
+                return content;
+            });
+        });
+    }
     CompletableFuture<String> ask(Config cfg, String situation, String command) {
         return model(cfg).thenCompose(model -> {
             var messages = new JsonArray();
@@ -204,6 +240,11 @@ final class Planner {
                 }
             });
         });
+    }
+    /** Iets wat buiten het gesprek om gebeurde (een schematic erbij, een les geleerd), zodat "deze" daarna klopt. */
+    void gebeurd(String wat, String ik) {
+        var o = new JsonObject(); o.addProperty("zeg", ik); o.add("doe", new JsonArray());
+        synchronized (history) { history.add(msg("user", wat)); history.add(msg("assistant", o.toString())); while (history.size() > 12) history.removeFirst(); }
     }
     void forget() { synchronized (history) { history.clear(); } }
 

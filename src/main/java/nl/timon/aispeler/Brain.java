@@ -97,13 +97,34 @@ public final class Brain {
         say.accept("Ik ga verder waar ik was voordat de verbinding wegviel.");
         return true;
     }
-    void start(Plan p, Memory m) {
+    /** Half werk dat even opzij gaat voor iets anders. */
+    record Rest(Plan plan, int step, Skills.Task task) {
+        String titel() { return task != null ? task.titel() : plan.steps().get(Math.min(step, plan.steps().size() - 1)).titel(); }
+    }
+    Rest opzij() {
+        if (plan == null) return null;
+        var r = new Rest(plan, step, task); stopQuiet(Minecraft.getInstance()); return r;
+    }
+    void hervat(Rest r, Memory m) {
+        start(new Plan(r.plan().steps(), r.plan().uitleg(), null), m, true);
+        step = r.step(); task = r.task();
+        if (task instanceof Gather g) { g.reconnected(m); Gather.current = g; } else if (task != null) task.reset();
+        say.accept("Ik ga verder met: " + r.titel() + ".");
+    }
+    private boolean klaar;
+    /** Is er net een opdracht op een gewone manier afgelopen? Eén keer waar, zodat de volgende uit de wachtrij kan beginnen. */
+    boolean netKlaar() { boolean k = klaar; klaar = false; return k; }
+    long bezigMs() { return plan == null ? 0 : System.currentTimeMillis() - orderT; }
+    private Plan.Aanpassen aanpassen;
+    void start(Plan p, Memory m) { start(p, m, false); }
+    private void start(Plan p, Memory m, boolean stil) {
+        klaar = false; aanpassen = null;
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
         workDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString(); undone = 0; homed = false; orderAt = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.blockPosition(); orderDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString();
         orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
         plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
-        say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
+        if (!stil) say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
     void pause(String why) {
         if (plan == null || paused) return;
@@ -1349,7 +1370,7 @@ public final class Brain {
                 // Na "Deels gelukt" of "Ik stop" geen los "Klaar." erachter (dat leek alsof alles gelukt was).
                 if (!partial) say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
                 else say.accept("Klaar, maar niet alles lukte (zie hierboven).");
-                partial = false;
+                partial = false; klaar = true;
                 return null;
             }
             var st = plan.steps().get(step);
@@ -1363,7 +1384,14 @@ public final class Brain {
     private Skills.Task make(Minecraft c, Plan.Step st) {
         Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
         if (st instanceof Plan.Maak) return new Skills.Replan(() -> build(Minecraft.getInstance(), st), 3);
-        return build(c, st);
+        var t = build(c, st);
+        if (aanpassen != null && t != null && (st instanceof Plan.Materialen || st instanceof Plan.Lijst) && Gather.current != null) {
+            var g = Gather.current; var a = aanpassen; aanpassen = null;
+            a.aantallen().forEach((k, n) -> g.setWant("minecraft:" + k, n));
+            a.vervang().forEach((k, n) -> g.substitute("minecraft:" + k, "minecraft:" + n));
+            a.overslaan().forEach(k -> g.setSkip("minecraft:" + k, true));
+        }
+        return t;
     }
     private Skills.Task build(Minecraft c, Plan.Step st) {
         return switch (st) {
@@ -1522,6 +1550,21 @@ public final class Brain {
                     say.accept("De kist bij " + box.toShortString() + " is vol. Ik leg de rest (" + left + ") in een andere kist.");
                     return storeTask(mc, what);
                 })));
+            }
+            case Plan.Aanpassen a -> { aanpassen = a; yield new Skills.Wait(0); }
+            case Plan.Bij b -> {
+                var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z());
+                // Pas ter plekke kijken welk blok of welke kist het is; van ver weg zijn de chunks niet geladen.
+                var doen = new Skills.Later(b.titel(), () -> {
+                    var mc = Minecraft.getInstance();
+                    if (b.doe().equals("klik")) return Dichtbij.klik(mc, b);
+                    var box = Dichtbij.kist(mc, b);
+                    if (box == null) return Skills.failing("Ik zie geen kist bij " + b.pos() + ".");
+                    if (b.doe().equals("pak") && memory.forbidden(dim, box.getX(), box.getY(), box.getZ())) return Skills.failing("Van de kist bij " + box.toShortString() + " moest ik afblijven.");
+                    return b.doe().equals("pak") ? new Skills.Chest(box, true, Skills.item(b.wat()), b.aantal(), b.titel())
+                        : new Skills.Chest(box, false, b.wat().equals("alles") ? s -> true : Skills.item(b.wat()), b.wat().equals("alles") ? Integer.MAX_VALUE : b.aantal() > 0 ? b.aantal() : 2304, b.titel());
+                });
+                yield c.player.blockPosition().distSqr(at) > 6 * 6 ? new Skills.Seq(List.of(new Skills.Go(Skills.standNear(c, at), null), doen)) : doen;
             }
             case Plan.Eet e -> new Skills.Eat();
             case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield new Skills.Seq(List.of(Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()), new Skills.Optional(new Skills.PickUp(at), "Oprapen"))); }

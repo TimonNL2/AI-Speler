@@ -9,12 +9,28 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
+    sealed interface Step permits Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
         String titel();
         default boolean risico() { return false; }
     }
     record Pos(int x, int y, int z) {
         @Override public String toString() { return x + " " + y + " " + z; }
+    }
+    /** Iets doen met het blok of de kist vlak bij een plek uit een video. doe: klik, pak of leg; kant: waar je toen naar keek. */
+    record Bij(String doe, String wat, int aantal, Pos pos, String kant, String stand) implements Step {
+        public String titel() { return switch (doe) {
+            case "pak" -> "Haal " + aantal + "x " + wat + " uit de kist bij " + pos;
+            case "leg" -> "Leg " + (aantal > 0 ? aantal + "x " : "") + (wat.equals("alles") ? "alles behalve gereedschap en eten" : wat) + " in de kist bij " + pos;
+            default -> wat + (stand.isEmpty() ? " gebruiken" : " op " + stand) + " bij " + pos; }; }
+    }
+    /** Wat er anders moet aan de materialenlijst die hierna begint: items overslaan, vervangen of een ander aantal. */
+    record Aanpassen(Set<String> overslaan, Map<String, String> vervang, Map<String, Integer> aantallen) implements Step {
+        public String titel() {
+            var d = new ArrayList<String>();
+            if (!overslaan.isEmpty()) d.add("zonder " + String.join(", ", overslaan));
+            vervang.forEach((a, b) -> d.add(b + " in plaats van " + a)); aantallen.forEach((a, n) -> d.add(n + "x " + a));
+            return "Lijst: " + String.join("; ", d);
+        }
     }
     record GaNaar(String plek, Pos doel) implements Step {
         public String titel() { return "Ga naar " + (plek != null ? plek + " (" + doel + ")" : doel); }
@@ -561,12 +577,28 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                     if (se.isJsonObject() && !"vaardigheid".equals(se.getAsJsonObject().has("actie") ? se.getAsJsonObject().get("actie").getAsString() : "")) steps.add(step(se.getAsJsonObject(), ctx));
                 continue;
             }
+            var adj = aanpassen(so, ctx); if (adj != null) steps.add(adj);
             steps.add(step(so, ctx));
         }
         if (steps.size() > 40) throw new IllegalArgumentException("Te veel stappen.");
         return new Plan(List.copyOf(steps), uitleg, null);
     }
 
+    /** "overslaan", "vervang" en "aantallen" bij verzamel_materialen, of null. */
+    private static Aanpassen aanpassen(JsonObject s, Context ctx) {
+        if (!string(s, "actie", 32, true).endsWith("materialen")) return null;
+        var skip = new LinkedHashSet<String>(); var to = new LinkedHashMap<String, String>(); var n = new LinkedHashMap<String, Integer>();
+        if (s.has("overslaan") && s.get("overslaan").isJsonArray()) for (var e : s.getAsJsonArray("overslaan")) skip.add(itemId(e, ctx));
+        if (s.has("vervang") && s.get("vervang").isJsonObject()) for (var e : s.getAsJsonObject("vervang").entrySet()) to.put(itemId(new JsonPrimitive(e.getKey()), ctx), itemId(e.getValue(), ctx));
+        if (s.has("aantallen") && s.get("aantallen").isJsonObject()) for (var e : s.getAsJsonObject("aantallen").entrySet()) n.put(itemId(new JsonPrimitive(e.getKey()), ctx), Math.max(0, e.getValue().getAsInt()));
+        return skip.isEmpty() && to.isEmpty() && n.isEmpty() ? null : new Aanpassen(skip, to, n);
+    }
+    private static String itemId(JsonElement e, Context ctx) {
+        String id = e.getAsString().toLowerCase(Locale.ROOT).strip().replace("minecraft:", "").replace(' ', '_');
+        if (!ctx.item(id) && id.endsWith("s") && ctx.item(id.substring(0, id.length() - 1))) id = id.substring(0, id.length() - 1);
+        if (!ctx.item(id)) throw new IllegalArgumentException("Onbekend item: " + id + ".");
+        return id;
+    }
     private static Step step(JsonObject s, Plan.Context ctx) {
         String actie = string(s, "actie", 32, false);
         if (LATER.contains(actie)) throw new IllegalArgumentException(actie + " komt in een volgende versie. Dit kan nu nog niet.");
@@ -641,11 +673,17 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 yield new Maak(item, s.has("aantal") ? integer(s, "aantal", 1, 2304) : 1);
             }
             case "gebruik_blok", "rechtsklik" -> new GebruikBlok(pos(s, "pos", ctx));
+            case "bij" -> {
+                String doe = string(s, "doe", 8, false), wat = string(s, "wat", 48, false).replace("minecraft:", "");
+                if (!Set.of("klik", "pak", "leg").contains(doe)) throw new IllegalArgumentException("Onbekende stap: bij " + doe + ".");
+                if (!doe.equals("klik") && !(doe.equals("leg") && wat.equals("alles")) && !ctx.item(wat)) throw new IllegalArgumentException("Onbekend item: " + wat + ".");
+                yield new Bij(doe, wat, s.has("aantal") ? integer(s, "aantal", 0, 2304) : doe.equals("pak") ? 64 : 0, pos(s, "pos", ctx), string(s, "kant", 8, true), string(s, "stand", 8, true));
+            }
             case "gebruik_farm", "farm" -> {
                 String naam = name(string(s, "naam", 28, false));
                 if (ctx.place(naam) == null) throw new IllegalArgumentException("Ik ken geen farm met de naam " + naam + ".");
                 int m = s.has("minuten") ? s.get("minuten").getAsInt() : 5;
-                if (m < 1 || m > 120) throw new IllegalArgumentException("Minuten moet tussen 1 en 120 liggen.");
+                if (m < 1 || m > 720) throw new IllegalArgumentException("Minuten moet tussen 1 en 720 liggen.");
                 yield new GebruikFarm(naam, m);
             }
             case "verwerk", "smelt", "smelten" -> {
@@ -671,7 +709,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 yield new Toets(t);
             }
             case "wacht" -> {
-                int sec = integer(s, "seconden", 1, 3600);
+                int sec = integer(s, "seconden", 1, 43200);
                 yield new Wacht(sec);
             }
             default -> throw new IllegalArgumentException("Onbekende stap: " + actie + ".");

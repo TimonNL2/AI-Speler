@@ -252,6 +252,28 @@ final class Gather implements Skills.Task {
         Log.d("GATHER", "jij verving " + from + " door " + to + " (" + rest + ")");
         return true;
     }
+    private final long begonnen = System.currentTimeMillis();
+    /** Hoe ver de lijst is, in één of twee zinnen, met wat er nog open staat. */
+    String voortgang() {
+        int alles = 0, klaar = 0, zelf = 0, soorten = 0, af = 0; var open = new ArrayList<Map.Entry<String, Integer>>(); var mis = new ArrayList<String>(); var over = new ArrayList<String>();
+        for (var e : orig.entrySet()) {
+            String id = e.getKey().replace("minecraft:", "");
+            if (skip.contains(e.getKey())) { over.add(id); continue; }
+            int need = e.getValue(), have = Math.min(need, already.getOrDefault(e.getKey(), 0) + delivered.getOrDefault(e.getKey(), 0));
+            soorten++; alles += need; klaar += have; zelf += Math.max(0, delivered.getOrDefault(e.getKey(), 0));
+            if (have >= need) af++; else if (missing.containsKey(e.getKey())) mis.add(missing.get(e.getKey()) + "x " + id); else open.add(Map.entry(id, need - have));
+        }
+        open.sort(Map.Entry.<String, Integer>comparingByValue().reversed());
+        long min = (System.currentTimeMillis() - begonnen) / 60_000;
+        String s = name + ": " + af + " van de " + soorten + " soorten klaar, " + klaar + " van de " + alles + " items (" + (alles == 0 ? 100 : (int) (100L * klaar / alles)) + "%).";
+        if (!open.isEmpty()) s += " Nog te doen: " + String.join(", ", open.stream().limit(8).map(e -> e.getValue() + "x " + e.getKey()).toList()) + (open.size() > 8 ? " en nog " + (open.size() - 8) + " soorten" : "") + ".";
+        if (!mis.isEmpty()) s += " Lukte nog niet: " + String.join(", ", mis) + ".";
+        if (!over.isEmpty()) s += " Overgeslagen: " + String.join(", ", over) + ".";
+        // Alleen een schatting als er genoeg gebeurd is om op te rekenen.
+        if (!finished && min >= 5 && zelf > alles / 10 && klaar < alles) s += " In dit tempo nog ongeveer " + Math.max(1, Math.round((double) min * (alles - klaar) / zelf)) + " minuten.";
+        return s;
+    }
+    boolean bezig() { return !finished; }
     /** Overslaan aan/uit: hij haalt dit item niet (meer). */
     void setSkip(String item, boolean on) {
         if (on) skip.add(item); else { skip.remove(item); missing.remove(item); int i = indexOf(item); if (i >= 0 && i < idx && !revisit.contains(item)) revisit.add(item); }

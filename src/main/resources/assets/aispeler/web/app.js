@@ -66,6 +66,8 @@ function teken(s) {
 
   gesprek(s);
   taak(s);
+  wachtrij(s.wachtrij || []);
+  if (window.lessen) window.lessen(s.lessen || [], s.leren || {}, s.online);
   speler(s);
   opname(rec);
   stijl(s.stijl || {});
@@ -110,6 +112,16 @@ function taak(s) {
   vervang($("stappen"), p.stappen.map((t, i) => {
     const li = el("li", i === p.stap && p.status ? p.status.replace(/^.*?stap \d+\/\d+ • ?/, "") || t : t);
     li.className = i < p.stap ? "klaar" : i === p.stap ? "nu" : "";
+    return li;
+  }));
+}
+
+function wachtrij(rij) {
+  $("wachtrij-blok").hidden = !rij.length;
+  vervang($("wachtrij"), rij.map((t, i) => {
+    const li = el("li"); const knop = el("button", "weg", "mini");
+    knop.title = "Uit de wachtrij halen"; knop.addEventListener("click", () => actie({ actie: "rij_weg", nr: i + 1 }));
+    li.append(el("span", t + " "), knop);
     return li;
   }));
 }
@@ -254,8 +266,12 @@ function instellingen(i, test, installeren) {
   if (!ingevuld && i.adres !== undefined) {
     $("i-adres").value = i.adres; $("i-model").value = i.model || ""; $("i-map").value = i.opnameMap || "";
     $("i-max").value = i.maxOpnameMbPerServer; $("i-auto").checked = !!i.opnameStandaardAan;
+    $("i-verbanden").checked = !!i.zelfVerbanden; $("i-thuis").checked = !!i.webThuisnetwerk;
     ingevuld = true;
   }
+  const links = i.webLinks || [];
+  $("i-links").hidden = !links.length;
+  $("i-links").textContent = links.length ? "Open op je andere pc: " + links.join("  of  ") + "  (deel deze link niet)" : "";
   $("i-map-echt").textContent = i.opnameMapEcht ? "Opnames komen nu in: " + i.opnameMapEcht : "";
   const t = $("modeltest");
   if (test.bezig) t.textContent = "testen…";
@@ -281,6 +297,9 @@ $("opdracht").addEventListener("submit", async (e) => {
   if (await actie({ actie: "opdracht", tekst })) veld.value = "";
   veld.disabled = false; veld.focus();
 });
+$("opdracht-tekst").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("opdracht").requestSubmit(); }
+});
 $("opname-schakel").addEventListener("change", (e) => actie({ actie: e.target.checked ? "opname_aan" : "opname_uit" }));
 $("pauze-kopie").addEventListener("click", async () => {
   const t = $("pauzelog").value || "(geen pauzes)";
@@ -297,7 +316,7 @@ $("installeer-model").addEventListener("click", () => actie({ actie: "model_inst
 $("instellingen").addEventListener("submit", (e) => {
   e.preventDefault();
   actie({
-    actie: "instellingen", adres: $("i-adres").value, model: $("i-model").value, opnameMap: $("i-map").value,
+    actie: "instellingen", adres: $("i-adres").value, model: $("i-model").value, zelfVerbanden: $("i-verbanden").checked, webThuisnetwerk: $("i-thuis").checked, opnameMap: $("i-map").value,
     maxOpnameMbPerServer: Number($("i-max").value) || 4096, opnameStandaardAan: $("i-auto").checked,
   });
 });
