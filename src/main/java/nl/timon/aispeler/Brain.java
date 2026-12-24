@@ -1189,6 +1189,10 @@ public final class Brain {
                 var place = new Skills.PlaceAt(at, Skills.item(pl.item()), pl.item().replace('_', ' '));
                 yield c.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(at)) < Skills.REACH - .5 ? place : new Skills.Seq(List.of(new Skills.Walk(at, 3.0, null), place));
             }
+            case Plan.Maak mk when Resources.NETHER.contains("minecraft:nether_" + mk.item() + "_ore") || mk.item().equals("quartz") -> {
+                // Grondstof uit de wereld (quartz): verzamelen zoals bij een schematic, met de netherreis als het moet.
+                yield withStore(c, new Gather("opdracht", Map.of("minecraft:" + mk.item(), mk.aantal()), memory, dim, say, false, ""));
+            }
             case Plan.Maak mk -> {
                 // Eerst wat ontbreekt uit de kisten halen die ik ken, dan craften (met de werkbank in de buurt of in je inventaris).
                 String id = "minecraft:" + mk.item();

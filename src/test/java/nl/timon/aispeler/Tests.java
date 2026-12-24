@@ -74,7 +74,7 @@ public class Tests {
                 return source.equals("minihud") ? new Plan.Pos[]{new Plan.Pos(10, 60, 10), new Plan.Pos(12, 61, 12)} : new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)};
             }
             public boolean block(String id) { return Set.of("stone", "cobblestone", "oak_log", "dirt").contains(id); }
-            public boolean item(String id) { return Set.of("oak_log", "cobblestone", "diamond_pickaxe", "bread").contains(id); }
+            public boolean item(String id) { return Set.of("oak_log", "quartz", "cobblestone", "diamond_pickaxe", "bread").contains(id); }
             public int minY() { return -64; }
             public int maxY() { return 320; }
         };
@@ -86,6 +86,8 @@ public class Tests {
         ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.GaNaar g && g.doel().equals(new Plan.Pos(10, 64, -20)), "plek opzoeken");
         ok(p.steps().get(1) instanceof Plan.Hak h && h.aantal() == 192 && h.straal() == 24, "hakken met standaardstraal");
         ok(!p.risico(), "hakken en lopen vragen geen bevestiging");
+        var qz = Plan.parse("{\"stappen\":[{\"actie\":\"mine_erts\",\"item\":\"quartz\",\"aantal\":900}]}", c);
+        ok(qz.steps().get(0) instanceof Plan.Maak m && m.item().equals("quartz") && m.aantal() == 900, "mine_erts quartz wordt verzamelen, geen diamond");
         var dig = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[9,55,9],\"blok\":\"minecraft:stone\"}]}", c);
         ok(dig.risico() && dig.steps().get(0) instanceof Plan.Graaf g && g.blok().equals("stone") && g.volume() == 600, "graven vraagt bevestiging");
         var terrain = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1,60,1],\"blok\":\"terrain\"}]}", c);

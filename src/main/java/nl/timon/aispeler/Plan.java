@@ -470,7 +470,16 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
-            case "mine_erts" -> { String it = string(s, "item", 40, true); yield new Mijn(it.contains("lapis") ? "lapis_lazuli" : "diamond", integer(s, "aantal", 1, 640)); }
+            case "mine_erts" -> { String it = string(s, "item", 40, true);
+                // Alleen diamond en lapis hebben een eigen mijnopdracht; de rest (quartz!) via verzamelen, anders werd
+                // "verzamel 900 quartz" ineens "Minen: 640x diamond".
+                if (!it.contains("lapis") && !it.contains("diamond") && !it.contains("diamant")) {
+                    String id = it.toLowerCase(Locale.ROOT).replace("minecraft:", "").replace("nether_quartz_ore", "quartz").replace("_ore", "").strip();
+                    if (id.equals("nether_quartz")) id = "quartz";
+                    if (!ctx.item(id)) throw new IllegalArgumentException("Onbekend item: " + id + ".");
+                    yield new Maak(id, integer(s, "aantal", 1, 2304));
+                }
+                yield new Mijn(it.contains("lapis") ? "lapis_lazuli" : "diamond", integer(s, "aantal", 1, 640)); }
             case "gear_set", "armor_set" -> {
                 String soort = s.has("soort") ? string(s, "soort", 20, true) : "alles";
                 yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false);

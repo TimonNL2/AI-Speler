@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.15.1
+
+- Veranderd: `mine_erts` met een ander item dan diamond/lapis wordt `Plan.Maak`; `Plan.Maak quartz` loopt via `Gather`.
+- Getest: bouw en controles (nieuwe controle: mine_erts quartz).
+- Nog in het spel testen: "verzamel 900 quartz" via de netherreis.
+
 ## 2026-12-24 0.15.15
 
 - Veranderd: `Fly.onLine`, `roomToLine` en `detour` (rechte vluchten buiten de planner om); `WorldMap` met bredere marge en een voorkeur voor ruimte rondom.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.15.1
+
+- "Verzamel/mine 900 quartz" werd "Minen: 640x diamond". Nu verzamelt hij quartz (met de netherreis als het moet); alleen diamond en lapis gebruiken de mijnopdracht.
+
 ## 0.15.15
 
 - Vliegend volgt hij nu de lijn van zijn route zelf. Vooruit en omhoog gingen elk op hun eigen snelheid, zodat hij een boog vloog naast de nagekeken lijn en tegen muren en dakranden kwam.
