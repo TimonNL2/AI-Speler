@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.90
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gang naar debris:** eerst de hele gang stap voor stap, dan pas de debris. Eerder begon de debris al in dezelfde tick door steen heen te lopen, en bleef hij staan.
+- Wat hij aan het doen is (in het logboek en voor de controle of hij vastzit) komt nu van de stap waar hij echt mee bezig is.
+
 ## 0.9.89
 
 Voor Minecraft 26.3 met Fabric API.

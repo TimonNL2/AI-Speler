@@ -2215,6 +2215,8 @@ final class Skills {
         private final java.util.function.Supplier<Task> make; private final String titel; private Task t;
         Later(String titel, java.util.function.Supplier<Task> make) { this.titel = titel; this.make = make; }
         public String titel() { return t == null ? titel : t.titel(); }
+        public String doing() { return t == null ? titel : t.doing(); }
+        @Override public boolean unstick(String why) { return t != null && t.unstick(why); }
         public void reset() { if (t != null) t.reset(); }
         public Status tick(Minecraft c, Hands h) { if (t == null) t = make.get(); return t.tick(c, h); }
     }

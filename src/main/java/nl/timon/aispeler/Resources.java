@@ -382,7 +382,7 @@ final class Resources {
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
-        public String doing() { return mine == null ? "plek zoeken" : mine.doing(); }
+        public String doing() { return steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
@@ -434,7 +434,9 @@ final class Resources {
                 for (var q : way) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
-                mine.tunnel.addAll(way); if (!way.isEmpty()) mine.noFly = true;
+                mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
+                // Eerst de gang stap voor stap; de debris pas daarna (gezien: de debris-Mine liep al door steen heen).
+                if (steps != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
                 if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
             }

@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.90 eerst de gang, dan de debris
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.89: `Dig` maakte de debris-`Mine` en tikte die in dezelfde tick als de `steps`. Hij bleef staan met "lopen naar blok" naar de debris.
+- **Wat veranderde**
+  - Na het maken van de `Mine` meteen terug als er `steps` zijn.
+  - `doing` komt uit `steps` of `route`.
+  - `Later.doing` en `Later.unstick` geven door aan de taak erbinnen.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** de hele gang tot de debris.
+
 ## 2026-12-24 · KLAAR · 0.9.89 gang stap voor stap
 
 - **Door** Claude
