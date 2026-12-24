@@ -15,9 +15,9 @@ import java.util.function.Predicate;
 final class OwnStore implements Skills.Task {
     static final String LABEL = "ai boeken";
     static final int WANT = 12;
-    private static final int NEAR = 6, FAR = 40;
+    private static final int NEAR = 6, FAR = 110;
     /** Kisten per rij en aantal rijen; het liefst twee rijen. Per dubbele kist 3 blokken breed, per rij 3 diep (looppad). */
-    static final int[][] SHAPES = { { 6, 2 }, { 4, 3 }, { 3, 4 }, { 12, 1 } };
+    static final int[][] SHAPES = { { 6, 2 }, { 4, 3 }, { 3, 4 }, { 12, 1 }, { 5, 2 }, { 2, 5 } }; // 10 mag ook ("10 a 15")
     private final Brain b; private final Predicate<ItemStack> what; private Skills.Task sub; private String key = "";
     private final Set<BlockPos> full = new HashSet<>(); private int fails, built, before; private BlockPos box;
     private int want = 1; private boolean look; private BlockPos asked;
@@ -54,7 +54,8 @@ final class OwnStore implements Skills.Task {
             else if (key.equals("neerleggen") && left(c) >= before) full.add(box); // er ging niets in: vol
             return Skills.Status.BUSY;
         }
-        var all = boxes(b, c); int have = doubles(all.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList());
+        var all = boxes(b, c); var g = Memory.current.ownStore(b.dim());
+        int have = whole(c, g, all);
         if (what == null ? !look && have >= want : left(c) == 0) return Skills.Status.done(what != null || all.isEmpty() ? "" : "Mijn eigen opslag staat er: " + have + " dubbele kisten bij " + all.getFirst().toShortString() + ".");
         all.removeIf(q -> full.stream().anyMatch(f -> f.closerThan(q, 1.5)));
         if (what != null && !all.isEmpty()) {
@@ -68,34 +69,59 @@ final class OwnStore implements Skills.Task {
         if (home == null) return Skills.Status.fail("Ik weet niet waar je base is, dus ik zet geen eigen opslag neer.");
         if (c.player.blockPosition().distSqr(home) > 48 * 48) { if (++fails > 3) return Skills.Status.fail("Ik kwam niet bij je base voor mijn eigen opslag."); start("naar de base", Skills.travel(c, home, "de base")); return Skills.Status.BUSY; }
         // De hoek en vorm blijven bewaard, zodat latere kisten in dezelfde rijen komen.
-        var g = Memory.current.ownStore(b.dim());
         if (g == null || asked != null && (g[0] != asked.getX() || g[1] != asked.getY() || g[2] != asked.getZ())) {
             g = asked != null ? fit(c, asked, false) : find(c, home);
-            if (g == null) return Skills.Status.fail(asked != null ? "Op " + asked.toShortString() + " passen geen " + WANT + " dubbele kisten." : "Ik vind bij je base geen vrije plek voor mijn eigen opslag. Zeg \"" + AiSpeler.prefix() + " bouw eigen opslag op x y z\" met de hoek waar het mag.");
+            if (g == null) return Skills.Status.fail(asked != null ? "Op " + asked.toShortString() + " passen geen 10 dubbele kisten." : "Ik vind bij je base geen vrije plek voor mijn eigen opslag. Zeg \"" + AiSpeler.prefix() + " bouw eigen opslag op x y z\" met de hoek waar het mag.");
             if (!look || asked != null) Memory.current.ownStore(b.dim(), g);
         }
         if (look) return Skills.Status.done("Mijn eigen opslag komt vanaf " + g[0] + " " + g[1] + " " + g[2] + " tot " + (g[0] + 3 * g[3] - 2) + " " + g[1] + " " + (g[2] + 3 * g[4] - 3) + ": " + g[4] + " rijen van " + g[3] + " dubbele kisten.");
-        BlockPos p = null;
-        for (var o : slots(g)) if (!tried.contains(o) && cell(c, o, false) && cell(c, o.east(), false)) { p = o; break; }
+        // Eerst een halve kist afmaken, dan pas een nieuwe.
+        BlockPos p = null; int halves = 2;
+        for (int half = 1; half >= 0 && p == null; half--) for (var o : slots(g)) {
+            boolean l = chest(c, o), r = chest(c, o.east());
+            if (l && r || tried.getOrDefault(o, 0) >= 3 || (l || r) != (half == 1) || !l && !cell(c, o, false) || !r && !cell(c, o.east(), false)) continue;
+            p = o; halves = l || r ? 1 : 2; break;
+        }
         if (p == null) return have > 0 && what == null ? Skills.Status.done("Er staan " + have + " dubbele kisten; de rest van de plek is bezet.") : Skills.Status.fail("De plek van mijn eigen opslag is bezet.");
         int chests = Skills.count(c, Skills.item("minecraft:chest")), need = 2 * Math.max(1, what == null ? want - have : 1);
-        if (chests < 2) { if (++fails > 3) return Skills.Status.fail("Ik heb geen chests voor mijn eigen opslag."); start("chests maken", b.makeTask(c, new Plan.Maak("chest", need - chests))); return Skills.Status.BUSY; }
-        tried.add(p); built++; place(c, p); return Skills.Status.BUSY;
+        if (chests < halves) { if (++fails > 3) return Skills.Status.fail("Ik heb geen chests voor mijn eigen opslag."); start("chests maken", b.makeTask(c, new Plan.Maak("chest", need - chests))); return Skills.Status.BUSY; }
+        tried.merge(p, 1, Integer::sum); built++; place(c, p); return Skills.Status.BUSY;
     }
-    private final Set<BlockPos> tried = new HashSet<>();
+    private final Map<BlockPos, Integer> tried = new HashMap<>();
+    private static boolean chest(Minecraft c, BlockPos p) { return c.level.hasChunkAt(p) && World.id(c.level.getBlockState(p)).equals("minecraft:chest"); }
+    /** Hele dubbele kisten: in mijn rijen kijk ik naar de blokken zelf en geef ik een helft zonder label alsnog een label. */
+    private int whole(Minecraft c, int[] g, List<BlockPos> all) {
+        if (g == null || !c.level.hasChunkAt(new BlockPos(g[0], g[1], g[2]))) return doubles(all.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList());
+        int n = 0;
+        for (var o : slots(g)) {
+            boolean l = chest(c, o), r = chest(c, o.east()); if (l && r) n++;
+            for (var q : List.of(o, o.east())) if (chest(c, q) && (l && r) && Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag") && (all.contains(o) || all.contains(o.east()))) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
+        }
+        return n;
+    }
+    /** Eén helft neerzetten; staat hij er al, dan niets. Lukt het niet, dan maakt een volgende ronde hem af. */
+    private static Skills.Task half(BlockPos at, Predicate<ItemStack> chest) {
+        return new Skills.Later("Chest", () -> chest(Minecraft.getInstance(), at) ? new Skills.Wait(0) : new Skills.Optional(new Skills.PlaceAt(at, chest, "chest"), "chest"));
+    }
     /** Twee chests naast elkaar, vanaf het looppad ten zuiden ervan: dan kijken ze dezelfde kant op en groeien ze samen. */
     private void place(Minecraft c, BlockPos p) {
         final BlockPos q = p.east(), stand = p.south(2); final String dim = b.dim(); Predicate<ItemStack> chest = Skills.item("minecraft:chest"); final int n = built;
         start("neerzetten", new Skills.Seq(List.of(c.player.blockPosition().distSqr(stand) > 12 * 12 ? Skills.travel(c, stand, "de plek voor mijn eigen opslag") : new Skills.Wait(0),
-            new Skills.Optional(new Skills.Walk(stand, .9, null), "Ervoor gaan staan"), new Skills.PlaceAt(p, chest, "chest"), new Skills.PlaceAt(q, chest, "tweede chest"), new Skills.Later("Label", () -> {
+            new Skills.Optional(new Skills.Walk(stand, .9, null), "Ervoor gaan staan"), half(p, chest), half(q, chest), new Skills.Later("Label", () -> {
             var mc = Minecraft.getInstance(); boolean any = false;
             for (var at : List.of(p, q)) {
-                var real = Skills.PlaceAt.MOVED.getOrDefault(at, at);
-                if (World.id(mc.level.getBlockState(real)).endsWith("chest")) { Memory.current.label(dim, real.getX(), real.getY(), real.getZ(), LABEL); any = true; }
+                if (chest(mc, at)) { Memory.current.label(dim, at.getX(), at.getY(), at.getZ(), LABEL); any = true; }
             }
-            if (!any) return Skills.failing("De chest voor mijn eigen opslag staat er niet.");
-            if (n == 1) b.sayGear("Mijn eigen opslag komt bij " + p.toShortString() + " (label " + LABEL + "). Daar gaan mijn books en reservestukken in.");
-            return new Skills.Wait(0);
+            if (any && n == 1) b.sayGear("Mijn eigen opslag komt bij " + p.toShortString() + " (label " + LABEL + "). Daar gaan mijn books en reservestukken in.");
+            // Kwam er een naast de rij terecht: weer oppakken, anders staat hij in het looppad.
+            var wrong = new ArrayList<Skills.Task>();
+            for (var at : List.of(p, q)) {
+                var real = Skills.PlaceAt.MOVED.remove(at);
+                if (real == null || real.equals(p) || real.equals(q) || !chest(mc, real) || !Memory.current.label(dim, real.getX(), real.getY(), real.getZ()).equals("opslag")) continue;
+                var known = Memory.current.chestAt(dim, real.getX(), real.getY(), real.getZ()); if (known != null) continue; // ooit geopend: dan is hij van timon
+                wrong.add(new Skills.Optional(new Skills.Mine(List.of(real), bs -> World.id(bs).equals("minecraft:chest"), "Verkeerd geplaatste chest oppakken", new net.minecraft.world.phys.AABB(real).inflate(2)), "Chest oppakken"));
+            }
+            return !wrong.isEmpty() ? new Skills.Seq(wrong) : any ? new Skills.Wait(0) : Skills.failing("De chest voor mijn eigen opslag staat er niet.");
         }))));
     }
     /** Hoeveel dubbele kisten: twee helften naast elkaar tellen als één. */
@@ -141,10 +167,12 @@ final class OwnStore implements Skills.Task {
         return null;
     }
     private static boolean inside(ClientMods.Area a, BlockPos p) { return p.getX() >= a.x1() - 2 && p.getX() <= a.x2() + 2 && p.getZ() >= a.z1() - 2 && p.getZ() <= a.z2() + 2; }
+    /** Lucht of gras (ook de bovenste helft van tall_grass; daar vond hij eerst geen enkele plek door). */
+    private static boolean open(net.minecraft.world.level.Level lvl, BlockPos p) { var s = lvl.getBlockState(p); return s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty(); }
     private static boolean cell(Minecraft c, BlockPos p, boolean strict) {
         var lvl = c.level; if (!lvl.hasChunkAt(p)) return false;
         var s = lvl.getBlockState(p);
-        return s.canBeReplaced() && s.getFluidState().isEmpty() && lvl.getBlockState(p.above()).isAir() && lvl.getBlockState(p.above(2)).isAir() && lvl.getBlockEntity(p.below()) == null
+        return s.canBeReplaced() && s.getFluidState().isEmpty() && open(lvl, p.above()) && open(lvl, p.above(2)) && lvl.getBlockEntity(p.below()) == null
             && (strict ? ground(World.id(lvl.getBlockState(p.below()))) : !lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() && !World.usable(lvl.getBlockState(p.below())));
     }
     private static boolean danger(Minecraft c, BlockPos p) {

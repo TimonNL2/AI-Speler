@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.52
+
+- In het spel met 0.15.51: de eigen opslag staat er (4x3), maar met hulp: geen plek gevonden, tweede helft gemist door gras, hout van twee verre plekken.
+- Aangepast: `OwnStore` (halve kisten, plek zoeken), `PlaceAt` (gras wegslaan), `Plan.Maak` (alles uit één kist), `Sleep` (onbereikbaar bed overslaan), enchants in /toestand.
+- Getest: bouw en controles. Nog open: 6 s stilstand bij het craften van chests en de eerste mislukte uitgang bij de xp farm.
+
 ## 2026-12-24 0.15.51
 
 - Nieuw: `Plan.pieceOrder` (één stuk met enchants naar keuze) loopt via `GearSet` met `stuk`, `wens` en `plek`; `Gear.wish` vervangt voor dat stuk de vaste lijst `WANT` zolang de opdracht loopt.

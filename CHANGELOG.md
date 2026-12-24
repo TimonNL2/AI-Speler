@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.52
+
+- Eigen opslag: hij zoekt verder rond je base naar een plek (tot 110 blokken) en gras telt niet meer als obstakel. Zijn er geen 12 plekken, dan zijn 10 dubbele kisten ook goed.
+- Een halve kist maakt hij eerst af tot een dubbele. Een chest die naast de rij terechtkwam, pakt hij weer op. Helften zonder label krijgen het label alsnog.
+- Blokken neerzetten: gras, bloemen en leaf_litter die in de weg staan slaat hij eerst weg.
+- Craften: kan alles uit één kist komen, dan haalt hij het daar in één keer. De planks voor een crafting table tellen mee.
+- Kan hij niet bij een bed komen, dan probeert hij dat bed een half uur niet meer.
+- Voor controle van buitenaf staan de enchants van wat hij bij zich heeft en van het open menu nu in /toestand ("enchants" en "menuEnchants").
+
 ## 0.15.51
 
 - Nieuw: één stuk diamond gear met de enchants die jij kiest, eventueel voor een vaste kist of shulker. Bijvoorbeeld "@ai maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op x y z". Typefouten in de enchants mogen.

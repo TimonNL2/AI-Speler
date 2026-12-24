@@ -619,7 +619,7 @@ public final class Brain {
         }
         // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
         if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
-            var b = Skills.bed(c, 48, q -> memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
+            var b = Skills.bed(c, 48, q -> !Skills.Sleep.skip(q) && memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
             if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c);
                 // Daarna te voet terug naar waar ik buiten stond (gezien: na het slapen vliegen aan in het huisje en tegen
                 // het plafond duwen tot alles mislukte).
@@ -1529,6 +1529,25 @@ public final class Brain {
                     pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c)); reach = r;
                     if (pl.missing().isEmpty()) break;
                 }
+                // Liever alles uit één kist dan van overal wat (24-12: 16 planks bij de xp-farm en daarna 44 logs bij de tree farm). Moet er een
+                // crafting table bij gemaakt worden, dan telt die mee (4 planks te kort).
+                boolean table = !mk.item().equals("crafting_table") && pl.steps().stream().anyMatch(s -> s.recipe().kind().equals(Recipes.CRAFT) && !s.recipe().small())
+                    && inv.getOrDefault("minecraft:crafting_table", 0) == 0 && Workbench.Craft.findTable(c, 24) == null;
+                var goal = new LinkedHashMap<String, Integer>(); goal.put(id, mk.aantal()); if (table) goal.put("minecraft:crafting_table", 1);
+                if (table && pl.missing().isEmpty()) { var p2 = Crafting.plan(goal, all, Recipes.all(c)); if (p2.missing().isEmpty()) pl = p2; }
+                BlockPos single = null;
+                if (pl.missing().isEmpty() && pl.raw().entrySet().stream().filter(r -> r.getValue() > inv.getOrDefault(r.getKey(), 0)).count() > 1) {
+                    final int within = reach; int tries = 0;
+                    var near = new ArrayList<>(memory.chests()); near.removeIf(ch -> !ch.dim().equals(dim) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > (double) within * within || !takeOk(ch));
+                    near.sort(Comparator.comparingDouble(ch -> new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0)));
+                    for (var ch : near) {
+                        if (++tries > 60) break;
+                        var one = new HashMap<>(inv);
+                        for (var it : ch.items().entrySet()) if (it.getKey().contains(":") && !it.getKey().contains("#") && !it.getKey().contains("@") && !it.getKey().equals(id)) one.merge(it.getKey(), it.getValue(), Integer::sum);
+                        var p1 = Crafting.plan(goal, one, Recipes.all(c));
+                        if (p1.missing().isEmpty()) { pl = p1; single = new BlockPos(ch.x(), ch.y(), ch.z()); Log.d("MAAK", mk.item() + ": alles uit één kist bij " + single.toShortString()); break; }
+                    }
+                }
                 var fetch = new LinkedHashMap<String, Integer>();
                 for (var r : pl.raw().entrySet()) { int need = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (need > 0) fetch.put(r.getKey(), need); }
                 pl.missing().forEach((k, v) -> fetch.merge(k, v, Integer::sum));
@@ -1537,8 +1556,9 @@ public final class Brain {
                     String it = e.getKey().replace("minecraft:", "");
                     int left = e.getValue();
                     var srcs = new ArrayList<>(sources(c, e.getKey(), reach));
+                    if (single != null) { final var sp = single; srcs.sort(Comparator.comparingInt(s -> s.getKey().equals(sp) ? 0 : 1)); }
                     // Eén kist (of shulker) waar genoeg in zit en die niet veel verder is: die eerst (niet 1 plank uit 4 kisten).
-                    if (!srcs.isEmpty()) {
+                    if (!srcs.isEmpty() && single == null) {
                         double near = Math.sqrt(srcs.getFirst().getKey().distSqr(c.player.blockPosition()));
                         for (int i = 0; i < srcs.size(); i++) if (srcs.get(i).getValue() >= left && Math.sqrt(srcs.get(i).getKey().distSqr(c.player.blockPosition())) <= near + 16) { srcs.addFirst(srcs.remove(i)); break; }
                     }

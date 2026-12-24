@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.51";
+    static final String VERSION = "0.15.52";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1712,6 +1712,10 @@ public final class AiSpeler implements ClientModInitializer {
         var inv = new ArrayList<List<Object>>();
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) { var s = p.getInventory().getItem(i); if (!s.isEmpty()) inv.add(List.of(i, Brain.itemId(s), s.getCount(), s.getDamageValue())); }
         m.put("inventaris", inv);
+        // Per vak de enchants (ook van wat hij draagt of vasthoudt), zodat van buitenaf te controleren is wat erop zit.
+        var ench = new LinkedHashMap<String, String>();
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) { var s = p.getInventory().getItem(i); if (Owned.enchanted(s)) ench.put(String.valueOf(i), Owned.text(s)); }
+        m.put("enchants", ench);
         // Waar je naar kijkt: binnen bereik (wat je kunt slaan) of verder weg tot 128 blokken, ook tijdens vliegen.
         HitResult look = c.hitResult;
         if (look instanceof net.minecraft.world.phys.EntityHitResult e)
@@ -1729,6 +1733,9 @@ public final class AiSpeler implements ClientModInitializer {
             var slots = new ArrayList<List<Object>>();
             for (var slot : s.getMenu().slots) if (!slot.getItem().isEmpty()) slots.add(List.of(slot.index, Brain.itemId(slot.getItem()), slot.getItem().getCount(), slot.container == p.getInventory()));
             m.put("menu", slots);
+            var me = new LinkedHashMap<String, String>();
+            for (var slot : s.getMenu().slots) if (Owned.enchanted(slot.getItem())) me.put(String.valueOf(slot.index), Owned.text(slot.getItem()));
+            m.put("menuEnchants", me);
         }
         m.put("ai", Map.of("actief", brain.active(), "status", brain.status(), "extern", externalLeft > 0, "toegestaan", allowed()));
         // "opname" is al gevuld door web() (aan, map, labels, ...); hier niet overschrijven.

@@ -976,6 +976,15 @@ final class Skills {
         }
         return null;
     }
+    /** Het eerste zachte blok (gras, bloemen, leaf_litter) tussen mijn oog en de vloer van deze plek, of null. own: ook wat op de plek zelf staat. */
+    private static BlockHitResult softBefore(Minecraft c, BlockPos at, boolean own) {
+        Vec3 eye = c.player.getEyePosition();
+        for (double[] o : new double[][] { { .5, .5 }, { .2, .5 }, { .8, .5 }, { .5, .2 }, { .5, .8 } }) {
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, new Vec3(at.getX() + o[0], at.getY() + .02, at.getZ() + o[1]), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, c.player));
+            if (hit.getType() == HitResult.Type.BLOCK && World.soft(c, hit.getBlockPos()) && (own || !hit.getBlockPos().equals(at)) && eye.distanceTo(hit.getLocation()) <= REACH) return hit;
+        }
+        return null;
+    }
     /** Zet een blok in een plek met lava of water, zoals jij een lek dichtmaakt. */
     static final class Plug implements Task {
         final BlockPos at; private final String prefer; private int t, moving; private ToHotbar fetch; private Task move;
@@ -2915,7 +2924,7 @@ final class Skills {
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
     static final class PlaceAt implements Task {
-        private int farSteps, offSteps; private Set<BlockPos> before; BlockPos elsewhere;
+        private int farSteps, offSteps, cuts; private Set<BlockPos> before; BlockPos elsewhere;
         /** Bedoelde plek → waar het echt kwam (voor de opdracht die er daarna iets in wil leggen). */
         static final Map<BlockPos, BlockPos> MOVED = new java.util.concurrent.ConcurrentHashMap<>();
         final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
@@ -2955,6 +2964,15 @@ final class Skills {
             held = inv.getItem(slot).getItem();
             if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
             Vec3 aim = placeAim(c, at);
+            // Gras of leaf_litter voor of op de plek: eerst wegslaan, zoals een speler doet (24-12: de tweede chest miste 5 keer).
+            if (aim == null || t > 40) {
+                var soft = softBefore(c, at, t > 40);
+                if (soft != null && cuts < 80) {
+                    cuts++; t--; look(c, soft.getLocation(), 1.5);
+                    if (c.hitResult instanceof BlockHitResult b && World.soft(c, b.getBlockPos()) && cuts % 4 == 0) h.tap(c, Hands.Key.AANVAL);
+                    return Status.BUSY;
+                }
+            }
             if (aim == null) {
                 if (!World.reachable(c, at.below(), REACH)) {
                     // Niet meteen opgeven: eerst één keer dichterbij (gezien: na "lopen" stond hij nog net te ver).
@@ -3407,6 +3425,10 @@ final class Skills {
      * Lukt het niet (mobs in de buurt, andere spelers wakker), dan gewoon door; nooit blijven hangen. */
     static final class Sleep implements Task {
         final BlockPos bed; private Task fly; private boolean flown; private Walk walk; private int ticks, inBed, clicks, bedStill, flyT; private double bedBest;
+        /** Bedden waar ik niet bij kwam: een half uur niet opnieuw proberen (24-12: 42 s kwijt aan het begin van een opdracht). */
+        private static final Map<BlockPos, Long> AWAY = new java.util.concurrent.ConcurrentHashMap<>();
+        static boolean skip(BlockPos bed) { return AWAY.entrySet().stream().anyMatch(e -> e.getKey().closerThan(bed, 1.5) && System.currentTimeMillis() - e.getValue() < 30 * 60_000); }
+        private Status giveUp() { AWAY.put(bed.immutable(), System.currentTimeMillis()); return Status.done(""); }
         Sleep(BlockPos bed) { this.bed = bed; }
         public String titel() { return "Slapen tot het ochtend is"; }
         public void reset() { walk = null; }
@@ -3441,11 +3463,11 @@ final class Skills {
                 if (walk == null) { walk = new Walk(bed, 1.8, "het bed"); bedBest = Double.MAX_VALUE; bedStill = 0; }
                 // Vast tegen een muur (gezien bij de uitgang van de hal): na 10 s zonder vooruitgang gewoon doorgaan.
                 double bd0 = c.player.blockPosition().distSqr(bed);
-                if (bd0 < bedBest - 1) { bedBest = bd0; bedStill = 0; } else if (++bedStill > 20 * 10) { Walk.stop(c, h); walk = null; Log.d("SLAPEN", "ik kom niet bij het bed, ik ga door"); return Status.done(""); }
+                if (bd0 < bedBest - 1) { bedBest = bd0; bedStill = 0; } else if (++bedStill > 20 * 10) { Walk.stop(c, h); walk = null; Log.d("SLAPEN", "ik kom niet bij het bed, ik ga door"); return giveUp(); }
                 var s = walk.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
                 walk = null;
-                if (s.state() == State.MISLUKT) return Status.done("");
+                if (s.state() == State.MISLUKT) return giveUp();
             }
             look(c, Vec3.atCenterOf(bed), 3);
             if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(bed) || c.level.getBlockState(bh.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))) {

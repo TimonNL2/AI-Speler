@@ -1219,7 +1219,7 @@ public class Tests {
             var all = OwnStore.cells(new int[] { 10, 64, 20, sh[0], sh[1] }); var halves = new ArrayList<int[]>(); boolean apart = true;
             for (var p : all) { halves.add(p); halves.add(new int[] { p[0] + 1, p[1], p[2] }); }
             for (int i = 0; i < halves.size(); i++) for (int j = 0; j < i; j++) if (i / 2 != j / 2 && Math.abs(halves.get(i)[0] - halves.get(j)[0]) + Math.abs(halves.get(i)[2] - halves.get(j)[2]) < 2) apart = false;
-            ok(all.size() == OwnStore.WANT && apart && OwnStore.doubles(halves) == OwnStore.WANT, "eigen opslag: 12 losse dubbele kisten, " + sh[1] + " rijen");
+            ok(all.size() >= 10 && all.size() <= 15 && apart && OwnStore.doubles(halves) == all.size(), "eigen opslag: 10 tot 15 losse dubbele kisten, " + sh[1] + " rijen");
         }
         ok(OwnStore.ground("minecraft:grass_block") && !OwnStore.ground("minecraft:oak_planks") && !OwnStore.ground("minecraft:water"), "eigen opslag alleen op natuurlijke grond");
         var eo = Plan.ownStoreOrder("bouw eigen opslag"); var eq = Plan.ownStoreOrder("maak een eigen opslag van 10 dubbele kisten op 5 64 -7");
