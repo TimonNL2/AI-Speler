@@ -1454,7 +1454,8 @@ public final class Brain {
                 var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
                 if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
                 java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = l.item() == null ? s -> true : Skills.item(l.item());
-                var put = new Skills.Chest(box, false, what, l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
+                var put = new Skills.Chest(box, false, what, l.item() == null ? Integer.MAX_VALUE : l.aantal() > 0 ? l.aantal() : 2304, l.titel());
+                if (l.aantal() > 0) yield put.strict();
                 // Kist vol (gezien 24-12: "Niets weggelegd" en klaar): wat er over is in een andere opslagkist met ruimte.
                 yield new Skills.Seq(List.of(put, new Skills.Later("Rest wegleggen", () -> {
                     var mc = Minecraft.getInstance();

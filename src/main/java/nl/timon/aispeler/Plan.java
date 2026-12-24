@@ -33,8 +33,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         @Override public boolean risico() { return aantal > 256; }
     }
     /** item null betekent alles behalve gereedschap en eten. */
-    record Leg(String item, String plek) implements Step {
-        public String titel() { return "Leg " + (item == null ? "alles behalve gereedschap en eten" : item) + " in een kist" + (plek != null ? " bij " + plek : ""); }
+    /** aantal 0 = alles wat ik ervan heb. */
+    record Leg(String item, String plek, int aantal) implements Step {
+        Leg(String item, String plek) { this(item, plek, 0); }
+        public String titel() { return "Leg " + (aantal > 0 ? aantal + "x " : "") + (item == null ? "alles behalve gereedschap en eten" : item) + " in een kist" + (plek != null ? " bij " + plek : ""); }
     }
     record Eet() implements Step {
         public String titel() { return "Eten"; }
@@ -498,7 +500,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 if (!item.equals("alles") && !ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
                 String plek = s.has("plek") ? name(string(s, "plek", 28, false)) : null;
                 if (plek != null && coords(plek) == null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
-                yield new Leg(item.equals("alles") ? null : item, plek);
+                yield new Leg(item.equals("alles") ? null : item, plek, item.equals("alles") || !s.has("aantal") ? 0 : integer(s, "aantal", 1, 2304));
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();

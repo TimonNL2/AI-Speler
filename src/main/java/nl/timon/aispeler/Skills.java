@@ -2311,6 +2311,22 @@ final class Skills {
         public String titel() { return title; }
         public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
         public void reset() { fly = null; }
+        private static Vec3 blockedAt; private static long blockedT; private static int blocked;
+        /** Een plek dichtbij waar ik in één rechte lijn veilig heen kan, minstens zo ver van hier; liefst hoger en met meer ruimte. */
+        private static BlockPos clearOf(Minecraft c, int least) {
+            var l = c.level; var p = c.player.position(); var me = c.player.blockPosition(); BlockPos best = null; double bs = -1e9;
+            for (int dy = 12; dy >= -3; dy--) for (int dx = -10; dx <= 10; dx += 2) for (int dz = -10; dz <= 10; dz += 2) {
+                double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                if (dist < least || dist > 14) continue;
+                double sc = dy * 1.5 - Math.hypot(dx, dz) * .4; if (sc <= bs) continue;
+                var q = me.offset(dx, dy, dz);
+                if (!l.hasChunkAt(q) || !Unstuck.free(c, q) || Resources.Dig.hotNear(l, q, 3)) continue;
+                var to = Vec3.atBottomCenterOf(q);
+                if (!bodyFree(c, to, 16) || Fly.hotAhead(c, to.subtract(p), 16) != null) continue;
+                bs = sc; best = q;
+            }
+            return best;
+        }
         private void plan(Minecraft c) {
             planT = System.currentTimeMillis(); next = null;
             planning = planFrom(c, c.player.blockPosition());
@@ -2408,6 +2424,17 @@ final class Skills {
             if (s.state() == State.MISLUKT) {
                 if (replanAt != null && me.distanceTo(replanAt) > 8) replans = 0; // ondertussen vooruitgekomen
                 replanAt = me;
+                // Twee keer op dezelfde plek tegengehouden door lava of vuur: niet steeds dezelfde route proberen (gezien 24-12: 2 minuten
+                // stil naast een lavaplek in de nether), maar eerst naar een vrije plek hoger of verder ervandaan en daar opnieuw plannen.
+                if (s.info().startsWith("Lava of vuur")) {
+                    long now = System.currentTimeMillis();
+                    if (blockedAt == null || me.distanceTo(blockedAt) > 6 || now - blockedT > 60_000) blocked = 0;
+                    blockedAt = me; blockedT = now;
+                    if (++blocked >= 2 && blocked <= 8) {
+                        var away = clearOf(c, 1 + blocked);
+                        if (away != null) { Log.d("VLIEGROUTE", "tegengehouden door lava of vuur bij " + c.player.blockPosition().toShortString() + ": eerst naar " + away.toShortString()); legs = List.of(away); leg = 0; exact = false; return Status.BUSY; }
+                    }
+                }
                 if (++replans > 3) { if (digOut(c, h)) return Status.BUSY; return s; }
                 Log.d("VLIEGROUTE", "stuk " + (leg + 1) + " lukte niet (" + s.info() + "), opnieuw plannen");
                 legs = null; return Status.BUSY;

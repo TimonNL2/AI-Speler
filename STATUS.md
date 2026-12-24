@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.39
+
+- Gezien op 0.15.37: testronde 1 gaf 4 van de 6 soorten zonder hulp, 940 s waarvan 302 s stil. Quartz 32 van 32, maar 2 minuten stil naast lava op de terugweg; zijn eigen AI loste dat op met loskomen.
+- Veranderd: `FlyRoute.clearOf` bij herhaald "lava of vuur voor me", `Plan.Leg` met aantal.
+- Getest: bouw en controles.
+- Nog in het spel testen: testronde 2 en 3 (het spel is vrij, nethertrips alleen als er iemand meekijkt).
+
 ## 2026-12-24 0.15.38
 
 - Gezien op 0.15.36/0.15.37: na 50 moss zelf uit de grot naar boven (2 minuten, geen hulp). Moss, clay en powder snow uit de testlijst lukten zelf. Warped stem 0 van 4: hij liep tegen een wand en gaf op.

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.39
+
+- Houdt lava of vuur hem twee keer op dezelfde plek tegen, dan vliegt hij eerst naar een vrije plek hoger of verder weg en plant daar opnieuw. Gezien: 2 minuten stil naast lava in de nether.
+- "Leg in kist" luistert nu naar het gevraagde aantal.
+
 ## 0.15.38
 
 - Naar een boom die verder dan 8 blocks weg staat vliegt hij, in plaats van te lopen. Komt hij er lopend niet, dan vliegt hij alsnog.
