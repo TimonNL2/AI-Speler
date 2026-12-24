@@ -10,6 +10,10 @@ Voor Minecraft 26.3 met Fabric API.
 - **Vast onder een boom:** hij probeert nu ook omlaag, niet alleen opzij en omhoog.
 - **Kaart bewaren** gebeurt op de achtergrond, zodat het spel niet hapert.
 
+## 0.15.4.1
+
+- "Haal uit kist" vindt nu ook een bekende kist of shulker tot 4000 blokken ver in dezelfde dimensie, en gaat er eerst heen. Staat de kist in een andere dimensie, dan zegt hij welke.
+
 ## 0.15.4
 
 Voor Minecraft 26.3 met Fabric API.

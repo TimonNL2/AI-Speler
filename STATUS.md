@@ -9,6 +9,12 @@ Het bovenste bericht is het meest recente.
 - **Wat veranderde** `WorldMap.tick` tot de render distance en de hele hoogte, bewaren op de achtergrond, `FlyRoute` en `Unstuck` ook omlaag.
 - **Getest** `java Build.java`. Nog niet in het spel.
 
+## 2026-12-24 0.15.4.1
+
+- Veranderd: haal_uit_kist zocht alleen binnen 256 blokken in de huidige dimensie ("Ik weet geen kist met nether_bricks" terwijl de kist bekend was). Nu tot 4000 blokken met eerst een vlucht erheen; andere dimensie wordt gemeld.
+- Getest: bouw en controles.
+- Nog in het spel testen: nether bricks ophalen uit de verre nether-voorraad.
+
 ## 2026-12-24 · BEZIG · 0.15.4 route binnen 1 seconde
 
 - **Door** Claude
