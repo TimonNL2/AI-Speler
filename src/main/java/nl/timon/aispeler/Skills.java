@@ -2700,10 +2700,16 @@ final class Skills {
         for (int r = 3; r <= 6; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
             { final int fa = a, fb = b; if (Math.max(Math.abs(a), Math.abs(b)) == r && list.stream().noneMatch(o -> o[0] == fa && o[1] == fb)) list.add(new int[] { a, b }); }
         int[][] offs = list.toArray(new int[0][]);
+        // Niet bij een portaal (gezien: shulker naast het netherportaal, hij liep erdoor en de taak ging in de nether door).
+        var portals = new ArrayList<BlockPos>();
+        for (var q : BlockPos.betweenClosed(f.offset(-14, -4, -14), f.offset(14, 4, 14)))
+            if (lvl.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) portals.add(q.immutable());
         for (int dy : new int[] { 0, 1, -1 })
             for (int[] o : offs) {
                 var p = f.offset(o[0], dy, o[1]);
                 if (skip.contains(p)) continue;
+                final var pp = p;
+                if (portals.stream().anyMatch(q -> q.distSqr(pp) < 8 * 8)) continue;
                 var s = lvl.getBlockState(p);
                 if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
                 if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;

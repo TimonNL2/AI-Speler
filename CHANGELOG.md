@@ -2,12 +2,22 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.33
+
+- Samengevoegd: 0.15.32 (portals) en 0.15.31.1 (doelkist, verre voorraad).
+
 ## 0.15.32
 
 - Gaat hij per ongeluk door een portal, dan stopt elke stap meteen en gaat hij door datzelfde portal terug. Eerder vloog hij in de nether door naar de plek van een chest in de overworld.
 - Een portal is voor elke vliegroute nu een muur, en vlak ervoor laat hij de toetsen los. Alleen als hij er echt door moet, gaat hij erin.
 - Terug uit de nether neemt hij eerst het portal waar hij door kwam, niet een ouder portal dat hij nog kende.
 - Ligt een materiaal niet in de buurt, dan verspilt de bewaking geen tijd meer aan loskomen op dezelfde plek.
+
+## 0.15.31.1
+
+- Wat al in shulkers in de doelkist ligt (ook met de hand erin gelegd) telt als binnen; hij haalt het niet opnieuw.
+- Van ver weg haalt hij alleen wat hier echt ontbreekt (eerst: 1100 blokken vliegen voor 1 stick met planks bij zich).
+- Een shulker of kist zet hij niet meer binnen 8 blokken van een netherportaal neer.
 
 ## 0.15.31
 

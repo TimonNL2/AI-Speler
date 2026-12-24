@@ -2,12 +2,22 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.33
+
+- Samengevoegd: 0.15.32 en 0.15.31.1. Getest: bouw en controles. In het spel testen: zie beide versies hieronder.
+
 ## 2026-12-24 0.15.32
 
 - Gezien op 0.15.28: tijdens het wegleggen naast een portaal erdoor gegaan, en daarna ongeveer 3000 blokken door de nether naar de coördinaten van een shulker in de overworld. Geen schade.
 - Veranderd: `Brain.dimChanged/wrongWorld` (stap hoort bij een wereld), `Resources.Nether.undo/cameAt/expectT`, portaal is dicht op `WorldMap`, controle in `Brain.safeMove`, `Brain.notHere`.
 - Getest: bouw en controles.
 - Nog in het spel testen: een gewone nether-reis heen en terug (portaal in en uit), en vliegen vlak langs een portaal.
+
+## 2026-12-24 0.15.31.1
+
+- Veranderd: `Gather.start` telt `@shulker`-inhoud van doelkisten; `Gather` mengt verre voorraad alleen voor ontbrekende grondstoffen; `Skills.freeSpot` mijdt portalen.
+- Getest: bouw en controles.
+- Nog in het spel testen: hoofdopdracht met een handmatig gevulde shulker in "materials"; comparators zonder verre vlucht.
 
 ## 2026-12-24 0.15.31
 

@@ -479,7 +479,16 @@ final class Gather implements Skills.Task {
         // Eerst alleen wat hier ligt: kan ik het daarmee maken, dan niet naar de nether (gezien: 46 cobblestone slabs uit je
         // netherkisten, terwijl er duizenden keien bij je basis lagen).
         var have = available(c, false);
-        if (!Crafting.plan(Map.of(item, rest), have, recipes).missing().isEmpty()) have = available(c, true);
+        var nearMiss = Crafting.plan(Map.of(item, rest), have, recipes).missing();
+        if (!nearMiss.isEmpty()) {
+            // Alleen wat hier echt ontbreekt van ver halen (gezien: 1100 blokken vliegen voor 1 stick met 18 planks bij me,
+            // omdat voor de comparator iets anders ontbrak en toen alles van ver mocht).
+            var all = available(c, true); var mix = new HashMap<>(have);
+            for (var k : nearMiss.keySet()) { int extra = all.getOrDefault(k, 0) - have.getOrDefault(k, 0); if (extra > 0) mix.merge(k, extra, Integer::sum); }
+            int mixMiss = Crafting.plan(Map.of(item, rest), mix, recipes).missing().values().stream().mapToInt(Integer::intValue).sum();
+            int allMiss = Crafting.plan(Map.of(item, rest), all, recipes).missing().values().stream().mapToInt(Integer::intValue).sum();
+            have = mixMiss <= allMiss ? mix : all;
+        }
         String key = fill() ? "*" : item;
         // Een shulker als materiaal past niet in een shulker (dat staat Minecraft niet toe): los in de kist met jouw label.
         if (fill() && item.endsWith("shulker_box") && !outChest.containsKey(item)) {
@@ -1145,6 +1154,21 @@ final class Gather implements Skills.Task {
                 items.set(i, Map.entry(e.getKey(), e.getValue() - got));
             }
             if (!ids0.isEmpty()) say.accept("Van een eerdere poging ligt al klaar in shulker " + String.join(", ", ids0) + ". Dat doe ik niet opnieuw.");
+        }
+        // Shulkers in de doelkist die niet als pakket van deze opdracht bekend zijn (gezien: een shulker met 1728 nether
+        // bricks die met de hand in "materials" ging): wat erin zit telt ook als binnen, anders haalt hij het opnieuw.
+        if (!storeIn.isEmpty()) {
+            var inChest = new HashMap<String, Integer>();
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn))
+                ch.items().forEach((k, v) -> { if (k.endsWith("@shulker")) inChest.merge(k.substring(0, k.length() - 8), v, Integer::sum); });
+            for (int i = 0; i < items.size(); i++) {
+                var e = items.get(i);
+                int extra = inChest.getOrDefault(e.getKey(), 0) - already.getOrDefault(e.getKey(), 0);
+                int got = Math.min(e.getValue(), extra);
+                if (got <= 0) continue;
+                already.merge(e.getKey(), got, Integer::sum); items.set(i, Map.entry(e.getKey(), e.getValue() - got));
+                Log.d("GATHER", got + "x " + e.getKey() + " ligt al in shulkers in de doelkist");
+            }
         }
         // Losse lege shulker boxes die al in de doelkist liggen (een shulker_box als materiaal gaat los in die kist):
         // meetellen, anders maakt hij er bij elke start weer bij (gezien: 4 te veel).
