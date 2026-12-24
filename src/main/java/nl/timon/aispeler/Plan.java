@@ -121,7 +121,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             // nam hij de geselecteerde schematic.
             String stop = "(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook|alle|al";
             if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find() && !m.group(1).matches(stop)) naam = m.group(1);
-            if (naam.isEmpty()) { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); while (m.find()) if (!m.group(1).matches(stop)) { naam = m.group(1); break; } }
+            // "schematic Pumpkin 2x2-from-abfielder en stop ...": de naam loopt door tot het volgende stukje opdracht
+            // (gezien 24-12: alleen "Pumpkin", en "efdc's" brak af bij de apostrof).
+            if (naam.isEmpty()) { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-'’][\\w.\\-'’ ]*?)(?=\\s+(?:en\\s+)?(?:stop|doe|leg|zet|stopt|daarna|dan|verzamel|haal|in\\s+(?:de\\s+|een\\s+|mijn\\s+)?shulker\\w*|in\\s+(?:de\\s+|een\\s+)?kist\\w*|voor|van)\\b|\\s*[,;!?]|\\s*$)").matcher(t); while (m.find()) if (!m.group(1).strip().matches(stop)) { naam = m.group(1).strip(); break; } }
         }
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
         String sl = shulkerLabel(t);

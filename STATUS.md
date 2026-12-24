@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.63.1
+
+Getest op Stonehaven met 0.15.62 (laptop, alt):
+- pumpkin-lijst: 30 van 50 soorten in 35 min (gestopt op verzoek);
+- slime farm: met 2 ingrepen;
+- Pumpkin 2x2: compleet in 30 min, op 16 pumpkin seeds na.
+
+Deze versie fixt de ingrepen uit het Gather-deel (zie CHANGELOG). Nog in het spel te testen: alles uit 0.15.63 en 0.15.63.1. Bewegen (sand onder water, rondjes draaien) en Coach liggen bij de gear-thread.
+
 ## 2026-12-24 0.15.63
 
 - Aanleiding uit de pumpkin-ronde: 1889 dirt overgeslagen ("Geen vrijliggend dirt") en 92 birch_log in 463 s.

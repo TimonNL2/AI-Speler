@@ -176,7 +176,7 @@ final class Gather implements Skills.Task {
         gap.forEach((k, n) -> { if (indexOf(k) < 0) { items.add(Map.entry(k, n)); already.merge(k, -n, Integer::sum); } else delivered.merge(k, -n, Integer::sum); missing.remove(k); obtainTries.remove(k); if (!revisit.contains(k)) revisit.add(k); });
         returning = storing = false;
     }
-    private int clears;
+    private int clears; private String clearsFor = "";
     /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
     boolean fresh;
     private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
@@ -308,7 +308,7 @@ final class Gather implements Skills.Task {
     private boolean emptySource(Memory.Chest ch) {
         if (source(ch)) return true;
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
-        if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p)) return false;
+        if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p) || memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
         String r = Memory.role(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()));
         return !r.equals("invoer") && !r.equals("niet aanraken");
     }
@@ -556,6 +556,16 @@ final class Gather implements Skills.Task {
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
+            // Eerst ruimte maken, dan pas zelf halen (gezien 24-12: "zelf halen: 5x spruce_log" met een volle inventory, en
+            // "oak_planks kwam niet in mijn inventaris" tientallen keren bij de hoppers).
+            if (!item.equals(clearsFor)) { clearsFor = item; clears = 0; } // drie keer per item, niet per opdracht
+            if (free < 4 && clearInv != null && clears < 3) {
+                clears++;
+                say.accept("Mijn inventaris is bijna vol. Eerst leg ik wat ik hiervoor niet nodig heb in een kist.");
+                Log.d("GATHER", "inventaris bijna vol voor zelf halen bij " + item + " (vrij " + free + "): wegleggen");
+                batch = clearInv.get(); batchItem = null; fetching = false;
+                return Skills.Status.BUSY;
+            }
             // Zelf halen mag (instelling), of alleen binnen je MiniHUD-box als die er is (timon 23-12: "mag in de minihud
             // select box in de overworld hakken").
             var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
@@ -747,7 +757,8 @@ final class Gather implements Skills.Task {
     /** Hoeveel van dit item ik voor de hele lijst zelf moet halen: als ontbrekende grondstof of als tussenproduct dat ik
      * afgraaf. toObtain geeft maar één item terug (gezien: "totaal 0" voor moss_block en blue_ice). */
     /** Komt in de wereld te weinig vrijliggend voor om op te rekenen: altijd uit de grondstof craften. */
-    static final Set<String> RARE = Set.of("minecraft:blue_ice");
+    // terracotta: gezien 24-12, 163 s zoekvlucht naar badlands voor cyan terracotta terwijl clay bij de base ligt.
+    static final Set<String> RARE = Set.of("minecraft:blue_ice", "minecraft:packed_ice", "minecraft:terracotta");
     static int totalFor(Crafting.Result all, String key) {
         int n = all.missing().getOrDefault(key, 0);
         int made = 0;
@@ -772,8 +783,11 @@ final class Gather implements Skills.Task {
         ours.remove(at);
         return new Skills.Seq(List.of(
             Skills.pickUpShulker(at, "Shulker " + id + " oppakken"),
-            new Skills.Later("Shulker terug in de kist", () -> new Skills.Chest(origin, false,
-                st -> Skills.shulker(st) && (id.isEmpty() || id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " terug in de kist"))));
+            // Strikt: "Niets weggelegd" telt als mislukt (gezien 24-12: timons shulker met 90 wither roses bleef bij de bot, want
+            // na het oprapen kende hij het label niet meer). Dan een shulker zonder ander label, met spullen erin.
+            new Skills.Later("Shulker terug in de kist", () -> new Skills.Else(new Skills.Chest(origin, false,
+                st -> Skills.shulker(st) && (id.isEmpty() || id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " terug in de kist").strict(),
+                () -> new Skills.Chest(origin, false, st -> Skills.shulker(st) && !empty(st) && (Skills.shulkerLabel(st, memory).isEmpty() || id.equals(Skills.shulkerLabel(st, memory))), 1, "Shulker " + id + " terug in de kist").strict()))));
     }
     /** Hoeveel shulkers de rest van de lijst nog ongeveer vult (27 vakken per shulker). */
     private int shulkersNeeded() {
@@ -1090,7 +1104,7 @@ final class Gather implements Skills.Task {
             }
             double d = Math.sqrt(me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()))) + (far(ch) ? 100_000 : 0); // ver weg pas als laatste
             if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, d));
-            if (memory.shulkerStock(ch, id) > 0) srcs.add(new Src(ch, true, d + 24));
+            if (memory.shulkerStock(ch, id) > 0 && !guarded(id)) srcs.add(new Src(ch, true, d + 24));
         }
         srcs.sort(Comparator.comparingDouble(Src::cost));
         for (var s : srcs) {
@@ -1110,6 +1124,10 @@ final class Gather implements Skills.Task {
             need = netherTrip(id, need, new ArrayList<>(part), roof, tasks);
         }
     }
+    /** Spullen die jij in je eigen shulkers bewaart (wither roses) gebruik ik niet als grondstof, alleen als ze zelf op de lijst
+     * staan (gezien 24-12: twee keer 7 wither roses uit timons shulker gehaald voor black dye). */
+    static final Set<String> GUARDED = Set.of("minecraft:wither_rose");
+    private boolean guarded(String id) { return GUARDED.contains(id) && items.stream().noneMatch(e -> e.getKey().equals(id)); }
     private int netherTrip(String id, int need, List<Src> nether, boolean roof, List<Skills.Task> tasks) {
         {
             nether.sort(Comparator.comparingDouble(Src::cost));
