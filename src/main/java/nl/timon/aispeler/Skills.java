@@ -1872,7 +1872,7 @@ final class Skills {
             if (planning != null) {
                 if (!planning.isDone()) {
                     Walk.stop(c, h);
-                    if (System.currentTimeMillis() - planT > 4000) { planning.cancel(true); planning = null; legs = List.of(to); leg = 0; Log.d("VLIEGROUTE", "plannen duurde te lang, rechtdoor"); }
+                    if (System.currentTimeMillis() - planT > 1000) { planning.cancel(true); planning = null; legs = List.of(to); leg = 0; Log.d("VLIEGROUTE", "plannen duurde te lang, rechtdoor"); }
                     return Status.BUSY;
                 }
                 List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
@@ -1880,7 +1880,7 @@ final class Skills {
                 legs = r != null ? r : List.of(to); leg = 0; fly = null;
                 // Geen route en er zit iets voor me: eerst zo ver mogelijk omhoog en vandaar verder.
                 if (r == null && blocked) { var me = c.player.blockPosition(); int up = Math.min(12, clearUp(c, me)); if (up > 2) legs = List.of(me.above(up), to); }
-                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString());
+                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
             }
             if (leg >= legs.size()) return Status.done("");
             var wp = legs.get(leg);
@@ -1909,6 +1909,8 @@ final class Skills {
                 legs = null; return Status.BUSY;
             }
             leg++;
+            // De route kwam maar een deel van de weg (tijd op): vanaf hier verder plannen.
+            if (last && !wp.equals(to)) { legs = null; return Status.BUSY; }
             return last ? s : Status.BUSY;
         }
     }

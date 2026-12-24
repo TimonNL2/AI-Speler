@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.15.4 route binnen 1 seconde
+
+- **Door** Claude
+- **Wat veranderde** `WorldMap.plan`: elke cel één keer nakijken, `PLAN_MS`, deelroutes; `FlyRoute` plant verder aan het eind van een deelroute.
+- **Getest** `java Build.java`: 400 blocks door een nagemaakt bos in ongeveer 0,2 s. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.15.3 proefvlucht met de echte hitbox
 
 - **Door** Claude

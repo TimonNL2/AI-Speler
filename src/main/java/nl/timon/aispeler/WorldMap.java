@@ -178,10 +178,15 @@ final class WorldMap {
         m.put(k, new Section(sol, dan, old == null ? new long[64] : old.water())); dirty = true;
     }
     /** Zuiver Java (te testen zonder Minecraft): punten als {x, y, z}. */
+    /** Zo lang mag het plannen van een route hooguit duren (timon 24-12: binnen 1 seconde). */
+    static final int PLAN_MS = 700;
     static List<int[]> plan(String dim, int[] from, int[] to, int maxNodes, int minY, int maxY) {
         record N(int x, int y, int z) {}
         record E(N n, double f) {}
-        final int S = 2;
+        final int S = 2; final long end = System.nanoTime() + PLAN_MS * 1_000_000L;
+        // Elke cel maar één keer nakijken: dat kostte de meeste tijd.
+        var cost = new HashMap<N, Double>();
+        java.util.function.ToDoubleFunction<N> cc = q -> { Double v = cost.get(q); if (v == null) { v = cellCost(dim, q.x * S, q.y * S, q.z * S, S); cost.put(q, v); } return v; };
         var start = new N(Math.floorDiv(from[0], S), Math.floorDiv(from[1], S), Math.floorDiv(from[2], S));
         var goal = new N(Math.floorDiv(to[0], S), Math.floorDiv(to[1], S), Math.floorDiv(to[2], S));
         var open = new PriorityQueue<E>(Comparator.comparingDouble(E::f));
@@ -189,9 +194,11 @@ final class WorldMap {
         g.put(start, 0.0); open.add(new E(start, 0));
         N best = start; double bestH = Double.MAX_VALUE; int expanded = 0;
         while (!open.isEmpty() && expanded < maxNodes) {
+            if ((expanded & 255) == 0 && System.nanoTime() > end) break;
             var e = open.poll(); var n = e.n();
             double gn = g.getOrDefault(n, Double.MAX_VALUE);
             double h = Math.sqrt(sq(n.x - goal.x) + sq(n.y - goal.y) + sq(n.z - goal.z));
+            if (e.f() > gn + 1.3 * h + 1e-6 && !n.equals(start)) continue; // al via een kortere weg bekeken
             if (h < bestH) { bestH = h; best = n; }
             if (h <= 1.5) { best = n; break; }
             expanded++;
@@ -199,13 +206,13 @@ final class WorldMap {
                 if (dx == 0 && dy == 0 && dz == 0) continue;
                 var m = new N(n.x + dx, n.y + dy, n.z + dz);
                 if (m.y * S < minY || m.y * S + 1 > maxY) continue;
-                double cell = cellCost(dim, m.x * S, m.y * S, m.z * S, S);
+                double cell = cc.applyAsDouble(m);
                 if (cell < 0 && !m.equals(goal)) continue;
                 // Schuin: geen hoekjes afsnijden (ook de rechte buren moeten vrij zijn).
                 if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1) {
-                    boolean cut = dx != 0 && cellCost(dim, (n.x + dx) * S, n.y * S, n.z * S, S) < 0
-                        || dy != 0 && cellCost(dim, n.x * S, (n.y + dy) * S, n.z * S, S) < 0
-                        || dz != 0 && cellCost(dim, n.x * S, n.y * S, (n.z + dz) * S, S) < 0;
+                    boolean cut = dx != 0 && cc.applyAsDouble(new N(n.x + dx, n.y, n.z)) < 0
+                        || dy != 0 && cc.applyAsDouble(new N(n.x, n.y + dy, n.z)) < 0
+                        || dz != 0 && cc.applyAsDouble(new N(n.x, n.y, n.z + dz)) < 0;
                     if (cut) continue;
                 }
                 double step = Math.sqrt(dx * dx + dy * dy + dz * dz) * Math.max(1, cell);
@@ -216,13 +223,15 @@ final class WorldMap {
                 }
             }
         }
-        if (bestH > 3) return null; // niet (bijna) bij het doel gekomen
+        // Niet (bijna) bij het doel: het stuk dat wel lukte is genoeg om door te vliegen; onderweg plan ik de rest.
+        double all = Math.sqrt(sq(start.x - goal.x) + sq(start.y - goal.y) + sq(start.z - goal.z)); boolean partial = bestH > 3;
+        if (partial && all - bestH < 8) return null;
         var cells = new ArrayList<N>();
         for (var n = best; n != null; n = prev.get(n)) cells.add(n);
         Collections.reverse(cells);
         var pts = new ArrayList<int[]>(); pts.add(from); // vanaf waar ik echt ben (niet het midden van mijn cel)
         for (var n : cells.subList(1, cells.size())) pts.add(new int[] { n.x * S + 1, n.y * S, n.z * S + 1 });
-        pts.add(to);
+        if (!partial) pts.add(to);
         // Uitdunnen: zo ver mogelijk rechtdoor zolang de lijn vrij is.
         var out = new ArrayList<int[]>(); int i = 0;
         while (i < pts.size() - 1) {
@@ -270,8 +279,8 @@ final class WorldMap {
         java.util.function.LongFunction<int[]> at = k -> new int[] { (int) (k >> 40) - 512 + from[0], (int) (k >> 20 & 0xFFFFF) - 512 + from[1], (int) (k & 0xFFFFF) - 512 + from[2] };
         java.util.function.Predicate<int[]> fr = p -> ok.computeIfAbsent(id.applyAsLong(p), k -> free.test(p));
         java.util.function.ToDoubleFunction<int[]> h = p -> Math.sqrt(sq(p[0] - to[0]) + sq(p[1] - to[1]) + sq(p[2] - to[2]));
-        long s = id.applyAsLong(from), goal = id.applyAsLong(to); g.put(s, 0.0); open.add(new E(s, 0)); int seen = 0;
-        while (!open.isEmpty() && seen++ < maxNodes) {
+        long s = id.applyAsLong(from), until = System.nanoTime() + 150_000_000L, goal = id.applyAsLong(to); g.put(s, 0.0); open.add(new E(s, 0)); int seen = 0;
+        while (!open.isEmpty() && seen++ < maxNodes && ((seen & 255) != 0 || System.nanoTime() < until)) {
             long n = open.poll().n(); var p = at.apply(n);
             if (n == goal) {
                 var out = new LinkedList<int[]>(); for (Long k = n; k != null && k != s; k = prev.get(k)) out.addFirst(at.apply(k));

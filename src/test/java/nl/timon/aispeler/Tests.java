@@ -913,6 +913,16 @@ public class Tests {
             for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++)
                 if (sx != 0 || sy != 0 || sz != 0) WorldMap.map("test:lava").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
             int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            // Een bos van 400 blocks lang: een route binnen een seconde, en nergens door een stam.
+            for (int sx = -3; sx < 28; sx++) for (int sz = -6; sz <= 6; sz++) for (int sy = 0; sy < 3; sy++) {
+                long[] w = new long[64]; var pr = new Random(sx * 31L + sz * 977L);
+                for (int k = 0; k < 5; k++) { int px = pr.nextInt(16), pz = pr.nextInt(16); for (int y = 0; y < 16; y++) { int idx = (y << 8) | (pz << 4) | px; w[idx >> 6] |= 1L << (idx & 63); } }
+                WorldMap.map("test:bos").put(WorldMap.key(sx, sy, sz), new WorldMap.Section(w, new long[64]));
+            }
+            long bt = System.nanoTime(); int[] fa = { 0, 20, 0 }, fb = { 400, 20, 10 }; var fr = WorldMap.plan("test:bos", fa, fb, 150_000, 0, 46); long bms = (System.nanoTime() - bt) / 1_000_000;
+            boolean fok = fr != null && bms < 1000; var fp = fa; if (fr != null) for (var q : fr) { if (fp != fa) fok &= WorldMap.clear("test:bos", fp, q); fp = q; }
+            System.out.println("route door het bos: " + (fr == null ? "geen" : fr.size() + " stukken tot x " + fr.getLast()[0]) + " in " + bms + " ms");
+            ok(fok, "route door een bos binnen 1 seconde");
             // Dichtbij, blok voor blok: om een muur heen, en geen route als alles dicht is.
             var nr = WorldMap.near(new int[] { 0, 5, 0 }, new int[] { 6, 5, 0 }, q -> q[0] != 3 || q[2] == 4, q -> false, 15_000);
             ok(nr != null && nr.getLast()[0] == 6 && nr.stream().anyMatch(q -> q[2] == 4) && WorldMap.near(new int[] { 0, 5, 0 }, new int[] { 6, 5, 0 }, q -> q[0] != 3, q -> false, 5_000) == null, "korte vliegroute om een muur");

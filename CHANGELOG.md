@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Route binnen 1 seconde:** het plannen van een lange vliegroute is veel sneller en stopt na 0,7 seconde. Is hij dan nog niet bij het doel, dan vliegt hij het stuk dat al klaar is en plant hij onderweg verder. Eerder kon dit 4 seconden duren en vloog hij daarna rechtdoor.
+
 ## 0.15.3
 
 Voor Minecraft 26.3 met Fabric API.
