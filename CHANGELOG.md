@@ -2,7 +2,7 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
-## 0.14.1
+## 0.15.0
 
 Voor Minecraft 26.3 met Fabric API.
 

@@ -2,7 +2,7 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-24 · BEZIG · 0.14.1 altijd alle gevraagde enchants
+## 2026-12-24 · BEZIG · 0.15.0 altijd alle gevraagde enchants
 
 - **Door** Claude
 - **Aanleiding** timon: altijd alle enchants die hij vraagt, met extra diamond gear; op de chestplate gewoon Protection 4.
