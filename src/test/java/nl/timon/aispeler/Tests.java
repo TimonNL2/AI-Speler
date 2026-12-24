@@ -1210,6 +1210,7 @@ public class Tests {
         ok(Plan.gearOrders("maak een extra armor set").equals(List.of(new Plan.GearSet(1, true, false, true, false))) && Plan.gearOrders("diamond set").isEmpty() && Plan.gearOrders("maak een kist en een extra deur").isEmpty(), "gewone gear-opdracht blijft één stap");
         ok(Resources.blockFor("minecraft:glowstone") == null && "minecraft:glowstone".equals(Resources.blockFor("minecraft:glowstone_dust")) && Resources.blockFor("minecraft:snow_block") == null
             && !Resources.Dig.builtId("minecraft:snow_block") && Resources.Dig.builtId("minecraft:iron_block") && Skills.underwater("minecraft:kelp") && !Skills.underwater("minecraft:sand"), "glowstone en snow via dust en snowballs, kelp onder water");
+        ok(Brain.enoughNear(16, 64) && !Brain.enoughNear(15, 64) && !Brain.enoughNear(0, 0), "lapis: niet ver weg als er dichtbij genoeg ligt");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

@@ -1137,6 +1137,20 @@ public final class Brain {
         }
         return tasks.isEmpty() ? null : new Skills.Seq(tasks);
     }
+    /** Een stuk gear uit een kist, maar niet ver weg als ik het met diamonds van dichtbij kan craften. */
+    Skills.Task pieceTask(Minecraft c, String piece) {
+        var t = fetchTask(c, piece, 1, Gather.RANGE);
+        if (t != null) return t;
+        int dia = Skills.count(c, Skills.item(GearSet.DIAMOND)), need = GearSet.diamonds(piece);
+        for (var s : sources(c, GearSet.DIAMOND, Gather.RANGE)) dia += s.getValue();
+        return need > 0 && dia >= need ? null : fetchTask(c, piece, 1);
+    }
+    /** Voorraad waarvan het aantal niet precies hoeft (lapis): ligt minstens een kwart dichtbij, dan niet ver weg voor de rest. */
+    Skills.Task stockTask(Minecraft c, String id, int n) {
+        int near = 0; for (var s : sources(c, id, Gather.RANGE)) near += s.getValue();
+        return enoughNear(near, n) ? fetchTask(c, id, n, Gather.RANGE) : fetchTask(c, id, n);
+    }
+    static boolean enoughNear(int near, int n) { return near > 0 && near * 4 >= n; }
     /** Naar de xp-farm en daar slaan tot ik dit level heb; null als ik geen xp-farm ken. */
     Skills.Task levelsTask(Minecraft c, int lv) {
         Memory.Place farm = null; String farmName = null;

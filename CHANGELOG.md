@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.44
+
+- Gear maken: een stuk gear dat ver weg in een kist ligt haalt hij niet meer op als hij het met diamonds van dichtbij kan craften.
+- Lapis: ligt er dichtbij minstens een kwart van wat hij wil, dan vliegt hij niet ver weg voor de rest.
+
 ## 0.15.43.1
 
 - Craften kijkt eerst alleen naar kisten dichtbij (300 blocks). Is dat genoeg, dan geen verre reis meer voor een paar planks (gezien: 1100 blocks voor 2 oak planks).

@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.44
+
+- Nieuw: `Brain.pieceTask` en `Brain.stockTask`, gebruikt in `Gear` voor stukken gear en lapis, zodat hij niet onnodig ver vliegt.
+- Getest: bouw en controles. Nog in het spel testen: diamond tools op het tweede account.
+
 ## 2026-12-24 0.15.43.1
 
 - Veranderd: `Brain` case `Plan.Maak` plant eerst met kisten binnen `Gather.RANGE`, pas daarna tot 2000 blocks. Getest: bouw en controles. Nog in het spel: iron pickaxe/chest craften bij base1 zonder verre reis.

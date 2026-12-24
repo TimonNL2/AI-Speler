@@ -168,7 +168,7 @@ final class Gear implements Skills.Task {
         final String piece = pieces.get(k), nice = nice(piece);
         if (work == null) {
             // Halen uit een kist, anders craften.
-            var t = f("halen " + k) == 0 ? b.fetchTask(c, piece, 1) : null;
+            var t = f("halen " + k) == 0 ? b.pieceTask(c, piece) : null;
             if (t != null) { fails.merge("halen " + k, 1, Integer::sum); start("halen", t); return; }
             start("craften", b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1))); return;
         }
@@ -179,7 +179,7 @@ final class Gear implements Skills.Task {
             if (!bad(work)) { fails.merge("opnieuw " + k, 1, Integer::sum); Log.d("GEAR", nice + " heeft [" + sig + "], geen Protection: opnieuw enchanten"); }
             start("grindstone", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(same, nice)))); return;
         }
-        if (count(c, "minecraft:lapis_lazuli") < 3) { var t = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 32); start("lapis halen", t != null ? t : Skills.failing("Ik ken geen kist met lapis lazuli.")); return; }
+        if (count(c, "minecraft:lapis_lazuli") < 3) { var t = b.stockTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 32); start("lapis halen", t != null ? t : Skills.failing("Ik ken geen kist met lapis lazuli.")); return; }
         // Elk stuk kost 3 levels en moet er 30 hebben. Een paar extra levels scheelt een ronde, veel extra kost juist tijd.
         if (c.player.experienceLevel < 30) { int todo = 0; for (var s : assign(c, pieces, only)) if (s == null || !s.isEnchanted()) todo++; toFarm(c, 30 + 3 * Math.min(2, Math.max(0, todo - 1))); return; }
         if (unwear(c, work)) return;
@@ -281,7 +281,7 @@ final class Gear implements Skills.Task {
         if (count(c, "minecraft:lapis_lazuli") < 3) {
             if (f("reserve lapis") >= 2) return false;
             fails.merge("reserve lapis", 1, Integer::sum);
-            var t = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 48);
+            var t = b.stockTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 48);
             if (t == null) return false;
             start("lapis halen", new Skills.Optional(t, "Lapis halen")); return true;
         }
@@ -444,7 +444,7 @@ final class Gear implements Skills.Task {
             Skills.Task t = null; String key = null;
             var got = assign(c, pieces, only);
             boolean table = false; for (var s : got) if (s == null || !s.isEnchanted()) table = true;
-            if (k < pieces.size()) { if (got[k] == null) { fails.merge("halen " + k, 1, Integer::sum); t = b.fetchTask(c, pieces.get(k), 1); key = "halen"; } }
+            if (k < pieces.size()) { if (got[k] == null) { fails.merge("halen " + k, 1, Integer::sum); t = b.pieceTask(c, pieces.get(k)); key = "halen"; } }
             else if (k >= 20 && k < 20 + pieces.size()) {
                 // Wat er niet in een kist lag: craften (diamonds uit je kisten).
                 if (got[k - 20] == null) { t = b.makeTask(c, new Plan.Maak(pieces.get(k - 20).replace("minecraft:", ""), 1)); key = "craften"; }
@@ -453,11 +453,11 @@ final class Gear implements Skills.Task {
                 String piece = pieces.get(k - 30); var m = got[k - 30]; int mains = 0, spare = spares(c, piece).size();
                 for (int j = 0; j <= k - 30; j++) if (pieces.get(j).equals(piece)) mains++;
                 if (m != null && id(m).equals(piece) && (!m.isEnchanted() || !lacks(m).isEmpty()) && spare < mains) {
-                    t = b.fetchTask(c, piece, 1);
+                    t = b.pieceTask(c, piece);
                     if (t == null && count(c, GearSet.DIAMOND) + b.known(GearSet.DIAMOND) >= GearSet.diamonds(piece)) t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1));
                     key = "reserve maken";
                 }
-            } else if (k == 40) { int n = 64 - count(c, "minecraft:lapis_lazuli"); if (table && n > 32) { t = b.fetchTask(c, "minecraft:lapis_lazuli", n); key = "lapis halen"; } }
+            } else if (k == 40) { int n = 64 - count(c, "minecraft:lapis_lazuli"); if (table && n > 32) { t = b.stockTask(c, "minecraft:lapis_lazuli", n); key = "lapis halen"; } }
             else if (k == 41) {
                 if (Skills.count(c, Skills::food) < 16) for (var f : List.of("minecraft:cooked_porkchop", "minecraft:cooked_beef", "minecraft:golden_carrot", "minecraft:bread", "minecraft:baked_potato", "minecraft:cooked_mutton", "minecraft:cooked_chicken",
                         "minecraft:cooked_cod", "minecraft:cooked_salmon", "minecraft:pumpkin_pie", "minecraft:apple", "minecraft:carrot", "minecraft:potato", "minecraft:melon_slice", "minecraft:sweet_berries")) {
@@ -747,9 +747,9 @@ final class Gear implements Skills.Task {
                 boolean needFetch = plain == 0 || Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3;
                 if (needFetch && Resources.Toss.free(c) < 2 && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(2, Books::drop)); return Skills.Status.BUSY; }
                 // Lapis meteen mee als ik toch books ga halen: 3 per book.
-                if (plain == 0 && Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 60 && fails.getOrDefault("lapis halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } }
+                if (plain == 0 && Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 60 && fails.getOrDefault("lapis halen", 0) < 2) { var f = b.stockTask(c, "minecraft:lapis_lazuli", 64); if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } }
                 if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
-                if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.fetchTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
+                if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.stockTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (fails.getOrDefault("enchanten", 0) >= 4 || fails.getOrDefault("levels halen", 0) >= 6) { phase = 1; return Skills.Status.BUSY; }
                 var farmAt = b.xpFarm();
                 boolean atFarm = farmAt != null && c.player.blockPosition().distSqr(farmAt) < 128 * 128;
