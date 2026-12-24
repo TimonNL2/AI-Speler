@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.5.2
+
+- Is de uitvoerkist van een smelter bijna vol met iets anders (zoals stone), dan haalt hij die eerst leeg en legt het weg.
+- Geen kist met ruimte bij je basis: hij zet zelf een dubbelkist neer (en maakt de kisten als hij er geen twee heeft).
+
 ## 0.15.5.1
 
 - In de invoerkist van een smelter komen alleen nog items die echt in een oven smelten (vanilla smeltrecept), met een harde controle vlak voor het neerleggen, ook bij doorspoelen. Gezien: quartz blocks, coal ore en een powered rail in de smelter.

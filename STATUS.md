@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.5.2
+
+- Veranderd: `MachineSmelt.clearOut` (uitvoerkist met 1500+ andere items eerst leeghalen en wegleggen); `stashTask` zet bij de basis een dubbelkist (`doubleSide`), maakt kisten zo nodig.
+- Getest: bouw en controles.
+- Nog in het spel testen: leeghalen van de uitvoerkist, dubbelkist neerzetten bij de basis.
+
 ## 2026-12-24 0.15.5.1
 
 - Veranderd: `Recipes.smeltable` (vanilla smeltrecepten); `Machine.smelts` vereist dat; `Skills.Chest.putGuard` weigert niet-smeltbare items in een invoerkist; `Brain.label` geeft machinekisten de rol invoer/uitvoer zodat `Store` ze overslaat.

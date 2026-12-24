@@ -235,6 +235,8 @@ final class Stations {
         static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
         static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 20 * 60_000L; }
         private long lastGain; private int flushes;
+        /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
+        static volatile java.util.function.BiFunction<net.minecraft.core.BlockPos, String, Skills.Task> clearOut;
         /** Iets dat smelt om vastzittende items door de smelter te spoelen (timon 23-12: "5 stacks cobblestone erin, dat spoelt
          * de rest weg"). Brandstof hoeft niet: dat doen zijn tapijt-dupers. */
         private Skills.Task flush(Minecraft c) {
@@ -268,6 +270,9 @@ final class Stations {
             if (got > before) { int dlt = got - before; PENDING.computeIfPresent(m.out(), (k, v) -> v[0] - dlt <= 0 ? null : new long[] { v[0] - dlt, v[1] }); }
             if (!checked) {
                 checked = true;
+                // Uitvoerkist bijna vol met iets anders (timon: zat vol met stone): eerst leeghalen en wegleggen.
+                var co = clearOut; var t = co == null ? null : co.apply(m.out(), out);
+                if (t != null) { sub = t; Log.d("SMELTER", "uitvoerkist bijna vol: eerst leeghalen"); }
                 var p = PENDING.get(m.out());
                 if (p != null && System.currentTimeMillis() - p[1] > 20 * 60_000L) { PENDING.remove(m.out()); p = null; }
                 if (p != null && p[0] >= want) { put = true; Log.d("SMELTER", "er zit nog " + p[0] + "x van eerder in de smelter: niet opnieuw vullen"); }

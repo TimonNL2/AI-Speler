@@ -349,6 +349,16 @@ public final class Brain {
     }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
+        if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
+            if (memory == null) return null;
+            var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ());
+            if (ch == null) return null;
+            int other = 0; for (var e : ch.items().entrySet()) if (!e.getKey().equals(want) && !e.getKey().contains("@")) other += e.getValue();
+            if (other < 1500) return null;
+            var mc = Minecraft.getInstance();
+            return new Skills.Seq(List.of(new Skills.Chest(pos, true, st -> !itemId(st).equals(want), Math.min(other, 20 * 64), "Uitvoerkist leeghalen"),
+                storeTask(mc, st -> !itemId(st).equals(want))));
+        };
         if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
             if (memory == null || st.isEmpty()) return true;
             String l = label(Minecraft.getInstance(), pos);
@@ -639,6 +649,24 @@ public final class Brain {
             if (Skills.shulker(s) && Skills.shulkerRoom(s) > 0) hasShulker = true;
             if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
         }
+        // Bij je basis zonder ruimte (timon: dan mag hij extra dubbelkisten bijbouwen bij de base): een dubbelkist zetten,
+        // en zelf de kisten maken als ik er geen twee heb.
+        if (!hasShulker && Resources.nearBases(p.blockPosition(), 64)) {
+            var side = doubleSide(c, spot);
+            if (side != null) {
+                int chests = 0;
+                for (int i = 0; i < 36; i++) if (itemId(inv.getItem(i)).equals("minecraft:chest")) chests += inv.getItem(i).getCount();
+                var tasks = new ArrayList<Skills.Task>();
+                if (chests < 2) tasks.add(make(c, new Plan.Maak("chest", 2 - chests)));
+                var isChest = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> itemId(st).equals("minecraft:chest");
+                tasks.add(new Skills.PlaceAt(spot, isChest, "kist"));
+                tasks.add(new Skills.PlaceAt(side, isChest, "tweede kist (dubbelkist)"));
+                tasks.add(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe dubbelkist leggen"));
+                say.accept("Geen kist met ruimte bij je basis: ik zet een dubbelkist neer bij " + spot.toShortString() + ".");
+                Log.d("KIST", "nieuwe dubbelkist bij de basis: " + spot.toShortString() + " + " + side.toShortString());
+                return new Skills.Seq(tasks);
+            }
+        }
         if (!hasShulker && !hasChest) return null;
         if (hasShulker) {
             say.accept("Geen kist met ruimte in de buurt: ik stop alles in een shulker en neem hem weer mee.");
@@ -650,6 +678,19 @@ public final class Brain {
         say.accept("Geen kist met ruimte in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
         return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
             new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen")));
+    }
+    /** Een vrij buurvak voor de tweede helft van een dubbelkist (zelfde hoogte, vaste grond, geen andere kist ernaast). */
+    private BlockPos doubleSide(Minecraft c, BlockPos spot) {
+        var lvl = c.level;
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var q = spot.relative(d);
+            if (!lvl.getBlockState(q).canBeReplaced() || !lvl.getBlockState(q).getFluidState().isEmpty() || !lvl.getBlockState(q.above()).isAir()) continue;
+            if (lvl.getBlockState(q.below()).getCollisionShape(lvl, q.below()).isEmpty() || lvl.getBlockEntity(q.below()) != null) continue;
+            boolean nextTo = false;
+            for (var e : net.minecraft.core.Direction.Plane.HORIZONTAL) if (!q.relative(e).equals(spot)) nextTo |= lvl.getBlockEntity(q.relative(e)) != null;
+            if (!nextTo && c.player.blockPosition() != null && !q.equals(c.player.blockPosition()) && !q.equals(c.player.blockPosition().above())) return q;
+        }
+        return null;
     }
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
