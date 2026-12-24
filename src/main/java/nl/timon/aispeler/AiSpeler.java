@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.42";
+    static final String VERSION = "0.15.42.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -452,6 +452,7 @@ public final class AiSpeler implements ClientModInitializer {
                 }
             }
             java.nio.file.Files.writeString(dir.resolve(from + ".ip"), ip);
+            java.nio.file.Files.writeString(dir.resolve(name + ".van"), from);
             LOG.info("Geheugen van {} overgenomen als {}", from, name);
         } catch (Exception e) { LOG.warn("Geheugen overnemen mislukt: {}", e.toString()); }
     }
@@ -1534,7 +1535,15 @@ public final class AiSpeler implements ClientModInitializer {
                     long learned = Files.getLastModifiedTime(routeFile).toMillis();
                     try (var f = Files.walk(dir.resolve(srv), 3)) { newer = f.anyMatch(p -> { try { return p.toString().endsWith(".ndjson.gz") && Files.getLastModifiedTime(p).toMillis() > learned; } catch (IOException e) { return false; } }); }
                 }
-                if (newer) { var r = Routes.learn(dir.resolve(srv)); if (r.minutes > 0) { r.write(routeFile); Routes.use(r); } }
+                // Overgenomen geheugen (ander account): ook de opnames onder de oude naam tellen mee.
+                Path van = routeFile.resolveSibling(srv + ".van"); Path old = null;
+                if (Files.isRegularFile(van)) {
+                    String from = Files.readString(van).trim(); old = dir.resolve(from);
+                    var oldRoutes = routeFile.resolveSibling(from + "-routes.json.gz");
+                    // Routes onder de nieuwe naam kleiner dan het origineel (alleen de nieuwe opnames geleerd): opnieuw leren uit allebei.
+                    if (Files.isRegularFile(oldRoutes) && (!Files.isRegularFile(routeFile) || Files.size(routeFile) < Files.size(oldRoutes))) newer = true;
+                }
+                if (newer) { var r = Routes.learn(dir.resolve(srv), old); if (r.minutes > 0) { r.write(routeFile); Routes.use(r); } }
             } catch (IOException | RuntimeException e) { LOG.warn("Routes leren mislukt", e); }
             try {
                 if (!force && Files.isRegularFile(file)) {

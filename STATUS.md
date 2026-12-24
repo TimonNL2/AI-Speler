@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.42.1
+
+- Veranderd: `Routes.learn(Path...)`; `adoptMemory` schrijft `<naam>.van`; stijl/routes leren telt de oude opnamemap mee. Oorzaak: na overnemen leerde hij routes alleen uit de nieuwe (lege) opnamemap en overschreef 537 KB met 786 bytes. Getest: bouw en controles. Nog in het spel: routes blijven heel na herstart met de alt.
+
 ## 2026-12-24 0.15.42
 
 - Tijdelijke regel van timon (24-12): de bot gebruikt zijn netherite tools en wapens nu niet, later wel (`netheriteLenen`, standaard uit).

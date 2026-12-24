@@ -107,11 +107,13 @@ final class Routes {
     }
 
     // ------------------------------------------------------------------ leren
-    static Routes learn(Path serverRecordings) throws IOException {
+    static Routes learn(Path... serverRecordings) throws IOException {
         var r = new Routes();
-        if (!Files.isDirectory(serverRecordings)) return r;
-        List<Path> parts;
-        try (var files = Files.walk(serverRecordings, 3)) { parts = new ArrayList<>(files.filter(f -> f.getFileName().toString().endsWith(".ndjson.gz")).toList()); }
+        List<Path> parts = new ArrayList<>();
+        for (Path dir : serverRecordings) {
+            if (dir == null || !Files.isDirectory(dir)) continue;
+            try (var files = Files.walk(dir, 3)) { parts.addAll(files.filter(f -> f.getFileName().toString().endsWith(".ndjson.gz")).toList()); }
+        }
         parts.sort(Comparator.comparing(Path::toString)); // sessie en deel op volgorde
         long ticks = 0;
         for (Path f : parts) {

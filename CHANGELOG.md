@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.42.1
+
+- Overgenomen geheugen: routes leert hij uit de opnames van allebei de accounts, zodat de oude routes niet verdwijnen. Was het routebestand al gekrompen, dan leert hij het opnieuw.
+
 ## 0.15.42
 
 - Nieuw: diamond gear zonder netherite. "@ai maak diamond tools en een extra diamond armor set" maakt eerst tools voor hemzelf (sword, Fortune pickaxe, Silk Touch pickaxe, axe, shovel) en daarna een extra set voor in een kist, allebei met alle enchants en Mending.
