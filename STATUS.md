@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.51
+
+- Nieuw: `Plan.pieceOrder` (één stuk met enchants naar keuze) loopt via `GearSet` met `stuk`, `wens` en `plek`; `Gear.wish` vervangt voor dat stuk de vaste lijst `WANT` zolang de opdracht loopt.
+- Nieuw: `OwnStore` (eigen opslag, label "ai boeken", plek en vorm in het geheugen onder `eigenOpslag`), `Gear.keepBook` en `Gear.surplus` (welke books door de grindstone gaan).
+- Getest: bouw en controles. Nog in het spel testen: de eigen opslag neerzetten, books hergebruiken, de vervangende shovel voor timon maken en in zijn shulker leggen.
+
 ## 2026-12-24 0.15.50
 
 - Aanleiding: `Gear` haalde enchanted diamond tools van timon uit kisten en `Stations.Grind` haalde de enchants van zijn shovel af, in een lus door een curse. Versies 0.15.42 t/m 0.15.49 niet meer gebruiken voor gear-opdrachten.

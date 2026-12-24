@@ -2,6 +2,17 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.51
+
+- Nieuw: één stuk diamond gear met de enchants die jij kiest, eventueel voor een vaste kist of shulker. Bijvoorbeeld "@ai maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op x y z". Typefouten in de enchants mogen.
+- Nieuw: de bot krijgt een eigen opslag bij je base: 12 dubbele kisten in nette rijen, met het label "ai boeken". "@ai bouw eigen opslag" zet ze neer, "@ai waar komt je eigen opslag" laat eerst alleen de plek zien, en met "@ai bouw eigen opslag op x y z" kies je zelf de hoek.
+- Zijn books en reservestukken gaan in die opslag, niet meer in jouw kisten. Heeft hij een book nodig, dan kijkt hij daar eerst.
+- Overbodige enchanted books gaan door de grindstone; de gewone books gebruikt hij opnieuw. Books met alleen een curse legt hij apart.
+- Sneller: maakt een opdracht ook een diamond pickaxe, dan craft hij die in de mijn zodra hij 3 diamonds heeft en mint hij daarmee verder.
+- Hij craft daarvoor eigen stukken en reservestukken, en koopt de books die nog missen bij de librarians. Pas als dat niet lukt pakt hij hooguit 3 passende enchanted books uit jouw kisten, en dat zegt hij erbij.
+- Kan een enchant niet op dat stuk, of gaan twee enchants niet samen, dan zegt hij dat meteen.
+- In het log staat bij elke kist nu ook waarvoor hij iets pakte of weglegde.
+
 ## 0.15.50
 
 Belangrijke fix: in 0.15.42 tot en met 0.15.49 kon een gear-opdracht jouw eigen enchanted tools uit een kist pakken en in de grindstone leggen.

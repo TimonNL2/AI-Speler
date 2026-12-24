@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.50";
+    static final String VERSION = "0.15.51";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1035,6 +1035,10 @@ public final class AiSpeler implements ClientModInitializer {
         // "craft alle items van deze schematic": direct, zonder taalmodel.
         var mineOrder = lastQuestion == null ? Plan.mineOrder(text) : null;
         if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return; }
+        var ownStore = lastQuestion == null ? Plan.ownStoreOrder(text) : null;
+        if (ownStore != null) { start(c, new Plan(List.of(ownStore), "", null)); return; }
+        try { var piece = lastQuestion == null ? Plan.pieceOrder(text) : null; if (piece != null) { start(c, new Plan(List.of(piece), "", null)); return; } }
+        catch (IllegalArgumentException e) { tell(e.getMessage()); return; }
         var gearOrder = lastQuestion == null ? Plan.gearOrders(text) : List.<Plan.Step>of();
         if (!gearOrder.isEmpty()) { start(c, new Plan(gearOrder, "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }

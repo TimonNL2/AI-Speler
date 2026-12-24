@@ -46,6 +46,13 @@ final class Resources {
     /** Genoeg pickaxe voor een mijnreis (gezien 24-12: op y 3 was de enige iron pickaxe op, zonder werkbank kon hij geen nieuwe
      * maken en kwam hij niet meer weg). Vooraf: pickaxes, sticks en een crafting table mee. Onder de grond: zelf een nieuwe craften. */
     static final class Kit {
+        /** Een gear-opdracht maakt toch een diamond pickaxe: dan meteen na de eerste 3 diamonds, en daar verder mee minen (24-12: 18
+         * minuten voor 12 diamonds met iron). spent: diamonds die daarin gingen, zodat ze toch als gehaald tellen. */
+        static volatile boolean diamondPick; static volatile int spent;
+        static boolean upgrade(boolean wanted, String item, int diamonds, boolean has) { return wanted && item.equals("minecraft:diamond") && diamonds >= 3 && !has; }
+        private static boolean upgradeNow(Minecraft c, String item) {
+            return upgrade(diamondPick && Owned.active(), item, Skills.count(c, Skills.item("minecraft:diamond")), Skills.count(c, Skills.item("minecraft:diamond_pickaxe")) > 0);
+        }
         /** Zoveel keer laat ik over: alleen bij enchanted en netherite tools. De rest mag gewoon op. */
         static int spare(net.minecraft.world.item.ItemStack s) { return s.isEnchanted() || Workbench.id(s).contains("netherite_") ? 8 : 0; }
         /** Kan deze pickaxe dit blok oogsten? Diamond ore vanaf iron, ancient debris vanaf diamond, lapis ore vanaf stone. */
@@ -736,7 +743,7 @@ final class Resources {
     static final class Deep implements Skills.Task {
         static final int AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
-        private int phase, start = -1, spots; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
+        private int phase, start = -1, spots, spent0 = -1; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
         Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); }
@@ -775,7 +782,8 @@ final class Resources {
         }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) { start = Skills.count(c, Skills.item(item)); { var me = c.player.blockPosition(); for (var q : spots(me.getX(), me.getZ(), base.stream().map(b -> new int[] { b.getX(), b.getZ() }).toList())) todo.add(new BlockPos(q[0], me.getY(), q[1])); } if (last != null && base.stream().allMatch(b -> Math.hypot(b.getX() - last.getX(), b.getZ() - last.getZ()) >= AWAY)) todo.addFirst(last); }
-            int got = Skills.count(c, Skills.item(item)) - start;
+            if (spent0 < 0) spent0 = Kit.spent;
+            int got = Skills.count(c, Skills.item(item)) - start + (item.equals("minecraft:diamond") ? Kit.spent - spent0 : 0);
             switch (phase) {
                 case 0 -> { // erheen, hoog in de lucht
                     if (!kitted) { kitted = true; kit = Kit.before(c, block); }
@@ -880,8 +888,8 @@ final class Resources {
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (start < 0) start = have(c);
-            int got = have(c) - start;
+            if (start < 0) { start = have(c); spent0 = Kit.spent; }
+            int got = have(c) - start + (deepDiamond() ? Kit.spent - spent0 : 0);
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
             // Goede vindplaats: onthouden, zodat hij er de volgende keer meteen heen gaat (Seek). Een plek die jij noemde blijft staan.
             if (!noted && got >= 32 && area == null && Memory.current != null && c.level.dimension().identifier().toString().equals("minecraft:overworld")) {
@@ -895,10 +903,16 @@ final class Resources {
             if (craft != null) {
                 var cs = craft.tick(c, h); if (cs.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
                 Hands.closeScreen(c); craft = null; Skills.Mine.release(c, h);
+                if (upgrading) { upgrading = false; if (Skills.count(c, Skills.item("minecraft:diamond_pickaxe")) > 0) Kit.spent += 3; }
                 if (cs.state() == Skills.State.MISLUKT) { craftWait = System.currentTimeMillis() + 60_000; Log.d("GEREEDSCHAP", "craften lukte niet: " + cs.info()); }
                 return Skills.Status.BUSY;
             }
             if (DEEP.contains(block) && c.gui.screen() == null && toss == null) {
+                if (Kit.upgradeNow(c, item) && System.currentTimeMillis() > craftWait) {
+                    craft = Kit.here(c, List.of("minecraft:diamond_pickaxe"));
+                    if (craft != null) { upgrading = true; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+                    craftWait = System.currentTimeMillis() + 5_000;
+                }
                 var left = Kit.uses(c, block); var ids = Kit.wanted(left[0], left[1], Kit.simple(block));
                 if (!ids.isEmpty() && System.currentTimeMillis() > craftWait) {
                     craft = Kit.here(c, ids);
@@ -1369,6 +1383,8 @@ final class Resources {
             var out = new ArrayList<>(best); java.util.Collections.reverse(out); return out;
         }
         private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
+        private int spent0; private boolean upgrading;
+        private boolean deepDiamond() { return item.equals("minecraft:diamond"); }
         private boolean nearBase(BlockPos p) {
             // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
             for (var b : base) if (b.distSqr(p) < 80 * 80 || Math.hypot(b.getX() - p.getX(), b.getZ() - p.getZ()) < away) return true;

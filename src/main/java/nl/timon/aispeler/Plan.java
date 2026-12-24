@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
         String titel();
         default boolean risico() { return false; }
     }
@@ -185,9 +185,11 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** Hele sets gear van niets tot netherite, van begin tot eind zelf (timon 24-12: "ik wil het aan mijn bot vragen").
      * extra: niet om aan te trekken maar voor in een kist; verder: een onderbroken opdracht afmaken. */
-    record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond) implements Step {
+    record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond, String stuk, Map<String, Integer> wens, String plek) implements Step {
+        GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond) { this(aantal, armor, tools, extra, verder, diamond, null, null, null); }
         GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder) { this(aantal, armor, tools, extra, verder, false); }
         public String titel() {
+            if (stuk != null) return (verder ? "Verder met: " : "Maken: ") + stuk.replace("minecraft:", "").replace('_', ' ') + " met " + wishText(wens) + (plek == null ? "" : ", in de kist bij " + plek);
             String w = (diamond ? "diamond " : "netherite ") + (armor && tools ? "gear set" : armor ? "armor set" : "tool set");
             return (verder ? "Verder met: " : "Maken: ") + aantal + "x " + (extra ? "extra " : "") + w + " (enchanted)";
         }
@@ -212,6 +214,60 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             if (!out.isEmpty()) return out;
         }
         var one = gearOrder(text); return one == null ? List.of() : List.of(one);
+    }
+    /** De eigen opslag van de bot bij de base. kijk: alleen zeggen waar hij komt. */
+    record EigenOpslag(int aantal, boolean kijk, Pos plek) implements Step { public String titel() { return kijk ? "Plek zoeken voor mijn eigen opslag" : "Eigen opslag bouwen: " + aantal + " dubbele kisten"; } }
+    /** "bouw eigen opslag", "bouw eigen opslag van 14 dubbele kisten op x y z", "waar komt je eigen opslag", of null. */
+    static EigenOpslag ownStoreOrder(String text) {
+        String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "");
+        if (t.matches("waar komt (je|jouw) eigen (opslag|storage)")) return new EigenOpslag(OwnStore.WANT, true, null);
+        var m = java.util.regex.Pattern.compile("(?:bouw|maak) (?:je |jouw |een )?eigen (?:opslag|storage)(?: van (\\d{1,2}) (?:dubbele kisten|dubbelkisten|double chests))?(?: op (-?\\d+) (-?\\d+) (-?\\d+))?").matcher(t);
+        if (!m.matches()) return null;
+        return new EigenOpslag(m.group(1) == null ? OwnStore.WANT : Math.clamp(Integer.parseInt(m.group(1)), 1, OwnStore.WANT), false, m.group(2) == null ? null : new Pos(Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4))));
+    }
+    static String wishText(Map<String, Integer> wens) {
+        var out = new ArrayList<String>();
+        wens.forEach((k, v) -> out.add(k.replace("minecraft:", "").replace('_', ' ') + (MAX_ENCHANT.getOrDefault(k, 1) > 1 ? " " + v : "")));
+        return String.join(", ", out);
+    }
+    static final Map<String, Integer> MAX_ENCHANT = Map.ofEntries(Map.entry("minecraft:protection", 4), Map.entry("minecraft:fire_protection", 4), Map.entry("minecraft:blast_protection", 4), Map.entry("minecraft:projectile_protection", 4),
+        Map.entry("minecraft:thorns", 3), Map.entry("minecraft:unbreaking", 3), Map.entry("minecraft:mending", 1), Map.entry("minecraft:respiration", 3), Map.entry("minecraft:aqua_affinity", 1), Map.entry("minecraft:feather_falling", 4),
+        Map.entry("minecraft:depth_strider", 3), Map.entry("minecraft:sharpness", 5), Map.entry("minecraft:smite", 5), Map.entry("minecraft:bane_of_arthropods", 5), Map.entry("minecraft:knockback", 2), Map.entry("minecraft:fire_aspect", 2),
+        Map.entry("minecraft:looting", 3), Map.entry("minecraft:sweeping_edge", 3), Map.entry("minecraft:efficiency", 5), Map.entry("minecraft:silk_touch", 1), Map.entry("minecraft:fortune", 3));
+    private static final java.util.regex.Pattern PIECE = java.util.regex.Pattern.compile("^(?:kan je |kun je |wil je )?(?:maak|craft) (?:een |1 )?(?:extra |nieuwe )?diamond (helmet|chestplate|leggings|boots|sword|pickaxe|axe|shovel) met (.+?)(?: (?:voor )?in (?:de |het |mijn )?(.+))?$");
+    /** "maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op x y z": één stuk met
+     * precies deze enchants (Mending komt er altijd bij). Null = geen zo'n opdracht; een fout in de enchants geeft een melding. */
+    static GearSet pieceOrder(String text) {
+        var m = PIECE.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " "));
+        if (!m.matches()) return null;
+        String kind = m.group(1), plek = m.group(3);
+        if (plek != null) { var at = java.util.regex.Pattern.compile("(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(plek); if (at.find()) plek = at.group(1) + " " + at.group(2) + " " + at.group(3); }
+        var wens = wishes(kind, m.group(2));
+        boolean armor = Set.of("helmet", "chestplate", "leggings", "boots").contains(kind);
+        return new GearSet(1, armor, !armor, true, false, true, "minecraft:diamond_" + kind, wens, plek);
+    }
+    private static int distance(String a, String b) { int s = ClientMods.score(a, b); return s == 0 ? 0 : s == 1 ? Math.abs(a.length() - b.length()) : s - 2; }
+    /** Enchants uit gewone taal, ook zonder komma's en met een typefout ("efficency 5 unbresking 3"). */
+    static Map<String, Integer> wishes(String kind, String text) {
+        var words = text.replaceAll("[^a-z0-9 ]", " ").strip().split(" +"); var out = new LinkedHashMap<String, Integer>();
+        for (int i = 0; i < words.length; ) {
+            if (words[i].equals("en") || words[i].equals("met")) { i++; continue; }
+            String hit = null; int len = 0, best = 3;
+            for (int n = Math.min(3, words.length - i); n >= 1; n--) {
+                String w = String.join("_", Arrays.copyOfRange(words, i, i + n));
+                for (var k : MAX_ENCHANT.keySet()) { String name = k.substring(10); int d = distance(w, name); if (d < best && d <= name.length() / 5) { best = d; hit = k; len = n; } }
+            }
+            if (hit == null) throw new IllegalArgumentException("De enchant \"" + words[i] + "\" ken ik niet.");
+            i += len; int max = MAX_ENCHANT.get(hit), lv = max;
+            if (i < words.length) { int r = List.of("i", "ii", "iii", "iv", "v").indexOf(words[i]) + 1; if (r > 0) { lv = r; i++; } else if (words[i].matches("\\d{1,3}")) { lv = Integer.parseInt(words[i]); i++; } }
+            String nice = hit.substring(10).replace('_', ' ');
+            if (lv < 1 || lv > max) throw new IllegalArgumentException("Het hoogste level van " + nice + " is " + max + ".");
+            if (!Gear.Books.applies(kind, hit)) throw new IllegalArgumentException("De enchant " + nice + " kan niet op een " + kind + ".");
+            if (Gear.Books.conflicts(out, hit)) throw new IllegalArgumentException("De enchant " + nice + " gaat niet samen met de andere enchants die je noemt.");
+            out.put(hit, lv);
+        }
+        out.remove("minecraft:mending"); out.put("minecraft:mending", 1); // als laatste, en altijd
+        return out;
     }
     static GearSet gearOrder(String text) {
         boolean diamond = false; int n = 0; boolean set = false, plural = false, armor = false, gear = false, tools = false, extra = false, mine = false, make = false;

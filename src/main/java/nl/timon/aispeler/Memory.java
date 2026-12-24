@@ -24,6 +24,8 @@ final class Memory {
         Map<String, Chest> kisten = new LinkedHashMap<>();
         /** Per kist wat er met enchants in ligt: "diamond_shovel [unbreaking 3]", met @ ervoor als het in een shulker zit. */
         Map<String, List<String>> enchants = new TreeMap<>();
+        /** Per dimensie de hoek en vorm van de eigen opslag van de bot (x, y, z, kisten per rij, rijen). */
+        Map<String, int[]> eigenOpslag = new TreeMap<>();
         Map<String, Chunk> chunks = new LinkedHashMap<>();
         /** Ticks per cel van 16 bij 16 blokken: laat zien waar je vaak bent en welke routes je loopt. */
         Map<String, Integer> cellen = new LinkedHashMap<>();
@@ -282,6 +284,8 @@ final class Memory {
         Log.d("KISTGEAR", x + " " + y + " " + z + ": " + old + " → " + now);
         dirty = true;
     }
+    int[] ownStore(String dim) { return data.eigenOpslag == null ? null : data.eigenOpslag.get(dim); }
+    void ownStore(String dim, int[] g) { if (data.eigenOpslag == null) data.eigenOpslag = new TreeMap<>(); data.eigenOpslag.put(dim, g); dirty = true; }
     int enchantedIn(Chest ch, String id, boolean shulker) { return data.enchants == null ? 0 : Owned.enchantedIn(data.enchants.get(key(ch.dim(), ch.x(), ch.y(), ch.z())), id, shulker); }
     String label(String dim, int x, int y, int z) {
         var l = data.labels == null ? null : data.labels.get(key(dim, x, y, z));

@@ -42,28 +42,28 @@ final class Gear implements Skills.Task {
     static boolean bad(ItemStack s) { return bad(Stations.enchantsOf(s)); }
     /** Nooit op de gear: Fire Aspect en Knockback (timon 23-12 en 24-12) en curses. Thorns vroeg hij niet en kost durability. */
     static final Set<String> NEVER = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:thorns", "minecraft:binding_curse", "minecraft:vanishing_curse");
-    static boolean bad(Map<String, Integer> have) { for (var n : NEVER) if (have.containsKey(n)) return true; return false; }
+    static boolean bad(Map<String, Integer> have) { for (var n : NEVER) if (have.containsKey(n) && !wished(n)) return true; return false; }
     /** Mag door de grindstone om opnieuw te enchanten: nooit een stuk dat al netherite is of Mending heeft. */
     static boolean reroll(ItemStack s) { return Owned.grindable(Stations.enchantsOf(s)) && !id(s).contains("netherite") && !Skills.mending(s); }
     /** Er zit iets op dat een gewenste enchant blokkeert (Fire Protection op een chestplate, Smite op een sword). Zolang er
      * nog geen Mending op zit: grindstone en opnieuw. */
     static boolean poor(ItemStack s) { return !id(s).contains("netherite") && s.isEnchanted() && !Skills.mending(s) && blocked(kind(s), Stations.enchantsOf(s)); }
     static boolean blocked(String kind, Map<String, Integer> have) {
-        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) if (!have.containsKey((String) w[0]) && Books.conflicts(have, (String) w[0])) return true;
+        for (var w : want("minecraft:diamond_" + kind)) if (!have.containsKey((String) w[0]) && Books.conflicts(have, (String) w[0])) return true;
         return false;
     }
     static String kind(ItemStack s) { return nice(id(s)); }
     /** Hoeveel van de gewenste levels erop zitten; het beste stuk van een soort is het stuk waar ik mee verder ga. */
     static int value(String kind, Map<String, Integer> have) {
         int v = 0;
-        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) v += 10 * Math.min((Integer) w[1], have.getOrDefault((String) w[0], 0));
+        for (var w : want("minecraft:diamond_" + kind)) v += 10 * Math.min((Integer) w[1], have.getOrDefault((String) w[0], 0));
         for (var e : List.of("minecraft:fortune", "minecraft:silk_touch")) if (kind.equals("pickaxe") && have.containsKey(e)) v += 25;
         return v;
     }
     /** Wat er van de gevraagde enchants nog mist, zonder Mending. timon 24-12: altijd allemaal, anders is een stuk niet klaar. */
     static List<String> lacks(String kind, Map<String, Integer> have) {
         var out = new ArrayList<String>();
-        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) if (have.getOrDefault((String) w[0], 0) < (Integer) w[1]) out.add(((String) w[0]).replace("minecraft:", "").replace('_', ' ') + " " + w[1]);
+        for (var w : want("minecraft:diamond_" + kind)) if (have.getOrDefault((String) w[0], 0) < (Integer) w[1]) out.add(((String) w[0]).replace("minecraft:", "").replace('_', ' ') + " " + w[1]);
         return out;
     }
     static List<String> lacks(ItemStack s) { return lacks(kind(s), Stations.enchantsOf(s)); }
@@ -155,7 +155,9 @@ final class Gear implements Skills.Task {
         if (donors(c, shopped ? 8 : 3)) return Skills.Status.BUSY;
         if (!shopped) { if (shop(c)) return Skills.Status.BUSY; shopped = true; return Skills.Status.BUSY; }
         if (books(c, false)) return Skills.Status.BUSY;
+        if (lastBooks(c)) return Skills.Status.BUSY;
         if (books(c, true)) return Skills.Status.BUSY; // Mending als laatste
+        if (Stations.find(c, "minecraft:grindstone", 24) != null && grindBooks(c)) return Skills.Status.BUSY; // ik sta er toch
         if (wear && !worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
         var sb = new StringBuilder("Enchanten klaar:");
         for (var s : assign(c, pieces, only)) if (s != null) sb.append(" ").append(nice(id(s))).append(" [").append(Stations.enchants(s)).append("]");
@@ -192,6 +194,18 @@ final class Gear implements Skills.Task {
     }
     /** Een enchant die nog op een stuk moet, met een book van de librarians. Eén pickaxe krijgt Fortune, de andere Silk Touch. */
     record Extra(ItemStack stack, String ench, int lv) { String key() { return "extra " + nice(id(stack)) + " " + ench.replace("minecraft:", "") + " " + lv; } }
+    /** Eén stuk met enchants naar keuze ("diamond shovel met silk touch, efficiency 5"): geldt alleen zolang die opdracht loopt. */
+    static volatile Map<String, List<Object[]>> wish;
+    static List<Object[]> want(String piece) {
+        var w = wish; if (w != null && Owned.active() && w.containsKey(piece)) return w.get(piece);
+        return WANT.getOrDefault(piece, List.of());
+    }
+    static void wish(String piece, Map<String, Integer> enchants) {
+        if (piece == null) { wish = null; return; }
+        var l = new ArrayList<Object[]>(); enchants.forEach((k, v) -> { if (!k.equals(MENDING)) l.add(new Object[] { k, v }); });
+        wish = Map.of(piece, l);
+    }
+    private static boolean wished(String ench) { var w = wish; if (w == null || !Owned.active()) return false; for (var l : w.values()) for (var x : l) if (x[0].equals(ench)) return true; return false; }
     static final Map<String, List<Object[]>> WANT = Map.of(
         "minecraft:diamond_helmet", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:respiration", 3 }, new Object[] { "minecraft:aqua_affinity", 1 }, new Object[] { "minecraft:unbreaking", 3 }),
         "minecraft:diamond_chestplate", List.<Object[]>of(new Object[] { "minecraft:protection", 4 }, new Object[] { "minecraft:unbreaking", 3 }),
@@ -218,7 +232,7 @@ final class Gear implements Skills.Task {
             if (kind.equals("minecraft:diamond_pickaxe")) picks.add(s);
             if (!Skills.mending(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));
             if (penalty(s) >= FULL) continue;
-            for (var w : WANT.getOrDefault(kind, List.of())) {
+            for (var w : want(kind)) {
                 String e = (String) w[0];
                 if (Stations.level(s, e) < (Integer) w[1] && !Books.conflicts(Stations.enchantsOf(s), e)) out.add(new Extra(s, e, bookLevel(e, (Integer) w[1])));
             }
@@ -299,7 +313,7 @@ final class Gear implements Skills.Task {
     private boolean mayUse(ItemStack s) { return only == null || only.test(s); }
     /** Het gewenste eindlevel van deze enchant (het book kan één level lager zijn). */
     private static int fullLevel(Extra e) {
-        for (var w : WANT.getOrDefault(base(id(e.stack())), List.of())) if (w[0].equals(e.ench())) return (Integer) w[1];
+        for (var w : want(base(id(e.stack())))) if (w[0].equals(e.ench())) return (Integer) w[1];
         return e.lv();
     }
     /** Een anvil vlakbij (bv. in de hal) is ook goed; anders naar die bij de xp farm. */
@@ -334,6 +348,15 @@ final class Gear implements Skills.Task {
             seq.add(new Skills.Later("Wegleggen wat ik niet nodig heb", () -> { var mc = Minecraft.getInstance(); return Resources.Toss.free(mc) >= room ? new Skills.Wait(0) : new Skills.Optional(b.storeTask(mc, Gear::spareStuff), "Wegleggen wat ik niet nodig heb"); }));
             start("ruimte maken", new Skills.Seq(seq)); return true;
         }
+        // Eerst mijn eigen opslag: passende books, en overbodige om er gewone books van te maken (timon 24-12).
+        if (f("eigen books") == 0) {
+            fails.merge("eigen books", 1, Integer::sum);
+            var seq = new ArrayList<Skills.Task>(); final int most = buy;
+            for (var at : OwnStore.boxes(b, c)) if (seq.size() < OwnStore.WANT) { var ch = Memory.current.chestAt(b.dim(), at.getX(), at.getY(), at.getZ()); if (ch != null && ch.items().getOrDefault("minecraft:enchanted_book", 0) > 0)
+                seq.add(OwnStore.books(at, () -> { var miss = missingBooks(Minecraft.getInstance()); return miss.isEmpty() ? null : s -> fits(s, miss) || surplus(s, miss); }, 2 * most, "Books uit mijn eigen opslag")); }
+            if (!seq.isEmpty()) { start("eigen books", new Skills.Seq(seq)); return true; }
+        }
+        if (count(c, "minecraft:book") < buy && grindBooks(c)) return true;
         int plain = Math.max(0, buy - count(c, "minecraft:book") - b.known("minecraft:book")), shelves = (plain + 2) / 3;
         cost += shelves * SHELF_PRICE;
         if (count(c, "minecraft:emerald") < cost && f("emeralds") < 2) { var t = b.emeraldsTask(c, cost); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return true; } }
@@ -371,6 +394,45 @@ final class Gear implements Skills.Task {
             })));
         }));
         return new Skills.Seq(seq);
+    }
+    private List<Extra> missingBooks(Minecraft c) { var miss = new ArrayList<Extra>(); for (var e : extras(c)) if (bookCount(c, e.ench(), e.lv()) == 0) miss.add(e); return miss; }
+    /** Een book met iets dat nog mist en zonder iets dat ik niet wil. */
+    private static boolean fits(ItemStack s, List<Extra> miss) {
+        if (!s.is(Items.ENCHANTED_BOOK) || bad(Stations.enchantsOf(s))) return false;
+        for (var e : miss) if (Stations.level(s, e.ench()) >= e.lv()) return true;
+        return false;
+    }
+    /** Een book dat het bewaren waard is: een enchant die ik op gear zet, op het hoogste level of één eronder. */
+    static boolean keepBook(Map<String, Integer> have) {
+        for (var n : NEVER) if (have.containsKey(n)) return false;
+        for (var e : have.entrySet()) {
+            var wi = wish; if (wi != null && Owned.active()) for (var l : wi.values()) for (var w : l) if (w[0].equals(e.getKey()) && e.getValue() >= Math.max(1, (Integer) w[1] - 1)) return true;
+            if (Set.of(MENDING, "minecraft:silk_touch", "minecraft:fortune").contains(e.getKey())) return true;
+            for (var l : WANT.values()) for (var w : l) if (w[0].equals(e.getKey()) && e.getValue() >= Math.max(1, (Integer) w[1] - 1)) return true;
+        }
+        return false;
+    }
+    /** Mag door de grindstone voor een gewoon book: nergens goed voor. Een book met alleen een curse komt er niet schoon uit. */
+    private static boolean surplus(ItemStack s, List<Extra> miss) { return s.is(Items.ENCHANTED_BOOK) && !fits(s, miss) && surplus(Stations.enchantsOf(s)); }
+    static boolean surplus(Map<String, Integer> have) { for (var e : have.keySet()) if (Owned.curse(e)) return false; return !have.isEmpty() && !keepBook(have); }
+    /** Overbodige eigen books in de grindstone: het gewone book gebruik ik opnieuw. */
+    private boolean grindBooks(Minecraft c) {
+        var miss = extras(c); if (f("books grinden") >= 3 || Skills.count(c, s -> surplus(s, miss) && Owned.owns(c, s)) == 0) return false;
+        start("books grinden", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(s -> surplus(s, miss), "overbodig book")))); return true;
+    }
+    private int hisBooks;
+    /** Als eigen stukken en de librarians het niet opleverden: hooguit 3 passende books uit timons kisten ("hij mag wel boeken gebruiken"). */
+    private boolean lastBooks(Minecraft c) {
+        if (hisBooks++ > 0) return false;
+        var miss = missingBooks(c); if (miss.isEmpty()) return false;
+        var seq = new ArrayList<Skills.Task>(); final int had = Skills.count(c, OwnStore::book), max = Math.min(3, miss.size());
+        for (var at : b.hisBooks(c)) if (seq.size() < 4) seq.add(new Skills.Later("Books uit je kisten", () -> {
+            var mc = Minecraft.getInstance(); int left = max - (Skills.count(mc, OwnStore::book) - had);
+            return left <= 0 ? new Skills.Wait(0) : OwnStore.books(at, () -> { var m = missingBooks(Minecraft.getInstance()); return m.isEmpty() ? null : s -> fits(s, m); }, left, "Books uit je kisten");
+        }));
+        if (seq.isEmpty()) return false;
+        seq.add(new Skills.Later("Melden", () -> { int n = Skills.count(Minecraft.getInstance(), OwnStore::book) - had; if (n > 0) b.sayGear("Ik gebruik " + n + " van je eigen enchanted books, want die kon ik niet zelf maken of kopen."); return new Skills.Wait(0); }));
+        start("books uit je kisten", new Skills.Seq(seq)); return true;
     }
     /** Mag even in een kist tijdens het maken van een set: alles behalve wat de set nodig heeft. */
     static boolean spareStuff(ItemStack s) {
@@ -614,7 +676,7 @@ final class Gear implements Skills.Task {
         static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
             "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3, "minecraft:looting", 3, "minecraft:respiration", 3);
         private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
-        private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore, fetchedFrom; private boolean worn, onlyApply, again; private BlockPos home;
+        private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore, fetchedFrom; private boolean worn, onlyApply, again, stored; private BlockPos home;
         Books(Brain b) { this.b = b; }
         /** "books op de gear": meteen naar het anvil, niet eerst enchanten. */
         Books(Brain b, boolean onlyApply) { this.b = b; this.onlyApply = onlyApply; if (onlyApply) phase = 1; }
@@ -632,7 +694,7 @@ final class Gear implements Skills.Task {
             return i.equals("minecraft:prismarine_shard") || i.equals("minecraft:prismarine_crystals") || i.endsWith("cod") || i.endsWith("salmon")
                 || i.equals("minecraft:pufferfish") || i.equals("minecraft:tropical_fish") || i.equals("minecraft:rotten_flesh");
         }
-        static int junkBooks(Minecraft c) { var all = all(c); int n = 0; for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK) && useless(all, st)) n++; return n; }
+        static int junkBooks(Minecraft c) { var all = all(c); int n = 0; for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK) && Owned.made(Owned.sig(st)) > 0 && useless(all, st)) n++; return n; }
         private String anvilKey(ItemStack piece, ItemStack book) { return "anvil " + kind(piece) + " [" + Stations.enchants(piece) + "] + [" + Stations.enchants(book) + "]"; }
         /** Is er een book dat ik nog op een stuk kan zetten (en dat nog niet mislukte)? */
         private boolean anyUseful(Minecraft c) {
@@ -743,8 +805,13 @@ final class Gear implements Skills.Task {
                 // Books die nergens op passen: nooit weggooien, en niet in de (volle) kist bij de farm. Bij de base wegleggen,
                 // waar ik toch de volgende books haal.
                 int junk = junkBooks(c);
+                // Een overbodig book bij de farm: grindstone, en het gewone book meteen opnieuw enchanten (timon 24-12).
+                if (junk > 0 && atFarm && fails.getOrDefault("books grinden", 0) < 3 && Stations.find(c, "minecraft:grindstone", 24) != null) {
+                    var al = all(c); java.util.function.Predicate<ItemStack> old = st -> st.is(Items.ENCHANTED_BOOK) && useless(al, st) && Gear.surplus(Stations.enchantsOf(st));
+                    if (Skills.count(c, st -> old.test(st) && Owned.owns(c, st)) > 0) { start("books grinden", new Stations.Grind(old, "overbodig book")); return Skills.Status.BUSY; }
+                }
                 if (junk > 0 && !atFarm && fails.getOrDefault("books wegleggen", 0) < 3) {
-                    junkBefore = junk; start("books wegleggen", b.storeTask(c, st -> st.is(Items.ENCHANTED_BOOK) && useless(all(Minecraft.getInstance()), st))); return Skills.Status.BUSY;
+                    junkBefore = junk; start("books wegleggen", new OwnStore(b, st -> st.is(Items.ENCHANTED_BOOK) && Owned.made(Owned.sig(st)) > 0 && useless(all(Minecraft.getInstance()), st))); return Skills.Status.BUSY;
                 }
                 // In porties: na 20 eerst op de gear zetten.
                 if (made - batch >= 20) { batch = made; again = true; phase = 1; Log.d("BOOKS", "portie klaar (" + made + " gemaakt): op de gear zetten"); return Skills.Status.BUSY; }
@@ -833,6 +900,7 @@ final class Gear implements Skills.Task {
                 phase = 2; return Skills.Status.BUSY;
             }
             if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }
+            if (!stored) { stored = true; start("books opbergen", new Skills.Optional(new OwnStore(b, st -> st.is(Items.ENCHANTED_BOOK) && Owned.made(Owned.sig(st)) > 0), "Books opbergen")); return Skills.Status.BUSY; }
             var sb = new StringBuilder("Books klaar (" + made + " gemaakt):");
             for (var st : all(c)) if (netherite(st)) sb.append(" ").append(id(st).replace("minecraft:netherite_", "")).append(" [").append(Stations.enchants(st)).append("]");
             return Skills.Status.done(sb.toString());

@@ -1198,6 +1198,34 @@ public class Tests {
         ok(!Owned.mayGrind(cursed, 1, Map.of(van, 1)) && Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)), "alleen een curse: de grindstone kan er niets mee");
         ok(Owned.ground(both, cursed) && Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)) && !Owned.ground(both, both) && !Owned.mayGrind(both, 1, Map.of(unb, 3, van, 1)), "grinden zonder resultaat: nooit nog eens");
         Owned.start(null);
+        // Eén stuk met enchants naar keuze, ook met timons typefouten en zonder komma's.
+        var want = Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5, unb, 3, "minecraft:mending", 1);
+        var po = Plan.pieceOrder("maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op -10 64 -20");
+        ok(po != null && po.stuk().equals(shovel) && po.wens().equals(want) && "-10 64 -20".equals(po.plek()) && po.diamond() && po.extra(), "één stuk met enchants, voor in een vaste shulker");
+        ok(Plan.wishes("shovel", "silk touch efficency 5 unbresking 3 en mending").equals(want), "enchants met typefouten en zonder komma's");
+        ok(Plan.pieceOrder("maak een diamond armor set") == null && Plan.pieceOrder("maak een diamond shovel") == null, "andere opdrachten blijven zoals ze waren");
+        for (var wrong : List.of("silk touch en fortune 3", "sharpness 5", "efficiency 9", "banaan")) {
+            boolean refused = false; try { Plan.wishes("shovel", wrong); } catch (IllegalArgumentException e) { refused = true; }
+            ok(refused, "onmogelijke enchants op een shovel: " + wrong);
+        }
+        Owned.busy(); Gear.wish(shovel, want);
+        ok(Gear.lacks("shovel", Map.of("minecraft:efficiency", 5, unb, 3)).equals(List.of("silk touch 1")) && Gear.lacks("shovel", Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5, unb, 3)).isEmpty()
+            && Gear.blocked("shovel", Map.of("minecraft:fortune", 3)) && Gear.lacks("pickaxe", Map.of("minecraft:efficiency", 5, unb, 3)).isEmpty(), "silk touch gevraagd: fortune moet eraf, andere stukken blijven gewoon");
+        ok(Gear.donorGain("shovel", Map.of("minecraft:efficiency", 4), Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 4), Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5)) == 2, "reserve-shovel met silk touch levert iets op");
+        ok(Gear.keepBook(Map.of("minecraft:mending", 1)) && Gear.keepBook(Map.of("minecraft:efficiency", 4)) && !Gear.keepBook(Map.of("minecraft:efficiency", 1)) && !Gear.keepBook(Map.of("minecraft:knockback", 2, "minecraft:sharpness", 5))
+            && Gear.surplus(Map.of("minecraft:smite", 4)) && !Gear.surplus(Map.of("minecraft:mending", 1)) && !Gear.surplus(Map.of(van, 1)) && !Gear.surplus(Map.of()), "overbodige books door de grindstone, goede books en curses niet");
+        ok(OwnStore.more(Map.of("a", 1), Map.of("a", 3, "b", 1)).equals(Map.of("a", 2, "b", 1)), "books uit een kist: alleen wat erbij kwam is van deze opdracht");
+        for (var sh : OwnStore.SHAPES) {
+            var all = OwnStore.cells(new int[] { 10, 64, 20, sh[0], sh[1] }); var halves = new ArrayList<int[]>(); boolean apart = true;
+            for (var p : all) { halves.add(p); halves.add(new int[] { p[0] + 1, p[1], p[2] }); }
+            for (int i = 0; i < halves.size(); i++) for (int j = 0; j < i; j++) if (i / 2 != j / 2 && Math.abs(halves.get(i)[0] - halves.get(j)[0]) + Math.abs(halves.get(i)[2] - halves.get(j)[2]) < 2) apart = false;
+            ok(all.size() == OwnStore.WANT && apart && OwnStore.doubles(halves) == OwnStore.WANT, "eigen opslag: 12 losse dubbele kisten, " + sh[1] + " rijen");
+        }
+        ok(OwnStore.ground("minecraft:grass_block") && !OwnStore.ground("minecraft:oak_planks") && !OwnStore.ground("minecraft:water"), "eigen opslag alleen op natuurlijke grond");
+        var eo = Plan.ownStoreOrder("bouw eigen opslag"); var eq = Plan.ownStoreOrder("maak een eigen opslag van 10 dubbele kisten op 5 64 -7");
+        ok(eo != null && eo.aantal() == 12 && !eo.kijk() && eo.plek() == null && eq != null && eq.aantal() == 10 && eq.plek().z() == -7 && Plan.ownStoreOrder("waar komt je eigen opslag?").kijk() && Plan.ownStoreOrder("maak een kist") == null, "opdracht voor de eigen opslag");
+        ok(Resources.Kit.upgrade(true, "minecraft:diamond", 3, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 2, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 9, true) && !Resources.Kit.upgrade(false, "minecraft:diamond", 9, false), "na 3 diamonds een diamond pickaxe, alleen als de opdracht er toch een maakt");
+        Gear.wish(null, null); ok(Gear.lacks("shovel", Map.of("minecraft:efficiency", 5, unb, 3)).isEmpty(), "na de opdracht geldt de gewone lijst weer");
     }
     static void coach() {
         var all = java.util.EnumSet.allOf(Coach.Act.class);

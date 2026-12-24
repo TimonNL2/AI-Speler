@@ -32,6 +32,8 @@ final class GearSet implements Skills.Task {
         Map<String, Integer> eigen = new HashMap<>();
         /** Wat ik in deze opdracht zelf maakte (Owned): alleen dat mag ik bewerken. */
         Map<String, Integer> gemaakt = new TreeMap<>();
+        /** Eén stuk met enchants naar keuze (null = een set), en waar het heen moet. */
+        String stuk, plek; Map<String, Integer> wens; boolean geplaatst;
         Map<String, Long> tijd = new LinkedHashMap<>();
         List<String> sets = new ArrayList<>();
         /** Mijn eigen gear ligt thuis tijdens de nether-reis, in deze kisten (x y z). */
@@ -61,7 +63,7 @@ final class GearSet implements Skills.Task {
     static Plan.GearSet open(String server) {
         where = server;
         var s = load();
-        return s == null ? null : new Plan.GearSet(s.aantal, s.armor, s.tools, s.extra, true, s.diamond);
+        return s == null ? null : new Plan.GearSet(s.aantal, s.armor, s.tools, s.extra, true, s.diamond, s.stuk, s.wens, s.plek);
     }
 
     private final Brain b; private final Plan.GearSet order; private State st;
@@ -98,15 +100,17 @@ final class GearSet implements Skills.Task {
     /** Mijn eigen gear (en elytra), dus niet van de set. */
     private boolean own(ItemStack s) { return s.isDamageableItem() && st.eigen.containsKey(sig(s)) && !(gearItem(s) && ofSet(s)); }
     private java.util.function.Predicate<ItemStack> only() { return this::ofSet; }
-    private boolean foreign(ItemStack s) { return (s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) || Gear.PIECES.contains(Gear.id(s)) && !s.isEnchanted()) && !Owned.owns(Minecraft.getInstance(), s); }
+    private boolean foreign(ItemStack s) { return (s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) || pcs().contains(Gear.id(s)) && !s.isEnchanted()) && !Owned.owns(Minecraft.getInstance(), s); }
     private int have(Minecraft c, String id) { return Skills.count(c, Skills.item(id)); }
     private int stock(Minecraft c, String id) { return have(c, id) + b.known(id); }
     private int f(String k) { return fails.getOrDefault(k, 0); }
     private void start(String k, Skills.Task t) { key = k; sub = t; phaseStart = System.currentTimeMillis(); Log.d("GEARSET", "set " + (st.klaar + 1) + ": " + k); }
 
+    private List<String> pcs() { return st.stuk != null ? List.of(st.stuk) : pieces(st.armor, st.tools); }
     private void begin(Minecraft c) {
         var old = load();
-        boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra() && old.diamond == order.diamond();
+        boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra() && old.diamond == order.diamond()
+            && Objects.equals(old.stuk, order.stuk()) && Objects.equals(old.wens, order.wens()) && Objects.equals(old.plek, order.plek());
         if (order.verder() && old != null) {
             st = old;
             // De tijd dat het stil lag telt niet mee.
@@ -114,8 +118,9 @@ final class GearSet implements Skills.Task {
             b.sayGear("Ik ga verder met set " + (st.klaar + 1) + " van " + st.aantal + "."); }
         else {
             st = new State(); st.server = where; st.aantal = order.aantal(); st.armor = order.armor(); st.tools = order.tools(); st.extra = order.extra(); st.diamond = order.diamond();
+            st.stuk = order.stuk(); st.wens = order.wens(); st.plek = order.plek();
             st.begin = st.setBegin = System.currentTimeMillis();
-            var got = Gear.assign(c, pieces(st.armor, st.tools), null);
+            var got = Gear.assign(c, pcs(), null);
             // Heb ik zelf al een hele set netherite, dan is "maak een netherite set" er een extra.
             if (!st.extra && !st.diamond && Arrays.stream(got).allMatch(s -> s != null && Gear.id(s).contains("netherite") && s.isEnchanted())) { st.extra = true; b.sayGear("Je hebt zelf al een hele set, dus ik maak er een extra voor in een kist."); }
             // Dezelfde opdracht opnieuw gegeven: halve stukken van de vorige keer horen bij de set, niet bij mij.
@@ -124,7 +129,7 @@ final class GearSet implements Skills.Task {
         }
         Owned.start(order.verder() && old != null || same ? st.gemaakt : null); Owned.changed = this::save;
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
-        var pcs = pieces(st.armor, st.tools); int left = st.aantal - st.klaar, n = pcs.size() * left;
+        var pcs = pcs(); int left = st.aantal - st.klaar, n = pcs.size() * left;
         int dia = 0; for (var p : pcs) dia += left * diamonds(p);
         if (st.diamond) n = 0; // geen netherite: geen templates, scrap of gold nodig
         int scrap = scrapAll(c), tmpl = stock(c, TEMPLATE);
@@ -141,11 +146,11 @@ final class GearSet implements Skills.Task {
     /** Netherite scrap in wat voor vorm dan ook, in mijn inventaris en in kisten. */
     private int scrapAll(Minecraft c) { return stock(c, SCRAP) + stock(c, DEBRIS) + 4 * stock(c, INGOT); }
     /** Stukken van deze set die nog geen netherite zijn. */
-    private int todo(Minecraft c) { if (st.diamond) return 0; int n = 0; for (var s : Gear.assign(c, pieces(st.armor, st.tools), only())) if (s == null || !Gear.id(s).contains("netherite")) n++; return n; }
+    private int todo(Minecraft c) { if (st.diamond) return 0; int n = 0; for (var s : Gear.assign(c, pcs(), only())) if (s == null || !Gear.id(s).contains("netherite")) n++; return n; }
 
     /** Per stuk van de set wat er nog aan gevraagde enchants mist (met Mending); leeg = alles zit erop. */
     private List<String> missing(Minecraft c) {
-        var out = new ArrayList<String>(); var pcs = pieces(st.armor, st.tools); var got = Gear.assign(c, pcs, only());
+        var out = new ArrayList<String>(); var pcs = pcs(); var got = Gear.assign(c, pcs, only());
         for (int k = 0; k < got.length; k++) {
             String n = Gear.nice(pcs.get(k));
             if (got[k] == null) { out.add(n + " (nog maken)"); continue; }
@@ -163,12 +168,14 @@ final class GearSet implements Skills.Task {
     }
     private int score(Minecraft c) {
         int v = 0;
-        for (var s : Gear.assign(c, pieces(st.armor, st.tools), only())) if (s != null) v += 1 + Gear.value(Gear.kind(s), Stations.enchantsOf(s)) + (Skills.mending(s) ? 5 : 0);
+        for (var s : Gear.assign(c, pcs(), only())) if (s != null) v += 1 + Gear.value(Gear.kind(s), Stations.enchantsOf(s)) + (Skills.mending(s) ? 5 : 0);
         return v;
     }
     public Skills.Status tick(Minecraft c, Hands h) {
         Owned.busy();
-        if (st == null) { begin(c); return Skills.Status.BUSY; }
+        if (st == null) { Gear.wish(order.stuk(), order.wens()); begin(c); return Skills.Status.BUSY; }
+        Gear.wish(st.stuk, st.wens);
+        Resources.Kit.diamondPick = !gearDone && pcs().contains("minecraft:diamond_pickaxe");
         if (sub != null) {
             var s = sub.tick(c, h);
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
@@ -192,11 +199,12 @@ final class GearSet implements Skills.Task {
                 gearDone = true;
             }
             else if (key.equals("netherite")) netheriteDone = true;
+            else if (key.equals(PLEK)) st.geplaatst = put = true;
             save();
             return Skills.Status.BUSY;
         }
         if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
-        var pcs = pieces(st.armor, st.tools);
+        var pcs = pcs();
         boolean late = System.currentTimeMillis() - st.setBegin > MAX_MS;
         if (st.afleveren) return deliver(c, pcs);
 
@@ -223,7 +231,7 @@ final class GearSet implements Skills.Task {
             }
         }
         // Losse gear of books van een ander in de inventaris: eerst in een kist, anders weet ik straks niet welk stuk van mij is.
-        if (!gearDone && !st.thuis && count(c, this::foreign) > 0 && f("andere gear wegleggen") < 2) { fails.merge("andere gear wegleggen", 1, Integer::sum); start("andere gear wegleggen", new Skills.Optional(b.gearStore(c, this::foreign), "Gear die niet van mij is in een kist")); return Skills.Status.BUSY; }
+        if (!gearDone && !st.thuis && count(c, this::foreign) > 0 && f("andere gear wegleggen") < 2) { fails.merge("andere gear wegleggen", 1, Integer::sum); start("andere gear wegleggen", new Skills.Seq(List.of(new Skills.Optional(new OwnStore(b, s -> OwnStore.book(s) && foreign(s)), "Losse books in mijn eigen opslag"), new Skills.Optional(b.gearStore(c, s -> !OwnStore.book(s) && foreign(s)), "Gear die niet van mij is in een kist")))); return Skills.Status.BUSY; }
         // Eerst iets om mee te hakken en te slaan (een vers account heeft niets, en timons netherite mag niet).
         if (!gearDone && !st.thuis && !Resources.hasPickaxe() && f("pickaxe maken") < 2) { fails.merge("pickaxe maken", 1, Integer::sum); start("pickaxe maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_pickaxe", 1)), "Iron pickaxe maken")); return Skills.Status.BUSY; }
         if (!gearDone && !st.thuis && count(c, s -> Gear.id(s).endsWith("_sword") && !Skills.mine(s)) == 0 && f("zwaard maken") < 2) { fails.merge("zwaard maken", 1, Integer::sum); start("zwaard maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_sword", 1)), "Iron sword maken")); return Skills.Status.BUSY; }
@@ -285,7 +293,7 @@ final class GearSet implements Skills.Task {
     private void remember() {
         var c = Minecraft.getInstance(); if (c.player == null || st.afleveren) return;
         var now = new ArrayList<String>();
-        for (var s : Gear.assign(c, pieces(st.armor, st.tools), only())) if (s != null && s.isEnchanted()) now.add(sig(s));
+        for (var s : Gear.assign(c, pcs(), only())) if (s != null && s.isEnchanted()) now.add(sig(s));
         // Alleen als ik er minstens evenveel zie: liggen ze even in een kist, dan blijft staan wat ik zoek.
         if (st.stukken == null || now.size() >= st.stukken.size()) st.stukken = now;
     }
@@ -378,7 +386,28 @@ final class GearSet implements Skills.Task {
         return Skills.Status.BUSY;
     }
     private static final java.util.function.Predicate<ItemStack> Books = Gear.Books::drop;
+    private boolean put;
+    private static final String PLEK = "in de gevraagde kist leggen";
+    private boolean rest;
     private Skills.Status deliver(Minecraft c, List<String> pcs) {
+        // Mijn books en reservestukken in mijn eigen opslag, niet bij de set en niet in timons kisten.
+        if (!rest) {
+            rest = true; var main = new HashSet<String>();
+            for (var s : Gear.assign(c, pcs, only())) if (s != null) main.add(Owned.sig(s));
+            java.util.function.Predicate<ItemStack> over = s -> (OwnStore.book(s) || gearItem(s)) && Owned.made(Owned.sig(s)) > 0 && !main.contains(Owned.sig(s));
+            if (!st.geplaatst && count(c, over) > 0) { start("rest in mijn eigen opslag", new Skills.Optional(new OwnStore(b, over), "Books en reservestukken opbergen")); return Skills.Status.BUSY; }
+        }
+        // Eén stuk voor een vaste kist of shulker: precies daarin. De reservestukken gaan daarna in gewone opslag.
+        if (st.stuk != null && st.plek != null && !st.geplaatst && f(PLEK) < 3) {
+            var main = Gear.assign(c, pcs, only())[0]; var pc = Plan.coords(st.plek);
+            var box = pc != null ? new BlockPos(pc.x(), pc.y(), pc.z()) : b.chestNear(c, st.plek);
+            if (main != null && box != null) {
+                if (c.player.blockPosition().distSqr(box) > 48 * 48 && f("naar de kist") < 3) { fails.merge("naar de kist", 1, Integer::sum); start("naar de kist", Skills.travel(c, box, "de kist")); return Skills.Status.BUSY; }
+                String k = Owned.sig(main);
+                start(PLEK, new Skills.Chest(box, false, s -> Owned.sig(s).equals(k) && ofSet(s), 1, "De " + Gear.nice(st.stuk) + " in de kist").strict()); return Skills.Status.BUSY;
+            }
+            fails.put(PLEK, 3); problems.add("ik kon niet bij de kist (" + st.plek + "), dus hij gaat in gewone opslag");
+        }
         if (st.extra) {
             int left = Gear.mine(c, this::ofSet).size();
             if (left > 0 && f("afleveren") < 4) {
@@ -390,14 +419,14 @@ final class GearSet implements Skills.Task {
             }
             if (left > 0) problems.add(left + " stukken kreeg ik niet in een kist; die heb ik nog bij me");
         }
-        st.klaar++; Owned.start(null); // afgeleverd: vanaf nu van timon
+        rest = false; st.geplaatst = false; st.klaar++; Owned.start(null); // afgeleverd: vanaf nu van timon
         b.sayGear("Set " + st.klaar + " van " + st.aantal + " is klaar in " + minutes(System.currentTimeMillis() - st.setBegin) + (st.extra ? "; hij ligt in de kist." : ".")
-            + (problems.isEmpty() ? "" : " Niet gelukt: " + String.join("; ", problems) + "."));
+            + (st.stuk != null && put ? " De " + Gear.nice(st.stuk) + " ligt in de kist bij " + st.plek + "." : "") + (problems.isEmpty() ? "" : " Niet gelukt: " + String.join("; ", problems) + "."));
         Log.d("TIJD", "set " + st.klaar + " totaal: " + (System.currentTimeMillis() - st.setBegin) / 1000 + " s");
         st.afleveren = false; st.ronde = 0; st.setBegin = System.currentTimeMillis(); st.stukken = new ArrayList<>(); st.reisKlaar = false; ready = false; gearDone = netheriteDone = false; noGain = 0; bestScore = -1; redo = false; fails.clear(); problems.clear();
         save();
         if (st.klaar < st.aantal) return Skills.Status.BUSY;
-        Owned.changed = null;
+        Owned.changed = null; Gear.wish = null; Resources.Kit.diamondPick = false;
         var f = file(); try { if (f != null) Files.deleteIfExists(f); } catch (Exception ignored) { }
         var times = new ArrayList<String>(); st.tijd.forEach((k, v) -> { if (v >= 30_000) times.add(k + " " + minutes(v)); });
         for (var s : st.sets) Log.d("GEARSET", s);

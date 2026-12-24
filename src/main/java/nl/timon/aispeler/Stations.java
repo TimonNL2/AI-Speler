@@ -540,7 +540,7 @@ final class Stations {
         private Skills.Status finish() {
             Log.d("GEAR", "grindstone " + text);
             if (!Owned.ground(before, after)) return Skills.Status.fail("De grindstone haalt niets van " + text + " af; ik stop ermee.");
-            Owned.replace(before, after);
+            if (after.startsWith("minecraft:book ")) Owned.used(before); else Owned.replace(before, after); // een gewoon book is materiaal
             return Skills.Status.done(nice + ": enchants eraf.");
         }
     }

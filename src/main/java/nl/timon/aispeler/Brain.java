@@ -1003,7 +1003,7 @@ public final class Brain {
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
     Skills.Task storeTask(Minecraft c) { return storeTask(c, s -> true); }
     Skills.Task storeTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> also) {
-        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && also.test(s), 200, pos -> {
+        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && !(OwnStore.book(s) && Owned.made(Owned.sig(s)) > 0) && also.test(s), 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
@@ -1129,6 +1129,15 @@ public final class Brain {
     /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */
     BlockPos home() { var p = placeLike("base1"); return p != null ? p : placeLike("base", "basis", "thuis"); }
     String dim() { return dim; }
+    /** Enchanted books in timons kisten bij de base (dichtbij eerst), dus niet in mijn eigen opslag. */
+    List<BlockPos> hisBooks(Minecraft c) {
+        var out = new ArrayList<BlockPos>(); var base = home(); if (memory == null || base == null) return out;
+        for (var ch : memory.chests()) {
+            var at = new BlockPos(ch.x(), ch.y(), ch.z());
+            if (ch.dim().equals(dim) && ch.items().getOrDefault("minecraft:enchanted_book", 0) > 0 && takeOk(ch) && at.distSqr(base) < 200 * 200 && !Memory.sameLabel(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), OwnStore.LABEL)) out.add(at);
+        }
+        out.sort(Comparator.comparingDouble(q -> q.distSqr(c.player.blockPosition()))); return out;
+    }
     /** Diamonds of lapis zelf minen, ver van alles wat ik ken; null als dat hier niet kan. */
     Skills.Task mineTask(String item, int n) { return n <= 0 || !Resources.deep(item) ? null : Resources.obtain(item, n, baseSpots()); }
     Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
@@ -1655,6 +1664,7 @@ public final class Brain {
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));
+            case Plan.EigenOpslag eo -> new OwnStore(this, eo.aantal(), eo.kijk(), eo.plek() == null ? null : new BlockPos(eo.plek().x(), eo.plek().y(), eo.plek().z()));
             case Plan.Netherite u -> new Gear.Netherite(this);
             case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Ores minen kan alleen in de overworld."); }
             case Plan.GearSet gs -> new GearSet(this, gs);
