@@ -181,6 +181,7 @@ final class Gather implements Skills.Task {
     boolean fresh;
     private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
     private int silkFetches;
+    private boolean lastPass;
     /** Kist waar ik een Silk Touch tool uit leende: aan het eind van de opdracht leg ik hem daar terug. */
     private BlockPos silkFrom;
     private boolean silkReturned;
@@ -439,6 +440,13 @@ final class Gather implements Skills.Task {
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+        // Aan het eind nog één ronde over wat overgeslagen is, met verse zoekpogingen (gezien: dirt en blue_ice na één
+        // mislukte zoektocht meteen overgeslagen, terwijl ze elders wel te halen waren).
+        if (idx >= items.size() && revisit.isEmpty() && !lastPass && !missing.isEmpty()) {
+            lastPass = true; obtainTries.clear(); obtainTrips = 0;
+            for (var k : new ArrayList<>(missing.keySet())) if (!skip.contains(k) && indexOf(k) >= 0) { revisit.add(k); missing.remove(k); problems.removeIf(x -> x.startsWith(k.replace("minecraft:", "") + ":")); }
+            if (!revisit.isEmpty()) { Log.d("GATHER", "laatste ronde voor overgeslagen items: " + revisit); say.accept("Nog één ronde voor wat niet lukte: " + String.join(", ", revisit.stream().map(x -> x.replace("minecraft:", "")).toList()) + "."); }
+        }
         if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
         if (idx < items.size() && smelting.containsKey(items.get(idx).getKey())) {
             batch = Stations.MachineSmelt.collect(smelting.remove(items.get(idx).getKey())); batchItem = null; fetching = false; return Skills.Status.BUSY;
