@@ -1108,6 +1108,8 @@ public class Tests {
         var got = sm2.observeShulkers("kist", ow, 1, 1, 1, List.of(red + "|stone=3"));
         ok(got.getFirst().id().equals("sh1") && "sh1".equals(sm2.shulkerLabel(red + "|stone=3")), "oud label sh1 wordt het ID");
         ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
+        ok(Gather.order(false, true, true) < Gather.order(false, true, false) && Gather.order(false, true, false) < Gather.order(false, false, true) && Gather.order(false, false, true) < Gather.order(true, true, true), "volgorde: smelten, craften, zelf halen, eerder mislukt");
+        ok("fletcher".equals(Stations.Trade.seller("minecraft:bow")) && Stations.Trade.seller("minecraft:diamond") == null, "bows alleen bij de fletcher");
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
     }

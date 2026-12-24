@@ -261,6 +261,13 @@ final class Stations {
         }
         MachineSmelt(Crafting.Step s, Machine m) { this.m = m; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelter" + (m.naam().isEmpty() ? "" : " " + m.naam()) + ": " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
+        /** Na het vullen niet bij de smelter blijven wachten: Gather doet intussen de andere items en haalt het later op. */
+        boolean defer, deferred;
+        int want() { return want; }
+        /** Alleen ophalen wat ik er eerder in deed. */
+        static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
+        private boolean collecting;
+        private MachineSmelt(Machine m, String in, String out, int want) { this.m = m; this.in = in; this.out = out; this.want = want; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
         public void reset() { if (sub != null) sub.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -291,7 +298,7 @@ final class Stations {
                         put = false;
                         Log.d("SMELTER", "invoer lukte niet: " + s.info());
                         if (++putFails >= 2) return Skills.Status.fail("Ik kreeg het " + in.replace("minecraft:", "") + " niet in de smelter: " + s.info());
-                    }
+                    } else if (defer) { deferred = true; return Skills.Status.fail("de smelter is bezig met " + out.replace("minecraft:", "")); }
                     return Skills.Status.BUSY;
                 }
                 if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) {
@@ -343,8 +350,8 @@ final class Stations {
             }
             // Om de paar seconden de uitvoer leeghalen.
             polls++;
-            // Niet elke 6 s: steeds iets langer wachten (4, 7, 10 ... tot 20 s), zodat hij je kisten niet blijft openklikken.
-            sub = new Skills.Seq(List.of(new Skills.Wait(Math.min(20, 1 + 3 * polls)),
+            // Niet elke 6 s: steeds iets langer wachten (4, 7 en dan 10 s), zodat hij je kisten niet blijft openklikken.
+            sub = new Skills.Seq(List.of(new Skills.Wait(collecting && polls == 1 ? 0 : Math.min(10, 1 + 3 * polls)),
                 new Skills.Chest(m.out(), true, Skills.item(out), want - got, "Uit de smelter: " + out.replace("minecraft:", "") + " (" + got + "/" + want + ")")));
             return Skills.Status.BUSY;
         }
@@ -551,6 +558,17 @@ final class Stations {
         /** Een gewoon item kopen (bows bij de fletcher): bij elke villager met een beroep, niet alleen librarians. */
         boolean itemMode;
         static Trade item(String id, int want, BlockPos hall) { var t = new Trade(id.contains(":") ? id : "minecraft:" + id, want, hall); t.itemMode = true; return t; }
+        /** Welk beroep dit item verkoopt (null: onbekend, dan iedereen langs). Gezien: 3 minuten langs alle villagers voor bows. */
+        static String seller(String id) {
+            return switch (id.replace("minecraft:", "")) {
+                case "bow", "crossbow", "arrow", "tipped_arrow", "flint" -> "fletcher";
+                case "glass", "bookshelf", "lantern", "clock", "compass", "name_tag", "enchanted_book" -> "librarian";
+                case "bread", "golden_carrot", "apple", "cookie", "cake", "pumpkin_pie", "glistering_melon_slice" -> "farmer";
+                case "ender_pearl", "redstone", "lapis_lazuli", "glowstone", "experience_bottle" -> "cleric";
+                case "quartz_block", "quartz_pillar", "bricks", "polished_andesite", "polished_diorite", "polished_granite", "dripstone_block", "chiseled_stone_bricks", "terracotta" -> "mason";
+                default -> null;
+            };
+        }
         boolean matches(ItemStack st) { return itemMode ? Workbench.id(st).equals(ench) : level(st, ench) >= minLv; }
         public String titel() { return "Ruilen: " + want + "x " + (itemMode ? "" : "boek ") + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
         public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
@@ -584,7 +602,7 @@ final class Stations {
                 // De ruilen komen pas na het openen binnen (gezien: na 0,5 s afgewezen terwijl hij Mending wél verkoopt).
                 // Altijd minstens 1,5 s wachten, en tot 4 s als de lijst nog leeg is.
                 if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
-                if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) if (!o.isOutOfStock()) lst.add(en.getKey() + "#" + en.getValue()); OFFERS.put(opened.getUUID(), lst); }
+                if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) lst.add(en.getKey() + "#" + en.getValue()); for (var o : offers) lst.add("item:" + Workbench.id(o.getResult()) + "#1"); OFFERS.put(opened.getUUID(), lst); }
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (itemMode ? !offers.get(i).isOutOfStock() && matches(offers.get(i).getResult()) : sells(offers.get(i), ench, minLv)) { idx = i; break; }
@@ -617,11 +635,12 @@ final class Stations {
                 if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
                 for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
                         v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId()) && (itemMode && !ench.equals("minecraft:bookshelf") // die verkoopt alleen een librarian
-                            ? !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE) && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT)
+                            ? (seller(ench) == null || v.getVillagerData().profession().unwrapKey().map(k -> k.identifier().getPath().equals(seller(ench))).orElse(false))
+                                && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE) && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT)
                             : v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)))) {
                     // Al eerder bekeken? Dan weet ik wat hij verkoopt (gezien: 85 s zoeken naar Unbreaking).
-                    var known = itemMode ? null : OFFERS.get(v.getUUID()); boolean has = false;
-                    if (known != null) { for (var k : known) { var kk = k.split("#"); if (kk[0].equals(ench) && Integer.parseInt(kk[1]) >= minLv) has = true; } if (!has) continue; }
+                    var known = OFFERS.get(v.getUUID()); boolean has = false; String key = itemMode ? "item:" + ench : ench;
+                    if (known != null) { for (var k : known) { var kk = k.split("#"); if (kk[0].equals(key) && Integer.parseInt(kk[1]) >= minLv) has = true; } if (!has) continue; }
                     double d = v.distanceToSqr(p) - (has ? 1e6 : 0); if (d < bd) { bd = d; target = v; }
                 }
                 // Niet bij de hal (bv. de trap op de route ging mis)? Dan eerst opnieuw erheen, niet meteen "niet te koop".
@@ -639,7 +658,7 @@ final class Stations {
             boolean on = Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
             if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; onBefore = false; } // twee tikken achter elkaar op de goede villager
             else if (on) onBefore = true;
-            else if (!on && (onBefore = false) == false && ++aimT > 20 * 4) {
+            else if (!on && (onBefore = false) == false && ++aimT > 30) {
                 // Er zit iets tussen (muur, werkblok): dichterbij, recht ervoor. Na 3 keer: deze villager laten.
                 aimT = 0;
                 if (++aimTries > 3) { Log.d("RUILEN", "ik kan de librarian niet aanklikken; volgende"); checked.add(target.getId()); target = null; aimTries = 0; return Skills.Status.BUSY; }

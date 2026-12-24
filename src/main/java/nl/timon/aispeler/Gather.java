@@ -64,6 +64,10 @@ final class Gather implements Skills.Task {
     private final Set<String> retried = new HashSet<>();
     private final Set<BlockPos> badSpots = new HashSet<>();
     private String stuck;
+    /** Items die in de smelter zitten: eerst de rest van de lijst, dan ophalen en afmaken. */
+    private final Map<String, Stations.MachineSmelt> smelting = new HashMap<>();
+    private Stations.MachineSmelt filling;
+    private int obtainBefore = -1, obtainTrips;
     /** Items die kort geleden mislukten (ook bij een vorige opdracht in deze sessie): die komen achteraan, zodat hij niet
      * bij elke nieuwe start eerst 4 minuten aan hetzelfde vastloopt. */
     static final Map<String, Long> FAILED = new java.util.concurrent.ConcurrentHashMap<>();
@@ -238,7 +242,19 @@ final class Gather implements Skills.Task {
                 say.accept(s.info()); return Skills.Status.done(summary());
             }
             if (craftingShulker) { craftingShulker = false; if (s.state() == Skills.State.MISLUKT) { shulkerFail = s.info(); shulkerCraftFails++; Log.d("GATHER", "shulker maken mislukt (" + shulkerCraftFails + "x): " + s.info()); } }
+            if (obtainBefore >= 0) {
+                // De reis leverde iets op: dan mag een volgende (bv. omdat mijn inventaris vol was).
+                if (invTotal(c) > obtainBefore + 8 && ++obtainTrips < 12) obtainTries.clear();
+                obtainBefore = -1;
+            }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
+            if (filling != null && filling.deferred) {
+                smelting.put(batchItem, filling); filling = null;
+                Log.d("GATHER", "item " + batchItem + " zit in de smelter; intussen het volgende item");
+                if (!revisit.contains(batchItem)) revisit.add(batchItem);
+                idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
+            }
+            filling = null;
             if (fetching) {
                 // Ophalen: kwam er echt iets bij? Twee keer niets: dit item lukt niet, door naar het volgende.
                 boolean gained = invTotal(c) > invBefore;
@@ -302,6 +318,9 @@ final class Gather implements Skills.Task {
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
+        if (idx < items.size() && smelting.containsKey(items.get(idx).getKey())) {
+            batch = Stations.MachineSmelt.collect(smelting.remove(items.get(idx).getKey())); batchItem = null; fetching = false; return Skills.Status.BUSY;
+        }
         if (idx >= items.size() && !returning) {
             // Klaar: alle doelshulkers die uit een kist kwamen terug in die kist.
             returning = true;
@@ -400,13 +419,14 @@ final class Gather implements Skills.Task {
                 // Uit de nether (quartz): in één reis voor alle items die het nog nodig hebben, niet per item (gezien: een
                 // netherreis voor 36 quartz voor alleen de smooth quartz slabs, terwijl er ~880 nodig waren).
                 var nb = Resources.blockFor(m.getKey());
-                if (nb != null && Resources.NETHER.contains(nb) && dim.equals("minecraft:overworld")) {
+                // Ook in de overworld (sand, dirt): één keer erheen voor de hele lijst.
+                if (nb != null) {
                     var remain = new LinkedHashMap<String, Integer>();
                     for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
                     var all = Crafting.plan(remain, have, recipes);
                     int tot = all.missing().getOrDefault(m.getKey(), 0);
-                    Log.d("GATHER", "nether-totaal " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
-                    if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "nether: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
+                    Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
+                    if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;
@@ -428,7 +448,7 @@ final class Gather implements Skills.Task {
             }
             if (!get.isEmpty()) {
                 say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
-                batch = new Skills.Seq(get); batchItem = null; fetching = false;
+                batch = new Skills.Seq(get); obtainBefore = invTotal(c); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
             // Geen plek in mijn inventaris: eerst wegleggen wat niet voor deze opdracht is (in een opslagkist).
@@ -503,8 +523,12 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         // 2. Alles is er: craften / smelten / zagen, dan wegleggen.
+        // Zijn er nog andere items te doen, dan wacht hij niet bij de smelter.
+        boolean more = false; for (int i = idx + 1; i < items.size(); i++) if (!skip.contains(items.get(i).getKey()) && !smelting.containsKey(items.get(i).getKey())) more = true;
+        for (var q : revisit) if (!q.equals(item)) more = true;
+        filling = null;
         for (var st : plan.steps())
-            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) && !Stations.MachineSmelt.slow(mach, st.chosen().getFirst()) ? new Stations.MachineSmelt(st, mach) : Stations.step(st));
+            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) && !Stations.MachineSmelt.slow(mach, st.chosen().getFirst()) ? smelt(st, mach, more) : Stations.step(st));
         if (out == null) {
             // Ver van het beginpunt (de wereld daar is dan niet geladen bij mij): eerst terug, dan een plek kiezen.
             if (base.distSqr(c.player.blockPosition()) > 40 * 40) {
@@ -524,6 +548,13 @@ final class Gather implements Skills.Task {
         batch = new Skills.Seq(tasks); batchItem = item; fetching = false; deliveredBefore = delivered.getOrDefault(item, 0);
         return Skills.Status.BUSY;
     }
+    private Stations.MachineSmelt smelt(Crafting.Step st, Stations.Machine mach, boolean more) {
+        var t = new Stations.MachineSmelt(st, mach);
+        if (more && filling == null) { t.defer = true; filling = t; }
+        return t;
+    }
+    /** Volgorde binnen "kan meteen": wat gesmolten moet worden eerst, dan draait de smelter terwijl hij de rest doet. */
+    static int order(boolean failed, boolean easy, boolean smelts) { return failed ? 3 : !easy ? 2 : smelts ? 0 : 1; }
     /** Wat ik zelf ga halen als er iets ontbreekt: kan een tussenproduct zelf afgegraven worden (andesiet in plaats van
      * keien plus kwarts om het te craften), dan dat; anders de ontbrekende grondstoffen die te halen zijn. */
     static Map<String, Integer> toObtain(Crafting.Result p) {
@@ -1017,10 +1048,18 @@ final class Gather implements Skills.Task {
         // zelf graven of hakken). Gezien: hij ging eerst op reis en craftte pas daarna wat in seconden uit de kisten kon.
         // Wat kort geleden mislukte blijft achteraan.
         try {
-            var local = available(c, false); var easy = new HashSet<String>();
-            for (var e : items) if (Crafting.plan(Map.of(e.getKey(), e.getValue()), local, recipes).missing().isEmpty()) easy.add(e.getKey());
+            var local = available(c, false); var easy = new HashSet<String>(); var smelts = new HashSet<String>();
+            for (var e : items) {
+                var pl = Crafting.plan(Map.of(e.getKey(), e.getValue()), local, recipes);
+                if (pl.missing().isEmpty()) easy.add(e.getKey());
+                if (pl.steps().stream().anyMatch(st -> st.recipe().kind().equals(Recipes.SMELT))) smelts.add(e.getKey());
+            }
             long now = System.currentTimeMillis();
-            items.sort(Comparator.comparingInt((Map.Entry<String, Integer> e) -> now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000 ? 2 : easy.contains(e.getKey()) ? 0 : 1));
+            items.sort(Comparator.comparingInt((Map.Entry<String, Integer> e) -> order(now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000, easy.contains(e.getKey()), smelts.contains(e.getKey()))));
+            var wants = new LinkedHashMap<String, Integer>(); for (var e : items) wants.merge(e.getKey(), e.getValue(), Integer::sum);
+            var miss = Crafting.plan(wants, available(c, true), recipes).missing();
+            say.accept("Plan: " + easy.size() + " van de " + items.size() + " items kan ik meteen maken" + (smelts.isEmpty() ? "" : ", " + smelts.size() + " gaan door de smelter (intussen werk ik door)")
+                + (miss.isEmpty() ? ". Alles ligt al in je kisten." : ". Daarna zelf halen: " + Log.items(miss) + "."));
             Log.d("GATHER", easy.size() + " van " + items.size() + " items kan ik meteen uit de voorraad hier; die eerst");
         } catch (RuntimeException ex) { Log.d("GATHER", "volgorde bepalen lukte niet: " + ex); }
         // Kisten, vaten en shulkers binnen 32 blokken die ik nog niet ken: eerst even in kijken (dichtstbij eerst, als een route).

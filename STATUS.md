@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.20
+
+- Gemeten in het log van die ochtend: 42% van de opdrachttijd stond hij stil (vooral smelter, vastzittend vliegen, bows kopen, zand en dirt).
+- Veranderd: `MachineSmelt.defer/collect` en `Gather.smelting`, `Gather.order`, zelf halen voor de hele lijst ook in de overworld, `Trade.seller` en `OFFERS` met items, `Mine` na 2 s stil naar `later`, `Brain` eerst opnieuw en dan pas het taalmodel, TIJD-regel per opdracht.
+- Getest: bouw en controles (418).
+- Nog in het spel testen: een lijst met glass plus iets anders (gaat hij door en haalt hij het glass later op?), zand halen, bows kopen; daarna de TIJD-regel vergelijken.
+
 ## 2026-12-24 0.15.19
 
 - Veranderd: `Brain.safeMove` na elke tik over de ingedrukte toetsen (vangt ook wat buiten de routeplanner om beweegt: `Walk`, `Follow`, `Unstuck`, `Rise`, `Assume`, `UseSpot`, `Mine` en de lokale koppeling); `Hands.pressRaw` weigert vliegen uit te zetten zonder grond; `Plug` niet meer zwevend.

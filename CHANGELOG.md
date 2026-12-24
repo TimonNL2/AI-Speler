@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.20
+
+- Niet meer wachten bij de smelter zolang er andere items te doen zijn: hij vult hem, gaat verder en haalt het later op. Items die gesmolten moeten worden komen vooraan.
+- Bij een materialenlijst zegt hij meteen zijn plan: wat hij direct kan maken, wat door de smelter gaat en wat hij zelf gaat halen. Zand, dirt en dergelijke haalt hij in één keer voor de hele lijst.
+- Bows koopt hij alleen bij een fletcher, en hij onthoudt welke villager wat verkoopt.
+- Staat hij bij het minen 2 seconden stil zonder te slaan, dan neemt hij eerst een ander blok en komt hij later terug.
+- Mislukt een stap, dan probeert hij het meteen opnieuw; pas daarna denkt hij na over een andere aanpak.
+- Het logboek krijgt per opdracht een TIJD-regel met de duur en hoe lang hij stilstond.
+
 ## 0.15.19
 
 - Een fout uit 0.15.18 hersteld: de controle op lava kon zelf vastlopen als er geen opdracht liep.

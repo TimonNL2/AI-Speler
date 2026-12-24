@@ -472,6 +472,17 @@ final class Skills {
                 return Status.BUSY;
             }
 
+            // Meer dan 2 s op dezelfde plek zonder te slaan (geen pad, mikken lukt niet): niet blijven staan, eerst een ander
+            // blok; dit komt aan het eind nog een keer (gezien: tot 11 s stil, en bij zand sloeg hij maar 15% van de tijd).
+            var now = c.player.position();
+            if (idleAt == null || idleAt.distanceToSqr(now) > .3 * .3 || h.holding(Hands.Key.AANVAL) || land != null) { idleAt = now; idleT = 0; }
+            else if (++idleT > 45 && !todo.isEmpty()) {
+                idleT = 0; Log.d("MINEN", "2 s stil bij " + current.toShortString() + " (" + doing() + "): eerst een ander blok");
+                if (!retried) later.add(current); else { skipped++; note("niet gelukt " + current.toShortString()); }
+                if (fly != null) Fly.stop(c, h);
+                walk = null; fly = null; current = null; release(c, h); return Status.BUSY;
+            }
+
             Vec3 aim = World.aim(c, current, REACH);
             // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
             boolean under = underFalling(c, current);
@@ -565,7 +576,7 @@ final class Skills {
                 // verkeerde kant op. Dan naar het midden van het blok draaien.
                 var eye = c.player.getEyePosition(); var mid = Vec3.atCenterOf(current);
                 if (Math.hypot(aim.x - eye.x, aim.z - eye.z) < .35 && Math.hypot(mid.x - eye.x, mid.z - eye.z) >= .35) look(c, mid, 1); else look(c, aim, 1);
-                if (++aimStuck > 20 * 4) { aimStuck = 0; look(c, mid, 1); }
+                if (++aimStuck > 20) { aimStuck = 0; look(c, mid, 1); }
             } else aimStuck = 0;
             // Gras of een bloem voor het blok: dat slaat de aanval eerst weg (zoals bij jou), daarna het blok zelf.
             h.hold(c, Hands.Key.AANVAL, onTarget || World.softInWay(c, current));
@@ -578,7 +589,7 @@ final class Skills {
         }
         private final List<BlockPos> later = new ArrayList<>();
         private boolean retried;
-        private Land land; private int landFailed, aimStuck;
+        private Land land; private int landFailed, aimStuck, idleT; private Vec3 idleAt;
         /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
         boolean noFly;
         /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */

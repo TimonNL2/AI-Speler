@@ -92,6 +92,7 @@ public final class Brain {
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
+        orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
         plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
@@ -289,7 +290,12 @@ public final class Brain {
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
     /** Zonder melding stoppen (de AI die zelf speelt kiest zelf wat hij nu doet). */
     void abandon() { stopQuiet(Minecraft.getInstance()); }
+    private int orderTicks, orderStill; private long orderT; private String orderName = "";
     private void stopQuiet(Minecraft c) {
+        // Tijd per opdracht en hoeveel daarvan ik stilstond.
+        if (plan != null && orderTicks > 0) Log.d("TIJD", "opdracht \"" + orderName + "\": " + (System.currentTimeMillis() - orderT) / 1000 + " s, bezig " + orderTicks / 20 + " s, stil " + orderStill / 20 + " s"
+            + (step >= plan.steps().size() ? "" : " (gestopt bij stap " + (step + 1) + " van " + plan.steps().size() + ")"));
+        orderTicks = orderStill = 0;
         plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; recovering = 0; release();
     }
     void release() {
@@ -578,7 +584,9 @@ public final class Brain {
         catch (RuntimeException e) { AiSpeler.LOG.error("Vaardigheid mislukt", e); stop("Er ging iets mis: " + e.getClass().getSimpleName() + ". Zie logs/latest.log."); return; }
         // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
         // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
+        orderTicks++;
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
+            orderStill++;
             boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep || stationary(run);
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
@@ -619,10 +627,10 @@ public final class Brain {
                 else {
                     failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
                         + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
-                    // Eerst zelf nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
+                    // Eerst meteen nog een keer (zonder stil te staan), pas daarna nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
                     // Niet in de nether (gezien: het taalmodel stuurde hem naar een fortress en daarna naar het lavameer).
                     boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
-                    if (!nether && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
+                    if (!nether && stepRetries >= 1 && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
                         say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
                     } else if (stepRetries < 1 && !s.info().startsWith("Ik stop:")) {
