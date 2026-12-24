@@ -13,7 +13,7 @@ public class ProefStart {
         Path args = uit.resolve("args"); Files.writeString(args, "-cp \"" + path.replace("\\", "\\\\") + File.pathSeparator + uit.toString().replace("\\", "\\\\") + "\"");
         if (new ProcessBuilder(bin + File.separator + "javac", "-nowarn", "-encoding", "UTF-8", "-d", uit.toString(), "@" + args, "tools/proef/Proef.java").inheritIO().start().waitFor() != 0) System.exit(1);
         var c = new ArrayList<>(List.of(bin + File.separator + "java", "-Dstdout.encoding=UTF-8", "@" + args));
-        for (var k : List.of("adres", "alleen", "beter")) if (System.getProperty(k) != null) c.add("-D" + k + "=" + System.getProperty(k));
+        for (var k : List.of("adres", "alleen", "beter", "beelden")) if (System.getProperty(k) != null) c.add("-D" + k + "=" + System.getProperty(k));
         c.add("nl.timon.aispeler.Proef"); c.addAll(List.of(a)); System.exit(new ProcessBuilder(c).inheritIO().start().waitFor());
     }
 }

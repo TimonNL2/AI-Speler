@@ -48,10 +48,28 @@ const Lezer = (() => {
     return som / (p.s * p.s);
   }
   function tekst(b, p, t, cx, y0) { let som = 0; for (const ch of t) { som += past(b, p, ch, cx, y0); cx += breedte(ch); } return som; }
+  /** Hoe licht de inkt is ten opzichte van de rest (-1..1, de slechtste van de twee telt). Een leeg donker vlak past voor meer dan
+   * de helft bij elke tekst, want letters zijn vooral leegte; hier valt dat door de mand. */
+  function klopt(b, p, t, cx, y0) {
+    let i = 0, ni = 0, l = 0, nl = 0;
+    for (const ch of t) {
+      for (let y = Math.max(0, Math.floor(y0)); y < y0 + 8 * p.s && y < b.h; y++) for (let x = Math.max(0, Math.ceil(p.x + cx * p.s - 0.5)); x < p.x + (cx + breedte(ch)) * p.s - 0.5 && x < b.w; x++) {
+        const d = dekking(FONT[ch], (x - p.x) / p.s - cx, (y - y0) / p.s, p.s), mid = p.kolom ? p.kolom[x] : p.mid;
+        const v = Math.max(-1, Math.min(1, (b.g[y * b.w + x] - mid) / (p.wit - mid)));
+        if (d > 0.6) { i += v; ni++; } else if (d < 0.15) { l -= v; nl++; }
+      }
+      cx += breedte(ch);
+    }
+    return ni && nl ? Math.min(i / ni, l / nl) : -1;
+  }
   const lengte = (t) => { let n = 0; for (const ch of t) n += breedte(ch); return n; };
 
+  const SCHALEN = []; for (let s = 1; s <= 4.5; s *= 1.035) SCHALEN.push(s);
+  /** Voor een heel beeld (Minecraft in een venster): alleen de letterhoogtes die dan voorkomen, anders duurt het te lang. */
+  const VENSTER = [0.75, 1, 1.125, 1.5, 2, 2.25, 3];
+
   /** Zoekt waar "Facing: " staat en hoe groot de letters zijn. */
-  function zoek(b) {
+  function zoek(b, schalen = SCHALEN) {
     const ANKER = "Facing: ", punten = [];
     let cx = 0;
     for (const ch of ANKER) {
@@ -61,14 +79,19 @@ const Lezer = (() => {
     }
     const inkt = punten.filter((q) => q[2]), leeg = punten.filter((q) => !q[2]).filter((_, i) => i % 3 === 0);
     let top = [];
-    for (let s = 1; s <= 4.5; s *= 1.035) {
+    for (const s of schalen) {
       const oi = inkt.map((q) => [Math.floor(q[0] * s), Math.floor(q[1] * s)]), ol = leeg.map((q) => [Math.floor(q[0] * s), Math.floor(q[1] * s)]);
       const di = oi.map((q) => q[1] * b.w + q[0]), dl = ol.map((q) => q[1] * b.w + q[0]);
+      const proef1 = di.length / 8, proef2 = dl.length / 8;
       const mx = b.w - Math.ceil(cx * s) - 1, my = b.h - Math.ceil(8 * s) - 1;
       for (let y = 0; y < my; y++) for (let x = 0; x < mx; x++) {
         const o = y * b.w + x;
         // Snel afvallen: de eerste letterpixels moeten licht zijn.
-        if (b.g[o + di[0]] < 130 || b.g[o + di[3]] < 130 || b.g[o + di[9]] < 130) continue;
+        const i0 = b.g[o + di[0]], i3 = b.g[o + di[3]], i9 = b.g[o + di[9]];
+        if (i0 < 130 || i3 < 130 || i9 < 130) continue;
+        // En het moet afsteken: een lichte lucht of muur valt hier al af.
+        let v = 0, w = 0; for (let k = 0; k < 8; k++) { v += b.g[o + di[(k * proef1) | 0]]; w += b.g[o + dl[(k * proef2) | 0]]; }
+        if (v - w < 160) continue;
         let a = 0, a2 = 0; for (const d of di) a += b.g[o + d];
         a /= di.length; if (a < 135) continue;
         let l = 0; for (const d of dl) l += b.g[o + d];
@@ -91,14 +114,24 @@ const Lezer = (() => {
       if (Math.abs(d) < 8) continue;
       const y = beste.yf + d * beste.s;
       if (y < 0 || y + 8 * beste.s >= b.h) continue;
-      const sc = tekst(b, beste, "x: ", 0, y) / (lengte("x: ") * 8);
+      const sc = klopt(b, beste, "x: ", 0, y);
       if (!regel || sc > regel.sc) regel = { sc, y };
     }
-    if (!regel || regel.sc < 0.3) return null;
+    if (!regel || regel.sc < 0.2) return null;
     beste.yx = regel.y;
-    // Nog één keer fijn afstellen op de hele regel: een kleine fout in de lettergrootte telt aan het eind van de regel op.
-    const r = ontcijfer(b, beste);
-    if (r) { const g = ijk(b, beste, r.t, beste.yx); const f = verfijn(b, { ...g }, (q) => tekst(b, q, r.t, 0, q.yx) / (lengte(r.t) * 8)); delete f.kolom; if (f.score > r.zeker) return f; }
+    // "Facing: " is kort: een lettergrootte die 2% te groot is past daar nog prima, maar leest achteraan de lange regel
+    // verkeerde cijfers. Gezien 24-12: 1.906 in plaats van 1.875 maakte van z -3071.5 steeds -11165.7. Daarom een rij groottes
+    // proberen en die nemen waarbij de hele regel het best past.
+    const kan = [];
+    for (let f = 0.955; f < 1.046; f += 0.005) { const q = { ...beste, s: beste.s * f }; delete q.kolom; const r = ontcijfer(b, q); if (r) kan.push({ q, r }); }
+    kan.sort((m, n) => n.r.zeker - m.r.zeker);
+    let top1 = null;
+    for (const { q, r } of kan.slice(0, 4)) {
+      const f = verfijn(b, ijk(b, q, r.t, q.yx), (u) => tekst(b, u, r.t, 0, u.yx) / (lengte(r.t) * 8)); delete f.kolom;
+      const e = ontcijfer(b, f); if (e && (!top1 || e.zeker > top1.zeker)) { top1 = f; top1.zeker = e.zeker; }
+      if (r && (!top1 || r.zeker > top1.zeker)) { top1 = { ...q, zeker: r.zeker }; }
+    }
+    if (top1) beste = top1;
     return beste;
   }
   /** De helderheid verschilt per beeld en langs de regel (de kaart schijnt erdoorheen). Bepaalt opnieuw hoe licht de letters
@@ -158,7 +191,7 @@ const Lezer = (() => {
           const r = { t: q.t + ch, cx: q.cx + breedte(ch), sc, deel: q.deel, fase: ch === "." ? 2 : ch === "-" ? 1 : q.fase === 2 ? 3 : 1, n: ch === "-" || ch === "." ? q.n : q.n + 1 };
           if (r.fase === 3) {
             // Achter de regel staat niets: anders wint "-3.1" van "-3071.5", want de rest van het getal telde nergens mee.
-            if (q.deel === 2) { r.sc += leeg(b, p, r.cx, 14, p.yx); r.vol = r.cx + 14; klaar.push(r); continue; }
+            if (q.deel === 2) { r.tekst = r.sc; r.sc += leeg(b, p, r.cx, 14, p.yx); r.vol = r.cx + 14; klaar.push(r); continue; }
             const v = DEEL[q.deel + 1]; r.sc += tekst(b, p, v, r.cx, p.yx); r.t += v; r.cx += lengte(v); r.deel++; r.fase = 0; r.n = 0;
           }
           nieuw.push(r);
@@ -170,10 +203,13 @@ const Lezer = (() => {
       for (const r of nieuw) { const k = r.cx + "|" + r.deel + "|" + r.fase; const c = zien.get(k) || 0; if (c < 3) { zien.set(k, c + 1); bundel.push(r); } if (bundel.length >= 60) break; }
     }
     if (!klaar.length) return null;
-    klaar.sort((a, c) => c.sc / c.vol - a.sc / a.vol);
+    // Allemaal tot hetzelfde punt vergelijken, anders heeft een kort getal minder te bewijzen dan een lang getal.
+    const eind = Math.max(...klaar.map((q) => q.vol));
+    for (const q of klaar) q.eerlijk = q.tekst + leeg(b, p, q.cx, eind - q.cx, p.yx);
+    klaar.sort((a, c) => c.eerlijk - a.eerlijk);
     const g = klaar[0];
     const d = g.t.match(/-?\d+\.\d/g).map(Number);
-    return { x: d[0], y: d[1], z: d[2], t: g.t, zeker: g.sc / (g.vol * 8) };
+    return { x: d[0], y: d[1], z: d[2], t: g.t, zeker: g.sc / (g.vol * 8), inkt: klopt(b, p, g.t, 0, p.yx) };
   }
   function richting(b, p0) {
     const p = ijk(b, p0, "Facing: ", p0.yf);
@@ -187,8 +223,8 @@ const Lezer = (() => {
   /** Eén beeld lezen met een eerder gevonden plek. null als de regel er niet (goed) staat. */
   function lees(b, p) {
     const r = ontcijfer(b, p);
-    if (!r || r.zeker < 0.72 || r.y < -80 || r.y > 2000) return null;
-    return { x: r.x, y: r.y, z: r.z, kant: richting(b, p), zeker: Math.round(r.zeker * 100) / 100 };
+    if (!r || r.zeker < 0.72 || r.inkt < 0.4 || r.y < -80 || r.y > 2000) return null;
+    return { x: r.x, y: r.y, z: r.z, kant: richting(b, p), zeker: Math.round(r.zeker * 100) / 100, inkt: Math.round(r.inkt * 100) / 100 };
   }
 
   /** Losse metingen [{t,x,y,z,…}] opschonen: een meting die nergens bij past is verkeerd gelezen. Een sprong (portaal,
@@ -200,6 +236,12 @@ const Lezer = (() => {
       return !buur.length || buur.some((n) => kan(n, q));
     });
   }
-  return { zoek, lees, schoon };
+  /** De beste plek uit een paar beelden van dezelfde video: die waarmee de meeste beelden goed te lezen zijn. */
+  function kies(beelden, plekken) {
+    let beste = null;
+    for (const p of plekken) { let som = 0; for (const b of beelden) { const r = lees(b, p); if (r) som += r.zeker; } if (som > 0 && (!beste || som > beste.som)) beste = { p, som }; }
+    return beste && beste.p;
+  }
+  return { zoek, lees, schoon, kies, VENSTER };
 })();
 if (typeof module !== "undefined") module.exports = Lezer;

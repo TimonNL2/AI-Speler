@@ -43,8 +43,8 @@ public final class Proef {
         new Zin("En laat de waystones maar even zetten", "Nu bezig: materialen efdcs_Slime_Farm_V2 • stap 1/1, al 12 minuten\nMaterialenlijst die loopt: efdcs_Slime_Farm_V2: 5 van de 31 soorten klaar.\nWachtrij:\n1. materialen 5x WaystoneTeleporter1W\n2. afk bij de slime farm\n", List.of("haal_weg", "1|(?i)waystone"), List.of("\"op\":\"stop\"", "\"wat\":\"2\"", "\"op\":\"opdracht\"")),
         new Zin("kan je lekker door gaan als je zo goed als klaar bent met de slime farm kan je dan nog 5 van die waystone schematics de materials voor halen en in een kist stoppen en als je dan klaar bent. kan je hem dan afk zetten bij mijn oude slime farm en zorg dat de deuren dicht zijn. voor de zekerheid dit zijn de cords -1200, 180, -3400",
             "Nu bezig: materialen efdcs_Slime_Farm_V2 • stap 1/1, al 70 minuten (gepauzeerd)\nMaterialenlijst die loopt: efdcs_Slime_Farm_V2: 28 van de 31 soorten klaar.\n" + LEEG, List.of("WaystoneTeleporter1W", "\"keer\":5", "erna.*erna", "oude slime farm|-1200"), List.of("in_plaats_van", "\"op\":\"stop\"")),
-        new Zin("ik heb de seeds zelg gehaalt. maar maak de spullen voor de waystone voor nu maar even zonder waxed copper ik doe het zerlf wel waxen straks", NIETS, List.of("WaystoneTeleporter1W", "verzamel_materialen", "waxed|copper"), List.of("\"op\":\"stop\"")),
-        new Zin("de quartz zijn bouw blokken in de farm daar mag je gewoon blokken van maken die je snel kan krijgen en die niet infested kunne worden door silver fish", PUMPKIN + LEEG, List.of("\"op\":\"lijst\"", "quartz_block", "\"vervang\":\""), List.of("\"op\":\"stop\"", "\"vervang\":\"(stone|cobblestone|stone_bricks|deepslate)\"")),
+        new Zin("ik heb de seeds zelg gehaalt. maar maak de spullen voor de waystone voor nu maar even zonder waxed copper ik doe het zerlf wel waxen straks", NIETS, List.of("WaystoneTeleporter1W", "verzamel_materialen", "\"vervang\":\\{\"waxed"), List.of("\"op\":\"stop\"")),
+        new Zin("de quartz zijn bouw blokken in de farm daar mag je gewoon blokken van maken die je snel kan krijgen en die niet infested kunne worden door silver fish", PUMPKIN + LEEG, List.of("\"op\":\"lijst\"", "\"item\":\"(\\*?quartz\\*|quartz_block)\"", "\"vervang\":\""), List.of("\"op\":\"stop\"", "\"vervang\":\"(stone|cobblestone|stone_bricks|deepslate|[a-z_]*quartz[a-z_]*)\"")),
         new Zin("ik weet dat het een beetje laat si maar kan je eerst deze maken gebruik de spullen die je al hebt gefarmed voor de slime farm eventueel. deze heb ik vanavond nog nodig", "Nu bezig: materialen efdcs_Slime_Farm_V2 • stap 1/1, al 12 minuten\nMaterialenlijst die loopt: efdcs_Slime_Farm_V2: 5 van de 31 soorten klaar.\nWachtrij: leeg\nWat jij laatst meldde:\n- Schematic ontvangen: WaystoneTeleporter1W. Zeg wat ik ermee moet doen.\n", List.of("WaystoneTeleporter1W", "\"wanneer\":\"nu\""), List.of("\"op\":\"stop\"", "in_plaats_van")),
         new Zin("hij mag ze zelf pakken de lava buckets maar hij moet wel pakken terwijl hij op vaste grond staat", PUMPKIN + LEEG, List.of("onthoud"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")),
         new Zin("waarom sta je nou al 5 minuten stil", PUMPKIN + LEEG + "Wat jij laatst meldde:\n- De smelter is nog bezig met 900 sand, ik wacht op glass.\n", List.of("(?i)glass|sand|smelt"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")),
@@ -55,8 +55,17 @@ public final class Proef {
         new Zin("nee ik bedoel 3 keer", "Nu bezig: materialen WaystoneTeleporter1W • stap 1/1, al 1 minuten\nMaterialenlijst die loopt: WaystoneTeleporter1W: 1 van de 9 soorten klaar. Nog te doen: 20x polished_andesite, 4x ender_pearl.\n" + LEEG, List.of("\"keer\":3", "in_plaats_van", "WaystoneTeleporter1W"), List.of("\"op\":\"stop\"")),
         new Zin("ga ff naar base1 en pak 2 stacks cobble en kom dan weer hier terug", NIETS, List.of("base1", "cobblestone", "128", "100,\\s*70,\\s*200"), List.of("\"op\":\"stop\"")),
         new Zin("stop maar met alles ik ga slapen", PUMPKIN + "Wachtrij:\n1. materialen 5x WaystoneTeleporter1W\n", List.of("\"op\":\"stop\""), List.of("\"op\":\"opdracht\"")),
-        new Zin("kan je de farm voor me bouwen", NIETS, List.of("\"zeg\""), List.of("\"op\":\"stop\"", "plaats_blok")),
-        new Zin("vanaf nu altijd eerst torches in je hand houden als je in een grot bent. en maak er alvast 64", NIETS, List.of("onthoud", "\"craft\"|verzamel", "torch", "64"), List.of("\"op\":\"stop\"")));
+        new Zin("kan je de farm voor me bouwen", NIETS, List.of("(?i)bouwen kan|niet (voor je )?bouwen|kan (ik )?(nog )?niet"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "plaats_blok")),
+        new Zin("vanaf nu altijd eerst torches in je hand houden als je in een grot bent. en maak er alvast 64", NIETS, List.of("onthoud", "\"craft\"|verzamel", "torch", "64"), List.of("\"op\":\"stop\"")),
+        // Niet gebruikt bij het schrijven van de prompt: hieraan is te zien of hij het ook met andere woorden snapt.
+        new Zin("wacht laat dat glass maar ik heb nog 20 stacks in me andere base liggen", PUMPKIN + LEEG, List.of("\"op\":\"lijst\"", "glass"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "haal_weg")),
+        new Zin("doe eerst ff de waystone en daarna pas weer verder met die pumpkin", PUMPKIN + LEEG, List.of("WaystoneTeleporter1W", "\"wanneer\":\"nu\""), List.of("\"op\":\"stop\"", "in_plaats_van", "Pumpkin_Dispensing_Variant\",\"keer")),
+        new Zin("stop maar met die pumpkin en ga afk bij de xp farm staan", PUMPKIN + LEEG, List.of("in_plaats_van", "xp farm"), List.of("\"op\":\"stop\"", "verzamel_materialen")),
+        new Zin("kan je zo als je klaar bent ff 3 stacks bread uit base1 halen", PUMPKIN + LEEG, List.of("\"wanneer\":\"erna\"", "bread", "192"), List.of("\"op\":\"stop\"", "in_plaats_van")),
+        new Zin("hoeveel van die lijst heb je nou eigenlijk al en hoelang duurt het nog", PUMPKIN + LEEG, List.of("31", "\"doe\":\\[\\]"), List.of("\"op\":\"")),
+        new Zin("wil je de smelter temp schem 2 keer halen en in de kist smelter dingen stoppen. observers hoeft niet die heb ik nog", NIETS, List.of("smelter temp", "\"keer\":2", "\"kist\":\"smelter dingen\"", "overslaan.*observer"), List.of("\"op\":\"stop\"")),
+        new Zin("de slime farm mag je de spullen weer van gebruiken hoor", NIETS + "Uit kisten met deze labels pak je niets (klaargezet voor de speler): slime farm\n", List.of("mag_weer.*slime farm"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "\"op\":\"afblijven\"")),
+        new Zin("je staat nu al een tijdje tegen een muur aan te vliegen man", PUMPKIN + LEEG, List.of("andere_aanpak"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")));
 
     static Config cfg() { var c = new Config(); c.adres = System.getProperty("adres", "http://localhost:8080/v1"); c.fix(); return c; }
     static final Plan.Context CTX = new Plan.Context() {
@@ -73,9 +82,11 @@ public final class Proef {
             var p = new Planner(); long t = System.currentTimeMillis(); String a, fout = "";
             String sit = BASIS + z.extra() + SCHEM;
             a = p.praat(cfg, sit, z.bericht()).get(); long ms = System.currentTimeMillis() - t; boolean over = false;
-            for (int i = 0; ; i++) try { for (var h : Gesprek.lees(a).doe()) if (h.op().equals("opdracht")) Plan.parse(h.o().toString(), CTX); break; }
+            for (int i = 0; ; i++) try { for (var h : Gesprek.lees(a, z.bericht()).doe()) if (h.op().equals("opdracht")) Plan.parse(h.o().toString(), CTX); break; }
                 catch (IllegalArgumentException e) { fout += " [moest over: " + e.getMessage() + "]"; if (i == 2) { fout += " ONGELDIG"; break; } a = p.praat(cfg, sit, "(Je vorige antwoord kon niet: " + e.getMessage() + " Antwoord opnieuw, met alleen handelingen en bouwstenen die bestaan en namen uit de situatie. Kan het echt niet, zeg dan in \"zeg\" waarom.) " + z.bericht()).get(); }
-            String plat = a.replaceAll("\\s+", " ").replaceAll("\" ?: ?", "\":");
+            String plat = a;
+            // Nakijken wat de mod er echt mee doet, dus na het rechtzetten.
+            try { var r = Gesprek.lees(a, z.bericht()); var u = new JsonObject(); u.addProperty("zeg", r.zeg()); var d = new JsonArray(); r.doe().forEach(h -> d.add(h.o())); u.add("doe", d); plat = u.toString(); } catch (RuntimeException e) { }
             for (var m : z.moet()) if (!java.util.regex.Pattern.compile(m).matcher(plat).find()) fout += " MIST " + m;
             for (var m : z.magNiet()) if (java.util.regex.Pattern.compile(m).matcher(plat).find()) fout += " VERBODEN " + m;
             return new Object[] { z.bericht(), plat, fout, ms };
@@ -112,6 +123,9 @@ public final class Proef {
         var o = JsonParser.parseString(uit).getAsJsonObject(); o.addProperty("info", info); o.addProperty("naam", naam); o.addProperty("bestand", bestand.getFileName().toString());
         var v = VideoLes.lees(o); long t1 = System.currentTimeMillis();
         System.out.println("BEKEKEN " + bestand.getFileName() + ": " + VideoLes.r(v.duur()) + " s, " + v.spoor().size() + " plekken gelezen, " + v.beelden().size() + " beelden, " + uit.length() / 1024 + " KB, in " + (t1 - t0) / 1000 + " s");
+        for (int i = 0; i < v.spoor().size(); i += Math.max(1, v.spoor().size() / 6)) System.out.println("  " + v.spoor().get(i));
+        var uitvoer = System.getProperty("beelden"); // map om de gekozen beelden zelf te bekijken
+        if (uitvoer != null) { Files.createDirectories(Path.of(uitvoer)); int n = 0; for (var b : v.beelden()) Files.write(Path.of(uitvoer, "beeld" + n++ + ".jpg"), java.util.Base64.getDecoder().decode(b.jpeg())); }
         if (System.getProperty("alleen") != null) return;
         var cfg = cfg(); var p = new Planner(); var delen = new ArrayList<CompletableFuture<String>>();
         for (int i = 0; i < v.beelden().size(); i += VideoLes.PER_KEER) {
@@ -120,14 +134,14 @@ public final class Proef {
             delen.add((delen.size() >= 3 ? delen.get(delen.size() - 3).handle((a, e) -> 0) : CompletableFuture.completedFuture(0)).thenCompose(x -> p.kijk(cfg, VideoLes.KIJK, VideoLes.kijkVraag(v, van, tot), beelden)));
         }
         var ant = new ArrayList<String>(); for (var d : delen) ant.add(d.get());
-        var spoor = v.spoor().size() >= 2 ? v.spoor() : VideoLes.uitAntwoorden(ant, v); var stops = VideoLes.stops(spoor); String gezien = String.join("", ant.stream().map(a -> VideoLes.gezien(a, v)).toList());
+        var spoor = v.spoor().size() >= 2 ? v.spoor() : VideoLes.uitAntwoorden(ant, v); var stops = VideoLes.metGenoemd(VideoLes.stops(spoor), info); String gezien = String.join("", ant.stream().map(a -> VideoLes.gezien(a, v)).toList());
         long t2 = System.currentTimeMillis(); System.out.println("GEZIEN in " + (t2 - t1) / 1000 + " s (" + VideoLes.dimensie(ant) + "):\n" + gezien + "STOPS:"); stops.forEach(s -> System.out.println("  " + s.text()));
         String les = p.once(cfg, VideoLes.LES, VideoLes.lesVraag(naam, info, gezien, stops, null, null)).get();
         System.out.println("ANTWOORD in " + (System.currentTimeMillis() - t2) + " ms: " + les.replaceAll("\\s+", " "));
-        var l = VideoLes.maak(les, naam, info, gezien, stops, VideoLes.dimensie(ant), id -> id.matches("[a-z_]+"), 0);
+        var l = VideoLes.maak(les, naam, info, gezien, stops, VideoLes.dimensie(ant), id -> id.matches("[a-z_]+"), 0); l = VideoLes.metVraag(l, VideoLes.twijfel(v, stops));
         System.out.println("LES: " + l.text() + "\n  stappen " + l.stappen() + "\n  vragen " + l.vragen());
         String beter = System.getProperty("beter");
-        if (beter != null) { String n = p.once(cfg, VideoLes.LES, VideoLes.lesVraag("", info + "\nLater gezegd: " + beter, gezien, stops, l.antwoord(), beter)).get(); var m = VideoLes.maak(n, "", info, gezien, stops, l.dim(), id -> id.matches("[a-z_]+"), 0); System.out.println("VERBETERD: " + m.text() + "\n  stappen " + m.stappen()); }
+        if (beter != null) { stops = VideoLes.metGenoemd(stops, beter); String n = p.once(cfg, VideoLes.LES, VideoLes.lesVraag("", info + "\nLater gezegd: " + beter, gezien, stops, l.antwoord(), beter)).get(); var m = VideoLes.maak(n, "", info, gezien, stops, l.dim(), id -> id.matches("[a-z_]+"), 0); System.out.println("VERBETERD: " + m.text() + "\n  stappen " + m.stappen()); }
     }
     private static String browser() {
         for (var p : List.of("/opt/pw-browsers/chromium", "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe")) if (Files.exists(Path.of(p))) return p;

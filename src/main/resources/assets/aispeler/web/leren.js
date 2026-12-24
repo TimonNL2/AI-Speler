@@ -44,6 +44,18 @@
     return [...uit].sort((a, b) => a - b);
   }
 
+  /** Minecraft in een venster: linksboven weten we (daar staat MiniHUD), rechts en onder is waar het beeld ophoudt te bewegen. */
+  function venster(kleintjes, x, y, W, H) {
+    const w = 320, h = 180, x0 = Math.floor((x / W) * w), y0 = Math.floor((y / H) * h), beweegt = new Uint8Array(w * h);
+    for (let n = 1; n < kleintjes.length; n++) for (let i = 0, j = 0; i < beweegt.length; i++, j += 4)
+      if (Math.abs(kleintjes[n][j] - kleintjes[n - 1][j]) + Math.abs(kleintjes[n][j + 1] - kleintjes[n - 1][j + 1]) + Math.abs(kleintjes[n][j + 2] - kleintjes[n - 1][j + 2]) > 45) beweegt[i] = 1;
+    const deel = (a, b, kolom, k) => { let s = 0; for (let i = a; i < b; i++) s += kolom ? beweegt[i * w + k] : beweegt[k * w + i]; return s / Math.max(1, b - a); };
+    const einde = (van, tot, meet) => { let e = van, stil = 0; for (let k = van; k < tot; k++) { if (meet(k) > 0.25) { e = k + 1; stil = 0; } else if (++stil > 5 && k > van + tot / 8) break; } return e; };
+    const breed = einde(x0, w, (k) => deel(y0, Math.min(h, y0 + 40), true, k)), hoog = einde(y0, h, (k) => deel(x0, breed, false, k));
+    if (breed - x0 < w / 8 || hoog - y0 < h / 8) return { x, y, w: W - x, h: H - y };
+    return { x, y, w: Math.min(W - x, Math.ceil(((breed - x0) / w) * W)), h: Math.min(H - y, Math.ceil(((hoog - y0) / h) * H)) };
+  }
+
   async function bekijk(f, voortgang) {
     const video = document.createElement("video"), url = URL.createObjectURL(f);
     video.muted = true; video.preload = "auto"; video.playsInline = true;
@@ -54,39 +66,64 @@
       const W = video.videoWidth, H = video.videoHeight;
       if (!W || !H) throw new Error("In dit bestand zit geen beeld.");
       const aantal = Math.max(1, Math.min(MAX_STAPPEN, Math.floor(duur * PER_SECONDE) + 1)), stap = aantal > 1 ? (duur - 0.05) / (aantal - 1) : 0;
-      const hoekW = Math.round(W * 0.3), hoekH = Math.round(H * 0.24);
-      const hoek = new OffscreenCanvas(hoekW, hoekH).getContext("2d", { willReadFrequently: true });
       const klein = new OffscreenCanvas(64, 36).getContext("2d", { willReadFrequently: true });
-      const schaal = Math.min(1, BREED / W), gw = Math.round(W * schaal), gh = Math.round(H * schaal);
-      const groot = new OffscreenCanvas(gw, gh);
       const naar = async (t) => { if (Math.abs(video.currentTime - t) < 0.001) return; const s = wacht(video, "seeked", 20000); video.currentTime = t; await s; };
 
-      const spoor = [], ver = [], tijden = []; const eerder = []; let vorig = null, p = null, gezocht = 0;
+      // Grijswaarden van een stuk van het beeld, op ware grootte: de letters zijn maar een paar pixels hoog.
+      const stuk = (vak) => {
+        vak.doek ||= new OffscreenCanvas(vak.w, vak.h).getContext("2d", { willReadFrequently: true });
+        vak.doek.drawImage(video, vak.x, vak.y, vak.w, vak.h, 0, 0, vak.w, vak.h);
+        const d = vak.doek.getImageData(0, 0, vak.w, vak.h).data, g = new Uint8Array(vak.w * vak.h);
+        for (let k = 0, j = 0; k < g.length; k++, j += 4) g[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+        return { g, w: vak.w, h: vak.h };
+      };
+      const adem = () => new Promise((ok) => setTimeout(ok));
+
+      // Eerst uitzoeken waar de MiniHUD-regels staan, op een paar beelden verspreid over de video. Staan ze niet in de hoek, dan
+      // is het een schermopname met Minecraft in een venster: dan het hele beeld afzoeken en verder alleen dat venster gebruiken.
+      let vak = { x: 0, y: 0, w: Math.round(W * 0.3), h: Math.round(H * 0.24) }, spel = { x: 0, y: 0, w: W, h: H }, p = null;
+      const proef = [0, 0.2, 0.4, 0.6, 0.8, 0.95].map((q) => Math.floor(aantal * q) * stap), delen = [], plekken = [], kleintjes = [];
+      const mini = new OffscreenCanvas(320, 180).getContext("2d", { willReadFrequently: true });
+      for (const [i, t] of proef.entries()) {
+        await naar(t); delen.push(stuk(vak));
+        mini.drawImage(video, 0, 0, 320, 180); kleintjes.push(mini.getImageData(0, 0, 320, 180).data);
+        if (plekken.length < 3) { const q = Lezer.zoek(delen[i]); if (q) plekken.push(q); }
+        voortgang(((i + 1) / proef.length) * 0.15); await adem();
+      }
+      p = Lezer.kies(delen, plekken);
+      if (!p) {
+        const heel = { x: 0, y: 0, w: W, h: H };
+        for (const t of proef.slice(0, 4)) {
+          await naar(t); const b = stuk(heel), q = Lezer.zoek(b, Lezer.VENSTER); await adem();
+          if (!q || !Lezer.lees(b, q)) continue;
+          const x = Math.max(0, Math.floor(q.x - 4 * q.s)), y = Math.max(0, Math.floor(Math.min(q.yf, q.yx) - 26 * q.s));
+          vak = { x, y, w: Math.min(W - x, Math.ceil(220 * q.s)), h: Math.min(H - y, Math.ceil(80 * q.s)) };
+          p = { ...q, x: q.x - x, yf: q.yf - y, yx: q.yx - y }; spel = venster(kleintjes, x, y, W, H);
+          break;
+        }
+      }
+
+      const spoor = [], ver = [], tijden = []; let vorig = null;
       for (let i = 0; i < aantal; i++) {
         const t = i * stap; await naar(t); tijden.push(t);
-        klein.drawImage(video, 0, 0, 64, 36); const nu = klein.getImageData(0, 0, 64, 36).data; ver.push(verschil(vorig, nu)); vorig = nu;
-        hoek.drawImage(video, 0, 0, hoekW, hoekH, 0, 0, hoekW, hoekH);
-        const d = hoek.getImageData(0, 0, hoekW, hoekH).data, g = new Uint8Array(hoekW * hoekH);
-        for (let k = 0, j = 0; k < g.length; k++, j += 4) g[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
-        const b = { g, w: hoekW, h: hoekH };
-        // De plek van de regels zoeken kost tijd: hooguit zes keer, verspreid over de video. Gevonden, dan ook de beelden ervoor lezen.
-        eerder.push([t, b]);
-        if (!p && gezocht < 6 && i >= Math.floor((aantal * gezocht) / 6)) { gezocht++; p = Lezer.zoek(b); }
-        if (p) for (const [u, c] of eerder.splice(0)) { const r = Lezer.lees(c, p); if (r) spoor.push({ t: u, x: r.x, y: r.y, z: r.z, kant: r.kant || "" }); }
-        voortgang(((i + 1) / aantal) * 0.85);
-        if (i % 4 === 3) await new Promise((ok) => setTimeout(ok));
+        klein.drawImage(video, spel.x, spel.y, spel.w, spel.h, 0, 0, 64, 36); const nu = klein.getImageData(0, 0, 64, 36).data; ver.push(verschil(vorig, nu)); vorig = nu;
+        if (p) { const r = Lezer.lees(stuk(vak), p); if (r) spoor.push({ t, x: r.x, y: r.y, z: r.z, kant: r.kant || "" }); }
+        voortgang(0.15 + ((i + 1) / aantal) * 0.7);
+        if (i % 4 === 3) await adem();
       }
+      const schaal = Math.min(1, BREED / spel.w), gw = Math.round(spel.w * schaal), gh = Math.round(spel.h * schaal);
+      const groot = new OffscreenCanvas(gw, gh);
       const beelden = [], kies = verdeel(ver, Math.min(MAX_BEELDEN, Math.max(4, Math.ceil(duur * 1.2))));
       for (const [n, i] of kies.entries()) {
         await naar(tijden[i]);
-        groot.getContext("2d").drawImage(video, 0, 0, gw, gh);
+        groot.getContext("2d").drawImage(video, spel.x, spel.y, spel.w, spel.h, 0, 0, gw, gh);
         const blob = await groot.convertToBlob({ type: "image/jpeg", quality: 0.75 });
         const buf = new Uint8Array(await blob.arrayBuffer()); let s = "";
         for (let k = 0; k < buf.length; k += 32768) s += String.fromCharCode(...buf.subarray(k, k + 32768));
         beelden.push({ t: tijden[i], jpeg: btoa(s) });
         voortgang(0.85 + ((n + 1) / kies.length) * 0.15);
       }
-      return { duur, spoor: Lezer.schoon(spoor), beelden };
+      return { duur, spoor: Lezer.schoon(spoor), beelden, gemeten: aantal };
     } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); }
   }
   window.bekijkVideo = bekijk; // ook voor de test

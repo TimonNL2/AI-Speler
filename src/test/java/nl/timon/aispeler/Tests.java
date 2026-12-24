@@ -51,13 +51,26 @@ public class Tests {
         var alles = new Plan.Context() {
             public Plan.Pos place(String n) { return new Plan.Pos(1, 64, 1); } public Plan.Pos[] area(String s) { return ctx(true).area(s); }
             public boolean block(String id) { return true; } public boolean item(String id) { return !id.startsWith("rose"); } public int minY() { return -64; } public int maxY() { return 320; }
+            public String skill(String n) { return "[{\"actie\":\"wacht\",\"seconden\":1}]"; }
         };
         int n = 0;
         for (var r : Gesprek.SYSTEM.split("\n")) if (r.startsWith("{\"zeg\":\"") && !r.contains("<kort")) { for (var h : Gesprek.lees(r).doe()) if (h.op().equals("opdracht")) Plan.parse(h.o().toString(), alles); n++; }
-        ok(n == 4, "voorbeelden in de prompt: " + n);
+        ok(n == 8, "voorbeelden in de prompt: " + n);
         var p = Plan.parse("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"naam\":\"x\",\"keer\":5,\"shulkers\":true,\"kist\":\"k\",\"overslaan\":[\"minecraft:Glass\"],\"vervang\":{\"quartz_block\":\"smooth stone\"},\"aantallen\":{\"torch\":3}}]}", alles);
         ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.Aanpassen q && q.overslaan().contains("glass") && q.vervang().get("quartz_block").equals("smooth_stone") && q.aantallen().get("torch") == 3 && p.steps().get(1) instanceof Plan.Materialen m && m.keer() == 5, "lijst met aanpassingen");
         rejects("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"overslaan\":[\"roses\"]}]}", alles, "onbekend item overslaan");
+        // Rechtzetten wat het model net verkeerd kiest (gemeten op het echte model, 24-12).
+        java.util.function.BiFunction<String, String, String> recht = (doe, b) -> Gesprek.lees("{\"zeg\":\"x\",\"doe\":[" + doe + "]}", b).doe().stream().map(h -> h.op() + ":" + h.s("wanneer") + h.s("wat") + (h.o().has("pos") ? "pos" : "")).toList().toString();
+        String op = "{\"op\":\"opdracht\",\"wanneer\":\"%s\",\"stappen\":[{\"actie\":\"wacht\",\"seconden\":1}]}";
+        ok(recht.apply("{\"op\":\"stop\"}," + op.formatted("nu") + "," + op.formatted("nu"), "").equals("[opdracht:in_plaats_van, opdracht:nu]"), "stop met opdracht = in plaats van");
+        ok(recht.apply("{\"op\":\"haal_weg\",\"wat\":\"nu\"}," + op.formatted("nu"), "").equals("[opdracht:in_plaats_van]"), "weg + nu = in plaats van");
+        ok(recht.apply("{\"op\":\"stop\"}," + op.formatted("erna"), "").equals("[haal_weg:nu, opdracht:erna]") && recht.apply("{\"op\":\"stop\"}", "").equals("[stop:]") && recht.apply("{\"op\":\"haal_weg\",\"wat\":\"2\"}," + op.formatted("nu"), "").equals("[haal_weg:2, opdracht:nu]"), "stop en wachtrij blijven wat ze zijn");
+        String af = "{\"op\":\"afblijven\",\"waarvan\":\"slime farm\",\"pos\":[98,66,205]}";
+        ok(recht.apply(af, "blijf van de slime farm af").equals("[afblijven:]") && recht.apply(af, "blijf af van 98 66 205").equals("[afblijven:pos]"), "geen verzonnen coördinaten");
+        ok(Gesprek.typ("En laat de waystones maar even zetten").endsWith("even zitten") && Gesprek.typ("laat de bot een torch zetten").endsWith("zetten") && Gesprek.typ("kan je hem afk zetten").endsWith("zetten"), "zetten als typefout voor zitten");
+        var ps = Plan.passend("waxed_*", "*", List.of("minecraft:waxed_cut_copper", "minecraft:glass"));
+        ok(ps.equals(Map.of("minecraft:waxed_cut_copper", "minecraft:cut_copper")) && Plan.passend("*quartz*", "smooth_stone", List.of("minecraft:quartz_block", "minecraft:smooth_quartz", "minecraft:tuff")).equals(Map.of("minecraft:quartz_block", "minecraft:smooth_stone", "minecraft:smooth_quartz", "minecraft:smooth_stone")) && Plan.passend("tuff", null, List.of("minecraft:tuff")).size() == 1, "patroon met *: " + ps);
+        ok(Plan.parse("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"naam\":\"x\",\"vervang\":{\"waxed_*\":\"*\"}}]}", alles).steps().getFirst() instanceof Plan.Aanpassen q2 && q2.vervang().get("waxed_*").equals("*"), "patroon in een plan");
         // Wachtrij.
         var w = new Wachtrij(); w.achteraan(new Wachtrij.Taak("materialen 5x waystone", "", "{}", null)); w.achteraan(new Wachtrij.Taak("afk bij de slime farm", "", "{}", null)); w.vooraan(new Wachtrij.Taak("half werk", "tekst", "", null));
         w.opPlek(1, new Wachtrij.Taak("tussendoor", "", "{}", null));
@@ -88,6 +101,10 @@ public class Tests {
         String kijk = "{\"dimensie\":\"nether\",\"beelden\":[{\"nr\":1,\"ziet\":\"Een farm.\",\"doet\":\"staat stil\"},{\"nr\":99,\"ziet\":\"x\"}],\"plek\":[1,2,3]}";
         ok(VideoLes.gezien(kijk, v).strip().split("\n").length == 1 && VideoLes.dimensie(List.of(kijk, "stuk", kijk)).equals("minecraft:the_nether") && VideoLes.dimensie(List.of("x")).equals("minecraft:overworld"), "beschrijving en dimensie");
         ok(VideoLes.uitAntwoorden(List.of(kijk, kijk), v).size() == 2, "plek uit het taalmodel als de lezer niets vond");
+        ok(VideoLes.uitAntwoorden(List.of(kijk), v).isEmpty() && VideoLes.uitAntwoorden(List.of(kijk, kijk.replace("[1,2,3]", "[1,2,-3993]")), v).isEmpty(), "gelezen plekken die elkaar tegenspreken tellen niet");
+        var gen = VideoLes.metGenoemd(stops, "dit is hem, voor de zekerheid dit zijn de cords -1200, 180, -3400 en 2 uur");
+        ok(gen.size() == 3 && gen.get(2).nr() == 3 && gen.get(2).x() == -1199.5 && gen.get(2).z() == -3399.5 && VideoLes.metGenoemd(stops, "wacht 2 uur, 12 minuten").size() == 2 && VideoLes.metGenoemd(gen, "-1200 180 -3400").size() == 3, "genoemde coördinaten: " + gen);
+        ok(VideoLes.twijfel(v, stops) == null && VideoLes.twijfel(v, List.of()) != null && VideoLes.twijfel(new VideoLes.Opname("", "", "", 1, List.of(), v.beelden()), stops).contains("Klopt dat") , "navragen bij twijfel over de plek");
         String les = "{\"naam\":\"Slime Farm!\",\"soort\":\"farm\",\"samenvatting\":\"Sta hier afk\",\"wanneer\":\"je slime_ball nodig hebt.\",\"levert\":[\"minecraft:quartz\",\"zomaar\"],\"plek\":2,\"doen\":\"staan\",\"kijkt\":\"omlaag\","
             + "\"stappen\":[{\"actie\":\"ga_naar\",\"stop\":2},{\"actie\":\"klik\",\"blok\":\"oak_door\",\"stop\":1,\"stand\":\"dicht\"},{\"actie\":\"afk\",\"minuten\":9999},{\"actie\":\"pak\",\"item\":\"quartz\",\"aantal\":64,\"stop\":1},{\"actie\":\"vlieg_weg\"}],\"regels\":[\"deuren dicht.\"],\"vragen\":[]}";
         var l = VideoLes.maak(les, "", "info", "gezien", stops, "minecraft:overworld", ctx(false)::item, 5);

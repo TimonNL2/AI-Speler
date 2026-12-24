@@ -133,7 +133,8 @@ final class Planner {
     }
     private static JsonObject deel(String t) { var o = new JsonObject(); o.addProperty("type", "text"); o.addProperty("text", t); return o; }
     /** Een bericht in het gesprek, met de laatste berichten erbij. */
-    CompletableFuture<String> praat(Config cfg, String situation, String bericht) {
+    CompletableFuture<String> praat(Config cfg, String situation, String getypt) {
+        String bericht = Gesprek.typ(getypt);
         return model(cfg).thenCompose(model -> {
             var messages = new JsonArray(); messages.add(msg("system", Gesprek.SYSTEM));
             synchronized (history) { for (var h : history) messages.add(h); }

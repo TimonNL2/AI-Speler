@@ -235,6 +235,14 @@ final class Gather implements Skills.Task {
         }
         return null;
     }
+    /** De items op de lijst die bij een naam of patroon met * horen. */
+    Map<String, String> passend(String patroon, String naar) { return Plan.passend(patroon, naar, items.stream().map(Map.Entry::getKey).toList()); }
+    /** Vervangt alles wat op het patroon past. Geeft terug hoeveel soorten dat waren. */
+    int vervang(String patroon, String naar) {
+        int n = 0;
+        for (var e : passend(patroon, naar).entrySet()) { String to = itemId(e.getValue()); if (to != null && substitute(e.getKey(), to)) n++; }
+        return n;
+    }
     /** In plaats van from neemt hij to, voor wat er van from nog niet weggelegd is ("gebruik cobbled deepslate in plaats van
      * quartz blocks", timon 24-12). Kan ook tijdens een lopende lijst. Onwaar als from niet op de lijst staat. */
     boolean substitute(String from, String to) {

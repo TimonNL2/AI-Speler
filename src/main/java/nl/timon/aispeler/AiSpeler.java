@@ -1251,7 +1251,7 @@ public final class AiSpeler implements ClientModInitializer {
         Log.d("GESPREK", thinkingFor + " → " + answer.replaceAll("\\s+", " "));
         Gesprek.Antwoord a; var plannen = new IdentityHashMap<Gesprek.Handeling, Plan>();
         try {
-            a = Gesprek.lees(answer);
+            a = Gesprek.lees(answer, thinkingFor == null ? "" : thinkingFor);
             // Eerst alles controleren, dan pas iets doen: anders is de helft gedaan als er een fout in zit.
             for (var h : a.doe()) if (h.op().equals("opdracht")) plannen.put(h, Plan.parse(h.o().toString(), context(c)));
         } catch (IllegalArgumentException e) {
@@ -1279,7 +1279,8 @@ public final class AiSpeler implements ClientModInitializer {
                 // Een tweede "nu" in hetzelfde bericht, of terwijl er al iets op "ja" wacht, komt erachter.
                 if (pendingPlan != null) { rij.achteraan(new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
                 // Twee dingen "nu" in één bericht: op volgorde, en vóór wat opzij ging.
-                if (wanneer.equals("nu") && nuGedaan++ > 0) { rij.opPlek(nuGedaan - 2, new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
+                if (!wanneer.equals("erna")) nuGedaan++;
+                if (wanneer.equals("nu") && nuGedaan > 1) { rij.opPlek(nuGedaan - 2, new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
                 straks = new String[] { wanneer, naam, o.toString() }; straksVan = p;
                 // Materialen halen heeft hij net zelf gevraagd: niet nog eens "ja" laten zeggen. Graven wel, dat is niet terug te draaien.
                 if (p.steps().stream().anyMatch(s -> s.risico() && !(s instanceof Plan.Materialen) && !(s instanceof Plan.Pak))) start(c, p); else begin(c, p);
@@ -1297,6 +1298,15 @@ public final class AiSpeler implements ClientModInitializer {
             }
             case "lijst" -> {
                 var g = Gather.current; if (g == null) throw new IllegalArgumentException("Er is nu geen materialenlijst.");
+                if (h.s("item").contains("*")) {
+                    String wat = h.s("item").toLowerCase(Locale.ROOT).replace(' ', '_');
+                    if (!wat.matches("[a-z0-9_:*]+")) throw new IllegalArgumentException("Het item " + wat + " ken ik niet.");
+                    int n = 0;
+                    if (!h.s("vervang").isBlank()) n = g.vervang(wat, h.s("vervang"));
+                    else if (h.o().has("overslaan")) for (var i : g.passend(wat, null).keySet()) { g.setSkip(i, h.ja("overslaan")); n++; }
+                    if (n == 0) tell("Op de lijst staat niets (meer) open dat lijkt op " + wat.replace("*", "") + ".");
+                    lastLists = Map.of(); return;
+                }
                 String id = Gather.itemId(h.s("item")); if (id == null) throw new IllegalArgumentException("Het item " + h.s("item") + " ken ik niet.");
                 if (h.o().has("aantal")) g.setWant(id, Math.max(0, h.n("aantal", 0)));
                 if (h.o().has("vervang") && !h.s("vervang").isBlank()) { String to = Gather.itemId(h.s("vervang")); if (to == null || !g.substitute(id, to)) tell(id.replace("minecraft:", "") + " staat niet (meer) open op de lijst."); }
@@ -1363,10 +1373,10 @@ public final class AiSpeler implements ClientModInitializer {
         CompletableFuture.allOf(delen.toArray(CompletableFuture[]::new)).thenCompose(x -> {
             var antwoorden = delen.stream().map(CompletableFuture::join).toList();
             var spoor = v.spoor().size() >= 2 ? v.spoor() : VideoLes.uitAntwoorden(antwoorden, v);
-            var stops = VideoLes.stops(spoor); String d = VideoLes.dimensie(antwoorden);
+            var stops = VideoLes.metGenoemd(VideoLes.stops(spoor), v.info()); String d = VideoLes.dimensie(antwoorden), twijfel = VideoLes.twijfel(v, stops);
             String gezien = String.join("", antwoorden.stream().map(a -> VideoLes.gezien(a, v)).toList());
             leren = Map.of("bezig", true, "tekst", "Ik maak er een les van…");
-            return maakLes(v.naam(), v.info(), gezien, stops, d, null, null, 0).thenAccept(l -> c.execute(() -> bewaarLes(mem, wereld, l, VideoLes.weg(spoor), false)));
+            return maakLes(v.naam(), v.info(), gezien, stops, d, null, null, 0).thenAccept(l -> c.execute(() -> bewaarLes(mem, wereld, VideoLes.metVraag(l, twijfel), v.spoor().size() < 2 ? null : VideoLes.weg(spoor), false)));
         }).whenComplete((x, e) -> { if (e != null) lesMislukt(c, e); });
     }
     /** Vraagt de les; is het antwoord geen goede JSON, dan nog één keer. */
@@ -1400,7 +1410,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (Boolean.TRUE.equals(leren.get("bezig"))) throw new IllegalArgumentException("Ik ben nog met een les bezig.");
         leren = Map.of("bezig", true, "tekst", "Ik pas " + l.naam() + " aan…");
         String wereld = server; var mem = memory;
-        maakLes("", l.info() + "\nLater gezegd: " + wat, l.gezien(), l.stops(), l.dim(), l.antwoord(), wat, 0).whenComplete((n, e) -> {
+        maakLes("", l.info() + "\nLater gezegd: " + wat, l.gezien(), VideoLes.metGenoemd(l.stops(), wat), l.dim(), l.antwoord(), wat, 0).whenComplete((n, e) -> {
             if (e != null) { lesMislukt(c, e); return; }
             c.execute(() -> { if (!n.naam().equals(l.naam())) mem.lesWeg(l.naam()); bewaarLes(mem, wereld, n, null, true); });
         });

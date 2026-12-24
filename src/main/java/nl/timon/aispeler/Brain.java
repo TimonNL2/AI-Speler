@@ -1388,8 +1388,8 @@ public final class Brain {
         if (aanpassen != null && t != null && (st instanceof Plan.Materialen || st instanceof Plan.Lijst) && Gather.current != null) {
             var g = Gather.current; var a = aanpassen; aanpassen = null;
             a.aantallen().forEach((k, n) -> g.setWant("minecraft:" + k, n));
-            a.vervang().forEach((k, n) -> g.substitute("minecraft:" + k, "minecraft:" + n));
-            a.overslaan().forEach(k -> g.setSkip("minecraft:" + k, true));
+            a.vervang().forEach(g::vervang);
+            a.overslaan().forEach(k -> g.passend(k, null).keySet().forEach(i -> g.setSkip(i, true)));
         }
         return t;
     }

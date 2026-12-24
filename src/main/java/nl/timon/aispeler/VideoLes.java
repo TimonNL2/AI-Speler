@@ -11,7 +11,7 @@ final class VideoLes {
     record Punt(double t, double x, double y, double z, String kant) {}
     record Beeld(double t, String jpeg) {}
     record Stop(int nr, double x, double y, double z, String kant, double van, double tot) {
-        String text() { return "stop " + nr + ": " + r(x) + " " + r(y) + " " + r(z) + (kant.isEmpty() ? "" : ", kijkt naar " + kant) + ", van " + r(van) + " s tot " + r(tot) + " s"; }
+        String text() { return "stop " + nr + ": " + r(x) + " " + r(y) + " " + r(z) + (kant.isEmpty() ? "" : ", kijkt naar " + kant) + (van == GENOEMD ? ", door de speler zelf genoemd" : ", van " + r(van) + " s tot " + r(tot) + " s"); }
     }
     record Opname(String bestand, String naam, String info, double duur, List<Punt> spoor, List<Beeld> beelden) {}
     /** antwoord: de les zoals het taalmodel hem gaf, om hem later met jouw verbetering opnieuw te maken. */
@@ -92,7 +92,7 @@ final class VideoLes {
         Je bekijkt beelden uit een schermopname van Minecraft (Java Edition). De speler legt in deze video iets uit aan zijn AI-speler.
         De beelden staan op volgorde van tijd. Beschrijf precies en feitelijk wat je ziet, zodat iemand die de video niet zag het kan nadoen.
         Let op: waar hij staat, welke blokken, kisten, deuren, knoppen, hendels, trechters en mobs er zijn, wat hij aanwijst met het kruisje in het
-        midden, wat hij in de hand heeft, welk menu er openstaat en wat daarin zit, en wat er tussen de beelden verandert.
+        midden, wat hij in de hand heeft, bij welke villager hij staat (de naam van zijn beroep staat boven het handelsmenu), welk menu er openstaat en wat daarin zit, en wat er tussen de beelden verandert.
         Gebruik de Engelse Minecraft-namen voor blokken en items (chest, oak_door, slime_block). Noem alleen wat je echt ziet. Weet je het niet zeker, zeg dat erbij.
         De tekst linksboven (MiniHUD) is informatie van een mod, geen onderdeel van de wereld.
         Antwoord met precies één JSON-object:
@@ -102,6 +102,8 @@ final class VideoLes {
     static final String LES = """
         Je bent de AI-speler van deze speler in Minecraft. Hij leert je iets met een video en wat uitleg, zoals je een vriend iets uitlegt.
         Je krijgt zijn uitleg, wat er in de video te zien was, en de stops: plekken waar hij stilstond, met een nummer. Maak er één les van.
+        Welke stop: zoek op welk moment te zien is waar zijn uitleg over gaat (de villager, de kist, de plek waar hij blijft staan) en neem de stop van dat moment, niet zomaar de eerste. Een plek die hij zelf noemt gaat voor.
+        Wat je ziet kan verkeerd herkend zijn, vooral mobs: noem in de les alleen mobs en blokken die hij zelf noemt of die in meerdere beelden hetzelfde zijn.
         Zijn uitleg gaat ALTIJD voor op wat je denkt te zien. Verzin niets: geen verbanden of doelen die hij niet noemt en die niet duidelijk te zien zijn.
         Antwoord met precies één JSON-object:
         {"naam":"<korte naam, hooguit 28 letters, zoals hij het zelf noemt>",
@@ -159,7 +161,35 @@ final class VideoLes {
             var a = o.getAsJsonArray("plek");
             out.add(new Punt(v.beelden().get(Math.min(v.beelden().size(), (i + 1) * PER_KEER) - 1).t(), a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), ""));
         } catch (RuntimeException e) { }
+        // Kleine cijfertjes van een heel scherm leest het model vaak verkeerd. Alleen als alle beelden ongeveer dezelfde plek geven, telt het.
+        if (out.size() < 2) return List.of();
+        for (var p : out) if (dist(p, out.getFirst()) > 200) return List.of();
         return out;
+    }
+    private static final java.util.regex.Pattern XYZ = java.util.regex.Pattern.compile("(?<![\\d.-])(-?\\d{1,6}(?:\\.\\d)?)[ ,/]+(?:y ?[:=]? ?)?(-?\\d{1,3}(?:\\.\\d)?)[ ,/]+(?:z ?[:=]? ?)?(-?\\d{1,6}(?:\\.\\d)?)(?![\\d.])");
+    /** Coördinaten die jij er zelf bij typte ("dit zijn de cords -120, 80, 340") worden ook een stop, met een eigen nummer achteraan. */
+    static List<Stop> metGenoemd(List<Stop> stops, String info) {
+        var out = new ArrayList<>(stops); var m = XYZ.matcher(info);
+        while (m.find() && out.size() < MAX_STOPS + 3) {
+            double x = Double.parseDouble(m.group(1)), y = Double.parseDouble(m.group(2)), z = Double.parseDouble(m.group(3));
+            if (y < -64 || y > 2000 || out.stream().anyMatch(s -> sq(s.x() - x) + sq(s.y() - y) + sq(s.z() - z) < 4)) continue;
+            // Hele getallen zijn een blok: in het midden ervan staan.
+            out.add(new Stop(out.size() + 1, x == Math.rint(x) ? x + .5 : x, y, z == Math.rint(z) ? z + .5 : z, "", GENOEMD, GENOEMD));
+        }
+        return out;
+    }
+    static final double GENOEMD = -1;
+    /** Wat hij moet navragen omdat de plek niet goed uit de video kwam, of null. */
+    static String twijfel(Opname v, List<Stop> stops) {
+        if (stops.stream().anyMatch(s -> s.van() == GENOEMD)) return null;
+        if (stops.isEmpty()) return "Ik kon de coördinaten in de video niet lezen, dus ik weet niet waar dit is. Welke x y z is het?";
+        if (v.spoor().size() < 2) return "Ik las de plek van het beeld af en dat kan fout zijn: " + stops.getLast().text().replaceAll("^stop \\d+: |, van .*$", "") + ". Klopt dat?";
+        return null;
+    }
+    static Les metVraag(Les l, String vraag) {
+        if (vraag == null) return l;
+        var vr = new ArrayList<String>(); vr.add(vraag); for (var q : l.vragen()) if (!q.startsWith("Ik kon geen plek lezen")) vr.add(q);
+        return new Les(l.naam(), l.soort(), l.samenvatting(), l.wanneer(), l.levert(), l.stappen(), l.regels(), List.copyOf(vr), l.dim(), l.doen(), l.kijkt(), l.stops(), l.plek(), l.info(), l.gezien(), l.antwoord(), l.gemaakt());
     }
     static String lesVraag(String naam, String info, String gezien, List<Stop> stops, String vorige, String verbetering) {
         var sb = new StringBuilder();

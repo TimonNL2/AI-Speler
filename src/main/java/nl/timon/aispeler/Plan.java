@@ -588,10 +588,25 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     private static Aanpassen aanpassen(JsonObject s, Context ctx) {
         if (!string(s, "actie", 32, true).endsWith("materialen")) return null;
         var skip = new LinkedHashSet<String>(); var to = new LinkedHashMap<String, String>(); var n = new LinkedHashMap<String, Integer>();
-        if (s.has("overslaan") && s.get("overslaan").isJsonArray()) for (var e : s.getAsJsonArray("overslaan")) skip.add(itemId(e, ctx));
-        if (s.has("vervang") && s.get("vervang").isJsonObject()) for (var e : s.getAsJsonObject("vervang").entrySet()) to.put(itemId(new JsonPrimitive(e.getKey()), ctx), itemId(e.getValue(), ctx));
+        if (s.has("overslaan") && s.get("overslaan").isJsonArray()) for (var e : s.getAsJsonArray("overslaan")) skip.add(itemOfSter(e, ctx));
+        if (s.has("vervang") && s.get("vervang").isJsonObject()) for (var e : s.getAsJsonObject("vervang").entrySet()) to.put(itemOfSter(new JsonPrimitive(e.getKey()), ctx), itemOfSter(e.getValue(), ctx));
         if (s.has("aantallen") && s.get("aantallen").isJsonObject()) for (var e : s.getAsJsonObject("aantallen").entrySet()) n.put(itemId(new JsonPrimitive(e.getKey()), ctx), Math.max(0, e.getValue().getAsInt()));
         return skip.isEmpty() && to.isEmpty() && n.isEmpty() ? null : new Aanpassen(skip, to, n);
+    }
+    /** "waxed_*" en "*" blijven staan; pas bij de echte lijst is te zien welke items erop passen (zie passend). */
+    private static String itemOfSter(JsonElement e, Context ctx) {
+        String id = e.getAsString().toLowerCase(Locale.ROOT).strip().replace("minecraft:", "").replace(' ', '_');
+        return id.matches("[a-z0-9_]*\\*[a-z0-9_]*\\*?") ? id : itemId(e, ctx);
+    }
+    /** De items die op een patroon met * passen, met wat ervoor in de plaats komt: ("waxed_*", "*") maakt van waxed_cut_copper cut_copper. */
+    static Map<String, String> passend(String patroon, String naar, Collection<String> items) {
+        var out = new LinkedHashMap<String, String>(); patroon = patroon.replace("minecraft:", ""); if (naar != null) naar = naar.replace("minecraft:", "");
+        var p = java.util.regex.Pattern.compile(patroon.replace("*", "(.*)"));
+        for (var i : items) {
+            var m = p.matcher(i.replace("minecraft:", "")); if (!m.matches()) continue;
+            out.put(i, naar == null ? "" : naar.contains("*") ? "minecraft:" + naar.replaceFirst("\\*", m.groupCount() > 0 ? m.group(1) : "").replace("*", "") : "minecraft:" + naar);
+        }
+        return out;
     }
     private static String itemId(JsonElement e, Context ctx) {
         String id = e.getAsString().toLowerCase(Locale.ROOT).strip().replace("minecraft:", "").replace(' ', '_');
