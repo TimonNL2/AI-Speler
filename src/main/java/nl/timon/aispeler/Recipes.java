@@ -159,4 +159,23 @@ final class Recipes {
         });
         return out;
     }
+    private static volatile java.util.Set<String> smeltInputs;
+    /** Kan dit in een oven (vanilla smeltrecept)? Alleen zulke items mogen in een smeltmachine (gezien: quartz blocks,
+     * coal ore en een powered rail in jouw smelter). */
+    static boolean smeltable(String id) {
+        var set = smeltInputs;
+        String i = id.replace("minecraft:", "");
+        if (set == null) {
+            set = new java.util.HashSet<>();
+            try { for (var l : vanilla().values()) for (var r : l) if (r.kind().equals(SMELT)) for (var cell : r.cells()) set.addAll(cell); }
+            catch (Throwable t) { set = null; } // buiten het spel (tests): op naam schatten
+            if (set == null || set.isEmpty()) {
+                return Plan.SMELT.containsKey(i) || i.endsWith("_ore") || i.startsWith("raw_") || i.endsWith("_log") || i.endsWith("_wood")
+                    || i.equals("quartz_block") || i.equals("ancient_debris") || i.equals("clay_ball") || i.equals("kelp") || i.equals("cactus")
+                    || i.matches("(beef|chicken|porkchop|mutton|rabbit|cod|salmon|potato)");
+            }
+            smeltInputs = set;
+        }
+        return set.contains("minecraft:" + i);
+    }
 }

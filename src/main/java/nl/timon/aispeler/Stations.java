@@ -212,6 +212,7 @@ final class Stations {
     record Machine(BlockPos in, BlockPos out, String soort, String naam) {
         boolean smelts(String input) {
             String i = input.replace("minecraft:", "");
+            if (!Recipes.smeltable(i)) return false;
             return switch (soort) {
                 case "hoogoven" -> i.startsWith("raw_") || i.endsWith("_ore") || i.equals("ancient_debris");
                 case "roker" -> !i.contains("_ore") && !i.startsWith("raw_") && (i.startsWith("raw") || i.endsWith("beef") || i.endsWith("chicken") || i.endsWith("porkchop") || i.endsWith("mutton") || i.endsWith("rabbit") || i.endsWith("cod") || i.endsWith("salmon") || i.equals("potato") || i.equals("kelp"));

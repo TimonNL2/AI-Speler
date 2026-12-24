@@ -889,6 +889,7 @@ public class Tests {
         ok(Stations.margin(64) == 7 && Stations.margin(5) == 2 && Stations.margin(0) == 0, "marge voor de smelter");
         var sm1 = new Stations.Machine(null, null, "smelter", "smelter");
         ok(sm1.smelts("minecraft:cobblestone") && new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:raw_iron") && !new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:cobblestone"), "wat de machine kan smelten");
+        ok(sm1.smelts("minecraft:quartz_block") && !sm1.smelts("minecraft:powered_rail") && !sm1.smelts("minecraft:diamond_pickaxe"), "geen niet-smeltbare items in de smelter");
         pw = Gather.planWith("minecraft:stone", 64, false, Map.of("minecraft:cobblestone", 64), all, true, true, true, true);
         ok(pw.missing().isEmpty() && !pw.raw().containsKey("minecraft:coal") && pw.raw().size() == 1, "met jouw smelter geen brandstof nodig: " + pw.raw());
         ok("minecraft:birch_log".equals(Resources.blockFor("minecraft:birch_log")) && "minecraft:stone".equals(Resources.blockFor("minecraft:cobblestone"))

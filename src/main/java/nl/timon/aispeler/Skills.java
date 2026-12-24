@@ -1071,8 +1071,12 @@ final class Skills {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
         private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
-            this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
+            this.box = box; this.take = take; this.amount = amount; this.titel = titel;
+            var g = putGuard;
+            this.what = take || g == null ? what : what.and(st -> g.test(box, st));
         }
+        /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
+        static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
         /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
         Chest strict() { strict = true; return this; }
         public String titel() { return titel; }

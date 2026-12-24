@@ -349,6 +349,14 @@ public final class Brain {
     }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
+        if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
+            if (memory == null || st.isEmpty()) return true;
+            String l = label(Minecraft.getInstance(), pos);
+            if (!Memory.role(l).equals("invoer")) return true;
+            boolean ok = Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
+            if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");
+            return ok;
+        };
         // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
         boolean busy = plan != null && !paused && !waitingHelp;
         if (busy && c.options.pauseOnLostFocus) { c.options.pauseOnLostFocus = false; pauseFocusOff = true; }
@@ -663,12 +671,26 @@ public final class Brain {
     String label(Minecraft c, BlockPos pos) {
         String l = memory.label(dim, pos.getX(), pos.getY(), pos.getZ());
         if (!l.equals("opslag")) return l;
+        BlockPos o = null;
         var bs = c.level.getBlockState(pos);
         if (bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
-            var o = net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, bs);
-            return memory.label(dim, o.getX(), o.getY(), o.getZ());
+            o = net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, bs);
+            l = memory.label(dim, o.getX(), o.getY(), o.getZ());
+            if (!l.equals("opslag")) return l;
         }
-        return l;
+        // Kisten van een (afgeleide) machine zijn nooit gewone opslag: daar leg ik niets zomaar in.
+        String m = machineRole(pos); if (m == null && o != null) m = machineRole(o);
+        return m != null ? m : l;
+    }
+
+    /** "invoer"/"uitvoer" als dit een kist van een bekende machine is, anders null. */
+    String machineRole(BlockPos p) {
+        for (var k : memory.machines()) {
+            if (!k.dim().equals(dim)) continue;
+            if (k.ix() == p.getX() && k.iy() == p.getY() && k.iz() == p.getZ()) return "invoer";
+            if (k.ox() == p.getX() && k.oy() == p.getY() && k.oz() == p.getZ()) return "uitvoer";
+        }
+        return null;
     }
     /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {

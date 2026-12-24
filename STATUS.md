@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.5.1
+
+- Veranderd: `Recipes.smeltable` (vanilla smeltrecepten); `Machine.smelts` vereist dat; `Skills.Chest.putGuard` weigert niet-smeltbare items in een invoerkist; `Brain.label` geeft machinekisten de rol invoer/uitvoer zodat `Store` ze overslaat.
+- Getest: bouw en controles (nieuwe controle: powered rail niet, quartz block wel).
+- Nog in het spel testen: wegleggen bij de smelter, smooth quartz via de smelter.
+
 ## 2026-12-24 · BEZIG · 0.15.5 kaart tot de render distance
 
 - **Door** Claude
