@@ -426,7 +426,7 @@ final class Gather implements Skills.Task {
                     var all = Crafting.plan(remain, have, recipes);
                     // Dezelfde sleutels als toObtain (quartz, niet nether_quartz_ore; ice, niet packed_ice): anders was het
                     // totaal 0 en vloog hij voor 9 quartz, waarna obtainTries de tweede reis (368 observers) blokkeerde.
-                    int tot = toObtain(all).getOrDefault(m.getKey(), 0);
+                    int tot = totalFor(all, m.getKey());
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
                     if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }
@@ -569,6 +569,14 @@ final class Gather implements Skills.Task {
         }
         p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null) out.put(k, v); });
         return out;
+    }
+    /** Hoeveel van dit item ik voor de hele lijst zelf moet halen: als ontbrekende grondstof of als tussenproduct dat ik
+     * afgraaf. toObtain geeft maar één item terug (gezien: "totaal 0" voor moss_block en blue_ice). */
+    static int totalFor(Crafting.Result all, String key) {
+        int n = all.missing().getOrDefault(key, 0);
+        int made = 0;
+        for (var st : all.steps()) if (st.recipe().result().equals(key)) made += st.crafts() * st.recipe().count();
+        return Math.max(n, Math.max(made, toObtain(all).getOrDefault(key, 0)));
     }
     /** Neergezette doelshulker oppakken en terugleggen in de kist waar hij uit kwam. Is daar geen plek (volgens wat ik
      * van die kist weet), dan laat ik hem staan en zeg ik waar. */

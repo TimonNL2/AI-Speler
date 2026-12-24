@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.23.1
+
+- Veranderd: `Gather.totalFor` (ontbrekend, tussenproduct of toObtain, het grootste).
+- Getest: bouw en controles.
+- Nog in het spel testen: logregel "totaal zelf halen" voor moss_block, ice en quartz.
+
 ## 2026-12-24 0.15.23
 
 - Veranderd: `Brain.Yield` (voortgang per taak), `Seq/Optional.unstick`, `Mine` gaat van zweven naar vaste grond en laat een blok los waar hij te lang op slaat.
