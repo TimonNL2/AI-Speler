@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.14
+
+- Veranderd: `Resources.own` (diamonds, lapis, ancient debris) mag met zelfgraven uit. Bevat 0.15.13.1.
+- Getest: bouw en controles.
+- Nog in het spel testen: de gear-opdracht vanaf Depth Strider 3 tot en met netherite.
+
 ## 2026-12-24 0.15.13.1
 
 - Veranderd: `Gather.emptySource` (lege shulkers ook uit doelkisten); `Resources` geen netherreis zonder `digAllowed`.

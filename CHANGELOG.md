@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.14
+
+- Voor een gear-opdracht mag hij ancient debris halen, ook als "zelf graven" uit staat. Sinds 0.15.12.1 werd die reis overgeslagen.
+
 ## 0.15.13.1
 
 - Lege shulkers in de doelkist (zoals "materials") tellen nu mee en worden gebruikt bij het inpakken.

@@ -986,6 +986,7 @@ public class Tests {
             && Plan.mineOrder("maak 2 diamond blocks") == null, "mijnopdracht voor diamonds en lapis: " + Plan.mineOrder("mine 20 diamonds") + " " + Plan.mineOrder("ga lapis minen"));
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
+        ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");
         ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");
         p = Crafting.plan(Map.of("minecraft:diamond_helmet", 1), Map.of(), all);
         ok(p.missing().equals(Map.of("minecraft:diamond", 5)), "diamond helmet zonder diamonds mist 5 diamonds: " + p.missing());

@@ -1229,10 +1229,10 @@ public final class Brain {
                     if (left > 0) {
                         // Zelf halen (hout hakken, steen): als dat mag, of binnen je MiniHUD-box (timon 23-12).
                         var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
-                        Skills.Task get = AiSpeler.digAllowed() || box != null || Resources.deep(e.getKey()) ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
+                        Skills.Task get = AiSpeler.digAllowed() || box != null || Resources.own(e.getKey()) ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
                         if (get != null) {
-                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : Resources.deep(e.getKey()) ? " (ver van je base)" : " in je MiniHUD-box (" + box.text() + ")") + ".");
-                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() && !Resources.deep(e.getKey()) ? " in box " + box.text() : ""));
+                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : Resources.own(e.getKey()) ? " (ver van je base)" : " in je MiniHUD-box (" + box.text() + ")") + ".");
+                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() && !Resources.own(e.getKey()) ? " in box " + box.text() : ""));
                             tasks.add(get);
                         } else lacking.add(left + "x " + it);
                     }

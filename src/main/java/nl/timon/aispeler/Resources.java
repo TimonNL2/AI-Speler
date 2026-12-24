@@ -43,6 +43,8 @@ final class Resources {
     /** Zit diep in de overworld: daarvoor graaf ik een eigen gang, ver van alles wat ik ken. */
     static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore");
     static boolean deep(String item) { var b = blockFor(item); return b != null && DEEP.contains(b); }
+    /** Mag ook met "zelf graven uit": hiervoor maakt hij een eigen mijnreis, ver van alles wat ik ken. */
+    static boolean own(String item) { return deep(item) || "minecraft:ancient_debris".equals(blockFor(item)); }
     static boolean log(String item) { var b = blockFor(item); return b != null && b.endsWith("_log"); }
 
     /** Een taak die n stuks van dit item haalt, of null als dat niet kan. */
@@ -59,7 +61,8 @@ final class Resources {
         if (NETHER.contains(block)) {
             var c = Minecraft.getInstance(); String here = c.level.dimension().identifier().toString();
             // "zelf graven uit": ook geen reis naar de nether om te graven (gezien: een netherreis voor 4 quartz ore).
-            if (!AiSpeler.digAllowed()) return null;
+            // Ancient debris wel: dat vraag je alleen met een gear-opdracht of bij naam, en het is nergens anders te krijgen.
+            if (!AiSpeler.digAllowed() && !own(item)) return null;
             var nb = netherBases();
             if (here.equals("minecraft:the_nether")) return block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb);
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
