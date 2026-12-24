@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.34
+
+- Moet hij door een portal, dan stopt hij niet meer vlak ervoor (gezien: 6 seconden stil).
+- Na het breken van één block raapt hij op wat eruit valt.
+
 ## 0.15.33.1
 
 - Shulkers met een ID in de doelkist tellen nu met hun volle inhoud mee (een shulker met 1728 nether bricks telde als 13).

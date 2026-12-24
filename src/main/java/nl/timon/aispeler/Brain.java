@@ -1449,7 +1449,7 @@ public final class Brain {
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
-            case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()); }
+            case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield new Skills.Seq(List.of(Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()), new Skills.Optional(new Skills.PickUp(at), "Oprapen"))); }
             case Plan.Plaats pl -> {
                 var at = new BlockPos(pl.pos().x(), pl.pos().y(), pl.pos().z());
                 var place = new Skills.PlaceAt(at, Skills.item(pl.item()), pl.item().replace('_', ' '));

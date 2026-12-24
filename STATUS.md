@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.34
+
+- Gezien op 0.15.33: seed klopt, langs het portaal vliegen gaat goed, maar bij een echte netherreis 6 s stil voor het portaal ("deze stap gaat een portaal in").
+- Veranderd: `Resources.Nether.tick` (bij het doelportaal mag hij erin), `Skills.PickUp` na `breek_blok`. 0.15.33.1 samengevoegd.
+- Getest: bouw en controles.
+- Nog in het spel testen: netherreis zonder stilstand bij het portaal, breek_blok met oprapen.
+
 ## 2026-12-24 0.15.33.1
 
 - Veranderd: `Gather.start` leest pakket-shulkers in doelkisten uit het shulkergeheugen; `Skills.Chop.findTree` accepteert wart blocks en shroomlight; Chop zoekt per seconde.

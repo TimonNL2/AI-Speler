@@ -459,6 +459,9 @@ final class Resources {
             return Skills.Status.BUSY;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
+            // Vlak bij het portaal waar ik heen moet: erin mag, ook als de vlucht ernaast een blok te ver gaat (gezien: 6 s stil ervoor).
+            var door = phase <= 1 ? home : phase == 3 || phase == 4 ? portalN : null;
+            if (door != null && dim(c).equals("minecraft:the_nether") == (phase >= 3) && door.distSqr(c.player.blockPosition()) < 16 * 16) expectT = System.currentTimeMillis();
             switch (phase) {
                 case 0 -> { // naar het portaal
                     if (sub == null) {

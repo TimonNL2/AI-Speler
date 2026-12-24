@@ -3292,6 +3292,30 @@ final class Skills {
         }
     }
 
+    /** Oprapen wat er bij deze plek op de grond ligt (na één blok breken: gezien dat de drop bleef liggen). */
+    static final class PickUp implements Task {
+        final BlockPos at; private int t, idle; private Task move; private int going = -1; private final Set<Integer> skip = new HashSet<>();
+        PickUp(BlockPos at) { this.at = at; }
+        public String titel() { return "Oprapen"; }
+        public void reset() { move = null; }
+        public Status tick(Minecraft c, Hands h) {
+            if (++t > 20 * 15 || free(c) == 0) { Walk.stop(c, h); return Status.done(""); }
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(5, 6, 5), e -> e.isAlive() && !skip.contains(e.getId()) && !World.hot(c.level, e.blockPosition()));
+            // Even wachten: de drop verschijnt pas als de server het blok weghaalt.
+            if (items.isEmpty()) { if (move != null) { move = null; Walk.stop(c, h); } return ++idle > 15 ? Status.done("") : Status.BUSY; }
+            idle = 0;
+            var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(c.player))).get();
+            if (move == null || going != near.getId()) {
+                going = near.getId();
+                move = Fly.flying(c) ? Fly.to(c, near.getBlockX(), near.getBlockY(), near.getBlockZ(), "Oprapen") : new Walk(near.blockPosition(), .6, null);
+            }
+            var s = move.tick(c, h);
+            if (s.state() != State.BEZIG) { move = null; Walk.stop(c, h); if (near.isAlive() && near.distanceToSqr(c.player) > 1.5 * 1.5 || s.state() == State.MISLUKT || ++stay > 20) { skip.add(near.getId()); stay = 0; } }
+            return Status.BUSY;
+        }
+        private int stay;
+    }
+
     /** Een bijzaak: lukt het niet, dan gewoon door (niet de hele stap laten mislukken). */
     static final class Optional implements Task {
         final Task inner; final String title;
