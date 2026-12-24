@@ -535,7 +535,7 @@ final class Resources {
                 case 2 -> { // graven
                     var s = sub.tick(c, h);
                     if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG && Skills.attackers(c, 8).isEmpty()) s = Skills.Status.fail("weinig levens, ik ga omhoog");
-                    if (s.state() == Skills.State.OPSLAG_NODIG) s = Skills.Status.done("mijn inventaris is vol");
+                    if (s.state() == Skills.State.OPSLAG_NODIG) { s = Skills.Status.done("mijn inventaris is vol"); spots = 3; } // vol is vol: niet nog een plek proberen
                     if (s.state() == Skills.State.BEZIG) return s;
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                     if (got > 0) last = entry;

@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Terug op de farmplek:** langs palen en hoeken draait hij eerst naar het volgende punt en loopt dan recht vooruit.
+- **Uit een huisje:** staat hij onder een dak, dan loopt hij eerst naar buiten voordat hij gaat vliegen.
+- **Verder met een set** begint niet opnieuw met diamonds minen voor reservestukken.
+- **Volle inventory:** voor het minen maakt hij ruimte, en is hij onderweg toch vol, dan gaat hij naar huis.
+
 ## 0.13.2
 
 Voor Minecraft 26.3 met Fabric API.

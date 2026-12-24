@@ -1725,7 +1725,18 @@ final class Skills {
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
         public String doing() { return inner == null ? "route kiezen" : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
         public void reset() { if (inner != null) inner.reset(); }
-        boolean noChain;
+        boolean noChain; private boolean triedOut, goingOut;
+        /** De dichtstbijzijnde plek met open lucht waar ik heen kan lopen, als ik in de overworld onder een laag dak sta. */
+        static BlockPos outside(Minecraft c, BlockPos to) {
+            var l = c.level; var me = c.player.blockPosition();
+            if (!l.dimension().identifier().toString().equals("minecraft:overworld") || me.getY() < 55 || l.canSeeSky(me.above()) || me.distSqr(to) < 12 * 12) return null;
+            boolean roof = false;
+            for (int k = 2; k <= 8 && !roof; k++) roof = !l.getBlockState(me.above(k)).getCollisionShape(l, me.above(k)).isEmpty();
+            if (!roof) return null;
+            var r = Pathfinder.find(new World(l), World.feet(c), n -> l.canSeeSky(new BlockPos(n.x(), n.y() + 1, n.z())), World.node(to), 6000);
+            if (!r.complete() || r.path().isEmpty()) return null;
+            var n = r.path().getLast(); return new BlockPos(n.x(), n.y(), n.z());
+        }
         public Status tick(Minecraft c, Hands h) {
             if (inner == null) {
                 var feet = c.player.blockPosition();
@@ -1741,10 +1752,17 @@ final class Skills {
                     if (path != null && useRoute(straight, path.size(), Fly.canFly(c) && !byRoute)) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
                 }
                 flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
+                // Onder een dak (gezien: in het huisje na het slapen, hij vloog tegen het plafond): eerst door de deur naar buiten.
+                if (flew && !triedOut) {
+                    triedOut = true;
+                    var out = outside(c, to);
+                    if (out != null) { Log.d("LOPEN", "dak boven mij: eerst naar buiten bij " + out.toShortString()); inner = new Optional(new Walk(out, .8, "buiten"), "Naar buiten"); goingOut = true; return Status.BUSY; }
+                }
                 inner = flew ? FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()))
                     : new Walk(to, 1.2, title);
             }
             var s = inner.tick(c, h);
+            if (goingOut && s.state() != State.BEZIG) { goingOut = false; inner = null; return Status.BUSY; }
             // Jouw route gevolgd: het laatste stukje naar het precieze doel, of bij vastlopen op de gewone manier.
             if (inner instanceof Follow && s.state() != State.BEZIG) { inner = null; return Status.BUSY; }
             if (s.state() == State.MISLUKT && !flew && Fly.canFly(c)) {
@@ -1918,8 +1936,8 @@ final class Skills {
             }
             while (i < path.size() - 1 && Math.hypot(path.get(i)[0] - p.getX(), path.get(i)[1] - p.getZ()) < .15) i++;
             var w = path.get(i); double d = Math.hypot(path.getLast()[0] - p.getX(), path.getLast()[1] - p.getZ());
-            if (d < .1) { h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); } else Assume.steer(c, h, w[0], w[1]);
             boolean fly = Fly.flying(c);
+            if (d < .1) { Assume.stopAll(c, h); h.hold(c, Hands.Key.SPRINT, false); } else if (fly) Assume.steer(c, h, w[0], w[1]); else Assume.face(c, h, w[0], w[1]);
             h.hold(c, Hands.Key.SPRING, fly && d < .15);
             h.hold(c, Hands.Key.SNEAK, !fly);
             return Status.BUSY;
@@ -1992,7 +2010,7 @@ final class Skills {
                     double dx = spot.x() - p.getX(), dz = spot.z() - p.getZ();
                     if (fine != null) {
                         while (fi < fine.size() - 1 && Math.hypot(fine.get(fi)[0] - p.getX(), fine.get(fi)[1] - p.getZ()) < .15) fi++;
-                        var w = fine.get(fi); steer(c, h, w[0], w[1]); h.hold(c, Hands.Key.SNEAK, true);
+                        var w = fine.get(fi); face(c, h, w[0], w[1]); h.hold(c, Hands.Key.SNEAK, true);
                         if (noGain > 100) { fine = null; noGain = 0; bestD = d; axis = true; }
                         return Status.BUSY;
                     }
@@ -2073,6 +2091,13 @@ final class Skills {
             }
             Log.d("PLEK", best == null ? "te hoog, geen opening" : "te hoog: via opening " + best.toShortString());
             return best;
+        }
+        /** Precies: eerst naar het punt draaien, dan alleen vooruit. Met vaste kijkrichting stuurt hij in stappen van 45 graden
+         * en schoof hij langs een hekpaal steeds de verkeerde kant op (gezien in de xp farm). */
+        static void face(Minecraft c, Hands h, double x, double z) {
+            var p = c.player; double yaw = Math.toDegrees(Math.atan2(-(x - p.getX()), z - p.getZ()));
+            boolean ok = turn(c, yaw, p.getXRot(), 3);
+            stopAll(c, h); h.hold(c, Hands.Key.VOORUIT, ok);
         }
         private static void steer(Minecraft c, Hands h, double x, double z) {
             var p = c.player;

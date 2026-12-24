@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.3 terug op de farmplek
+
+- **Door** Claude
+- **Aanleiding** Met 0.13.2 werkte de weg van de farmplek naar de table, grindstone en anvil, maar terug op de plek bleef hij 30 s heen en weer schuiven. `verder` ging ook onnodig 24 diamonds minen.
+- **Wat veranderde** `Assume.face`, `Go.outside`, `spare` in `GearSet`, ruimte maken voor het minen, `Deep` stopt als de inventory vol is.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.13.2 uit de nis in de xp farm
 
 - **Door** Claude

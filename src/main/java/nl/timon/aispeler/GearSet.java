@@ -182,9 +182,21 @@ final class GearSet implements Skills.Task {
         int tmpl = stock(c, TEMPLATE);
         // Diamonds op: zelf minen, meteen ook voor de templates. Een reis die niets opleverde telt als mislukt.
         // Ook voor een reservestuk van elke soort, om te enchanten en te combineren (timon 24-12).
-        int spare = 0; if (f("diamonds") == 0 && st.ronde == 0) for (var p : pcs) spare += diamonds(p);
+        int spare = 0; if (f("diamonds") == 0 && st.ronde == 0) {
+            // Al begonnen met enchanten (verder na een onderbreking): de reserve is er dan geweest, niet nog eens minen.
+            boolean busy = false; for (var s : Gear.assign(c, pcs, only())) if (s != null && s.isEnchanted()) busy = true;
+            if (!busy) for (var p : pcs) if (Skills.count(c, s -> Gear.id(s).equals(p) && (only() == null || only().test(s))) < 2) spare += diamonds(p);
+        }
         int diaMiss = diaNeed + spare + (tmpl > 0 ? 7 * Math.max(0, todo - tmpl) : 0) - stock(c, DIAMOND);
         if (!st.thuis && !gearDone && diaMiss > 0 && f("diamonds") < 2) {
+            // Niet met een volle inventory gaan minen (gezien: na 9 diamonds vol): prismarine in een kist, het puin gaat weg.
+            if (Resources.Toss.free(c) < 12 && f("ruimte voor minen") == 0) {
+                fails.merge("ruimte voor minen", 1, Integer::sum);
+                var seq = new ArrayList<Skills.Task>();
+                if (count(c, s -> Gear.id(s).contains("prismarine_")) > 0) seq.add(new Skills.Optional(b.storeTask(c, s -> Gear.id(s).contains("prismarine_")), "Prismarine wegleggen"));
+                seq.add(new Skills.Optional(new Resources.Toss(16, Resources.Dig::stone), "Puin weggooien"));
+                start("ruimte voor minen", new Skills.Seq(seq)); return Skills.Status.BUSY;
+            }
             var t = b.mineTask(DIAMOND, diaMiss);
             fails.merge("diamonds", 1, Integer::sum);
             if (t != null) { b.sayGear("Ik mis " + diaMiss + " diamonds; die ga ik zelf minen, ver van je base."); start("diamonds minen", new Skills.Optional(t, "Diamonds minen")); return Skills.Status.BUSY; }
