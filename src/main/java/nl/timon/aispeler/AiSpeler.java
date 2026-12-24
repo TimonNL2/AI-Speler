@@ -933,7 +933,7 @@ public final class AiSpeler implements ClientModInitializer {
         // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
         // Uitleg zonder taalmodel: "onthoud dat ...", "weet dat ...", "uitleg: ...". Hij doet er niets mee behalve onthouden.
         var un = java.util.regex.Pattern.compile("(?i)^(?:onthoud|weet|vergeet niet|denk eraan|let erop)(?: wel| even| goed)*,?\\s+dat\\s+(.+)$|^(?:uitleg|info|regel|ter info)\\s*:\\s*(.+)$").matcher(text.strip());
-        if (un.matches()) {
+        if (un.matches() && !text.strip().matches("(?s).*[.!?;\\n]\\s+\\S.*")) {
             String n = (un.group(1) != null ? un.group(1) : un.group(2)).strip();
             memory.note(n);
             tell("Onthouden: " + n + ". Ik houd er voortaan rekening mee. (\"" + prefix() + " uitleg\" laat zien wat ik weet.)");
@@ -962,8 +962,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (Gesprek.voortgang(text)) { tell(voortgang()); return; }
         // Alleen een los kort commando geldt meteen. Gezien 24-12: "stop de materials in shulkers en dan weer in een kist" stopte alles.
         String kort = Gesprek.kort(text);
-        if (kort != null && lastQuestion != null && pendingPlan == null && (kort.equals("ja") || kort.equals("nee"))) kort = null; // antwoord op mijn vraag
-        if (kort != null && kort.equals("ja") && pendingPlan == null && !low.strip().equals("ja")) kort = null;
+        if (kort != null && pendingPlan == null && (kort.equals("ja") || kort.equals("nee"))) kort = null; // antwoord op iets wat ik zei
         String[] w = kort != null ? new String[] { kort.equals("hoek wis") ? "hoek" : kort } : Gesprek.beheer(text) ? low.strip().split("\\s+", 2) : new String[] { "(gesprek)" };
         String arg = "hoek wis".equals(kort) ? "wis" : w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
@@ -1162,7 +1161,7 @@ public final class AiSpeler implements ClientModInitializer {
     /** Wat jij typte terwijl ik nog over het vorige bericht nadacht: {tekst, bron}. */
     private final ArrayDeque<String[]> nogTeDoen = new ArrayDeque<>();
     /** Hoe een plan dat op "ja" wacht begint: "nu", "erna" of "in_plaats_van", met de naam en de stappen als JSON. */
-    private String[] straks;
+    private String[] straks; private Plan straksVan;
     private Path rijBestand() { return dataDir.resolve("geheugen").resolve(rijVan + "-wachtrij.json"); }
     private void rijOpslaan() {
         if (rijVan.isEmpty()) return;
@@ -1171,12 +1170,12 @@ public final class AiSpeler implements ClientModInitializer {
     }
     /** Een plan begint. Loopt er al iets, dan gaat dat opzij en komt het daarna vanzelf terug. */
     private void begin(Minecraft c, Plan p) {
-        var s = straks; straks = null;
+        var s = p == straksVan ? straks : null; if (s != null) { straks = null; straksVan = null; }
         String wanneer = s == null ? "nu" : s[0];
         if (wanneer.equals("erna")) { rij.achteraan(new Wachtrij.Taak(s[1], "", s[2], null)); rijOpslaan(); tell("Staat in de wachtrij: " + s[1] + "."); if (!brain.active()) volgende(c); return; }
         if (wanneer.equals("nu") && brain.active() && agent == null) opzij();
         lopend = new Wachtrij.Taak(s != null ? s[1] : p.uitleg() == null || p.uitleg().isBlank() ? p.steps().getFirst().titel() : p.uitleg(), s != null || tekstNu == null ? "" : tekstNu, s != null ? s[2] : "", null);
-        rijOpslaan();
+        tekstNu = null; rijOpslaan();
         brain.start(p, memory);
     }
     /** Wat nu loopt, om het na opnieuw opstarten opnieuw te kunnen beginnen (staat dan vooraan in de wachtrij). */
@@ -1190,7 +1189,7 @@ public final class AiSpeler implements ClientModInitializer {
         var t = rij.volgende(); if (t == null) return;
         lopend = new Wachtrij.Taak(t.naam(), t.tekst(), t.json(), null); rijOpslaan();
         if (t.rest() != null) { brain.hervat(t.rest(), memory); return; }
-        if (t.json().isBlank()) { if (t.tekst().isBlank()) tell("\"" + t.naam() + "\" was half klaar, maar ik weet na het opstarten de stappen niet meer. Geef de opdracht nog een keer."); else if (!quick(c, t.tekst())) tell("\"" + t.naam() + "\" snap ik na het opstarten niet meer. Geef de opdracht nog een keer."); return; }
+        if (t.json().isBlank()) { if (t.tekst().isBlank()) tell("\"" + t.naam() + "\" was half klaar, maar ik weet na het opstarten de stappen niet meer. Geef de opdracht nog een keer."); else { tekstNu = t.tekst(); if (!quick(c, t.tekst())) tell("\"" + t.naam() + "\" snap ik na het opstarten niet meer. Geef de opdracht nog een keer."); } return; }
         try { var p = Plan.parse(t.json(), context(c)); tell("Nu: " + t.naam() + "."); brain.start(p, memory); }
         catch (IllegalArgumentException e) { tell("\"" + t.naam() + "\" uit de wachtrij kan ik niet doen: " + e.getMessage()); if (!rij.leeg()) volgende(c); }
     }
@@ -1281,7 +1280,7 @@ public final class AiSpeler implements ClientModInitializer {
                 if (pendingPlan != null) { rij.achteraan(new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
                 // Twee dingen "nu" in één bericht: op volgorde, en vóór wat opzij ging.
                 if (wanneer.equals("nu") && nuGedaan++ > 0) { rij.opPlek(nuGedaan - 2, new Wachtrij.Taak(naam, "", o.toString(), null)); rijOpslaan(); return; }
-                straks = new String[] { wanneer, naam, o.toString() };
+                straks = new String[] { wanneer, naam, o.toString() }; straksVan = p;
                 // Materialen halen heeft hij net zelf gevraagd: niet nog eens "ja" laten zeggen. Graven wel, dat is niet terug te draaien.
                 if (p.steps().stream().anyMatch(s -> s.risico() && !(s instanceof Plan.Materialen) && !(s instanceof Plan.Pak))) start(c, p); else begin(c, p);
             }

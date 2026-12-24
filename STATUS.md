@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 leren van video's en gewoon praten (nog zonder versienummer)
+
+- Branch `claude/project-thread-0iqv91`, gebouwd op 0.15.65. Uitleg: [docs/VIDEOLEREN.md](docs/VIDEOLEREN.md).
+- Nieuw: `VideoLes`, `Dichtbij`, `Gesprek`, `Wachtrij`, webvak "Leren". Zelf verbanden leggen staat standaard uit.
+- Getest: bouw en controles, webpagina met nagemaakte mod, lezen van echte opnames.
+- Nog te testen: de prompts op het echte taalmodel (`tools/proef`), en alles in het spel.
+
 ## 2026-12-24 0.15.65
 
 - 0.15.64 (zoeken, vastlopen, lava, cobweb) en 0.15.63.1 (Gather en kisten) samengevoegd. Getest: bouw en controles, nog niet in het spel.

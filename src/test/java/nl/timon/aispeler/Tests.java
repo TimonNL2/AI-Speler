@@ -656,6 +656,7 @@ public class Tests {
         var e2 = Escort.parse("Ik ga naar die iron farm om ijzer te halen, kijk je mee?");
         ok(e2 != null && e2.name().equals("iron farm") && e2.doel().equals("ijzer te halen") && e2.effect().isEmpty(), "meekijken: iron farm om ijzer");
         ok(Escort.goods("om ijzer te halen").equals("ijzer"), "meekijken: wat je gaat halen");
+        for (var z : List.of("ik ga naar bed", "ik ga zo naar bed", "ik ga naar mijn werk")) ok(Escort.parse(z) == null, "meekijken: buiten het spel: " + z);
         ok(Escort.parse("hak 64 stammen") == null && Escort.parse("ik ga al het water weghalen") == null, "meekijken: geen plek");
         var es = new Escort(e, "minecraft:overworld", 0, 0, 0);
         Escort.Result res = null;

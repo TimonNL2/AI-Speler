@@ -21,6 +21,7 @@ final class Escort {
         var m = GO.matcher(text.strip());
         if (!m.matches()) return null;
         String name = m.group(1).replaceAll("(?i)\\s+(kijk|let|onthoud|volg)\\b.*$", "").replaceAll("[,.;!?]+$", "").strip().toLowerCase(Locale.ROOT);
+        if (name.matches("(?:(?:mijn|m'n|me|het|de)\\s+)?(?:bed|slapen|werk|school|huis|buiten|binnen|wc|toilet|douche|boven|beneden|winkel|stad|sport\\w*|training)(?:\\s+(?:toe|nu|zo|straks|even|ff))?")) return null; // buiten het spel
         String doel = m.group(2) == null ? "" : m.group(2).replaceAll("(?i)[,.;]?\\s*(kijk|let op|onthoud|volg)\\b.*$", "").strip().toLowerCase(Locale.ROOT);
         if (name.isEmpty() || name.length() > 28 || !name.matches("[\\p{L}0-9 _.-]+")) return null;
         String all = (name + " " + doel);

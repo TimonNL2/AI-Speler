@@ -22,6 +22,8 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |
 | `Style` | Leert jouw stijl uit de opnames (draaisnelheid per resterende hoek, spreiding, zijwaartse afwijking, sprinten) en bepaalt daarmee elke muisstap van de AI. Opgeslagen in `aispeler/stijl.json`. |
 | `ClientMods` | Informatie over andere mods: Meteor-modules (reflectie) en bij welke mod een scherm, knop, toets of configbestand hoort. |
+| `Gesprek`, `Wachtrij` | Een gewoon bericht omzetten in handelingen (nu, erna, in plaats van) en de volgorde bewaren. Zie [VIDEOLEREN.md](VIDEOLEREN.md). |
+| `VideoLes`, `Dichtbij` | Een les maken uit een opname plus uitleg, en bij het uitvoeren het echte blok bij de geleerde plek zoeken. |
 | `mixin/*` | `MouseMixin` meet je muis en voegt die van de AI toe, `InteractMixin` meldt slaan, gebruiken, aanvallen en klikken aan de opname, `ScreenAccess` leest de plek van een menu, `BackgroundMixin` laat de AI op de achtergrond doorspelen. |
 
 ## Afspraken
