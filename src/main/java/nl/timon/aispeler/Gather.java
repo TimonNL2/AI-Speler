@@ -382,6 +382,16 @@ final class Gather implements Skills.Task {
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
                 int amount = Math.min(m.getValue(), room);
+                // Uit de nether (quartz): in één reis voor alle items die het nog nodig hebben, niet per item (gezien: een
+                // netherreis voor 36 quartz voor alleen de smooth quartz slabs, terwijl er ~880 nodig waren).
+                var nb = Resources.blockFor(m.getKey());
+                if (nb != null && Resources.NETHER.contains(nb) && dim.equals("minecraft:overworld")) {
+                    var remain = new LinkedHashMap<String, Integer>();
+                    for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
+                    var all = Crafting.plan(remain, have, recipes);
+                    int tot = all.missing().getOrDefault(m.getKey(), 0);
+                    if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "nether: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
+                }
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;
                 obtainTries.merge(m.getKey(), 1, Integer::sum);

@@ -827,6 +827,21 @@ public final class Brain {
         return null;
     }
     /** Een plek uit het geheugen waarvan de naam een van deze woorden bevat (bv. "villagers"). */
+    /** Hoort dit doel bij de overworld: een plek met die naam daar, of een kist of plek daar vlakbij en niets hier? */
+    private boolean overworldOnly(Plan.GaNaar g) {
+        if (memory == null) return false;
+        if (g.plek() != null) { var pl = memory.place(g.plek()); if (pl != null) return pl.dim().equals("minecraft:overworld") && !pl.dim().equals(dim); }
+        int x = g.doel().x(), y = g.doel().y(), z = g.doel().z(); boolean ow = false, here = false;
+        for (var ch : memory.chests()) {
+            if (Math.abs(ch.x() - x) > 16 || Math.abs(ch.z() - z) > 16 || Math.abs(ch.y() - y) > 16) continue;
+            if (ch.dim().equals(dim)) here = true; else if (ch.dim().equals("minecraft:overworld")) ow = true;
+        }
+        for (var pl : memory.places().values()) {
+            if (Math.abs(pl.x() - x) > 16 || Math.abs(pl.z() - z) > 16) continue;
+            if (pl.dim().equals(dim)) here = true; else if (pl.dim().equals("minecraft:overworld")) ow = true;
+        }
+        return ow && !here;
+    }
     BlockPos placeLike(String... words) {
         for (var e : memory.places().entrySet()) {
             String n = e.getKey().toLowerCase(Locale.ROOT);
@@ -903,6 +918,9 @@ public final class Brain {
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
+            case Plan.GaNaar g when !dim.equals("minecraft:overworld") && overworldOnly(g) ->
+                // Gezien: in de nether "ga naar" met de coördinaten van base1, en hij vloog 1300 blocks de nether in.
+                Skills.failing("Die plek ligt in de overworld en ik ben in " + (dim.endsWith("nether") ? "de nether" : dim) + ". Eerst terug door het portaal.");
             case Plan.GaNaar g -> {
                 // Vliegend aankomen bleef soms 27 blokken boven de plek hangen: dan nog omlaag vliegen en pas landen vlak boven de grond.
                 var stand = Skills.standNear(c, new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()));

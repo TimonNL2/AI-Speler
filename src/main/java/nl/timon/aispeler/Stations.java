@@ -557,7 +557,13 @@ final class Stations {
             got = books(c) - start;
             if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
             // Geen emeralds meer: stoppen, niet de andere villagers langs (gezien bij "koop 10 bow").
-            if (Skills.count(c, Skills.item("minecraft:emerald")) == 0 && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs1 && !cs1.getMenu().getCarried().isEmpty())) {
+            int ems = Skills.count(c, Skills.item("minecraft:emerald"));
+            // Ook wat in de betaalvakken van het ruilmenu ligt (of aan de cursor hangt).
+            if (c.gui.screen() instanceof AbstractContainerScreen<?> cs2 && cs2.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu mm2) {
+                for (int k = 0; k < 2; k++) if (mm2.slots.get(k).getItem().is(net.minecraft.world.item.Items.EMERALD)) ems += mm2.slots.get(k).getItem().getCount();
+                if (mm2.getCarried().is(net.minecraft.world.item.Items.EMERALD)) ems += mm2.getCarried().getCount();
+            }
+            if (ems == 0 && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs1 && !cs1.getMenu().getCarried().isEmpty())) {
                 if (c.gui.screen() != null) Hands.closeScreen(c);
                 return got > 0 ? Skills.Status.done(got + "x " + ench.replace("minecraft:", "") + " gekocht; mijn emeralds zijn op.") : Skills.Status.fail("Te weinig emeralds om " + ench.replace("minecraft:", "") + " te kopen.");
             }
