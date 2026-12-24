@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.10.11";
+    static final String VERSION = "0.11.0";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -403,6 +403,7 @@ public final class AiSpeler implements ClientModInitializer {
         xaeroHint = sp != null ? sp : c.getCurrentServer() != null ? c.getCurrentServer().ip : null;
         loadWaypoints();
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
+        GearSet.where = server; GearSet.dir = dataDir;
         Memory.current = memory;
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         { var g = dataDir.resolve("geheugen"); var srv = server; Thread.ofVirtual().start(() -> WorldMap.use(g, srv)); }
@@ -872,7 +873,12 @@ public final class AiSpeler implements ClientModInitializer {
             case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
             case "stop" -> stopAll(c, "Gestopt.");
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
-            case "verder" -> { if (brain.active() || !brain.resumeLost(server, memory)) brain.resume(); }
+            case "verder" -> {
+                // Ook na opnieuw opstarten: een gear-opdracht die nog niet af was, staat op schijf.
+                var open = brain.active() || brain.lost(server) != null ? null : GearSet.open(server);
+                if (open != null) start(c, new Plan(List.of(open), "", null));
+                else if (brain.active() || !brain.resumeLost(server, memory)) brain.resume();
+            }
             case "overslaan" -> brain.skip();
             case "ja" -> {
                 if (pendingPlan == null) { tell("Er wacht geen plan op bevestiging."); return; }
@@ -955,7 +961,9 @@ public final class AiSpeler implements ClientModInitializer {
             return;
         }
         // "craft alle items van deze schematic": direct, zonder taalmodel.
-        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(gear|uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }
+        var gearOrder = lastQuestion == null ? Plan.gearOrder(text) : null;
+        if (gearOrder != null) { start(c, new Plan(List.of(gearOrder), "", null)); return; }
+        if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) enchanten( en op de gear zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(false)), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) op (de |mijn )?gear( zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(true)), "", null)); return; }
         var verkoopM = java.util.regex.Pattern.compile("verkoop (?:voor )?(\\d{1,4}) (?:emeralds? )?(?:aan |met )?([a-z_]+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());

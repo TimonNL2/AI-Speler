@@ -168,7 +168,7 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
-        private Fly hop; private int hops;
+        private Task hop; private int hops;
         /** Een vrije plek (2 hoog) waar ik mag staan, zo dicht mogelijk bij mij. */
         private BlockPos hopCell(Minecraft c) {
             var l = c.level; var me = c.player.blockPosition(); int r = (int) Math.ceil(Math.max(1, within)); BlockPos best = null; double bd = 1e9;
@@ -234,7 +234,12 @@ final class Skills {
                     // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
                     if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
                         var q = hopCell(c);
-                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); hop = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Kort vliegen naar " + titel().substring(11)).precise(.3); return Status.BUSY; }
+                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); hop = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Kort vliegen naar " + titel().substring(11)).precise(.3);
+                            // Een plafond boven mijn hoofd (gezien: uit de nis in de xp farm naar de table botste hij tegen het dak): eerst
+                            // naar een open kolom en daar recht omhoog.
+                            var up = Rise.of(c, q.getY());
+                            if (up != null) hop = new Seq(List.of(up, hop));
+                            return Status.BUSY; }
                     }
                     if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;
@@ -1858,6 +1863,55 @@ final class Skills {
             else if (++stuck > 60) { Fly.stop(c, h); return Status.fail("Vast op jouw route."); }
             return Status.BUSY;
         }
+    }
+    /** Uit een nis met een dak erboven: in kleine stapjes naar de dichtstbijzijnde open kolom en daar recht omhoog vliegen. */
+    static final class Rise implements Task {
+        final List<double[]> path; final double y; private int i, t; private Fly on;
+        private Rise(List<double[]> path, double y) { this.path = path; this.y = y; }
+        public String titel() { return "Omhoog door de opening"; }
+        /** Null als ik recht omhoog kan, niet omhoog hoef, of er geen open kolom binnen 3 blocks is. */
+        static Rise of(Minecraft c, double y) {
+            var p = c.player; var box = p.getBoundingBox().deflate(.01, 0, .01).move(0, .02, 0); double up = y + .1 - p.getY();
+            if (up < .6 || c.level.noCollision(p, box.expandTowards(0, up, 0))) return null;
+            final double st = .1; final int R = 30, W = 2 * R + 1; int[] prev = new int[W * W]; java.util.Arrays.fill(prev, -2);
+            var q = new java.util.ArrayDeque<Integer>(); int start = R * W + R, goal = -1; prev[start] = -1; q.add(start);
+            while (!q.isEmpty()) {
+                int cur = q.poll(), cx = cur / W - R, cz = cur % W - R;
+                if (cur != start && c.level.noCollision(p, box.move(cx * st, 0, cz * st).expandTowards(0, up, 0))) { goal = cur; break; }
+                for (int[] d : new int[][] {{1,0},{-1,0},{0,1},{0,-1}}) {
+                    int nx = cx + d[0], nz = cz + d[1]; if (Math.abs(nx) > R || Math.abs(nz) > R) continue;
+                    int ni = (nx + R) * W + nz + R; if (prev[ni] != -2) continue;
+                    prev[ni] = c.level.noCollision(p, box.move(nx * st, 0, nz * st)) ? cur : -3;
+                    if (prev[ni] == cur) q.add(ni);
+                }
+            }
+            if (goal < 0) { Log.d("LOPEN", "dak boven mij en geen open kolom binnen 3 blocks"); return null; }
+            var pts = new ArrayList<double[]>();
+            for (int k = goal; k != start; k = prev[k]) pts.add(0, new double[] { p.getX() + (k / W - R) * st, p.getZ() + (k % W - R) * st });
+            Log.d("LOPEN", "dak boven mij: via een open kolom op " + Math.round(pts.size() * 10 * st) / 10.0 + " blocks");
+            return new Rise(pts, y);
+        }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > 20 * 20) { end(h); return Status.fail("Ik kom niet omhoog uit de nis."); }
+            if (p.getY() >= y + .02) { end(h); return Status.done(""); }
+            // Vliegen aan (dat kan hier: springen mag tegen het dak), dan op de hoogte blijven tot ik onder de opening sta.
+            if (!Fly.flying(c) && i >= path.size() - 1 && Math.hypot(path.getLast()[0] - p.getX(), path.getLast()[1] - p.getZ()) < .12) {
+                Walk.stop(c, h); h.hold(c, Hands.Key.SNEAK, false);
+                if (on == null) on = Fly.to(c, p.getBlockX(), p.getBlockY(), p.getBlockZ(), "Vliegen aanzetten");
+                var s = on.tick(c, h);
+                if (s.state() == State.MISLUKT) { end(h); return Status.fail("Ik kan hier niet vliegen: " + s.info()); }
+                return Status.BUSY;
+            }
+            while (i < path.size() - 1 && Math.hypot(path.get(i)[0] - p.getX(), path.get(i)[1] - p.getZ()) < .15) i++;
+            var w = path.get(i); double d = Math.hypot(path.getLast()[0] - p.getX(), path.getLast()[1] - p.getZ());
+            if (d < .1) { h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); } else Assume.steer(c, h, w[0], w[1]);
+            boolean fly = Fly.flying(c);
+            h.hold(c, Hands.Key.SPRING, fly && d < .15);
+            h.hold(c, Hands.Key.SNEAK, !fly);
+            return Status.BUSY;
+        }
+        private static void end(Hands h) { var c = Minecraft.getInstance(); Assume.stopAll(c, h); h.hold(c, Hands.Key.SPRING, false); h.hold(c, Hands.Key.SNEAK, false); }
     }
     /** Gaat precies op een vastgelegde plek staan zoals jij: zelfde blokdeel, houding (sneaken, in een minecart of boot)
      * en kijkrichting. */

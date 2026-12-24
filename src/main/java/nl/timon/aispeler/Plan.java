@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet {
         String titel();
         default boolean risico() { return false; }
     }
@@ -170,6 +170,45 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** Door een te lopen gang (trap, nooit naast lava) naar een punt; niet vliegen (in de nether, terug naar het portaal). */
     record Gang(int x, int y, int z) implements Step {
         public String titel() { return "Door een gang naar " + x + " " + y + " " + z; }
+    }
+    /** Hele sets gear van niets tot netherite, van begin tot eind zelf (timon 24-12: "ik wil het aan mijn bot vragen").
+     * extra: niet om aan te trekken maar voor in een kist; verder: een onderbroken opdracht afmaken. */
+    record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder) implements Step {
+        public String titel() {
+            String w = armor && tools ? "netherite gear set" : armor ? "netherite armor set" : "netherite tool set";
+            return (verder ? "Verder met: " : "Maken: ") + aantal + "x " + (extra ? "extra " : "") + w + " (enchanted)";
+        }
+    }
+    private static final Map<String, Integer> AANTAL = Map.ofEntries(Map.entry("een", 1), Map.entry("één", 1), Map.entry("wat", 2), Map.entry("paar", 2), Map.entry("twee", 2),
+        Map.entry("drie", 3), Map.entry("vier", 4), Map.entry("vijf", 5), Map.entry("zes", 6));
+    private static final Set<String> GEAR_WORDS = Set.of("kan", "kun", "wil", "je", "jij", "ik", "even", "graag", "alsjeblieft", "aub", "maak", "maken", "craft", "regel", "voor", "mij", "me", "mijn", "de", "het",
+        "nog", "extra", "ectra", "nieuwe", "nieuw", "opnieuw", "volledige", "volle", "complete", "full", "hele", "netherite", "armor", "armour", "gear", "set", "sets", "tools", "tool", "en", "met",
+        "ook", "ben", "dood", "alles", "alle", "enchanted", "enchants", "erbij", "dan", "nu", "a", "stuks", "gewoon", "weer", "helemaal", "begin");
+    /** Herkent een gear-opdracht in gewone taal ("maak 2 extra armor sets", "ik ben dood, maak mijn gear opnieuw"), of null.
+     * Alleen als elk woord erbij past, zodat "maak een kist voor mijn gear" gewoon naar het taalmodel gaat. */
+    static GearSet gearOrder(String text) {
+        int n = 0; boolean set = false, plural = false, armor = false, gear = false, tools = false, extra = false, mine = false, make = false;
+        for (String w : text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}0-9]+", " ").strip().split(" ")) {
+            if (w.matches("\\d{1,2}")) { n = Integer.parseInt(w); continue; }
+            if (AANTAL.containsKey(w)) { n = Math.max(n, AANTAL.get(w)); continue; }
+            if (!GEAR_WORDS.contains(w)) return null;
+            switch (w) {
+                case "set" -> set = true;
+                case "sets" -> { set = true; plural = true; }
+                case "armor", "armour" -> armor = true;
+                case "gear" -> gear = true;
+                case "tools", "tool" -> tools = true;
+                case "extra", "ectra", "nog", "erbij" -> extra = true;
+                case "mijn", "opnieuw", "dood" -> mine = true;
+                case "maak", "maken", "craft", "regel", "wil" -> make = true;
+                default -> { }
+            }
+        }
+        if (!(set || gear || armor || tools) || !(make || set || mine || text.strip().equalsIgnoreCase("gear"))) return null;
+        if (n == 0) n = plural ? 2 : 1;
+        n = Math.max(1, Math.min(10, n));
+        boolean all = gear || !armor && !tools;
+        return new GearSet(n, all || armor, all || tools, (extra || n > 1) && !(mine && n == 1), false);
     }
     /** Books enchanten op de table en nuttige enchants met het anvil op de netherite gear zetten. */
     record Boeken(boolean alleenOpZetten) implements Step {
@@ -414,6 +453,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "gear_set", "armor_set" -> {
+                String soort = s.has("soort") ? string(s, "soort", 20, true) : "alles";
+                yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false);
+            }
             case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "");
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {

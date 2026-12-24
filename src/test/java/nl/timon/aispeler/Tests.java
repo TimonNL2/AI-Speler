@@ -914,6 +914,19 @@ public class Tests {
         ok(p.missing().containsKey("minecraft:ancient_debris") && "minecraft:ancient_debris".equals(Resources.blockFor("minecraft:ancient_debris")), "netherite ingot: mist ancient debris (die gaat hij halen): " + p.missing() + " " + p.steps());
         boolean noFire = Gear.WANT.values().stream().flatMap(List::stream).noneMatch(w -> "minecraft:fire_aspect".equals(w[0]));
         ok(noFire && Gear.WANT.get("minecraft:diamond_shovel").size() == 2 && Gear.WANT.containsKey("minecraft:diamond_sword"), "extra enchants: shovel krijgt efficiency en unbreaking, nooit fire aspect");
+        for (var g : new Object[][] {
+                { "maak 2 extra armor sets", 2, true, false, true }, { "Maak wat extra armor sets", 2, true, false, true }, { "maak een extra armor set", 1, true, false, true },
+                { "ik ben dood, maak mijn gear opnieuw", 1, true, true, false }, { "gear", 1, true, true, false }, { "kan je 3 netherite sets maken?", 3, true, true, true },
+                { "maak nog een full netherite set", 1, true, true, true }, { "maak nieuwe netherite tools", 1, false, true, false } }) {
+            var o = Plan.gearOrder((String) g[0]);
+            ok(o != null && o.aantal() == (Integer) g[1] && o.armor() == (Boolean) g[2] && o.tools() == (Boolean) g[3] && o.extra() == (Boolean) g[4], "gear-opdracht herkend: " + g[0] + " -> " + o);
+        }
+        for (var no : List.of("craft alle items van deze schematic", "maak een kist voor mijn gear", "netherite", "diamond set", "haal mijn gear uit de kist", "maak 64 chests", "ja", "2"))
+            ok(Plan.gearOrder(no) == null, "geen gear-opdracht: " + no);
+        ok(GearSet.pieces(true, false).size() == 4 && GearSet.pieces(true, true).size() == 9 && GearSet.pieces(true, false).stream().mapToInt(GearSet::diamonds).sum() == 24, "armor set: 4 stukken, 24 diamonds");
+        ok(Gear.base("minecraft:netherite_helmet").equals("minecraft:diamond_helmet") && GearSet.minutes(95 * 60_000L).equals("1 uur 35 min"), "netherite telt als hetzelfde stuk, tijd in uren en minuten");
+        { var r = GearSet.DupTemplate.recipe(all.get(GearSet.TEMPLATE)); var ch = r == null ? List.<String>of() : GearSet.DupTemplate.chosen(r);
+          ok(r != null && r.count() == 2 && Collections.frequency(ch, GearSet.DIAMOND) == 7 && Collections.frequency(ch, GearSet.TEMPLATE) == 1 && Collections.frequency(ch, "minecraft:netherrack") == 1, "template verdubbelen: 7 diamonds, 1 netherrack, 1 template geeft er 2: " + ch); }
         ok(!Gear.Books.OK.get("sword").contains("minecraft:fire_aspect") && !Gear.Books.OK.get("sword").contains("minecraft:knockback") && Gear.Books.OK.get("boots").contains("minecraft:feather_falling")
             && !Gear.Books.OK.get("chestplate").contains("minecraft:protection"), "books: nooit fire aspect of knockback op het sword, geen protection op de chestplate (fire protection)");
         ok(Gear.Books.KEEP.contains("minecraft:sharpness") && Gear.Books.KEEP.contains("minecraft:feather_falling") && !Gear.Books.KEEP.contains("minecraft:fire_aspect"),

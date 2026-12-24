@@ -99,7 +99,7 @@ final class Stations {
 
     /** Smelten in een oven: ingrediënt en brandstof erin, wachten, resultaat eruit. Wat over is gaat terug. */
     static final class Smelt extends Station {
-        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut; boolean finishing;
+        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut, noFuel; boolean finishing;
         Smelt(Crafting.Step s) { super("minecraft:furnace", "oven"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelten: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return "oven: " + got + " van " + want + " klaar"; }
@@ -120,6 +120,10 @@ final class Stations {
                 Hands.closeScreen(c);
                 return got >= want ? Skills.Status.done("") : Skills.Status.fail("Smelten van " + out.replace("minecraft:", "") + " stopte bij " + got + " van " + want + ".");
             }
+            // Zonder brandstof leg ik er niets in.
+            if (input.getItem().isEmpty() && !m.isLit() && fuel.getItem().isEmpty() && invMatch(c, s, st -> fuelValue(Workbench.id(st)) > 0) == null) {
+                Hands.closeScreen(c); return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+            }
             int left = want - got - (input.getItem().isEmpty() ? 0 : input.getItem().getCount());
             if (left > 0 && (input.getItem().isEmpty() || Workbench.id(input.getItem()).equals(in) && input.getItem().getCount() < input.getItem().getMaxStackSize())) {
                 var from = invSlot(c, s, in);
@@ -131,7 +135,12 @@ final class Stations {
                 // Brandstof: precies genoeg (rechtsklik = één stuk), uit de inventaris.
                 String best = null; double v = 0;
                 for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && fuelValue(Workbench.id(sl.getItem())) > v) { v = fuelValue(Workbench.id(sl.getItem())); best = Workbench.id(sl.getItem()); }
-                if (best == null) { finishing = true; return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout)."); }
+                if (best == null) {
+                    // De invoer niet achterlaten (gezien: ancient debris bleef in de furnace liggen).
+                    Hands.click(c, input, true);
+                    if (++noFuel < 3) return Skills.Status.BUSY;
+                    Hands.closeScreen(c); return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+                }
                 int need = Math.max(1, (int) Math.ceil(queued / v));
                 var from = invSlot(c, s, best);
                 Hands.click(c, from, false);
@@ -482,6 +491,8 @@ final class Stations {
     /** Smithing table: template, diamond item en netherite ingot erin, netherite item eruit (enchants blijven). */
     static class Smith extends Station {
         final String piece; final String nice; int waited;
+        /** Alleen dit exemplaar (bij een extra set niet mijn eigen stuk); standaard alles van deze soort. */
+        java.util.function.Predicate<ItemStack> only = s -> true;
         Smith(String piece) { super("minecraft:smithing_table", "smithing table"); this.piece = piece; nice = piece.replace("minecraft:", "").replace('_', ' '); }
         public String titel() { return "Smithing: " + nice + " naar netherite"; }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -495,7 +506,7 @@ final class Stations {
             if (base.getItem().isEmpty()) {
                 // Het beste exemplaar: met de meeste enchants (de gear die ik net maakte, niet een kaal reserve-item).
                 Slot best = null;
-                for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(piece)
+                for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(piece) && only.test(sl.getItem())
                     && (best == null || enchants(sl.getItem()).length() > enchants(best.getItem()).length())) best = sl;
                 if (best == null) { Hands.click(c, t, true); Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); }
                 Hands.click(c, best, false); Hands.click(c, base, false); return Skills.Status.BUSY;

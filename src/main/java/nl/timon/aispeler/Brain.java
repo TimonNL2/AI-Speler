@@ -701,6 +701,43 @@ public final class Brain {
     }
     // ------------------------------------------------------------------ hulp voor Gear (timon 23-12: nieuwe gear)
     void sayGear(String m) { say.accept(m); }
+    /** Zorgt dat ik n emeralds bij me heb: eerst uit kisten, en wat er dan nog mist door iron te verkopen aan de villagers.
+     * Null als dat niet kan. */
+    Skills.Task emeraldsTask(Minecraft c, int n) {
+        String em = "minecraft:emerald", iron = "minecraft:iron_ingot";
+        int have = Skills.count(c, Skills.item(em)), stock = known(em);
+        if (have >= n) return null;
+        var tasks = new ArrayList<Skills.Task>();
+        var get = fetchTask(c, em, n - have);
+        if (get != null) tasks.add(new Skills.Optional(get, "Emeralds halen"));
+        int miss = n - have - stock;
+        var hall = placeLike("villager", "librarian", "trading", "handel");
+        if (miss > 0 && hall != null) {
+            // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots.
+            var fe = fetchTask(c, iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
+            if (fe != null) tasks.add(new Skills.Optional(fe, "Iron halen om te verkopen"));
+            if (fe != null || Skills.count(c, Skills.item(iron)) > 0)
+                tasks.add(new Skills.Later("Iron verkopen", () -> {
+                    int now = Skills.count(Minecraft.getInstance(), Skills.item(em));
+                    return now >= n ? new Skills.Wait(0) : new Skills.Optional(new Stations.Sell(iron, n - now, hall), "Iron verkopen");
+                }));
+        }
+        return tasks.isEmpty() ? null : new Skills.Seq(tasks);
+    }
+    /** Gear wegleggen in kisten met het label opslag (of "armor sets" als er zo een is); die sla ik bij gewoon opruimen over. */
+    Skills.Task gearStore(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> what) {
+        var st = new Skills.Store(what, 200, pos -> {
+            if (memory == null) return null;
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
+            return null;
+        }, () -> stashTask(c));
+        boolean own = memory != null && !memory.labelled(dim, "armor sets").isEmpty();
+        st.labelOf = pos -> { String l = memory == null ? "opslag" : label(c, pos); return own ? l.equalsIgnoreCase("armor sets") ? "opslag" : "niet aanraken" : l; };
+        return st;
+    }
+    /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */
+    BlockPos home() { var p = placeLike("base1"); return p != null ? p : placeLike("base", "basis", "thuis"); }
+    String dim() { return dim; }
     Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
     /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
     Skills.Task fetchTask(Minecraft c, String id, int n) { return fetchTask(c, id, n, 3000); }
@@ -746,6 +783,7 @@ public final class Brain {
             if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me);
             if (d >= bd) continue;
+            if (World.hot(c.level, q)) continue; // nooit een kist naast lava of vuur
             String bid = World.id(c.level.getBlockState(q)); // geen hopper (gezien: een volle hopper als "kist")
             if (c.level.hasChunkAt(q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
             bd = d; best = q;
@@ -1100,6 +1138,7 @@ public final class Brain {
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new Gear(this);
             case Plan.Netherite u -> new Gear.Netherite(this);
+            case Plan.GearSet gs -> new GearSet(this, gs);
             case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
             case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));
             case Plan.Koop kp -> new Stations.Trade("minecraft:" + kp.enchant(), kp.level(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));

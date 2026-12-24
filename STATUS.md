@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.11.0 hele gear sets met één opdracht
+
+- **Door** Claude
+- **Aanleiding** timon: een netherite set duurde 5 uur met Claude erbij. Het moet binnen 2 uur en rechtstreeks via de bot. Begin met extra armor sets, later de materialen voor schematics.
+- **Wat veranderde**
+  - `GearSet` (nieuw) + `Plan.GearSet` + `Plan.gearOrder(tekst)`: per set debris → templates → `Gear` → `Gear.Netherite` → afleveren (`Brain.gearStore`). Stand in `aispeler/gearorder.json`; "verder" leest die. Regels `TIJD` in het logboek per stap.
+  - `Gear` werkt in rondes: alles enchanten, alle books kopen, alles op het anvil. `only` bepaalt welke stukken bij de set horen (bij een extra set niet de eigen stukken).
+  - `Gear.Netherite` maakt ingots in één keer, met brandstof en furnace vooraf, en stopt met een reden als iets op is.
+  - `Brain.emeraldsTask`, `Skills.Rise` (uit een nis omhoog), `Smelt` legt niets in zonder brandstof, `TunnelTo` gooit puin weg.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog testen in het spel** één extra armor set van begin tot eind, met de tijd per stap; `Rise` in de xp farm.
+- **Nog open** diamonds zelf minen; dezelfde aanpak voor materialen van schematics.
+
 ## 2026-12-24 · KLAAR · 0.10.11 verkopen, kopen, samenvoegen vanaf 0
 
 - **Door** Claude

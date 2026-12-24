@@ -2,6 +2,20 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.11.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Hele gear sets met één opdracht:** "@ai maak 2 extra armor sets" of "@ai ik ben dood, maak mijn gear opnieuw". Hij doet alle stappen zelf: ancient debris halen, templates bijmaken, stukken craften, enchanten, books kopen, naar netherite upgraden. Een extra set legt hij in een kist, je eigen set trekt hij aan. Ook het taalmodel kan deze opdracht geven.
+- **Je eigen gear blijft van jou:** voor een extra set gebruikt hij nooit de stukken die je draagt of al bij je had.
+- **Vooraf zien wat er mist:** hij zegt meteen hoeveel diamonds, gold, templates en ancient debris er nog nodig zijn. Diamonds zoekt hij nog niet zelf.
+- **Sneller:** eerst alle stukken enchanten, dan alle books in één keer kopen, dan alles op het anvil. Alle netherite ingots maakt hij in één keer.
+- **Emeralds tekort?** Dan verkoopt hij zelf iron ingots bij de villagers.
+- **Verder na afsluiten:** een gear-opdracht staat op schijf. "@ai verder" gaat door bij de set waar hij was, ook nadat je het spel opnieuw hebt opgestart.
+- **Tijd meten:** per stap staat de tijd in het logboek en aan het eind zegt hij hoe lang het duurde. Na 2 uur per set koopt hij geen books meer en maakt hij af wat er is.
+- **Armor zonder Protection** enchant hij hooguit 3 keer opnieuw, zolang er nog geen Mending op zit.
+- **Opgelost:** ancient debris bleef in de furnace liggen als er geen brandstof was, hij kwam niet uit de nis in de xp farm naar de enchantment table, hij bleef books proberen te kopen die er niet waren, en in de gang terug liep zijn inventaris vol.
+
 ## 0.10.11
 
 Voor Minecraft 26.3 met Fabric API.

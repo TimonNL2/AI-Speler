@@ -399,7 +399,7 @@ final class Resources {
     /** Door een te lopen gang (trap, nooit naast lava) naar een plek, bv. terug naar het portaal. Lukt de route niet, dan klaar
      * (en vliegt de volgende stap er gewoon heen). */
     static final class TunnelTo implements Skills.Task {
-        final BlockPos to; private Dig.Route route; private Skills.Task steps; private int tries;
+        final BlockPos to; private Dig.Route route; private Skills.Task steps; private Toss toss; private int tries, tosses;
         TunnelTo(BlockPos to) { this.to = to; }
         public String titel() { return "Door een gang naar " + to.toShortString(); }
         public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
@@ -407,6 +407,9 @@ final class Resources {
         @Override public boolean unstick(String why) { if (steps == null) return false; steps = null; route = null; return true; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (c.player.blockPosition().distSqr(to) < 3 * 3) return Skills.Status.done("");
+            // Ook op de terugweg loopt de inventaris vol met puin: weggooien.
+            if (toss != null) { if (toss.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; toss = null; }
+            if (Toss.free(c) < 2 && Toss.rubbleStacks(c) > 1 && c.gui.screen() == null && tosses++ < 12) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(8); return Skills.Status.BUSY; }
             if (steps != null) {
                 var st = steps.tick(c, h);
                 if (st.state() == Skills.State.BEZIG) return st;
