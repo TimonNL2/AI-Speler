@@ -131,13 +131,13 @@ public final class Brain {
     private boolean lavaEscape(Minecraft c) {
         var p = c.player;
         markSafe(c);
-        if (p == null || !p.isAlive() || Hands.physicalMoveKey(c) || !p.isInLava() && lavaSince == 0) {
+        if (p == null || !p.isAlive() || Hands.physicalMoveKey(c) || !p.isInLava() && lavaSince == 0 && !burningAbove(c)) {
             if (lavaSince != 0) { lavaSince = 0; escape = null; hands.releaseAll(c); Log.d("VEILIG", "ontsnappen uit lava gestopt: " + (p == null || !p.isAlive() ? "niet meer in leven" : "je stuurt zelf")); }
             return false;
         }
         if (lavaSince == 0) {
             lavaSince = System.currentTimeMillis(); escape = null; shore = List.of(); shoreT = 0; out = 0; hands.releaseAll(c);
-            Log.d("VEILIG", "in de lava" + hazard(c) + " op " + p.blockPosition().toShortString() + (Skills.Fly.flying(c) ? ", vliegend" : ", niet vliegend") + ": alles afbreken, naar het dichtstbijzijnde land");
+            Log.d("VEILIG", (p.isInLava() ? "in de lava" : "in brand in de lucht") + hazard(c) + " op " + p.blockPosition().toShortString() + (Skills.Fly.flying(c) ? ", vliegend" : ", niet vliegend") + ": alles afbreken, naar het dichtstbijzijnde land");
         }
         // Pas klaar als ik echt op land sta (niet al zodra ik boven de lava hang: dan ging de opdracht weer door en viel hij terug).
         if (!p.isInLava() && p.onGround()) {
@@ -168,8 +168,14 @@ public final class Brain {
             Skills.look(c, at.add(0, 1, 0), 8);
             hands.hold(c, Hands.Key.VOORUIT, hd > .3); hands.hold(c, Hands.Key.SPRINT, hd > 2);
         }
-        if (p.isInLava() && at.y > p.getY() - .5 && (flying || !p.getAbilities().mayfly)) { hands.hold(c, Hands.Key.SNEAK, false); hands.hold(c, Hands.Key.SPRING, true); }
+        if ((p.isInLava() || p.isOnFire()) && at.y > p.getY() - .5 && (flying || !p.getAbilities().mayfly)) { hands.hold(c, Hands.Key.SNEAK, false); hands.hold(c, Hands.Key.SPRING, true); }
         return true;
+    }
+    /** In brand terwijl ik niet op de grond sta en er lava onder of naast mij is: brandend zak je, dus ook dan meteen naar land en
+     * niet stilhangen (gezien 24-12: "geen veilige plek, ik blijf staan" en daarna een noodstop, en zo zakte hij in de lava). */
+    private static boolean burningAbove(Minecraft c) {
+        var p = c.player;
+        return p.isOnFire() && !p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && (lavaBelow(c) < 99 || nearLava(c) || Skills.Fly.flying(c));
     }
     /** De weg naar het dichtstbijzijnde land waar ik kan komen: vaste vloer, geen lava erin, erboven of ernaast. */
     private static List<BlockPos> findShore(Minecraft c) {
@@ -208,7 +214,7 @@ public final class Brain {
         var p = c.player; var l = c.level; int best = 99;
         for (double ox : new double[] { -.3, .3 }) for (double oz : new double[] { -.3, .3 }) {
             var q = BlockPos.containing(p.getX() + ox, p.getY(), p.getZ() + oz);
-            for (int dy = 1; dy <= 24; dy++) {
+            for (int dy = 1; dy <= 40; dy++) {
                 var b = q.below(dy);
                 if (l.getFluidState(b).is(net.minecraft.tags.FluidTags.LAVA)) { best = Math.min(best, dy - 1); break; }
                 if (!l.getBlockState(b).getCollisionShape(l, b).isEmpty()) break;

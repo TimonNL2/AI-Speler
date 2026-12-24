@@ -144,7 +144,7 @@ public final class WorldMap {
         if (dir == null || server.isEmpty()) return;
         try (var files = Files.list(dir)) {
             for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-kaart-")).toList()) {
-                String dim = f.getFileName().toString().substring((server + "-kaart-").length()).replace(".bin.gz", "").replace('_', ':');
+                String dim = dimOf(f.getFileName().toString().substring((server + "-kaart-").length()));
                 try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f))))) {
                     int n = in.readInt(); var m = map(dim);
                     boolean wet = n < 0; n = Math.abs(n); // een negatief aantal: het nieuwe formaat, met water
@@ -162,6 +162,9 @@ public final class WorldMap {
             }
         } catch (IOException ignored) {}
     }
+    /** "minecraft_the_nether.bin.gz" → "minecraft:the_nether": alleen de eerste _ was een dubbele punt (anders laadde de kaart van
+     * de nether nooit na een herstart). */
+    static String dimOf(String file) { return file.replace(".bin.gz", "").replaceFirst("_", ":"); }
     private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) { lastSave = System.currentTimeMillis(); Thread.ofVirtual().start(WorldMap::save); } } // niet op de speltik: dat haperde bij een grote kaart
     static synchronized void save() {
         if (!dirty || dir == null || server.isEmpty()) return;

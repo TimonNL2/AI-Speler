@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.11
+
+- Brandt hij in de lucht, dan vliegt hij meteen naar het dichtstbijzijnde land. Eerst bleef hij stil hangen en deed hij een noodstop, en zo zakte hij brandend in de lava.
+- De bewaarde kaart van de nether wordt na een herstart weer geladen. Door een fout in de bestandsnaam begon hij daar elke keer opnieuw.
+
 ## 0.15.10
 
 - Vliegend kijkt hij verder vooruit naar lava en vuur: minstens 8 blokken en op volle vaart zijn hele remweg plus reactietijd. Eerst kon dat maar 3 blokken zijn, en vloog hij door een lavafall die nog niet op de kaart stond.

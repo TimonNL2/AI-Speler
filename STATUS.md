@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.11
+
+- Veranderd: `Brain.burningAbove` start ook de lava-ontsnapping; `WorldMap.dimOf` (netherkaart laadde nooit na een herstart).
+- Getest: bouw en controles. 0.15.8 deed het goed in een testvlucht in de overworld.
+- Nog in het spel testen: bij het starten "KAART minecraft:the_nether: ... stukken geladen"; vliegen in de nether.
+
 ## 2026-12-24 0.15.10
 
 - Veranderd: `Fly.lookAhead` (minstens 8 blokken) voor `Fly` en `Follow`; controle in de richting van de vaart; inhouden voor niet geladen chunks.

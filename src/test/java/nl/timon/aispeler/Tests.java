@@ -946,6 +946,7 @@ public class Tests {
                 var rand = WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> q[0] == -3 ? 1 : 0, 10, 40_000);
                 ok(rand != null && rand.getLast()[0] == -3 && WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> 0, 10, 40_000) == null, "alleen land naast lava: dan dat; geen land: null");
             }
+            ok(WorldMap.dimOf("minecraft_the_nether.bin.gz").equals("minecraft:the_nether") && WorldMap.dimOf("minecraft_overworld.bin.gz").equals("minecraft:overworld"), "de kaart van de nether wordt teruggevonden na een herstart");
             {   // Gangstappen samen: recht 3, trap 2, bocht niet.
                 var pt = List.of(new int[][] { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 0, 1 }, { 4, -1, 2 }, { 4, -2, 3 }, { 4, -3, 4 } });
                 ok(Resources.Dig.batchEnd(pt, 1, 3) == 3 && Resources.Dig.batchEnd(pt, 4, 3) == 4 && Resources.Dig.batchEnd(pt, 5, 3) == 5 && Resources.Dig.batchEnd(pt, 6, 3) == 7 && Resources.Dig.batchEnd(pt, 8, 3) == 8 && Resources.Dig.batchEnd(pt, 1, 1) == 1, "gangstappen samen hakken");
