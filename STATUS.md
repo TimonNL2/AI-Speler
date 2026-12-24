@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.6 laatste iron verkopen
+
+- **Door** Claude
+- **Aanleiding** Met 0.13.5 kocht de bot zelf bookshelves, Protection 4 en Mending; vier diamond stukken met Mending zijn klaar. Depth Strider 3 lukte niet door te weinig emeralds, terwijl er nog 39 iron was.
+- **Wat veranderde** `Sell.have` en `Trade` tellen de ruilvakken mee; `GearSet` doet één extra ronde als er een enchant mist.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog testen in het spel** Depth Strider 3 kopen, daarna de nether-reis voor 14 ancient debris en de stap naar netherite.
+
 ## 2026-12-24 · BEZIG · 0.13.5 veiliger en vlotter inkopen
 
 - **Door** Claude

@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Verkoopt ook de laatste stapel iron:** wat al in het ruilvak lag telde niet mee, waardoor hij te vroeg stopte.
+- **Prijs van een book** staat nu in het logboek, ook als hij het niet kan betalen.
+- **Mist er nog een enchant**, dan probeert hij het één keer opnieuw en zegt hij het, voordat hij naar de nether gaat.
+
 ## 0.13.5
 
 Voor Minecraft 26.3 met Fabric API.

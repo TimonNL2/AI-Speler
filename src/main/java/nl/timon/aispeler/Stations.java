@@ -571,7 +571,7 @@ final class Stations {
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (itemMode ? !offers.get(i).isOutOfStock() && matches(offers.get(i).getResult()) : sells(offers.get(i), ench, minLv)) { idx = i; break; }
-                if (waitT == 10 && itemMode && idx >= 0) Log.d("RUILEN", "prijs " + ench.replace("minecraft:", "") + ": " + offers.get(idx).getCostA().getCount() + "x " + Workbench.id(offers.get(idx).getCostA()).replace("minecraft:", ""));
+                if (waitT == 10 && idx >= 0) Log.d("RUILEN", "prijs " + ench.replace("minecraft:", "") + ": " + offers.get(idx).getCostA().getCount() + "x " + Workbench.id(offers.get(idx).getCostA()).replace("minecraft:", ""));
                 var result = m.slots.get(2);
                 // Eén tegelijk: shift-klik koopt er zoveel als de emeralds toelaten (gezien: 1 gevraagd, 3 gekocht). Gewoon
                 // pakken en in een leeg vak leggen.
@@ -581,7 +581,7 @@ final class Stations {
                 }
                 if (!result.getItem().isEmpty() && matches(result.getItem())) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {
-                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (Skills.count(c, Skills.item("minecraft:book")) == 0 ? " (ik heb geen book)" : " (of ik kan het niet betalen)") : "")); }
+                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (!itemMode && Skills.count(c, Skills.item("minecraft:book")) + inTrade(c, "minecraft:book") == 0 ? " (ik heb geen book)" : " die ik kan betalen (prijs " + offers.get(idx).getCostA().getCount() + ", ik heb " + (Skills.count(c, Skills.item(Workbench.id(offers.get(idx).getCostA()))) + inTrade(c, Workbench.id(offers.get(idx).getCostA()))) + ")") : "")); }
                     if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
                 }
                 int left = Access.left(cs), top = Access.top(cs);
@@ -632,6 +632,13 @@ final class Stations {
         }
     }
 
+    /** Hoeveel hiervan in de twee betaalvakken van een open ruilscherm ligt. */
+    static int inTrade(Minecraft c, String item) {
+        int n = 0;
+        if (c.gui.screen() instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m)
+            for (int k = 0; k < 2; k++) { var st = m.slots.get(k).getItem(); if (!st.isEmpty() && Workbench.id(st).equals(item)) n += st.getCount(); }
+        return n;
+    }
     /** Iets verkopen voor emeralds (iron, coal): bij elke villager die het koopt behalve librarians, tot ik er genoeg heb. */
     static final class Sell implements Skills.Task {
         final String item; final int wantEm; final BlockPos hall; int startEm = -1, ticks, waitT, aimT, scrolled, clicks, reroutes; Skills.Task sub;
@@ -641,7 +648,9 @@ final class Stations {
         public String doing() { return target == null ? "villager zoeken (" + checked.size() + " bekeken)" : "ruilen"; }
         public void reset() { sub = null; target = null; }
         int em(Minecraft c) { return Skills.count(c, Skills.item("minecraft:emerald")); }
-        int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        private int price = 1;
+        /** Ook wat al in de ruilvakken ligt (gezien: de laatste stapel lag daar, hij dacht dat het op was en sloot het scherm). */
+        int have(Minecraft c) { return Skills.count(c, Skills.item(item)) + inTrade(c, item); }
         boolean buys(net.minecraft.world.item.trading.MerchantOffer o) {
             var a = o.getCostA();
             return !o.isOutOfStock() && Workbench.id(a).equals(item) && a.getCount() <= 10 && o.getCostB().isEmpty() && o.getResult().is(net.minecraft.world.item.Items.EMERALD);
@@ -650,7 +659,7 @@ final class Stations {
             if (startEm < 0) startEm = em(c);
             int got = em(c) - startEm;
             boolean carrying = c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty();
-            if ((got >= wantEm || have(c) == 0) && !carrying) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " emeralds verdiend" + (have(c) == 0 ? " (geen " + item.replace("minecraft:", "") + " meer)" : "") + "."); }
+            if ((got >= wantEm || have(c) < price) && !carrying) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " emeralds verdiend" + (have(c) < price ? " (niet genoeg " + item.replace("minecraft:", "") + " meer)" : "") + "."); }
             if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
             var screen = c.gui.screen();
             if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
@@ -659,7 +668,7 @@ final class Stations {
                 var offers = m.getOffers();
                 if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
                 if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
-                int idx = -1; for (int i = 0; i < offers.size(); i++) if (buys(offers.get(i))) { idx = i; break; }
+                int idx = -1; for (int i = 0; i < offers.size(); i++) if (buys(offers.get(i))) { idx = i; price = Math.max(1, offers.get(i).getCostA().getCount()); break; }
                 var result = m.slots.get(2);
                 if (result.getItem().is(net.minecraft.world.item.Items.EMERALD)) {
                     int before = em(c);

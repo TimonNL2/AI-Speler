@@ -62,7 +62,9 @@ final class GearSet implements Skills.Task {
 
     private final Brain b; private final Plan.GearSet order; private State st;
     private Skills.Task sub; private String key = ""; private long phaseStart; private final Map<String, Integer> fails = new HashMap<>();
-    private boolean gearDone, netheriteDone; private int noMending; private final List<String> problems = new ArrayList<>();
+    private boolean gearDone, netheriteDone; private int noMending; private boolean again;
+    private static boolean late(State st) { return System.currentTimeMillis() - st.setBegin > MAX_MS; }
+    private final List<String> problems = new ArrayList<>();
     GearSet(Brain b, Plan.GearSet order) { this.b = b; this.order = order; }
     public String titel() { return (st == null ? order.titel() : "Set " + (st.klaar + 1) + "/" + st.aantal + " (" + minutes(System.currentTimeMillis() - st.setBegin) + ")") + (sub != null ? ": " + sub.titel() : ""); }
     public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
@@ -150,6 +152,8 @@ final class GearSet implements Skills.Task {
                 int bare = 0; for (var g : Gear.assign(c, pieces(st.armor, st.tools), only())) if (g == null || !Skills.mending(g)) bare++;
                 if (bare > 0 && ++noMending < 3) { Log.d("GEARSET", bare + " stukken zonder Mending: het enchanten gaat nog eens"); save(); return Skills.Status.BUSY; }
                 if (bare > 0) { save(); return Skills.Status.fail("Op " + bare + " stukken van set " + (st.klaar + 1) + " kreeg ik geen Mending, dus ik maak er nog geen netherite van. " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen."); }
+                // Mist er nog een andere enchant (te weinig emeralds, uitverkocht): één keer opnieuw, daarna meld ik het en ga ik door.
+                if (s.info().contains("Niet gelukt") && !late(st) && !again) { again = true; b.sayGear("Nog niet alle enchants: " + s.info().substring(s.info().indexOf("Niet gelukt")) + ". Ik probeer het nog een keer."); save(); return Skills.Status.BUSY; }
                 gearDone = true; if (s.info().contains("Niet gelukt")) problems.add(s.info().substring(s.info().indexOf("Niet gelukt"))); }
             else if (key.equals("netherite")) netheriteDone = true;
             save();
@@ -309,7 +313,7 @@ final class GearSet implements Skills.Task {
         b.sayGear("Set " + st.klaar + " van " + st.aantal + " is klaar in " + minutes(System.currentTimeMillis() - st.setBegin) + (st.extra ? "; hij ligt in de kist." : ".")
             + (problems.isEmpty() ? "" : " Niet gelukt: " + String.join("; ", problems) + "."));
         Log.d("TIJD", "set " + st.klaar + " totaal: " + (System.currentTimeMillis() - st.setBegin) / 1000 + " s");
-        st.afleveren = false; st.ronde = 0; st.setBegin = System.currentTimeMillis(); st.reisKlaar = false; ready = false; gearDone = netheriteDone = false; noMending = 0; fails.clear(); problems.clear();
+        st.afleveren = false; st.ronde = 0; st.setBegin = System.currentTimeMillis(); st.reisKlaar = false; ready = false; gearDone = netheriteDone = false; noMending = 0; again = false; fails.clear(); problems.clear();
         save();
         if (st.klaar < st.aantal) return Skills.Status.BUSY;
         var f = file(); try { if (f != null) Files.deleteIfExists(f); } catch (Exception ignored) { }
