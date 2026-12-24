@@ -19,7 +19,7 @@ final class Planner {
         {"actie":"graaf_gebied","selectie":"markering"|"minihud"|"litematica","blok":"alles"}  (markering: met hoeken aangewezen; minihud: de box van MiniHUD; litematica: de Litematica-selectie)
           Met "blok":"water" (of "lava") haal je het water uit het gebied: laag voor laag dichtzetten en weer weghakken.
         {"actie":"hak_bomen","aantal":<stammen>,"straal":<blokken, standaard 24>}
-        {"actie":"haal_uit_kist","item":"<item-id>","aantal":<n>}
+        {"actie":"haal_uit_kist","item":"<item-id>","aantal":<n>,"plek":"<optioneel: x y z of naam van de kist>"}
         {"actie":"leg_in_kist","item":"alles"|"<item-id>","plek":"<bekende plek, optioneel>"}
         {"actie":"beweeg","noord":<n>,"zuid":<n>,"oost":<n>,"west":<n>,"omhoog":<n>,"omlaag":<n>,"vliegen":true|false}  (ten opzichte van de speler; laat richtingen weg die 0 zijn; vliegen=true als de speler vliegt of wil vliegen. Verplaatsen gaat standaard vliegend; de AI zet vliegen zelf aan met de vliegtoets, dus gebruik druk_toets daarvoor alleen als de speler zelf om een toets vraagt)
         {"actie":"druk_toets","toets":"<letter, cijfer of f1-f12>"}  (een sneltoets van een mod, bijvoorbeeld "v" om Meteor Flight aan te zetten als de speler dat zegt)

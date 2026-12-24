@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.5.3
+
+- Veranderd: `Plan.Pak` kreeg een optionele `plek`; `Skills.Open` stapt opzij als hij op de kist staat.
+- Getest: bouw en controles.
+- Nog in het spel testen: haal_uit_kist met plek; kist openen als hij erop staat. Open: na een geslaagd herstelplan voert hij de oorspronkelijke stap nog eens uit.
+
 ## 2026-12-24 0.15.5.2
 
 - Veranderd: `MachineSmelt.clearOut` (uitvoerkist met 1500+ andere items eerst leeghalen en wegleggen); `stashTask` zet bij de basis een dubbelkist (`doubleSide`), maakt kisten zo nodig.

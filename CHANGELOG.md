@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.5.3
+
+- "Haal uit kist" met een plek (coördinaten of naam) pakt nu uit precies die kist, niet uit de dichtstbijzijnde.
+- Staat hij bovenop de kist die hij wil openen, dan gaat hij er eerst naast staan.
+
 ## 0.15.5.2
 
 - Is de uitvoerkist van een smelter bijna vol met iets anders (zoals stone), dan haalt hij die eerst leeg en legt het weg.

@@ -27,8 +27,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Hak(int aantal, int straal) implements Step {
         public String titel() { return "Hak bomen tot " + aantal + " stammen (binnen " + straal + " blokken)"; }
     }
-    record Pak(String item, int aantal) implements Step {
-        public String titel() { return "Haal " + aantal + "x " + item + " uit een kist"; }
+    record Pak(String item, int aantal, String plek) implements Step {
+        Pak(String item, int aantal) { this(item, aantal, null); }
+        public String titel() { return "Haal " + aantal + "x " + item + " uit " + (plek == null ? "een kist" : plek); }
         @Override public boolean risico() { return aantal > 256; }
     }
     /** item null betekent alles behalve gereedschap en eten. */
@@ -456,7 +457,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "haal_uit_kist" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");
                 if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
-                yield new Pak(item, integer(s, "aantal", 1, 2304));
+                String plek = s.has("plek") ? name(string(s, "plek", 28, false)) : null;
+                if (plek != null && coords(plek) == null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
+                yield new Pak(item, integer(s, "aantal", 1, 2304), plek);
             }
             case "leg_in_kist" -> {
                 String item = s.has("item") ? string(s, "item", 48, false).replace("minecraft:", "") : "alles";

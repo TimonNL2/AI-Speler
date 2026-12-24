@@ -1283,7 +1283,11 @@ final class Skills {
                 Walk.stop(c, h);
                 // Kan hij vliegen (Meteor) en lukte lopen al een keer niet: boven de kist gaan hangen en van bovenaf openen
                 // (gezien: invoerkist van de smelter op een verhoging, lopend sprong hij eronder rondjes).
-                forced = Fly.canFly(c) && moves >= 2 ? overBox(c, box) : closer(box);
+                // Staat hij bovenop de kist zelf: recht omlaag mikken lukt niet (gezien bij de kist naast de smelter), dus
+                // eerst ernaast gaan staan en van opzij openen.
+                var under = c.player.blockPosition().below();
+                boolean onTop = sameBox(c, under, box) || sameBox(c, c.player.blockPosition(), box);
+                forced = onTop ? toSee(box) : Fly.canFly(c) && moves >= 2 ? overBox(c, box) : closer(box);
             }
             return Status.BUSY;
         }

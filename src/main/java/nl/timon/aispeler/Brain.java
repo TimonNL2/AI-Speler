@@ -1055,6 +1055,15 @@ public final class Brain {
                 if (need > 0) tasks.add(new Skills.Chop(h.aantal(), h.straal()));
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
+            case Plan.Pak p when p.plek() != null -> {
+                // Een vaste kist (coördinaten of naam): precies daar pakken, niet de dichtstbijzijnde (gezien: stone uit een
+                // opslagkist gepakt in plaats van uit de uitvoerkist van de smelter).
+                var pc = Plan.coords(p.plek());
+                var box = pc != null ? new BlockPos(pc.x(), pc.y(), pc.z()) : chestNear(c, p.plek());
+                if (box == null) yield Skills.failing("Ik vind geen kist bij " + p.plek() + ".");
+                var t = new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
+                yield box.distSqr(c.player.blockPosition()) > 64 * 64 ? new Skills.Seq(List.of(new Skills.Go(box, p.plek()), t)) : t;
+            }
             case Plan.Pak p -> {
                 int px = c.player.getBlockX(), pz = c.player.getBlockZ();
                 var box = nearest(px, pz, 256, "minecraft:" + p.item());
