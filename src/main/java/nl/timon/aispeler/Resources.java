@@ -765,7 +765,9 @@ final class Resources {
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         public String doing() { return steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
-        @Override public int gained(Minecraft c) { return start < 0 ? -1 : have(c); }
+        /** In een gang op weg naar de ore komt er nog niets bij: dat telt niet als "het lukt niet" (gezien 24-12: halverwege de trap
+         * naar diamond-diepte brak meekijken af en klom hij 44 blokken terug). Echt vastzitten merkt "op dezelfde plek" nog steeds. */
+        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null ? -1 : have(c); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
             if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }

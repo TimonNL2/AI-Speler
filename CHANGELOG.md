@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.45
+
+- Meekijken breekt een gang naar diamonds of ancient debris niet meer af omdat er onderweg nog niets bijkomt. Staat hij in de gang een minuut op dezelfde plek, dan grijpt het nog steeds in.
+- Een blok breken telt niet meer als stilstaan, ook niet in de tijd per opdracht. Langer dan 10 seconden op hetzelfde blok telt wel.
+- Een lange gang graven telt nu als verplaatsing bij de controle "aan het hakken en er komt niets bij".
+
 ## 0.15.44
 
 - Gear maken: een stuk gear dat ver weg in een kist ligt haalt hij niet meer op als hij het met diamonds van dichtbij kan craften.

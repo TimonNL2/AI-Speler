@@ -367,17 +367,17 @@ public final class Brain {
     private final Yield yield = new Yield();
     /** Levert het werk iets op? Let op de inventaris, de tellers in de titel en of ik echt ergens heen ga. */
     static final class Yield {
-        private long last, hitMs; private double x, y, z; private int inv = -1; private String title = "";
+        private long last, hitMs; private double x, y, z, gx, gy, gz; private int inv = -1; private String title = "";
         private long moveSpent, gainSpent;
         /** Even iets anders (wachten, menu, eten): die tijd telt niet mee. */
         String pause(long now) { last = now; return ""; }
         String check(long now, double px, double py, double pz, int count, String t, boolean moving, boolean hitting) {
             long dt = last == 0 ? 0 : Math.min(200, Math.max(0, now - last)); last = now;
             double d = Math.sqrt((px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z));
-            if (count != inv) { gainSpent = 0; hitMs = 0; }
+            double far = Math.sqrt((px - gx) * (px - gx) + (py - gy) * (py - gy) + (pz - gz) * (pz - gz));
             if (count != inv || !t.equals(title) || d > 12) { x = px; y = py; z = pz; title = t; moveSpent = 0; }
             // Ver weg gevlogen: een nieuwe plek, dus de teller voor "niets erbij" ook opnieuw.
-            if (d > 32) { gainSpent = 0; hitMs = 0; }
+            if (count != inv || far > 32) { gx = px; gy = py; gz = pz; gainSpent = 0; hitMs = 0; }
             inv = count;
             if (moving || hitting) moveSpent += dt;
             gainSpent += dt; if (hitting) hitMs += dt;
@@ -399,11 +399,18 @@ public final class Brain {
         }
         return now - anchorT > 6_000;
     }
+    private BlockPos breakAt; private int breakT;
+    /** Ben ik echt een blok aan het breken? Dat is werk, geen stilstand. Langer dan 10 s op hetzelfde blok telt niet meer. */
+    private boolean breaking(Minecraft c) {
+        if (c.gameMode == null || !c.gameMode.isDestroying() || !(c.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)) return false;
+        if (!hit.getBlockPos().equals(breakAt)) { breakAt = hit.getBlockPos().immutable(); breakT = 0; }
+        return ++breakT <= 200;
+    }
     private boolean progress(Minecraft c, Skills.Task run) {
         var p = c.player;
         int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String title = run.titel() + "|" + (c.gui.screen() == null ? "" : c.gui.screen().getClass().getSimpleName());
-        boolean moved = lastPos == null || p.position().distanceToSqr(lastPos) > .0025 || inv != lastInv || !title.equals(lastTitle);
+        boolean moved = lastPos == null || p.position().distanceToSqr(lastPos) > .0025 || inv != lastInv || !title.equals(lastTitle) || breaking(c);
         // Rondjes draaien zonder op te schieten (gezien in een test): melden met wat hij toen deed.
         if (lastYaw != null) spinYaw += Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - lastYaw));
         lastYaw = p.getYRot();

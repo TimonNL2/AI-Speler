@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.45
+
+- Gezien op de laptop: `Coach` brak de trap naar diamond-diepte halverwege af. Verbeterd: `Dig.gained` geeft -1 tijdens een gang, `Brain.Yield` meet verplaatsing voor de opbrengst apart, `Brain.breaking` telt hakken niet als stilstand.
+- De stilstandtijden (TIJD, PAUZE) zijn daardoor niet te vergelijken met oudere versies.
+- Getest: bouw en controles. Nog in het spel testen: gang naar diamonds zonder onderbreking.
+
 ## 2026-12-24 0.15.44
 
 - Nieuw: `Brain.pieceTask` en `Brain.stockTask`, gebruikt in `Gear` voor stukken gear en lapis, zodat hij niet onnodig ver vliegt.

@@ -1211,6 +1211,14 @@ public class Tests {
         ok(Resources.blockFor("minecraft:glowstone") == null && "minecraft:glowstone".equals(Resources.blockFor("minecraft:glowstone_dust")) && Resources.blockFor("minecraft:snow_block") == null
             && !Resources.Dig.builtId("minecraft:snow_block") && Resources.Dig.builtId("minecraft:iron_block") && Skills.underwater("minecraft:kelp") && !Skills.underwater("minecraft:sand"), "glowstone en snow via dust en snowballs, kelp onder water");
         ok(Brain.enoughNear(16, 64) && !Brain.enoughNear(15, 64) && !Brain.enoughNear(0, 0), "lapis: niet ver weg als er dichtbij genoeg ligt");
+        {
+            // Een lange gang graven met een volle inventaris: verplaatsing telt. En een gang (-1) breekt meekijken niet af, daarna telt hij gewoon weer.
+            var y = new Brain.Yield(); var w = new Coach.Watch(); boolean dig = false, walk = false; long after = -1;
+            for (int t = 0; t < 20 * 300; t++) if (!y.check(1000 + t * 50L, t / 20.0, 27, 0, 5, "diamond_ore (0/15)", true, true).isEmpty()) dig = true;
+            for (int t = 0; t < 20 * 300; t++) if (!w.check(1000 + t * 50L, t / 20.0, 27, 0, 5, -1, false).isEmpty()) walk = true;
+            for (int t = 0; t < 20 * 120 && after < 0; t++) if (!w.check(301_000 + t * 50L, 300 + t / 100 % 2 * 20, 27, 0, 5, 0, false).isEmpty()) after = t / 20;
+            ok(!dig && !walk && after >= 88 && after <= 92, "gang graven is voortgang, daarna zonder ore na 90 s ingrijpen: " + dig + " " + walk + " " + after);
+        }
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }
