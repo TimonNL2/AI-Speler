@@ -475,10 +475,12 @@ final class Skills {
         private Land land; private int landFailed, aimStuck;
         /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
         boolean noFly;
+        /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */
+        boolean noPickup; java.util.function.Predicate<net.minecraft.world.item.ItemStack> pickOnly;
         private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
         private boolean collect(Minecraft c, Hands h) {
-            if (area == null || free(c) == 0) return false;
+            if (area == null || free(c) == 0 || noPickup || pickOnly != null) return false;
             if (collectT == 0 && broken - collectedAt < 20) return false;
             var p = c.player;
             var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround() && !skipItems.contains(e.getId()));
@@ -619,10 +621,10 @@ final class Skills {
         }
         private Status pickup(Minecraft c, Hands h) {
             release(c, h);
-            if (area == null) return Status.done(summary());
+            if (area == null || noPickup) return Status.done(summary()); // gangstap: netherrack laten liggen
             if (pickup < 0) pickup = 0;
-            if (++pickup > 20 * 25) { Walk.stop(c, h); return Status.done(summary()); }
-            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> true);
+            if (++pickup > (pickOnly != null ? 20 * 6 : 20 * 25)) { Walk.stop(c, h); return Status.done(summary()); }
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> pickOnly == null || pickOnly.test(e.getItem()));
             if (items.isEmpty()) { Walk.stop(c, h); return Status.done(summary()); }
             var p = c.player;
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();

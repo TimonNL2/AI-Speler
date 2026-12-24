@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.91
+
+Voor Minecraft 26.3 met Fabric API. Debris komt binnen: de eerste 6 zijn er.
+
+- **Gang hakken:** hij raapt geen netherrack meer op. Eerder wachtte hij na elke stap tot 25 s op blocks die hij niet kon pakken.
+- **Debris oprapen:** hij raapt alleen ancient debris op, en wacht daar hooguit 6 s op.
+- **Debris zonder veilige route** rekent hij niet steeds opnieuw uit, ook niet bij een nieuwe opdracht.
+
 ## 0.9.90
 
 Voor Minecraft 26.3 met Fabric API.

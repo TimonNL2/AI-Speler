@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.91 niet wachten op netherrack
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.90: stap voor stap graven werkt, 6 van de 34 debris. Na elke stap wachtte `Mine.pickup` tot 25 s op netherrack die hij niet kon pakken.
+- **Wat veranderde**
+  - `Mine.noPickup` voor gangstappen. `Mine.pickOnly` voor debris, hooguit 6 s, en dan geen `collect` onderweg.
+  - `Dig.NO_ROUTE` blijft bewaard zolang het spel draait.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** doorgraven zonder te herstarten.
+
 ## 2026-12-24 · KLAAR · 0.9.90 eerst de gang, dan de debris
 
 - **Door** Claude

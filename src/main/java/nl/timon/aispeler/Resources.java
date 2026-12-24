@@ -418,7 +418,7 @@ final class Resources {
                         Log.d("GRAVEN", "geen debris te zien: gang " + strips + " van " + plan.size() + " blokken vanaf " + c.player.blockPosition().toShortString());
                         var bb = new AABB(plan.getFirst()).minmax(new AABB(plan.getLast())).inflate(2);
                         mine = new Skills.Mine(plan, st -> is(World.id(st)), "Gang graven voor ancient debris", bb);
-                        mine.tunnel.addAll(plan); mine.noFly = true;
+                        mine.tunnel.addAll(plan); mine.noFly = true; mine.pickOnly = st -> st.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS);
                         return Skills.Status.BUSY;
                     }
                 }
@@ -435,6 +435,7 @@ final class Resources {
                 if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
                 mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
+                if (debris()) mine.pickOnly = st -> st.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS);
                 // Eerst de gang stap voor stap; de debris pas daarna (gezien: de debris-Mine liep al door steen heen).
                 if (steps != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
@@ -513,7 +514,7 @@ final class Resources {
                 mp.set(feet.getX() + x, y, feet.getZ() + z);
                 if (!lvl.hasChunkAt(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 raw++;
-                if (tried.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
+                if (tried.contains(mp) || NO_ROUTE.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
                 cands.add(mp.immutable());
             }
             cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
@@ -536,7 +537,7 @@ final class Resources {
             int res = r.step(c, 5000);
             if (res == 0) { pending = true; return List.of(); }
             route = null;
-            if (res < 0) { tried.add(r.goal); Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            if (res < 0) { tried.add(r.goal); NO_ROUTE.add(r.goal); Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
             way = List.of();
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
@@ -544,7 +545,7 @@ final class Resources {
             var seq = new ArrayList<Skills.Task>();
             for (int i = 1; i < r.path.size(); i++) {
                 final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
-                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; return m; }));
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
                 seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
             }
             steps = seq.isEmpty() ? null : new Skills.Seq(seq); stepsGoal = r.goal;
@@ -552,6 +553,8 @@ final class Resources {
             for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
             return out;
         }
+        /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
+        static final Set<BlockPos> NO_ROUTE = java.util.Collections.synchronizedSet(new HashSet<>());
         boolean pending; private Route route; private Skills.Task steps; private BlockPos stepsGoal; private final Map<BlockPos, Integer> reroutes = new HashMap<>();
         /** A* door steen: alleen te lopen stappen (rechtdoor of één trede op/af met ruimte voor je hoofd), vaste vloer,
          * elk blok minstens 2 van lava. Bestaande gang (lucht) is goedkoop. */
