@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.39";
+    static final String VERSION = "0.15.39.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -401,7 +401,9 @@ public final class AiSpeler implements ClientModInitializer {
         if (sp != null) { kind = "singleplayer"; server = "wereld-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + sp).getBytes(StandardCharsets.UTF_8)); }
         else if (c.getCurrentServer() != null) {
             kind = c.getCurrentServer().isRealm() ? "realms" : "multiplayer";
-            server = "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + c.getCurrentServer().ip).getBytes(StandardCharsets.UTF_8));
+            String ip = c.getCurrentServer().ip;
+            server = "server-" + UUID.nameUUIDFromBytes(("|" + ip).getBytes(StandardCharsets.UTF_8));
+            adoptMemory(dataDir.resolve("geheugen"), server, "server-" + UUID.nameUUIDFromBytes((c.player.getUUID() + "|" + ip).getBytes(StandardCharsets.UTF_8)), ip);
         } else { kind = "onbekend"; server = "onbekend"; }
         xaeroHint = sp != null ? sp : c.getCurrentServer() != null ? c.getCurrentServer().ip : null;
         loadWaypoints();
@@ -416,6 +418,41 @@ public final class AiSpeler implements ClientModInitializer {
         String lostTask = brain.lost(server);
         if (lostTask != null && allowed()) tell("De verbinding viel weg tijdens: " + lostTask + ". Zeg \"" + prefix() + " verder\" of druk op F10 om verder te gaan.");
         if (!allowed()) tell("Onbekende server: AI-opdrachten staan hier uit. Bots zijn op veel servers verboden. Is het hier toegestaan, zeg dan \"" + prefix() + " server toestaan\". De opname loopt wel gewoon (alleen lokaal).");
+    }
+    /** Geheugen hoort bij de server, niet bij het account: een alt op dezelfde server kent dezelfde kisten, plekken en kaart.
+     *  Bestaat het servergeheugen nog niet, dan neem ik het oude geheugen per account over (zelfde account, of een ander
+     *  account met hetzelfde serveradres in het .ip-bestand, of anders het enige servergeheugen dat er is). Kopie, het oude blijft. */
+    static void adoptMemory(java.nio.file.Path dir, String name, String oldName, String ip) {
+        try {
+            java.nio.file.Files.createDirectories(dir);
+            var ipFile = dir.resolve(name + ".ip");
+            if (!java.nio.file.Files.exists(ipFile)) java.nio.file.Files.writeString(ipFile, ip);
+            if (java.nio.file.Files.exists(dir.resolve(name + ".json"))) return;
+            String from = java.nio.file.Files.exists(dir.resolve(oldName + ".json")) ? oldName : null;
+            var others = new ArrayList<String>();
+            try (var list = java.nio.file.Files.list(dir)) {
+                for (var f : (Iterable<java.nio.file.Path>) list::iterator) {
+                    String fn = f.getFileName().toString();
+                    if (!fn.startsWith("server-") || !fn.endsWith(".json") || fn.equals(name + ".json")) continue;
+                    String n = fn.substring(0, fn.length() - 5);
+                    var ipf = dir.resolve(n + ".ip");
+                    if (from == null && java.nio.file.Files.exists(ipf) && java.nio.file.Files.readString(ipf).trim().equalsIgnoreCase(ip)) from = n;
+                    if (!java.nio.file.Files.exists(ipf)) others.add(n);
+                }
+            }
+            if (from == null && others.size() == 1) from = others.get(0);
+            if (from == null) return;
+            try (var list = java.nio.file.Files.list(dir)) {
+                for (var f : (Iterable<java.nio.file.Path>) list::iterator) {
+                    String fn = f.getFileName().toString();
+                    if (!fn.startsWith(from) || fn.endsWith(".ip")) continue;
+                    var to = dir.resolve(name + fn.substring(from.length()));
+                    if (!java.nio.file.Files.exists(to)) java.nio.file.Files.copy(f, to);
+                }
+            }
+            java.nio.file.Files.writeString(dir.resolve(from + ".ip"), ip);
+            LOG.info("Geheugen van {} overgenomen als {}", from, name);
+        } catch (Exception e) { LOG.warn("Geheugen overnemen mislukt: {}", e.toString()); }
     }
     private void leave(String why) {
         Thread.ofVirtual().start(WorldMap::save);

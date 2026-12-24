@@ -17,8 +17,20 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes(); adopt();
         System.out.println(checks + " controles geslaagd.");
+    }
+
+    static void adopt() throws Exception {
+        var d = java.nio.file.Files.createTempDirectory("geheugen");
+        java.nio.file.Files.writeString(d.resolve("server-oud.json"), "{}");
+        java.nio.file.Files.writeString(d.resolve("server-oud-routes.json.gz"), "x");
+        AiSpeler.adoptMemory(d, "server-nieuw", "server-andersaccount", "voorbeeld.net:1");
+        ok(java.nio.file.Files.exists(d.resolve("server-nieuw.json")), "geheugen van het enige servergeheugen overgenomen");
+        ok(java.nio.file.Files.exists(d.resolve("server-nieuw-routes.json.gz")), "routes ook overgenomen");
+        ok(java.nio.file.Files.exists(d.resolve("server-oud.json")), "oud geheugen blijft staan");
+        AiSpeler.adoptMemory(d, "server-ander", "server-x", "ander.net:2");
+        ok(!java.nio.file.Files.exists(d.resolve("server-ander.json")), "ander serveradres neemt niets over");
     }
 
     static void labels() {

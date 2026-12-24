@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.39.1
+
+- Geheugen hoort nu bij de server, niet bij het account. Een alt op dezelfde server kent meteen dezelfde kisten, plekken, routes en kaart. Het oude geheugen per account wordt bij de eerste keer automatisch overgenomen (kopie).
+- Silk Touch pickaxe lenen alleen nog uit kisten bij de basis (binnen het bereik), niet uit verre farm-kisten. Na de opdracht legt hij hem terug in dezelfde kist.
+
 ## 0.15.39
 
 - Houdt lava of vuur hem twee keer op dezelfde plek tegen, dan vliegt hij eerst naar een vrije plek hoger of verder weg en plant daar opnieuw. Gezien: 2 minuten stil naast lava in de nether.

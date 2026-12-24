@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.39.1
+
+- Veranderd: `AiSpeler.adoptMemory` (geheugennaam per serveradres, oud geheugen per account wordt gekopieerd; `.ip`-bestand per geheugen); `Gather.silkChest` meet vanaf de basis binnen `RANGE` en legt de geleende pickaxe terug.
+- Getest: bouw en controles (overnemen van geheugen met tijdelijke map). Testronde 2 op 0.15.39 in het spel: 6 van 6 zonder hulp.
+- Nog in het spel testen: eerste login met een alt (geheugen overgenomen?), pickaxe terugleggen na ice.
+
 ## 2026-12-24 0.15.39
 
 - Gezien op 0.15.37: testronde 1 gaf 4 van de 6 soorten zonder hulp, 940 s waarvan 302 s stil. Quartz 32 van 32, maar 2 minuten stil naast lava op de terugweg; zijn eigen AI loste dat op met loskomen.

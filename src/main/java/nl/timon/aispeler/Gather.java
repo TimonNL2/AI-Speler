@@ -180,12 +180,17 @@ final class Gather implements Skills.Task {
     boolean fresh;
     private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
     private int silkFetches;
-    /** Dichtstbijzijnde bekende kist met een Silk Touch tool (zie de kistscan: "tool:silk_touch"). */
+    /** Kist waar ik een Silk Touch tool uit leende: aan het eind van de opdracht leg ik hem daar terug. */
+    private BlockPos silkFrom;
+    private boolean silkReturned;
+    /** Dichtstbijzijnde bekende kist bij de basis (binnen RANGE) met een Silk Touch tool (kistscan: "tool:silk_touch").
+     *  Kisten verder weg (farms, jouw eigen gear elders) laat ik met rust. */
     private BlockPos silkChest(Minecraft c) {
         BlockPos best = null; double bd = Double.MAX_VALUE;
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || ch.items().getOrDefault("tool:silk_touch", 0) <= 0) continue;
-            var p = new BlockPos(ch.x(), ch.y(), ch.z()); double d = p.distSqr(c.player.blockPosition());
+            var p = new BlockPos(ch.x(), ch.y(), ch.z()); double d = p.distSqr(base);
+            if (d > (double) RANGE * RANGE) continue;
             if (d < bd) { bd = d; best = p; }
         }
         return best;
@@ -437,6 +442,15 @@ final class Gather implements Skills.Task {
         if (idx < items.size() && smelting.containsKey(items.get(idx).getKey())) {
             batch = Stations.MachineSmelt.collect(smelting.remove(items.get(idx).getKey())); batchItem = null; fetching = false; return Skills.Status.BUSY;
         }
+        if (idx >= items.size() && silkFrom != null && !silkReturned) {
+            // Klaar: geleende Silk Touch pickaxe terug in de kist waar hij uit kwam.
+            silkReturned = true;
+            if (Skills.count(c, Skills::silk) > 0) {
+                Log.d("GATHER", "Silk Touch pickaxe terug naar " + silkFrom.toShortString());
+                batch = new Skills.Chest(silkFrom, false, Skills::silk, 1, "Silk Touch pickaxe terugleggen"); batchItem = null; fetching = false;
+                return Skills.Status.BUSY;
+            }
+        }
         if (idx >= items.size() && !returning) {
             // Klaar: alle doelshulkers die uit een kist kwamen terug in die kist.
             returning = true;
@@ -565,6 +579,7 @@ final class Gather implements Skills.Task {
                         Log.d("GATHER", "Silk Touch nodig voor " + m.getKey() + ": eerst de pickaxe uit de kist bij " + sb.toShortString());
                         say.accept("Voor " + m.getKey().replace("minecraft:", "") + " heb ik Silk Touch nodig: ik pak de pickaxe uit de kist.");
                         get.add(new Skills.Chest(sb, true, Skills::silk, 1, "Silk Touch pickaxe pakken"));
+                        silkFrom = sb;
                         continue;
                     }
                     if (sb == null) say.accept("Voor " + m.getKey().replace("minecraft:", "") + " mis ik een Silk Touch pickaxe (niet bij me en in geen kist die ik ken).");
