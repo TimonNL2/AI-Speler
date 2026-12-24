@@ -803,7 +803,13 @@ public final class Brain {
         return best;
     }
     /** Hoeveel ik van dit item ken in mijn kisten (deze dimensie of niet). */
-    int known(String id) { int n = 0; if (memory != null) for (var ch : memory.chests()) n += ch.items().getOrDefault(id, 0); return n; }
+    /** Hoeveel hiervan in kisten ligt waar ik bij mag, alleen in de overworld: van daar haal ik mijn voorraad
+     * (gezien: een oude chestplate in een nether-kist telde mee, waardoor hij 12 diamonds te weinig ging minen). */
+    int known(String id) {
+        int n = 0;
+        if (memory != null) for (var ch : memory.chests()) if (ch.dim().equals("minecraft:overworld") && takeOk(ch)) n += ch.items().getOrDefault(id, 0);
+        return n;
+    }
     BlockPos xpFarm() {
         for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
         return null;
