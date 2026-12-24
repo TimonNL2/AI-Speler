@@ -47,6 +47,10 @@ final class Gesprek {
         - Verbetert hij een aantal of naam van wat nu loopt ("nee ik bedoel ..."), dan is het dezelfde opdracht opnieuw met "in_plaats_van".
         - Mag je voor een blok iets anders nemen, kies dan een ander materiaal dat makkelijk te krijgen is, niet een andere soort van hetzelfde blok. Silverfish zitten in: stone, cobblestone, stone_bricks, deepslate; smooth_stone en polished_andesite zijn wel goed.
         - Iets "zonder waxed copper" omdat hij zelf gaat waxen: dezelfde blokken zonder wax halen, dus "vervang":{"waxed_*":"*"}, niet overslaan.
+        - Schrijf bij vervang of overslaan nooit alle kleuren of soorten uit; gebruik een *.
+        - Een schematic "maken", "doen", "klaarmaken" of "halen" = verzamel_materialen, ook als hij "deze" zegt. Alleen bij "bouwen" zeg je dat dat nog niet kan. Een schematic is nooit een vaardigheid.
+        - "Doe eerst X" of "maak eerst X" = "wanneer":"nu". Wat loopt komt daarna vanzelf terug, zet dat dus niet zelf nog eens in de wachtrij.
+        - De naam van een kist neem je precies over, met alle woorden die hij noemt.
         - Moet er bij het afk staan eerst iets gebeuren (deuren dicht), gebruik dan de les van die farm; daar zit dat al in.
         - Elke schematic krijgt een eigen kist, tenzij hij er zelf een noemt. Neem nooit de kist van een andere schematic.
         - Onthoud alleen wat hij zei. Verzin er geen getallen of regels bij.
@@ -64,6 +68,7 @@ final class Gesprek {
         {"actie":"craft","item":"<item-id>","aantal":<n>}  (één soort item maken of halen, ook wat ervoor ontbreekt)
         {"actie":"vaardigheid","naam":"<naam van een les of vaardigheid>"}
         {"actie":"gebruik_blok","pos":[x,y,z]}  (rechtsklik op één blok)
+        {"actie":"koop","item":"<item-id>","aantal":<n>}  (met emeralds kopen bij een villager, bijvoorbeeld bow bij de fletcher)
         Bij verzamel_materialen mag ook: "keer":<hoe vaak de schematic, standaard 1>, "overslaan":["<item-id>"], "vervang":{"<item-id>":"<ander item-id>"} (* mag, zoals bij lijst), "aantallen":{"<item-id>":<n>}
            Wil hij de materialen "in een kist", dan ook in shulkers: "shulkers":true en "kist":"<label>". Noemt hij geen label, gebruik dan een korte naam van de schematic.
         Afk staan is: ga_naar en dan {"actie":"wacht","seconden":<tot 43200>}; voor een farm die je kent gebruik_farm of de les.
@@ -89,26 +94,80 @@ final class Gesprek {
 
     /** Een typefout die de betekenis omdraait: "laat de waystones maar even zetten" is zitten (24-12 begon hij er juist aan). */
     static String typ(String bericht) { return bericht.replaceAll("(?i)(\\blaat\\b[^.!?\\n]{1,60}\\b(?:maar|even|ff|nu|eerst)\\s+)zetten\\b", "$1zitten"); }
-    /** Wat het model net verkeerd kiest maar duidelijk bedoelt: "stop" met een nieuwe opdracht erbij is niet alles stoppen, en
-     * "haal weg wat nu loopt" plus een opdracht voor nu is in plaats van. Coördinaten bij afblijven alleen als jij ze noemde. */
-    static List<Handeling> recht(List<Handeling> doe, String bericht) {
-        boolean opdracht = doe.stream().anyMatch(h -> h.op().equals("opdracht")), weg = false, vervangen = false; var out = new ArrayList<Handeling>();
+    /** Wat er al is, om het antwoord mee na te kijken. farms: naam → heeft een les met stappen. */
+    record Stand(String bezig, List<String> schematics, Map<String, Boolean> farms) { static final Stand LEEG = new Stand("", List.of(), Map.of()); }
+    private static final Pattern OPHOUDEN = Pattern.compile("\\b(stop\\w*|niet meer|hoeft? (?:\\w+ )?niet|zitten|in plaats van|ipv|bedoel\\w*|vergeet|annuleer\\w*|toch|verkeerd\\w*|kappen|weg)\\b");
+    private static final Pattern AF = Pattern.compile("\\b(?:materials?|materialen|mats|spullen|items|shulkers?)\\s+(?:van|voor|in|bij)\\s+(?:de |het |mijn |me |die )?([\\p{L}0-9 ]{3,28}?)(?=\\s+(?:dan|even|ff|af|en|nu|maar|voor|want|daar|zijn|is|staan)\\b|[.,!?\\n]|$)");
+    private static final Pattern KIST = Pattern.compile("\\bkist(?:je)? (?:met (?:de )?(?:naam|label|tag) )?([\\p{L}0-9 _-]+?)(?= (?:stop\\w*|doen|doe|leggen|leg|zetten|zet|gooien|gooi|en|als|maar|dan|die|want|van|voor|bij|gebruik\\w*|zo|met)\\b|[.,!?\\n]|$)");
+    /** Wat het model net verkeerd kiest maar duidelijk is, zetten we hier recht. Elk geval is gemeten op het echte model (24 en 25-12). */
+    static List<Handeling> recht(List<Handeling> doe, String bericht, Stand nuStand) {
+        String b = bericht.toLowerCase(Locale.ROOT); String bezig = nuStand.bezig().toLowerCase(Locale.ROOT);
+        boolean opdracht = doe.stream().anyMatch(h -> h.op().equals("opdracht")), weg = false, vervangen = false, opzij = false; var out = new ArrayList<Handeling>();
         for (var h : doe) if (opdracht && h.op().equals("stop") || h.op().equals("haal_weg") && h.s("wat").equalsIgnoreCase("nu")) weg = true;
         boolean nu = doe.stream().anyMatch(h -> h.op().equals("opdracht") && !h.s("wanneer").equals("erna"));
         for (var h : doe) {
             var o = h.o().deepCopy();
+            // "stop" met een nieuwe opdracht erbij is niet alles stoppen; "haal weg wat nu loopt" plus een opdracht voor nu is in plaats van.
             if (opdracht && h.op().equals("stop") || h.op().equals("haal_weg") && h.s("wat").equalsIgnoreCase("nu")) {
                 if (nu) continue;
                 if (h.op().equals("stop")) { o = new JsonObject(); o.addProperty("op", "haal_weg"); o.addProperty("wat", "nu"); out.add(new Handeling("haal_weg", o)); continue; }
             }
-            if (weg && nu && !vervangen && h.op().equals("opdracht") && !h.s("wanneer").equals("erna")) { o.addProperty("wanneer", "in_plaats_van"); vervangen = true; }
-            if (h.op().equals("afblijven") && o.has("pos") && o.get("pos").isJsonArray()) for (var e : o.getAsJsonArray("pos"))
-                if (!e.isJsonPrimitive() || !bericht.contains(e.getAsString().replaceAll("\\.0$", ""))) { o.remove("pos"); break; }
+            if (h.op().equals("opdracht")) {
+                boolean straks = h.s("wanneer").equals("erna");
+                if (weg && !vervangen && !straks) { o.addProperty("wanneer", "in_plaats_van"); vervangen = true; }
+                // "Doe eerst X": wat loopt gaat opzij en komt terug. Alleen als hij zegt dat het niet meer hoeft, vervalt het.
+                else if (!weg && h.s("wanneer").equals("in_plaats_van") && b.matches("(?s).*\\beerst\\b.*") && !OPHOUDEN.matcher(b).find()) { o.addProperty("wanneer", "nu"); opzij = true; }
+                stappen(o, b, nuStand);
+                String schem = schematic(o);
+                if (straks && opzij && !schem.isEmpty() && bezig.contains(schem.toLowerCase(Locale.ROOT))) continue; // komt vanzelf terug
+            }
+            if (h.op().equals("afblijven")) {
+                if (o.has("pos") && o.get("pos").isJsonArray()) for (var e : o.getAsJsonArray("pos"))
+                    if (!e.isJsonPrimitive() || !bericht.contains(e.getAsString().replaceAll("\\.0$", ""))) { o.remove("pos"); break; }
+                // "Blijf van de materials van de slime farm af" gaat over de slime farm, niet over de kist die materials heet.
+                var m = AF.matcher(b);
+                if (h.s("waarvan").toLowerCase(Locale.ROOT).matches("(de )?(materials?|materialen|mats|spullen|items|shulkers?)") && m.find()) o.addProperty("waarvan", m.group(1).strip());
+            }
             out.add(new Handeling(h.op(), o));
         }
         return List.copyOf(out);
     }
-    static Antwoord lees(String antwoord, String bericht) { var a = lees(antwoord); return new Antwoord(a.zeg(), recht(a.doe(), bericht)); }
+    private static String schematic(JsonObject opdracht) {
+        var st = opdracht.getAsJsonArray("stappen"); if (st.size() != 1 || !st.get(0).isJsonObject()) return "";
+        var s = st.get(0).getAsJsonObject(); return VideoLes.text(s, "actie", 32).equals("verzamel_materialen") ? VideoLes.text(s, "naam", 80) : "";
+    }
+    private static void stappen(JsonObject o, String b, Stand stand) {
+        if (!o.has("stappen") || !o.get("stappen").isJsonArray()) return;
+        var in = o.getAsJsonArray("stappen"); var uit = new JsonArray();
+        for (var e : in) {
+            if (!e.isJsonObject()) { uit.add(e); continue; }
+            var s = e.getAsJsonObject(); String a = VideoLes.text(s, "actie", 32), naam = VideoLes.text(s, "naam", 80);
+            if (a.equals("haal_uit_kist") && VideoLes.text(s, "item", 60).endsWith("shulker_box") && b.matches("(?s).*\\b(materials?|materialen|mats|spullen|alles)\\b.*\\bshulker.*"))
+                throw new IllegalArgumentException("Lege shulkers uit een kist halen stopt er niets in. Hij bedoelt: verzamel_materialen met \"naam\" van de schematic waar het over gaat" + (stand.schematics().isEmpty() ? "" : " (de nieuwste is " + stand.schematics().getFirst() + ")") + ", \"shulkers\":true en een \"kist\".");
+            if (a.equals("vaardigheid") && stand.schematics().stream().anyMatch(x -> x.equalsIgnoreCase(naam))) { s.addProperty("actie", a = "verzamel_materialen"); s.addProperty("shulkers", true); if (!s.has("kist")) s.addProperty("kist", naam.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").strip().split(" ")[0]); }
+            if (a.equals("verzamel_materialen") && s.has("kist")) {
+                String k = VideoLes.text(s, "kist", 40).toLowerCase(Locale.ROOT); var m = KIST.matcher(b);
+                while (m.find()) if (m.group(1).startsWith(k + " ") && m.group(1).split(" ").length <= 4) { s.addProperty("kist", m.group(1)); break; }
+            }
+            uit.add(s);
+        }
+        // Afk bij een farm die ik ken: dan ook echt de farm gebruiken (deuren dicht, slaan), niet alleen ernaartoe en wachten.
+        if (uit.size() == 2 && uit.get(0).isJsonObject() && uit.get(1).isJsonObject()) {
+            var ga = uit.get(0).getAsJsonObject(); var wa = uit.get(1).getAsJsonObject();
+            if (VideoLes.text(ga, "actie", 32).equals("ga_naar") && VideoLes.text(wa, "actie", 32).equals("wacht")) {
+                String zoek = b + " " + VideoLes.text(ga, "plek", 60).toLowerCase(Locale.ROOT) + " " + VideoLes.text(o, "naam", 80).toLowerCase(Locale.ROOT);
+                String farm = stand.farms().keySet().stream().filter(f -> zoek.contains(f.toLowerCase(Locale.ROOT))).max(Comparator.comparingInt(String::length)).orElse(null);
+                int sec; try { sec = wa.get("seconden").getAsInt(); } catch (RuntimeException e) { sec = 3600; }
+                if (farm != null && sec >= 120) {
+                    uit = new JsonArray();
+                    if (stand.farms().get(farm)) { var l = new JsonObject(); l.addProperty("actie", "vaardigheid"); l.addProperty("naam", farm); uit.add(l); }
+                    var g = new JsonObject(); g.addProperty("actie", "gebruik_farm"); g.addProperty("naam", farm); g.addProperty("minuten", Math.max(2, Math.min(720, sec / 60))); uit.add(g);
+                }
+            }
+        }
+        o.add("stappen", uit);
+    }
+    static Antwoord lees(String antwoord, String bericht, Stand stand) { var a = lees(antwoord); return new Antwoord(a.zeg(), recht(a.doe(), bericht, stand)); }
     static Antwoord lees(String antwoord) {
         var o = Plan.extract(antwoord); var doe = new ArrayList<Handeling>();
         if (o.has("doe") && o.get("doe").isJsonArray()) for (var e : o.getAsJsonArray("doe")) {

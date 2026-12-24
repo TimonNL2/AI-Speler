@@ -117,13 +117,14 @@ final class VideoLes {
          "stappen":[ ... hooguit 8 ... ],
          "regels":["<waar ik op moet letten, kort>", ...],
          "vragen":["<alleen wat echt onduidelijk is en nodig is om het te doen>", ...]}
-        "levert" alleen als hij zegt of als te zien is dat dit er vandaan komt. "xp" mag ook.
+        "levert" alleen bij een farm of machine, en alleen als hij zegt of als te zien is dat dit er vandaan komt. "xp" mag ook.
         Stappen kies je alleen hieruit, met een stopnummer in plaats van coördinaten:
         {"actie":"ga_naar","stop":<nr>}
         {"actie":"afk","minuten":<n>}  (precies op de plek van de les gaan staan en "doen"; voor een farm waar je moet wachten. Zegt hij niet hoe lang: 60)
         {"actie":"klik","blok":"<blok-id, bijvoorbeeld oak_door, lever, stone_button>","stop":<nr>,"stand":"open"|"dicht"|"aan"|"uit"|""}  (rechtsklik op dat blok bij die stop; met stand alleen als het nog niet zo staat)
         {"actie":"pak","item":"<item-id>","aantal":<n>,"stop":<nr>}  (uit de kist bij die stop)
         {"actie":"leg","item":"<item-id>"|"alles","stop":<nr>}  (in de kist bij die stop)
+        {"actie":"koop","item":"<item-id>","aantal":<n>,"stop":<nr>}  (met emeralds kopen bij de villager bij die stop; klikken op zijn werkblok, zoals de fletching_table, opent geen handel)
         {"actie":"wacht","seconden":<n>}
         Moet de les niets doen (alleen iets weten), geef dan "stappen":[].
         Schrijf in eenvoudig Nederlands, met de Engelse Minecraft-namen voor blokken en items.
@@ -208,7 +209,8 @@ final class VideoLes {
         String soort = text(o, "soort", 12); if (!Set.of("farm", "machine", "plek", "werkwijze", "weetje").contains(soort)) soort = "werkwijze";
         String doen = switch (text(o, "doen", 14)) { case "slaan" -> "aanvallen"; case "rechtsklikken" -> "gebruiken"; default -> "staan"; };
         var levert = new ArrayList<String>();
-        for (var s : lijst(o, "levert", 6, 48)) { String id = s.replace("minecraft:", "").toLowerCase(Locale.ROOT).strip().replace(' ', '_'); if (id.equals("xp") || item.test(id)) levert.add(id); }
+        // Bij een villager of een gewone plek komt er niets vanzelf: anders gaat hij er staan wachten tot er bows komen.
+        if (soort.equals("farm") || soort.equals("machine")) for (var s : lijst(o, "levert", 6, 48)) { String id = s.replace("minecraft:", "").toLowerCase(Locale.ROOT).strip().replace(' ', '_'); if (id.equals("xp") || item.test(id)) levert.add(id); }
         var vragen = new ArrayList<>(lijst(o, "vragen", 4, 200));
         int plek = nummer(o, "plek", stops); if (plek == 0 && !stops.isEmpty()) plek = stops.getLast().nr();
         var stappen = new JsonArray(); boolean kist = false;
@@ -224,9 +226,14 @@ final class VideoLes {
                 case "afk", "gebruik_farm" -> { u.addProperty("actie", "gebruik_farm"); u.addProperty("naam", n); u.addProperty("minuten", Math.max(1, Math.min(720, getal(s, "minuten", 60)))); }
                 case "klik", "gebruik_blok" -> {
                     String blok = text(s, "blok", 48).replace("minecraft:", "").toLowerCase(Locale.ROOT);
-                    if (!blok.matches("[a-z_]{2,40}")) continue;
+                    if (!blok.matches("[a-z_]{2,40}") || blok.equals("fletching_table") || blok.contains("villager")) continue;
                     u.addProperty("actie", "bij"); u.addProperty("doe", "klik"); u.addProperty("wat", blok); u.add("pos", pos(st)); u.addProperty("kant", st.kant());
                     String stand = text(s, "stand", 6); u.addProperty("stand", Set.of("open", "dicht", "aan", "uit").contains(stand) ? stand : "");
+                }
+                case "koop" -> {
+                    String id = text(s, "item", 48).replace("minecraft:", "").toLowerCase(Locale.ROOT).strip().replace(' ', '_');
+                    if (!item.test(id)) { vragen.add("Welk item moet ik daar kopen?"); continue; }
+                    u.addProperty("actie", "bij"); u.addProperty("doe", "koop"); u.addProperty("wat", id); u.addProperty("aantal", Math.max(1, Math.min(640, getal(s, "aantal", 1)))); u.add("pos", pos(st)); u.addProperty("kant", st.kant()); u.addProperty("stand", "");
                 }
                 case "pak", "haal_uit_kist", "leg", "leg_in_kist" -> {
                     boolean pak = a.equals("pak") || a.startsWith("haal"); String id = text(s, "item", 48).replace("minecraft:", "").toLowerCase(Locale.ROOT).strip().replace(' ', '_');

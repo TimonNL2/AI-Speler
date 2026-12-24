@@ -20,6 +20,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Bij(String doe, String wat, int aantal, Pos pos, String kant, String stand) implements Step {
         public String titel() { return switch (doe) {
             case "pak" -> "Haal " + aantal + "x " + wat + " uit de kist bij " + pos;
+            case "koop" -> "Koop " + Math.max(1, aantal) + "x " + wat + " bij de villagers bij " + pos;
             case "leg" -> "Leg " + (aantal > 0 ? aantal + "x " : "") + (wat.equals("alles") ? "alles behalve gereedschap en eten" : wat) + " in de kist bij " + pos;
             default -> wat + (stand.isEmpty() ? " gebruiken" : " op " + stand) + " bij " + pos; }; }
     }
@@ -690,9 +691,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 yield new Maak(item, s.has("aantal") ? integer(s, "aantal", 1, 2304) : 1);
             }
             case "gebruik_blok", "rechtsklik" -> new GebruikBlok(pos(s, "pos", ctx));
+            case "koop" -> {
+                String item = itemId(s.get("item") == null ? new JsonPrimitive("") : s.get("item"), ctx);
+                yield new Koop(s.has("aantal") ? integer(s, "aantal", 1, 640) : 1, item, 0);
+            }
             case "bij" -> {
                 String doe = string(s, "doe", 8, false), wat = string(s, "wat", 48, false).replace("minecraft:", "");
-                if (!Set.of("klik", "pak", "leg").contains(doe)) throw new IllegalArgumentException("Onbekende stap: bij " + doe + ".");
+                if (!Set.of("klik", "pak", "leg", "koop").contains(doe)) throw new IllegalArgumentException("Onbekende stap: bij " + doe + ".");
                 if (!doe.equals("klik") && !(doe.equals("leg") && wat.equals("alles")) && !ctx.item(wat)) throw new IllegalArgumentException("Onbekend item: " + wat + ".");
                 yield new Bij(doe, wat, s.has("aantal") ? integer(s, "aantal", 0, 2304) : doe.equals("pak") ? 64 : 0, pos(s, "pos", ctx), string(s, "kant", 8, true), string(s, "stand", 8, true));
             }

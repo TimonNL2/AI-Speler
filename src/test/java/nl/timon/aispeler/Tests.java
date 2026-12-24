@@ -60,7 +60,8 @@ public class Tests {
         ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.Aanpassen q && q.overslaan().contains("glass") && q.vervang().get("quartz_block").equals("smooth_stone") && q.aantallen().get("torch") == 3 && p.steps().get(1) instanceof Plan.Materialen m && m.keer() == 5, "lijst met aanpassingen");
         rejects("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"overslaan\":[\"roses\"]}]}", alles, "onbekend item overslaan");
         // Rechtzetten wat het model net verkeerd kiest (gemeten op het echte model, 24-12).
-        java.util.function.BiFunction<String, String, String> recht = (doe, b) -> Gesprek.lees("{\"zeg\":\"x\",\"doe\":[" + doe + "]}", b).doe().stream().map(h -> h.op() + ":" + h.s("wanneer") + h.s("wat") + (h.o().has("pos") ? "pos" : "")).toList().toString();
+        var stand = new Gesprek.Stand("materialen Kasteel_v2 • 3 van 9", List.of("Brug_3", "Kasteel_v2"), Map.of("slime farm", false, "oude slime farm", true));
+        java.util.function.BiFunction<String, String, String> recht = (doe, b) -> Gesprek.lees("{\"zeg\":\"x\",\"doe\":[" + doe + "]}", b, stand).doe().stream().map(h -> h.op() + ":" + h.s("wanneer") + h.s("wat") + (h.o().has("pos") ? "pos" : "")).toList().toString();
         String op = "{\"op\":\"opdracht\",\"wanneer\":\"%s\",\"stappen\":[{\"actie\":\"wacht\",\"seconden\":1}]}";
         ok(recht.apply("{\"op\":\"stop\"}," + op.formatted("nu") + "," + op.formatted("nu"), "").equals("[opdracht:in_plaats_van, opdracht:nu]"), "stop met opdracht = in plaats van");
         ok(recht.apply("{\"op\":\"haal_weg\",\"wat\":\"nu\"}," + op.formatted("nu"), "").equals("[opdracht:in_plaats_van]"), "weg + nu = in plaats van");
@@ -71,6 +72,18 @@ public class Tests {
         var ps = Plan.passend("waxed_*", "*", List.of("minecraft:waxed_cut_copper", "minecraft:glass"));
         ok(ps.equals(Map.of("minecraft:waxed_cut_copper", "minecraft:cut_copper")) && Plan.passend("*quartz*", "smooth_stone", List.of("minecraft:quartz_block", "minecraft:smooth_quartz", "minecraft:tuff")).equals(Map.of("minecraft:quartz_block", "minecraft:smooth_stone", "minecraft:smooth_quartz", "minecraft:smooth_stone")) && Plan.passend("tuff", null, List.of("minecraft:tuff")).size() == 1, "patroon met *: " + ps);
         ok(Plan.parse("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"naam\":\"x\",\"vervang\":{\"waxed_*\":\"*\"}}]}", alles).steps().getFirst() instanceof Plan.Aanpassen q2 && q2.vervang().get("waxed_*").equals("*"), "patroon in een plan");
+        java.util.function.BiFunction<String, String, String> vol = (doe, b) -> Gesprek.lees("{\"zeg\":\"x\",\"doe\":[" + doe + "]}", b, stand).doe().stream().map(h -> h.o().toString()).toList().toString();
+        String mats = "{\"op\":\"opdracht\",\"wanneer\":\"%s\",\"stappen\":[{\"actie\":\"verzamel_materialen\",\"naam\":\"%s\",\"kist\":\"brug\"}]}";
+        String eerst = mats.formatted("in_plaats_van", "Brug_3") + "," + mats.formatted("erna", "Kasteel_v2");
+        ok(recht.apply(eerst, "doe eerst ff de brug en daarna pas weer verder").equals("[opdracht:nu]") && recht.apply(eerst, "stop het kasteel, doe eerst de brug").equals("[opdracht:in_plaats_van, opdracht:erna]"), "eerst X: wat loopt komt vanzelf terug");
+        ok(vol.apply(mats.formatted("nu", "Brug_3"), "haal ze en in de kist brug dingen stoppen").contains("\"kist\":\"brug dingen\"") && vol.apply(mats.formatted("nu", "Brug_3"), "stop ze in de kist brug en ga dan weg").contains("\"kist\":\"brug\""), "hele naam van de kist");
+        ok(vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de materials van de slime farm dan even af. en in de nether").contains("\"slime farm\"") && vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de kist materials af").contains("\"materials\""), "afblijven van het goede ding");
+        ok(vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"Brug_3\"}]}", "maak deze").contains("verzamel_materialen"), "schematic is geen vaardigheid");
+        String afk = "{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]},{\"actie\":\"wacht\",\"seconden\":43200}]}";
+        String af1 = vol.apply(afk, "zet hem afk bij mijn oude slime farm"), af2 = vol.apply(afk, "ga afk bij de slime farm");
+        ok(af1.contains("vaardigheid") && af1.contains("\"minuten\":720") && !af2.contains("vaardigheid") && af2.contains("gebruik_farm") && vol.apply(afk, "wacht bij het portaal").contains("ga_naar"), "afk bij een farm gebruikt de farm");
+        try { vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"haal_uit_kist\",\"item\":\"red_shulker_box\",\"aantal\":12}]}", "stop de materials in shulkers"); throw new AssertionError("lege shulkers"); } catch (IllegalArgumentException e) { ok(e.getMessage().contains("Brug_3"), "uitleg over shulkers vullen"); }
+        ok(Plan.parse("{\"stappen\":[{\"actie\":\"koop\",\"item\":\"bow\",\"aantal\":10}]}", alles).steps().getFirst() instanceof Plan.Koop kp && kp.aantal() == 10 && kp.level() == 0, "kopen bij een villager");
         // Wachtrij.
         var w = new Wachtrij(); w.achteraan(new Wachtrij.Taak("materialen 5x waystone", "", "{}", null)); w.achteraan(new Wachtrij.Taak("afk bij de slime farm", "", "{}", null)); w.vooraan(new Wachtrij.Taak("half werk", "tekst", "", null));
         w.opPlek(1, new Wachtrij.Taak("tussendoor", "", "{}", null));

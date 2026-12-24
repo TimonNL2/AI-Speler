@@ -1207,6 +1207,14 @@ public final class AiSpeler implements ClientModInitializer {
         if (!rij.leeg()) sb.append(" Daarna: ").append(String.join(", ", rij.alles().stream().map(Wachtrij.Taak::naam).toList())).append('.');
         return sb.toString();
     }
+    /** Waar het antwoord van het taalmodel tegen wordt nagekeken. */
+    private Gesprek.Stand stand() {
+        String bezig = !brain.active() ? "" : (brain.plan().uitleg() == null ? "" : brain.plan().uitleg()) + " " + (Gather.current != null && Gather.current.bezig() ? Gather.current.voortgang() : "");
+        var farms = new LinkedHashMap<String, Boolean>();
+        for (var n : memory.spots().keySet()) farms.put(n, false);
+        for (var l : memory.lessen().values()) if (l.soort().equals("farm") && l.uitvoerbaar()) farms.put(l.naam(), true);
+        return new Gesprek.Stand(bezig, schematics(), farms);
+    }
     private String gespreksSituatie(Minecraft c) {
         var sb = new StringBuilder(situation(c));
         sb.append("\nNu bezig: ").append(brain.active() ? (brain.plan().uitleg() == null || brain.plan().uitleg().isBlank() ? "" : brain.plan().uitleg() + " • ") + brain.status() + (brain.paused() ? " (gepauzeerd)" : "") + ", al " + brain.bezigMs() / 60_000 + " minuten" : "niets").append('\n');
@@ -1254,7 +1262,7 @@ public final class AiSpeler implements ClientModInitializer {
         Log.d("GESPREK", thinkingFor + " → " + answer.replaceAll("\\s+", " "));
         Gesprek.Antwoord a; var plannen = new IdentityHashMap<Gesprek.Handeling, Plan>();
         try {
-            a = Gesprek.lees(answer, thinkingFor == null ? "" : thinkingFor);
+            a = Gesprek.lees(answer, thinkingFor == null ? "" : thinkingFor, stand());
             // Eerst alles controleren, dan pas iets doen: anders is de helft gedaan als er een fout in zit.
             for (var h : a.doe()) if (h.op().equals("opdracht")) plannen.put(h, Plan.parse(h.o().toString(), context(c)));
         } catch (IllegalArgumentException e) {

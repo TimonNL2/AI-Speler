@@ -1558,6 +1558,7 @@ public final class Brain {
                 var doen = new Skills.Later(b.titel(), () -> {
                     var mc = Minecraft.getInstance();
                     if (b.doe().equals("klik")) return Dichtbij.klik(mc, b);
+                    if (b.doe().equals("koop")) return Stations.Trade.item(b.wat(), Math.max(1, b.aantal()), at);
                     var box = Dichtbij.kist(mc, b);
                     if (box == null) return Skills.failing("Ik zie geen kist bij " + b.pos() + ".");
                     if (b.doe().equals("pak") && memory.forbidden(dim, box.getX(), box.getY(), box.getZ())) return Skills.failing("Van de kist bij " + box.toShortString() + " moest ik afblijven.");
