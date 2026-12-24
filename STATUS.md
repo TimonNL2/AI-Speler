@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.11 verkopen, kopen, samenvoegen vanaf 0
+
+- **Door** Claude
+- **Aanleiding** timon wil emeralds door iron te ruilen. Voor Sweeping Edge op het sword moeten eerst twee books van level 2 samen, want het sword heeft al 5 anvil-beurten gehad.
+- **Wat veranderde**
+  - `Stations.Sell`: elke villager behalve librarian, none en nitwit. Hij zoekt een ruil met cost A = het item (≤ 10), zonder cost B, met als resultaat emerald. Dan shift-klik op het resultaat. Opdracht `verkoop N item` (N = emeralds), `Plan.Verkoop`.
+  - Opdracht `koop n enchant level` gebruikt `Trade` (`Plan.Koop`).
+  - `Books`: voegt samen als het samengevoegde book meer oplevert dan elk book los, ook als het stuk de enchant nog niet heeft. Het nodige level is `REPAIR_COST` van stuk + book + 8 (max 39).
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** verkopen bij de toolsmiths en armorers in de hal.
+
 ## 2026-12-24 · KLAAR · 0.10.10 books samenvoegen
 
 - **Door** Claude

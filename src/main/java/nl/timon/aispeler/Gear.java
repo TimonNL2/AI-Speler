@@ -569,7 +569,9 @@ final class Gear implements Skills.Task {
                         if (!netherite(piece) || !applies(kind(piece), e)) continue;
                         var have = Stations.enchantsOf(piece);
                         // Alleen als dit book meer oplevert dan elk book los.
-                        if (have.getOrDefault(e, 0) == lx + 1 && gain(kind(piece), have, merged) > Math.max(gain(piece, bx), gain(piece, by))) helps = true;
+                        // Ook als het stuk die enchant nog niet heeft: Sweeping Edge 2+2=3 eerst samenvoegen, dan één keer op het
+                        // sword (elke anvil-beurt maakt de volgende duurder).
+                        if (gain(kind(piece), have, merged) > Math.max(gain(piece, bx), gain(piece, by))) helps = true;
                     }
                     if (!helps) continue;
                     // Links het book met de minste enchants (daar komt het andere bij).
@@ -591,7 +593,10 @@ final class Gear implements Skills.Task {
                         String sig = Stations.enchants(piece), bsig = Stations.enchants(book);
                         String k = anvilKey(piece, book);
                         if (bad.contains(k) || fails.getOrDefault(k, 0) >= 1) continue;
-                        if (c.player.experienceLevel < 20) { if (fails.getOrDefault("levels halen", 0) < 6) { var t = b.levelsTask(c, 48); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } } }
+                        // Genoeg levels voor deze beurt: de straf voor eerdere anvil-beurten telt mee (een sword met 5 beurten
+                        // kost 31 + de enchants).
+                        int need = Math.min(39, piece.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0) + book.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0) + 8);
+                        if (c.player.experienceLevel < Math.max(20, need)) { if (fails.getOrDefault("levels halen", 0) < 6) { var t = b.levelsTask(c, 48); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } } }
                         // Gedragen armor eerst uittrekken (het anvil pakt alleen uit de inventaris).
                         for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
                             if (sl.isArmor() && c.player.getItemBySlot(sl) == piece) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }

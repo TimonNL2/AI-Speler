@@ -1101,6 +1101,8 @@ public final class Brain {
             case Plan.Uitrusting u -> new Gear(this);
             case Plan.Netherite u -> new Gear.Netherite(this);
             case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
+            case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));
+            case Plan.Koop kp -> new Stations.Trade("minecraft:" + kp.enchant(), kp.level(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));
             case Plan.Gang g -> new Resources.TunnelTo(new BlockPos(g.x(), g.y(), g.z()));
             case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());

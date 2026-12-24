@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.11
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Nieuwe opdracht "@ai verkoop 30 iron_ingot":** hij verkoopt het item bij de villagers die het kopen, behalve librarians, tot hij 30 emeralds heeft verdiend of alle villagers heeft bekeken. Ruilen waarbij hij meer dan 10 per emerald moet geven, slaat hij over.
+- **Nieuwe opdracht "@ai koop 2 sweeping_edge 2":** hij koopt enchanted books met minstens dat level bij de librarians.
+- **Slimmer samenvoegen:** twee books voegt hij ook samen als het stuk die enchant nog niet heeft, bijvoorbeeld twee keer Sweeping Edge 2 tot Sweeping Edge 3. Elke beurt aan het anvil maakt de volgende duurder, dus zo is één beurt genoeg.
+- **Genoeg levels voor het anvil:** hij rekent de straf voor eerdere anvil-beurten mee voordat hij begint.
+
 ## 0.10.10
 
 Voor Minecraft 26.3 met Fabric API.

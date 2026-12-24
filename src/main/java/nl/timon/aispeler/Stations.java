@@ -601,6 +601,83 @@ final class Stations {
         }
     }
 
+    /** Iets verkopen voor emeralds (iron, coal): bij elke villager die het koopt behalve librarians, tot ik er genoeg heb. */
+    static final class Sell implements Skills.Task {
+        final String item; final int wantEm; final BlockPos hall; int startEm = -1, ticks, waitT, aimT, scrolled, clicks, reroutes; Skills.Task sub;
+        net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
+        Sell(String item, int wantEm, BlockPos hall) { this.item = item.contains(":") ? item : "minecraft:" + item; this.wantEm = wantEm; this.hall = hall; }
+        public String titel() { return "Verkopen: " + item.replace("minecraft:", "") + " voor " + wantEm + " emeralds"; }
+        public String doing() { return target == null ? "villager zoeken (" + checked.size() + " bekeken)" : "ruilen"; }
+        public void reset() { sub = null; target = null; }
+        int em(Minecraft c) { return Skills.count(c, Skills.item("minecraft:emerald")); }
+        int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        boolean buys(net.minecraft.world.item.trading.MerchantOffer o) {
+            var a = o.getCostA();
+            return !o.isOutOfStock() && Workbench.id(a).equals(item) && a.getCount() <= 10 && o.getCostB().isEmpty() && o.getResult().is(net.minecraft.world.item.Items.EMERALD);
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (startEm < 0) startEm = em(c);
+            int got = em(c) - startEm;
+            boolean carrying = c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty();
+            if ((got >= wantEm || have(c) == 0) && !carrying) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " emeralds verdiend" + (have(c) == 0 ? " (geen " + item.replace("minecraft:", "") + " meer)" : "") + "."); }
+            if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
+                if (++ticks % 4 != 0) return Skills.Status.BUSY;
+                if (opened == null) opened = c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh0 && eh0.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager v0 ? v0 : target;
+                var offers = m.getOffers();
+                if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
+                if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+                int idx = -1; for (int i = 0; i < offers.size(); i++) if (buys(offers.get(i))) { idx = i; break; }
+                var result = m.slots.get(2);
+                if (result.getItem().is(net.minecraft.world.item.Items.EMERALD)) {
+                    int before = em(c);
+                    Hands.click(c, result, true); clicks = 0;
+                    Log.d("RUILEN", "verkocht: " + item.replace("minecraft:", "") + " -> emerald bij " + (opened == null ? "?" : opened.getVillagerData().profession().unwrapKey().map(k -> k.identifier().getPath()).orElse("?")) + (idx >= 0 ? ", prijs " + offers.get(idx).getCostA().getCount() : "") + " (had " + before + ")");
+                    return Skills.Status.BUSY;
+                }
+                if (idx < 0 || ++clicks > 8) {
+                    if (opened != null) checked.add(opened.getId());
+                    if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
+                }
+                int left = Access.left(cs), top = Access.top(cs);
+                int need = Math.max(0, idx - 6);
+                if (scrolled < need) { Hands.scroll(c, left + 50, top + 60, -1); scrolled++; return Skills.Status.BUSY; }
+                Hands.clickAt(c, left + 5 + 44, top + 18 + (idx - scrolled) * 20 + 10);
+                return Skills.Status.BUSY;
+            }
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            scrolled = 0; waitT = 0; clicks = 0; opened = null;
+            var p = c.player;
+            if (target == null || !target.isAlive() || checked.contains(target.getId())) {
+                target = null; double bd = 1e9;
+                var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
+                if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area, v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId())
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE)
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT))) {
+                    double d = v.distanceToSqr(p); if (d < bd) { bd = d; target = v; }
+                }
+                if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                if (target == null) return got > 0 ? Skills.Status.done("Alle villagers bekeken: " + got + " emeralds verdiend.") : Skills.Status.fail("Geen villager gevonden die " + item.replace("minecraft:", "") + " koopt.");
+                ticks = 0;
+            }
+            var eye = target.getEyePosition();
+            if (p.getEyePosition().distanceTo(eye) > Skills.REACH - .7) {
+                if (++ticks > 20 * 40) { checked.add(target.getId()); target = null; return Skills.Status.BUSY; }
+                if (sub == null) sub = new Skills.Walk(target.blockPosition(), 2.2, null);
+                return Skills.Status.BUSY;
+            }
+            Skills.Walk.stop(c, h);
+            boolean on = Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
+            if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; onBefore = false; }
+            else if (on) onBefore = true;
+            else { onBefore = false; if (++aimT > 20 * 4) { aimT = 0; checked.add(target.getId()); target = null; } }
+            return Skills.Status.BUSY;
+        }
+    }
+
     static void putBack(Minecraft c, net.minecraft.world.inventory.AbstractContainerMenu m) {
         var carried = m.getCarried(); Slot empty = null;
         for (var s : m.slots) {

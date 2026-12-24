@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop {
         String titel();
         default boolean risico() { return false; }
     }
@@ -174,6 +174,14 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** Books enchanten op de table en nuttige enchants met het anvil op de netherite gear zetten. */
     record Boeken(boolean alleenOpZetten) implements Step {
         public String titel() { return alleenOpZetten ? "Books op de gear zetten" : "Books enchanten en op de gear zetten"; }
+    }
+    /** Iets verkopen voor emeralds bij de villagers (geen librarians). */
+    record Verkoop(int emeralds, String item) implements Step {
+        public String titel() { return "Verkopen: " + item + " voor " + emeralds + " emeralds"; }
+    }
+    /** Een enchanted book kopen bij een librarian. */
+    record Koop(int aantal, String enchant, int level) implements Step {
+        public String titel() { return "Kopen: " + aantal + "x " + enchant + " " + level; }
     }
     record Netherite() implements Step {
         public String titel() { return "Gear naar netherite: ingots maken (zo nodig ancient debris halen) en upgraden"; }
