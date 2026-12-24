@@ -2,10 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
-## 0.15.12.1
+## 0.15.13.1
 
 - Lege shulkers in de doelkist (zoals "materials") tellen nu mee en worden gebruikt bij het inpakken.
 - Met "zelf graven uit" plant hij geen reis meer naar de nether om te graven.
+
+## 0.15.13
+
+- Dichtbij vliegen (blok voor blok) blijft niet meer seconden stilhangen vlak naast een punt van de route.
 
 ## 0.15.12
 

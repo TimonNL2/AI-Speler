@@ -1566,7 +1566,7 @@ final class Skills {
          * doel schieten en heen en weer pendelen. */
         static double glide = 0.91;
         static double brakeDistance(double speed, double keep) { return speed * keep / Math.max(.05, 1 - keep); }
-        private Vec3 prevV; private boolean coasting; private int unseen, drift;
+        private Vec3 prevV; private boolean coasting; private int unseen, drift, settled;
         /** Zo ver kijk ik vooruit naar lava en vuur: mijn remweg plus vijf tikken reactie, minstens 8 blokken. */
         static double lookAhead(double speed) { return Math.max(8, brakeDistance(speed, glide) + 5 * speed + 2.5); }
         public Status tick(Minecraft c, Hands h) {
@@ -1615,6 +1615,9 @@ final class Skills {
             if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
             boolean yOk = Math.abs(ey) < .4 || blockedUp > 10 || blockedDown > 10;
             if (hd < precision && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
+            // Bijna op het punt en stil: de toetsen reageren niet meer op zo'n klein verschil. Dan is het goed genoeg (gezien 24-12:
+            // 16 s stil hangen tijdens "blok voor blok", 5 s per punt).
+            if (hd < .45 && yOk && p.getDeltaMovement().length() < .08) { if (++settled > 6) { stop(c, h); return Status.done(""); } } else settled = 0;
             double dist = Math.hypot(hd, yOk ? 0 : ey);
             if (dist < best - .3) { best = dist; noProgress = 0; }
             else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
