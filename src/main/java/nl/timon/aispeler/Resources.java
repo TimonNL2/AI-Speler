@@ -969,7 +969,7 @@ final class Resources {
         private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
         private boolean nearBase(BlockPos p) {
             // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
-            for (var b : base) if (b.distSqr(p) < 48 * 48 || Math.hypot(b.getX() - p.getX(), b.getZ() - p.getZ()) < away) return true;
+            for (var b : base) if (b.distSqr(p) < 80 * 80 || Math.hypot(b.getX() - p.getX(), b.getZ() - p.getZ()) < away) return true;
             return false;
         }
         /** Staat er iets gebouwds vlakbij (planken, glas, steen­bewerkingen, rails, redstone, wol...)? Dan niet: dat is van jou. */

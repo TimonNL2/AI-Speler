@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.14.2 nether-items als laatste, verder van de base
+
+- **Door** Claude (thread pumpkin-materialen)
+- **Aanleiding** Test met 0.14.1. De comparator kwam alfabetisch voor de overworld-items en ging voor 9 quartz naar de nether. Dirt groef hij op ongeveer 50 blocks van base1.
+- **Wat veranderde**
+  - `Gather.laterFirst` zet items achteraan waarvoor `netherish` geldt (quartz, comparator, observer, nether bricks, warped, crimson, soul).
+  - De log toont het nether-totaal.
+  - `Dig.nearBase`: 80 blocks.
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.14.1 overworld-doelen in de nether, quartz in één reis
 
 - **Door** Claude (thread pumpkin-materialen)

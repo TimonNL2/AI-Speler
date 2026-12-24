@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.14.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst de overworld:** bij een schematic doet hij eerst de items die uit de overworld komen. Items met quartz, nether bricks en warped doet hij daarna, zodat één netherreis genoeg is.
+- **Verder van je base graven:** zelf graven doet hij pas op meer dan 80 blocks van je kisten. Dat was 48.
+
 ## 0.14.1
 
 Voor Minecraft 26.3 met Fabric API.

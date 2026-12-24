@@ -41,6 +41,11 @@ final class Gather implements Skills.Task {
     private final Set<String> mineAtStart = new HashSet<>();
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label) { this(name, want, memory, dim, say, shulkers, label, ""); }
+    static boolean netherish(String id) {
+        String i = id.replace("minecraft:", "");
+        return i.contains("quartz") || i.equals("comparator") || i.equals("observer") || i.startsWith("nether_brick") || i.startsWith("red_nether") || i.startsWith("warped_") || i.startsWith("crimson_")
+            || i.startsWith("soul_") || i.contains("blackstone") || i.contains("basalt") || i.equals("netherrack") || i.equals("glowstone") || i.equals("magma_block") || i.contains("wither_skeleton");
+    }
     static boolean notMaterial(String id) { return id.endsWith("_spawn_egg") || id.endsWith(":fire") || id.endsWith(":soul_fire") || id.endsWith(":air") || id.endsWith(":water") || id.endsWith(":lava") || id.endsWith(":bubble_column"); }
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say, boolean shulkers, String label, String storeIn) {
         this.storeIn = storeIn == null ? "" : storeIn;
@@ -65,6 +70,8 @@ final class Gather implements Skills.Task {
     static void laterFirst(List<Map.Entry<String, Integer>> list) {
         long now = System.currentTimeMillis();
         list.sort(Comparator.comparingInt(e -> now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000 ? 1 : 0)); // stabiel: verder dezelfde volgorde
+        // Wat (meestal) uit de nether komt pas na de overworld-items: dan één netherreis voor alles samen.
+        list.sort(Comparator.comparingInt(e -> netherish(e.getKey()) ? 1 : 0));
     }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
@@ -390,6 +397,7 @@ final class Gather implements Skills.Task {
                     for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
                     var all = Crafting.plan(remain, have, recipes);
                     int tot = all.missing().getOrDefault(m.getKey(), 0);
+                    Log.d("GATHER", "nether-totaal " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
                     if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "nether: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
