@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.6
+
+- Stromende lava en stromend water komen nu direct op de kaart: elk blok dat de server doorgeeft wordt meteen bijgewerkt, ook als de stroming weer weggaat. Eerst kon dat 10 tot 60 seconden duren.
+- Een stuk wereld dat opnieuw geladen wordt, scant hij meteen opnieuw. Nieuwe stukken staan sneller op de kaart.
+- Vliegt hij jouw eigen route na, dan kijkt hij nu ook daar vooruit naar lava en vuur en plant hij eromheen.
+- Lopend houdt hij een blok afstand van lava en vuur als dat kan.
+- Gangen: tot 3 stappen (op een trap 2) tegelijk hakken en dan doorlopen, in plaats van per blok draaien en stoppen.
+
 ## 0.15.5.3
 
 - "Haal uit kist" met een plek (coördinaten of naam) pakt nu uit precies die kist, niet uit de dichtstbijzijnde.

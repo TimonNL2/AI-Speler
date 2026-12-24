@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.6
+
+- Veranderd: `BlockChangeMixin` zet elke blokverandering meteen op `WorldMap` (`changed`/`set`); scannen met tijdslimiet en opnieuw bij een herladen chunk; `Follow` kijkt vooruit naar lava (`Fly.hotAhead`); `Pathfinder.besideDanger`; `Dig.stepsFor` hakt stappen samen (`batchEnd`), na een mislukte gang weer per stap. Bevat 0.15.5.3.
+- Getest: bouw en controles.
+- Nog in het spel testen: alles hierboven, vooral de mixin bij het opstarten en de gang in de nether.
+
 ## 2026-12-24 0.15.5.3
 
 - Veranderd: `Plan.Pak` kreeg een optionele `plek`; `Skills.Open` stapt opzij als hij op de kist staat.

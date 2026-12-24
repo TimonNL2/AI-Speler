@@ -632,7 +632,7 @@ final class Resources {
                         Log.d("GRAVEN", "nog geen " + block.replace("minecraft:", "") + " te bereiken: gang " + strips + " van " + (plan.size() - 1) + " stappen vanaf " + c.player.blockPosition().toShortString() + " naar " + plan.getLast().toShortString());
                         // Stap voor stap: hakken en meteen meelopen (gezien: als één lijst blocks bleef hij boven aan de trap staan).
                         var r = new Route(plan.getFirst(), plan.getLast()); r.path = plan;
-                        steps = stepsFor(c, r); stepsGoal = plan.getLast();
+                        stepsGoal = plan.getLast(); steps = stepsFor(c, r, reroutes.containsKey(stepsGoal) ? 1 : 3);
                         if (steps != null) return Skills.Status.BUSY;
                     }
                 }
@@ -757,21 +757,39 @@ final class Resources {
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
             // hij door naar diepere blocks die hij niet kon zien).
-            steps = stepsFor(c, r); stepsGoal = r.goal;
+            stepsGoal = r.goal; steps = stepsFor(c, r, reroutes.containsKey(stepsGoal) ? 1 : 3); // lukte het niet, dan per stap
             var out = new ArrayList<BlockPos>(); out.add(r.goal);
             for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
             return out;
         }
         /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
         static final Set<BlockPos> NO_ROUTE = java.util.Collections.synchronizedSet(new HashSet<>());
-        static Skills.Task stepsFor(Minecraft c, Route r) {
+        static Skills.Task stepsFor(Minecraft c, Route r) { return stepsFor(c, r, 3); }
+        /** Zoveel stappen tegelijk hakken en dan in één keer doorlopen: anders kost elk blok een keer draaien, stoppen en
+         * weer draaien (gemeten: zo'n 2 s per stap). Alleen stappen in dezelfde richting, want daar zie ik alle blokken. */
+        static Skills.Task stepsFor(Minecraft c, Route r, int max) {
             var seq = new ArrayList<Skills.Task>();
-            for (int i = 1; i < r.path.size(); i++) {
-                final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
-                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
+            var pts = r.path.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList();
+            for (int i = 1; i < r.path.size(); ) {
+                final int last = batchEnd(pts, i, max);
+                var all = new java.util.LinkedHashSet<BlockPos>();
+                for (int k = i; k <= last; k++) all.addAll(r.stepCells(c, k));
+                final var cells = new ArrayList<BlockPos>(all); final var at = r.path.get(last); final int si = last;
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(4)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
                 seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
+                i = last + 1;
             }
             return seq.isEmpty() ? null : new Skills.Seq(seq);
+        }
+        /** Laatste stap die samen met stap i kan: zelfde richting en zelfde hoogteverschil, hooguit max (op een trap 2). */
+        static int batchEnd(List<int[]> path, int i, int max) {
+            int dy = path.get(i)[1] - path.get(i - 1)[1], most = dy == 0 ? max : Math.min(max, 2), last = i;
+            while (last + 1 < path.size() && last + 1 - i < most && same(path, i, last + 1)) last++;
+            return last;
+        }
+        private static boolean same(List<int[]> p, int i, int j) {
+            for (int k = 0; k < 3; k++) if (p.get(i)[k] - p.get(i - 1)[k] != p.get(j)[k] - p.get(j - 1)[k]) return false;
+            return true;
         }
         /** Bij een mijnreis: zo ver blijf ik horizontaal van alles wat ik ken, ook tijdens het graven. */
         int away;

@@ -16,7 +16,7 @@ import java.util.zip.GZIPOutputStream;
 /** Kaart op de achtergrond (timon 23-12: "iets waarin elk blokje in de wereld in kaart gebracht kan worden"): per stuk van
  * 16x16x16 blokken onthoudt hij wat dicht is en wat gevaarlijk (lava, vuur, magma). Zo kan hij een vliegroute vooraf
  * plannen, ook door stukken die nu niet geladen zijn. Wordt bewaard naast het geheugen, per server en per dimensie. */
-final class WorldMap {
+public final class WorldMap {
     private WorldMap() {}
 
     /** Eén stuk van 16x16x16: drie bitsets van 4096 bits (dicht, gevaarlijk, water). Wordt nooit aangepast, alleen vervangen (veilig voor de planner-thread). */
@@ -65,9 +65,34 @@ final class WorldMap {
         }
     }
 
-    /** Elke tik één stuk wereld rond de speler in kaart brengen (dichtstbij eerst, hetzelfde stuk hooguit eens per minuut). */
+    /** Eén blok veranderde (de server stuurt dat meteen, ook elke stap van stromende lava en water): direct op de kaart. */
+    public static void changed(String dim, int x, int y, int z, BlockState st) { set(dim, x, y, z, kind(st)); }
+    /** Bits zoals bij kind. Een stuk dat nog niet op de kaart staat blijft onbekend: dat komt bij het scannen. */
+    static void set(String dim, int x, int y, int z, int kind) {
+        var m = map(dim); long k = key(x >> 4, y >> 4, z >> 4); var old = m.get(k);
+        if (old == null) return;
+        int i = ((y & 15) << 8) | ((z & 15) << 4) | (x & 15);
+        if (old.solid(i) == ((kind & 1) != 0) && old.danger(i) == ((kind & 2) != 0) && old.water(i) == ((kind & 4) != 0)) return;
+        m.put(k, new Section(with(old.solid(), i, (kind & 1) != 0), with(old.danger(), i, (kind & 2) != 0), with(old.water(), i, (kind & 4) != 0)));
+        dirty = true;
+    }
+    private static long[] with(long[] bits, int i, boolean on) {
+        var out = bits.clone();
+        if (on) out[i >> 6] |= 1L << (i & 63); else out[i >> 6] &= ~(1L << (i & 63));
+        return out;
+    }
+
+    /** Elke tik de wereld rond de speler in kaart brengen, dichtstbij eerst, hooguit 2 ms per tik. Veranderingen komen los
+     * binnen via changed; opnieuw scannen hoeft dus alleen als vangnet, of als de server het stuk opnieuw stuurde. */
     static void tick(Minecraft c) {
         if (c.level == null || c.player == null) return;
+        long end = System.nanoTime() + 2_000_000L;
+        for (int i = 0; i < 6 && scan(c) && System.nanoTime() < end; i++) { }
+        maybeSave();
+    }
+    private static final Map<Long, Integer> chunkIds = new HashMap<>();
+    /** Eén stuk scannen; false als alles in de buurt bij is. */
+    private static boolean scan(Minecraft c) {
         String dim = c.level.dimension().identifier().toString();
         var me = c.player.blockPosition(); int pcx = me.getX() >> 4, pcz = me.getZ() >> 4;
         long now = System.currentTimeMillis();
@@ -80,13 +105,15 @@ final class WorldMap {
             int cx = pcx + dx, cz = pcz + dz;
             long k = key(cx, 0, cz) ^ dim.hashCode();
             Long t = scanned.get(k);
-            if (t != null && now - t < (r <= 1 ? 1_000 : r <= 3 ? 10_000 : r <= 8 ? 60_000 : 300_000)) continue;
             var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (ch == null) continue;
+            // Een ander chunk-object: weg geweest en opnieuw geladen, dus er kan van alles veranderd zijn.
+            boolean same = Objects.equals(chunkIds.get(k), System.identityHashCode(ch));
+            if (same && t != null && now - t < (r <= 1 ? 10_000 : r <= 3 ? 60_000 : 300_000)) continue;
             pick = ch; pickKey = k; break outer;
         }
-        if (pick == null) { maybeSave(); return; }
-        scanned.put(pickKey, now);
+        if (pick == null) return false;
+        scanned.put(pickKey, now); chunkIds.put(pickKey, System.identityHashCode(pick));
         var m = map(dim); var secs = pick.getSections();
         int minSy = c.level.getMinSectionY();
         int from = 0, to = secs.length - 1; // de hele hoogte, ook onder de grond
@@ -107,13 +134,13 @@ final class WorldMap {
             m.put(key(cx, sy, cz), new Section(so, da, wa));
         }
         dirty = true;
-        maybeSave();
+        return true;
     }
 
     // ------------------------------------------------------------------ bewaren
     static void use(Path geheugenDir, String srv) {
         save();
-        MAPS.clear(); scanned.clear(); dir = geheugenDir; server = srv == null ? "" : srv;
+        MAPS.clear(); scanned.clear(); chunkIds.clear(); dir = geheugenDir; server = srv == null ? "" : srv;
         if (dir == null || server.isEmpty()) return;
         try (var files = Files.list(dir)) {
             for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-kaart-")).toList()) {

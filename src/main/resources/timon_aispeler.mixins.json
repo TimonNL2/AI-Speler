@@ -10,7 +10,8 @@
     "InputMixin$Keys",
     "InputMixin$Buttons",
     "ChatMixin",
-    "LabelBoxMixin"
+    "LabelBoxMixin",
+    "BlockChangeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

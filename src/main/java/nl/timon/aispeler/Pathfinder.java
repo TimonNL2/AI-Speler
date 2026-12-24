@@ -32,6 +32,11 @@ final class Pathfinder {
         return g.solid(x, y - 1, z) || g.water(x, y, z);
     }
 
+    /** Lava, vuur en dergelijke vlak naast deze plek (ook een blok lager, zoals de rand van een lavameer): liever een stuk om. */
+    static boolean besideDanger(Grid g, int x, int y, int z) {
+        for (int[] d : DIRS) for (int dy = -1; dy <= 1; dy++) if (g.danger(x + d[0], y + dy, z + d[1])) return true;
+        return false;
+    }
     private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
 
     static Result find(Grid g, Node start, Predicate<Node> goal, Node target, int maxNodes) {
@@ -67,7 +72,8 @@ final class Pathfinder {
                         if (!clear) break;
                     }
                     // Het water in is duur (gezien: van de kant het water in gelopen en daar vastgezeten): liever een stuk om.
-                    double step = (diag ? 1.414 : 1) + (dy > 0 ? .6 : dy < 0 ? .2 * -dy : 0) + (g.water(nx, ny, nz) ? g.water(n.x, n.y, n.z) ? 3 : 14 : 0);
+                    double step = (diag ? 1.414 : 1) + (dy > 0 ? .6 : dy < 0 ? .2 * -dy : 0) + (g.water(nx, ny, nz) ? g.water(n.x, n.y, n.z) ? 3 : 14 : 0)
+                        + (besideDanger(g, nx, ny, nz) ? 8 : 0);
                     Node m = new Node(nx, ny, nz);
                     double nc = c + step;
                     Double old = cost.get(m);

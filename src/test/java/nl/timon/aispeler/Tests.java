@@ -181,6 +181,12 @@ public class Tests {
         var r = Pathfinder.find(g, start, n -> n.equals(goal), goal, 20000);
         ok(r.complete() && r.path().getLast().equals(goal), "pad om de muur");
         ok(r.path().stream().anyMatch(n -> n.x() == 8 && n.z() == 5), "door de opening");
+        // Lava naast de kortste weg: hij loopt er met een blok ertussen omheen.
+        var gl = new Grid();
+        for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) gl.solid.add(Grid.k(x, 0, z));
+        for (int z = 3; z <= 7; z++) gl.lava.add(Grid.k(1, 1, z));
+        var rl = Pathfinder.find(gl, start, n -> n.equals(goal), goal, 20000);
+        ok(rl.complete() && rl.path().stream().noneMatch(n -> Pathfinder.besideDanger(gl, n.x(), n.y(), n.z())), "lopen met afstand tot lava");
         // Trap: één blok omhoog is te doen, twee niet.
         var g2 = new Grid();
         for (int x = -5; x <= 5; x++) { g2.solid.add(Grid.k(x, 0, 0)); }
@@ -914,6 +920,18 @@ public class Tests {
             for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++)
                 if (sx != 0 || sy != 0 || sz != 0) WorldMap.map("test:lava").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
             int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            // Stromende lava: elk blok dat erbij komt of verdwijnt staat meteen op de kaart; een onbekend stuk blijft onbekend.
+            WorldMap.map("test:stroom").put(WorldMap.key(0, 0, 0), WorldMap.Section.AIR);
+            boolean before = WorldMap.clear("test:stroom", new int[] { 2, 4, 4 }, new int[] { 13, 4, 4 });
+            WorldMap.set("test:stroom", 8, 4, 4, 2); WorldMap.set("test:stroom", 3, 9, 3, 5); WorldMap.set("test:stroom", 40, 4, 4, 2);
+            ok(before && WorldMap.danger("test:stroom", 8, 4, 4) && !WorldMap.clear("test:stroom", new int[] { 2, 4, 4 }, new int[] { 13, 4, 4 })
+                && WorldMap.solid("test:stroom", 3, 9, 3) && WorldMap.water("test:stroom", 3, 9, 3) && WorldMap.solid("test:stroom", 40, 4, 4) == null && !WorldMap.Section.AIR.danger(4 << 8 | 4 << 4 | 8), "nieuwe stroming staat meteen op de kaart");
+            WorldMap.set("test:stroom", 8, 4, 4, 0);
+            ok(WorldMap.clear("test:stroom", new int[] { 2, 4, 4 }, new int[] { 13, 4, 4 }), "weggestroomde lava gaat van de kaart");
+            {   // Gangstappen samen: recht 3, trap 2, bocht niet.
+                var pt = List.of(new int[][] { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 0, 1 }, { 4, -1, 2 }, { 4, -2, 3 }, { 4, -3, 4 } });
+                ok(Resources.Dig.batchEnd(pt, 1, 3) == 3 && Resources.Dig.batchEnd(pt, 4, 3) == 4 && Resources.Dig.batchEnd(pt, 5, 3) == 5 && Resources.Dig.batchEnd(pt, 6, 3) == 7 && Resources.Dig.batchEnd(pt, 8, 3) == 8 && Resources.Dig.batchEnd(pt, 1, 1) == 1, "gangstappen samen hakken");
+            }
             // Een bos van 400 blocks lang: een route binnen een seconde, en nergens door een stam.
             for (int sx = -3; sx < 28; sx++) for (int sz = -6; sz <= 6; sz++) for (int sy = 0; sy < 3; sy++) {
                 long[] w = new long[64]; var pr = new Random(sx * 31L + sz * 977L);

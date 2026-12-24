@@ -1975,6 +1975,16 @@ final class Skills {
             boolean flying = Fly.flying(c);
             boolean end = i == points.size() - 1;
             if (hd < (end ? flying ? 1 : .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
+            // Ook op jouw route vooruitkijken: er kan sindsdien lava zijn gaan stromen. Dan plant Go er zelf omheen.
+            if (flying && !p.isInLava()) {
+                var hot = Fly.hotAhead(c, new Vec3(ex, ey, ez), Math.max(3, Fly.brakeDistance(p.getDeltaMovement().horizontalDistance(), Fly.glide) + 2.5));
+                if (hot != null) {
+                    Fly.stop(c, h);
+                    WorldMap.markDanger(c.level.dimension().identifier().toString(), hot.getX(), hot.getY(), hot.getZ());
+                    Log.d("VEILIG", "lava of vuur op je route bij " + hot.toShortString() + ": ik plan eromheen");
+                    return Status.fail("Lava of vuur op jouw route; ik zoek een andere weg.");
+                }
+            }
             double yaw = Math.toDegrees(Math.atan2(-ex, ez));
             turn(c, yaw, flying ? 0 : 8, 4);
             double err = Math.abs(wrap(yaw - p.getYRot()));
