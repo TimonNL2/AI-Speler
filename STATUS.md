@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.14.1 altijd alle gevraagde enchants
+
+- **Door** Claude
+- **Aanleiding** timon: altijd alle enchants die hij vraagt, met extra diamond gear; op de chestplate gewoon Protection 4.
+- **Wat veranderde** `Gear.lacks`, `hopeless`, `completes`; `GearSet.missing` als poort vóór netherite; geen tijdslimiet meer op het enchanten; Thorns bij `NEVER`.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog testen in het spel** Boots met Depth Strider 3 afmaken, daarna de nether-reis en netherite.
+
 ## 2026-12-24 · KLAAR · 0.14.0 schematicnaam, kopen zonder emeralds
 
 - **Door** Claude (thread pumpkin-materialen)

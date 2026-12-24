@@ -40,8 +40,8 @@ final class Gear implements Skills.Task {
     /** Klaar: geënchant en met Mending, en (zwaard) zonder Fire Aspect. */
     static boolean ready(ItemStack s) { return s.isEnchanted() && Skills.mending(s) && !bad(s); }
     static boolean bad(ItemStack s) { return bad(Stations.enchantsOf(s)); }
-    /** Nooit op de gear: Fire Aspect en Knockback (timon 23-12 en 24-12) en curses. */
-    static final Set<String> NEVER = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:binding_curse", "minecraft:vanishing_curse");
+    /** Nooit op de gear: Fire Aspect en Knockback (timon 23-12 en 24-12) en curses. Thorns vroeg hij niet en kost durability. */
+    static final Set<String> NEVER = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:thorns", "minecraft:binding_curse", "minecraft:vanishing_curse");
     static boolean bad(Map<String, Integer> have) { for (var n : NEVER) if (have.containsKey(n)) return true; return false; }
     /** Mag door de grindstone om opnieuw te enchanten: nooit een stuk dat al netherite is of Mending heeft. */
     static boolean reroll(ItemStack s) { return !id(s).contains("netherite") && !Skills.mending(s); }
@@ -60,8 +60,22 @@ final class Gear implements Skills.Task {
         for (var e : List.of("minecraft:fortune", "minecraft:silk_touch")) if (kind.equals("pickaxe") && have.containsKey(e)) v += 25;
         return v;
     }
+    /** Wat er van de gevraagde enchants nog mist, zonder Mending. timon 24-12: altijd allemaal, anders is een stuk niet klaar. */
+    static List<String> lacks(String kind, Map<String, Integer> have) {
+        var out = new ArrayList<String>();
+        for (var w : WANT.getOrDefault("minecraft:diamond_" + kind, List.of())) if (have.getOrDefault((String) w[0], 0) < (Integer) w[1]) out.add(((String) w[0]).replace("minecraft:", "").replace('_', ' ') + " " + w[1]);
+        return out;
+    }
+    static List<String> lacks(ItemStack s) { return lacks(kind(s), Stations.enchantsOf(s)); }
+    /** Te vaak op het anvil geweest om nog af te komen: dan maak ik een nieuw stuk. */
+    static boolean hopeless(ItemStack s) { return WANT.containsKey(id(s)) && s.isEnchanted() && (penalty(s) >= FULL && !lacks(s).isEmpty() || penalty(s) > FULL && !Skills.mending(s)); }
+    /** Maakt dit reservestuk minstens één gevraagde enchant helemaal af? */
+    static boolean completes(Map<String, Integer> have, Map<String, Integer> add, Map<String, Integer> need) {
+        for (var e : need.entrySet()) { int cur = have.getOrDefault(e.getKey(), 0), lv = add.getOrDefault(e.getKey(), 0); if (lv > 0 && (lv == cur ? cur + 1 : lv) >= e.getValue()) return true; }
+        return false;
+    }
     /** Wat ik nooit van een reservestuk op het echte stuk wil krijgen. */
-    static final Set<String> UNWANTED = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:binding_curse", "minecraft:vanishing_curse", "minecraft:fire_protection",
+    static final Set<String> UNWANTED = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:thorns", "minecraft:binding_curse", "minecraft:vanishing_curse", "minecraft:fire_protection",
         "minecraft:blast_protection", "minecraft:projectile_protection", "minecraft:smite", "minecraft:bane_of_arthropods", "minecraft:frost_walker", "minecraft:silk_touch", "minecraft:fortune");
     /** Wat een reservestuk oplevert op het anvil: levels van enchants die nog missen (need), 0 = niets, -1 = er komt iets
      * ongewensts bij. Wat botst met wat er al op zit, slaat het anvil over. */
@@ -89,9 +103,9 @@ final class Gear implements Skills.Task {
     }
     /** De stukken waar deze opdracht over gaat: alles van mij, of (extra set) alleen losse stukken die niet van mij zijn. */
     static List<ItemStack> mine(Minecraft c, java.util.function.Predicate<ItemStack> only) {
-        if (only == null) return all(c);
+        if (only == null) { var a = all(c); a.removeIf(Gear::hopeless); return a; }
         var out = new ArrayList<ItemStack>();
-        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && only.test(s)) out.add(s);
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && only.test(s) && !hopeless(s)) out.add(s);
         return out;
     }
     /** Welk stuk hoort bij welke plek in de lijst (twee pickaxes: twee verschillende), null = heb ik niet. Beste eerst. */
@@ -235,7 +249,7 @@ final class Gear implements Skills.Task {
         ItemStack plain = null, dull = null; int plainK = -1, dullK = -1, plains = 0; var seen = Collections.newSetFromMap(new IdentityHashMap<ItemStack, Boolean>());
         for (int k = 0; k < main.length; k++) {
             var m = main[k];
-            if (m == null || skip.contains(k) || !id(m).equals(pieces.get(k)) || Skills.mending(m)) continue;
+            if (m == null || skip.contains(k) || !id(m).equals(pieces.get(k))) continue;
             var need = new HashMap<String, Integer>();
             for (var e : missing) if (e.stack() == m && !e.ench().equals(MENDING) && bookCount(c, e.ench(), e.lv()) == 0) need.put(e.ench(), fullLevel(e));
             if (need.isEmpty()) continue;
@@ -243,7 +257,9 @@ final class Gear implements Skills.Task {
                 if (!seen.add(d)) continue;
                 if (!d.isEnchanted()) { if (rolls[k] < cap) { plains++; if (plain == null) { plain = d; plainK = k; } } continue; }
                 final String ms = Stations.enchants(m), ds = Stations.enchants(d), p = pieces.get(k); String key = "combineren " + nice(p) + " [" + ms + "] + [" + ds + "]";
-                if (donorGain(kind(m), Stations.enchantsOf(m), Stations.enchantsOf(d), need) > 0 && f(key) < 2) {
+                if (donorGain(kind(m), Stations.enchantsOf(m), Stations.enchantsOf(d), need) > 0 && f(key) < 2
+                    // Elke anvil-beurt maakt de volgende duurder: later alleen nog voor een enchant die er helemaal mee af is.
+                    && (penalty(m) < 3 || completes(Stations.enchantsOf(m), Stations.enchantsOf(d), need))) {
                     int lv = Math.min(39, penalty(m) + penalty(d) + 16);
                     if (c.player.experienceLevel < lv) { if (f("levels halen") < 8) { toFarm(c, Math.max(30, lv)); return true; } return false; }
                     if (unwear(c, m)) return true;
@@ -377,6 +393,7 @@ final class Gear implements Skills.Task {
         for (var ex : extras(c)) {
             final String ench = ex.ench(), key = ex.key(); final int lv = ex.lv();
             if (ench.equals(MENDING) != last || bookCount(c, ench, lv) == 0) continue;
+            if (last && !lacks(ex.stack()).isEmpty()) continue; // Mending pas als al het andere erop zit
             if (f(key) >= 3) { extraSkip.add(key); skipped.add(key.substring(6)); return true; }
             final String piece = id(ex.stack()), sig = Stations.enchants(ex.stack());
             // De straf voor eerdere anvil-beurten telt mee.
@@ -434,7 +451,7 @@ final class Gear implements Skills.Task {
                 // Een reservestuk van elke soort, om te enchanten en op het anvil te combineren.
                 String piece = pieces.get(k - 30); var m = got[k - 30]; int mains = 0, spare = spares(c, piece).size();
                 for (int j = 0; j <= k - 30; j++) if (pieces.get(j).equals(piece)) mains++;
-                if (m != null && id(m).equals(piece) && !Skills.mending(m) && spare < mains) {
+                if (m != null && id(m).equals(piece) && (!m.isEnchanted() || !lacks(m).isEmpty()) && spare < mains) {
                     t = b.fetchTask(c, piece, 1);
                     if (t == null && count(c, GearSet.DIAMOND) + b.known(GearSet.DIAMOND) >= GearSet.diamonds(piece)) t = b.makeTask(c, new Plan.Maak(piece.replace("minecraft:", ""), 1));
                     key = "reserve maken";

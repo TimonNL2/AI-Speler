@@ -945,6 +945,11 @@ public class Tests {
             && Gear.donorGain("leggings", Map.of("minecraft:unbreaking", 3), Map.of("minecraft:fire_protection", 4), Map.of("minecraft:protection", 4)) == -1, "reservestuk: alleen combineren als het een gewenste enchant oplevert en niets ongewensts");
         ok(Gear.bad(Map.of("minecraft:sharpness", 4, "minecraft:knockback", 2)) && Gear.bad(Map.of("minecraft:fire_aspect", 1)) && !Gear.bad(Map.of("minecraft:sharpness", 5, "minecraft:looting", 3))
             && Gear.donorGain("sword", Map.of("minecraft:sharpness", 4), Map.of("minecraft:looting", 3, "minecraft:knockback", 1), Map.of("minecraft:looting", 3)) == -1, "nooit knockback of fire aspect op het sword, ook niet via een reservestuk");
+        ok(Gear.lacks("boots", Map.of("minecraft:protection", 4, "minecraft:unbreaking", 3, "minecraft:feather_falling", 4)).equals(List.of("depth strider 3"))
+            && Gear.lacks("chestplate", Map.of("minecraft:fire_protection", 4, "minecraft:unbreaking", 3)).equals(List.of("protection 4"))
+            && Gear.lacks("chestplate", Map.of("minecraft:protection", 4, "minecraft:unbreaking", 3)).isEmpty() && Gear.bad(Map.of("minecraft:thorns", 2))
+            && Gear.completes(Map.of("minecraft:protection", 3), Map.of("minecraft:protection", 3), Map.of("minecraft:protection", 4)) && !Gear.completes(Map.of(), Map.of("minecraft:depth_strider", 2), Map.of("minecraft:depth_strider", 3)),
+            "een stuk is pas klaar met alle gevraagde enchants");
         ok(Gear.blocked("chestplate", Map.of("minecraft:fire_protection", 4)) && !Gear.blocked("chestplate", Map.of("minecraft:unbreaking", 3)) && Gear.value("boots", Map.of("minecraft:protection", 4)) == 40, "fire protection blokkeert protection: opnieuw enchanten");
         ok(Gear.Books.KEEP.contains("minecraft:sharpness") && Gear.Books.KEEP.contains("minecraft:feather_falling") && !Gear.Books.KEEP.contains("minecraft:fire_aspect"),
             "books: sharpness en feather falling bewaren om samen te voegen, fire aspect niet");

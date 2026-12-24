@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.14.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Altijd alle enchants:** een set wordt pas netherite als elk stuk alles heeft wat je vroeg. Hij gaat door met rerollen, combineren en books kopen, ook als dat langer duurt, en maakt of mint daar extra diamond stukken voor.
+- **Lukt het na vier rondes zonder vooruitgang echt niet**, dan stopt hij, zegt hij precies wat mist en gaat hij niet naar de nether. Met `verder` gaat hij door.
+- **Mending** komt pas op een stuk als al het andere erop zit.
+- **Protection 4 op de chestplate**, geen Fire Protection en ook geen Thorns meer.
+- **Te vaak op het anvil geweest** en nog niet af? Dan maakt hij een nieuw stuk.
+
 ## 0.14.0
 
 Voor Minecraft 26.3 met Fabric API.
