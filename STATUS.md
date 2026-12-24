@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.62
+
+- Aanleiding uit het spel: de schacht stopte 2 van de 2 keer met "ik kom niet midden op het blok", omdat hij 1 tot 2 blokken naast de plek landde. Op 0.15.59 lukte het wel (y 64 naar -3 in 53 s); die code is niet veranderd, dus het hing af van waar hij landde.
+- Aangepast: `Resources.Shaft` neemt het blok waar hij staat zolang hij nog niet hakt.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.61
 
 - Aanleiding uit het spel: de bot heeft drie eigen diamond pickaxes, maar geen Fortune en geen Silk Touch (Fortune kwam toevallig van de table op de shovel). Voor de materialen heeft hij beide nodig.

@@ -854,7 +854,7 @@ final class Resources {
     /** Recht omlaag hakken vanaf vaste grond, één blok breed. Vóór elk blok kijkt hij of het blok eronder vast en veilig is; bij een
      * grot, water, gravel of lava in de buurt stopt hij en gaat het graven met een trap verder. Terug omhoog vliegt hij. */
     static final class Shaft implements Skills.Task {
-        final int goalY; private int t, airT, lands, steerT; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
+        final int goalY; private int t, airT, lands, steerT, anchors; private boolean begun; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
         Shaft(int goalY) { this.goalY = goalY; }
         public String titel() { return "Schacht omlaag naar y " + goalY; }
         public String doing() { return "recht omlaag hakken"; }
@@ -871,6 +871,8 @@ final class Resources {
         }
         /** Hoelang omlaag ongeveer duurt vanaf hier: schacht 1 s per niveau, trap 2,5 s, en het stukje vliegen erheen. */
         static double cost(int top, int stop, int goalY, double away) { return Math.max(0, top - stop) + 2.5 * Math.max(0, stop - goalY) + .3 * away; }
+        /** Sta ik voor het hakken naast het gekozen blok? Is de schacht begonnen, dan schuif ik niet meer op. */
+        static boolean moved(boolean begun, int ax, int az, int x, int z) { return !begun && (ax != x || az != z); }
         static boolean off(double x, double z) { return Math.max(Math.abs(x), Math.abs(z)) > .17; }
         private Skills.Status end(Minecraft c, Hands h, String why) {
             Skills.Mine.release(c, h); Skills.Walk.stop(c, h); Log.d("GRAVEN", "schacht: van y " + from + " naar y " + c.player.blockPosition().getY() + " (" + why + ")"); return Skills.Status.done("");
@@ -883,6 +885,12 @@ final class Resources {
             if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
             if (!centered) { centered = true; at = me; sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Skills.Optional(new Skills.Walk(me, .15, null), "Midden op het blok"))); return Skills.Status.BUSY; }
             if (me.getY() <= goalY) return end(c, h, "diep genoeg");
+            // Bij het landen schuif ik soms een blok of twee door (24-12: 2 van de 2 keer opgegeven). Nog niets gehakt: dan begint de
+            // schacht gewoon waar ik nu sta. Elk blok wordt daarna toch apart gecontroleerd.
+            if (moved(begun, at.getX(), at.getZ(), me.getX(), me.getZ()) && p.onGround() && !Skills.Fly.flying(c) && anchors < 4) {
+                anchors++; steerT = 0; h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SNEAK, false);
+                Log.d("GRAVEN", "schacht begint waar ik landde: " + me.toShortString() + " in plaats van " + at.toShortString()); at = me; return Skills.Status.BUSY;
+            }
             // Eerst echt staan: met de vliegmodule aan (Vesper) zak ik niet (24-12: "ik zak niet" op de eerste blok).
             if (Skills.Fly.flying(c)) { Skills.Mine.release(c, h); if (++lands > 6) return end(c, h, "vliegen ging niet uit"); sub = new Skills.Optional(new Skills.Land(), "Landen"); return Skills.Status.BUSY; }
             // Midden boven het blok: ik ben 0,6 breed, dus met meer dan 0,2 ernaast blijf ik op de rand hangen. Sneakend schuiven.
@@ -911,7 +919,7 @@ final class Resources {
             if (tool < 0 && st.requiresCorrectToolForDrops()) return end(c, h, "geen pickaxe");
             if (tool >= 9) { Skills.Mine.release(c, h); fetch = new Skills.ToHotbar(tool); return Skills.Status.BUSY; }
             if (tool >= 0 && p.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Skills.Status.BUSY; }
-            Skills.turn(c, p.getYRot(), 90, 1);
+            Skills.turn(c, p.getYRot(), 90, 1); begun = true;
             h.hold(c, Hands.Key.AANVAL, c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && b.getBlockPos().equals(q));
             return Skills.Status.BUSY;
         }

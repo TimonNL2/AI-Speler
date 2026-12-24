@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.62
+
+- Schacht: landt hij een blok of twee naast de gekozen plek, dan hakt hij daar omlaag in plaats van over te stappen op een trap.
+
 ## 0.15.61
 
 - Nieuw: `@ai maak een fortune 3 pickaxe en een silk touch pickaxe voor jezelf`. Hij zet books op de diamond pickaxes die hij al heeft, zonder reservestukken en zonder eerst te enchanten op de table. Lukt een book niet, dan probeert hij het met een losse pickaxe op de table.
