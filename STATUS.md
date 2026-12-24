@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.16
+
+- Veranderd: `FlyRoute` zonder route nooit rechtdoor (`noRoute`), `acrossRoof`, `near` met een half dicht doel.
+- Getest: bouw en controles.
+- Nog in het spel testen: alles van 0.15.15 en 0.15.16 (laag plafond, randen, stijgen, onbereikbaar doel).
+
 ## 2026-12-24 0.15.15
 
 - Veranderd: `Fly.onLine`, `roomToLine` en `detour` (rechte vluchten buiten de planner om); `WorldMap` met bredere marge en een voorkeur voor ruimte rondom.
