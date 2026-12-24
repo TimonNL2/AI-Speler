@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.63
+
+- Dirt: hij gaat nu ook naar bekend grasland, liefst open en zonder water, en probeert tot drie plekken voordat hij opgeeft.
+- Dirt, sand en andere grond haalt hij in stukken van 128 blokken in plaats van 64, met minder zoeken tussendoor.
+- Bomen: hij hakt alleen nog de leaves weg die voor een stam zitten, en raapt alleen de stammen op.
+
 ## 0.15.62
 
 - Schacht: landt hij een blok of twee naast de gekozen plek, dan hakt hij daar omlaag in plaats van over te stappen op een trap.

@@ -1240,17 +1240,12 @@ final class Skills {
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
                 final String want = logId;
-                // Eerst de leaves rond de stammen weg (timon 23-12: "eerst de leaves hakken"), dan kan hij overal bij.
-                // Geen leaves die iemand zelf neerzette (persistent): die horen bij iets gebouwds.
-                var all = new ArrayList<BlockPos>();
-                var seen = new HashSet<BlockPos>(found);
-                for (var q : found) for (var d : Direction.values()) {
-                    var n = q.relative(d);
-                    if (seen.add(n) && naturalLeaves(c.level.getBlockState(n))) all.add(n);
-                }
-                all.addAll(found);
+                // Alleen de leaves die voor een stam zitten gaan eerst weg (timon 23-12: "eerst de leaves hakken" mag). Alle leaves
+                // eromheen kostte per berk ongeveer 10 s (24-12: 92 stammen in 463 s). Leaves die iemand zelf neerzette blijven staan.
                 java.util.function.Predicate<BlockState> isLog = want == null ? World::log : st -> World.id(st).equals(want);
-                tree = new Mine(all, st -> isLog.test(st) || naturalLeaves(st), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
+                tree = new Mine(found, isLog, "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
+                tree.through = q -> naturalLeaves(c.level.getBlockState(q));
+                tree.pickOnly = s -> want == null ? s.is(ItemTags.LOGS) : Workbench.id(s).equals(want); // geen saplings en sticks achterna
             }
             if (approach != null) {
                 var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a;

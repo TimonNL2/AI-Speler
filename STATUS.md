@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.63
+
+- Aanleiding uit de pumpkin-ronde: 1889 dirt overgeslagen ("Geen vrijliggend dirt") en 92 birch_log in 463 s.
+- Oorzaken: `Resources.Seek` kende voor dirt alleen chunks met kale dirt als bodem, en maar één plek. `Skills.Chop` hakte eerst alle leaves rond elke stam.
+- Aangepast: `Seek.grows/cost/more`, `Dig.patch`, `Chop` met `Mine.through` en `pickOnly`.
+- Getest: bouw en controles, nog niet in het spel. Meten: stammen per minuut (was 12) en dirt per minuut.
+
 ## 2026-12-24 0.15.62
 
 - Aanleiding uit het spel: de schacht stopte 2 van de 2 keer met "ik kom niet midden op het blok", omdat hij 1 tot 2 blokken naast de plek landde. Op 0.15.59 lukte het wel (y 64 naar -3 in 53 s); die code is niet veranderd, dus het hing af van waar hij landde.
