@@ -55,11 +55,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers) implements Step {
         public String titel() { return "Verzamel " + items.size() + " soorten" + (vers ? " (vers)" : "") + " in kist " + kist; }
     }
-    record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist) implements Step {
+    /** keer: hoe vaak de schematic ("5x de waystone"); 1 = gewoon. */
+    record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist, int keer) implements Step {
+        Materialen(String naam, boolean shulkers, String shulkerLabel, String kist) { this(naam, shulkers, shulkerLabel, kist, 1); }
         Materialen() { this("", false, "", ""); }
         Materialen(String naam, boolean shulkers) { this(naam, shulkers, "", ""); }
         Materialen(String naam, boolean shulkers, String shulkerLabel) { this(naam, shulkers, shulkerLabel, ""); }
-        public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
+        public String titel() { return "Materialen van " + (keer > 1 ? keer + "x " : "") + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
             + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : "")
             + (!kist.isEmpty() ? ", daarna de gevulde shulkers in de kist \"" + kist + "\"" : ""); }
         @Override public boolean risico() { return true; }
@@ -107,6 +109,15 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         return new String[] { "", t };
     }
     /** "verzamel alle materials voor de pumpkin-dispenser schematic en doe ze in shulkerboxen" → naam en shulkers. */
+    /** "5x de waystone schematic", "de schematic 3 keer", "vijf keer": hoe vaak. Standaard 1, hoogstens 64. */
+    static int times(String t) {
+        String l = t.toLowerCase(Locale.ROOT);
+        var m = java.util.regex.Pattern.compile("(?<![\\w.])(\\d{1,2})\\s*(?:x|keer|maal)(?!\\w)").matcher(l);
+        if (m.find()) return Math.max(1, Math.min(64, Integer.parseInt(m.group(1))));
+        String[] w = { "twee", "drie", "vier", "vijf", "zes", "zeven", "acht", "negen", "tien" };
+        for (int i = 0; i < w.length; i++) if (l.matches("(?s).*\\b" + w[i] + "\\s*(?:x|keer|maal)\\b.*")) return i + 2;
+        return 1;
+    }
     static Materialen materials(String text) {
         var sc = storeChest(text); String kist = sc[0];
         String t = sc[1].trim();
@@ -128,7 +139,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
         String sl = shulkerLabel(t);
         if (sl.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)?")) sl = "";
-        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker") || !kist.isEmpty(), sl, kist);
+        return new Materialen(naam.replaceAll("(?i)\\.litematic$", "").replaceAll("(?i)^\\d+\\s*(?:x|keer)\\s+", ""), t.toLowerCase(Locale.ROOT).contains("shulker") || !kist.isEmpty(), sl, kist, times(t));
     }
     /** Na de opdracht: de items in de shulkers (of kisten) die jij noemde leggen. Lege map = niets bekend om weg te leggen. */
     record Wegleggen(Map<String, Integer> items, boolean shulkers, String label, String kist) implements Step {
@@ -617,7 +628,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 String soort = s.has("soort") ? string(s, "soort", 20, true) : "alles";
                 yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false, s.has("materiaal") && string(s, "materiaal", 20, true).contains("diamond"));
             }
-            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "");
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "", s.has("keer") ? Math.max(1, Math.min(64, s.get("keer").getAsInt())) : 1);
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
             case "plaats_blok", "plaats" -> {
                 String item = string(s, "item", 48, false).replace("minecraft:", "");

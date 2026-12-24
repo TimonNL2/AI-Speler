@@ -876,6 +876,15 @@ public final class AiSpeler implements ClientModInitializer {
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
             return;
         }
+        // "gebruik cobbled deepslate in plaats van quartz blocks" / "vervang quartz_block door cobbled_deepslate": in de lopende lijst.
+        var sub = java.util.regex.Pattern.compile("(?:gebruik|neem|pak)\\s+(.+?)\\s+(?:in plaats van|i\\.p\\.v\\.?|ipv)\\s+(.+)|vervang\\s+(.+?)\\s+(?:door|met|voor)\\s+(.+)").matcher(low.strip());
+        if (Gather.current != null && sub.matches()) {
+            String to = sub.group(1) != null ? sub.group(1) : sub.group(4), from = sub.group(1) != null ? sub.group(2) : sub.group(3);
+            String fi = Gather.itemId(from), ti = Gather.itemId(to);
+            if (fi == null || ti == null) { tell("Dat item ken ik niet: " + (fi == null ? from : to) + ". Gebruik de Engelse naam, bv. cobbled_deepslate."); return; }
+            tell(Gather.current.substitute(fi, ti) ? "Oké, ik haal " + ti.replace("minecraft:", "") + " in plaats van " + fi.replace("minecraft:", "") + "." : fi.replace("minecraft:", "") + " staat niet (meer) open op de lijst.");
+            return;
+        }
         if (low.strip().matches("netherite (tools )?(lenen|gebruiken) (aan|uit)")) {
             cfg.netheriteLenen = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
             tell(cfg.netheriteLenen ? "Ik mag nu ook je netherite tools en wapens gebruiken." : "Ik blijf van je netherite tools en wapens af.");
@@ -1515,6 +1524,7 @@ public final class AiSpeler implements ClientModInitializer {
                 if (!id.contains(":")) id = "minecraft:" + id;
                 if (o.has("aantal")) g.setWant(id, o.get("aantal").getAsInt());
                 if (o.has("overslaan")) g.setSkip(id, o.get("overslaan").getAsBoolean());
+                if (o.has("vervang")) { String to = Gather.itemId(o.get("vervang").getAsString()); if (to != null) g.substitute(id, to); }
                 lastLists = Map.of();
             }
             case "shulker_naam" -> {

@@ -227,6 +227,31 @@ final class Gather implements Skills.Task {
         if (i >= 0 && i < idx && rest > delivered.getOrDefault(item, 0) && !revisit.contains(item)) revisit.add(item);
         Log.d("GATHER", "jij paste aan: " + item + " nu " + total + " nodig");
     }
+    /** "quartz blocks", "cobbled deepslate", "minecraft:tuff" → item-id, of null als het spel het niet kent. */
+    static String itemId(String name) {
+        String w = name.toLowerCase(Locale.ROOT).strip().replaceAll("^(?:de|het|een)\\s+", "").replace("minecraft:", "").replaceAll("[\\s-]+", "_");
+        for (var c : new String[] { w, w.replaceAll("es$", ""), w.replaceAll("s$", ""), w.replaceAll("s_", "_") }) {
+            try { var id = net.minecraft.resources.Identifier.parse("minecraft:" + c); if (BuiltInRegistries.ITEM.containsKey(id)) return id.toString(); } catch (RuntimeException e) { }
+        }
+        return null;
+    }
+    /** In plaats van from neemt hij to, voor wat er van from nog niet weggelegd is ("gebruik cobbled deepslate in plaats van
+     * quartz blocks", timon 24-12). Kan ook tijdens een lopende lijst. Onwaar als from niet op de lijst staat. */
+    boolean substitute(String from, String to) {
+        int i = indexOf(from);
+        if (i < 0 || from.equals(to)) return false;
+        int total = orig.getOrDefault(from, already.getOrDefault(from, 0) + items.get(i).getValue());
+        int done = already.getOrDefault(from, 0) + delivered.getOrDefault(from, 0);
+        int rest = Math.max(0, total - done);
+        if (rest == 0) return false;
+        setWant(from, total - rest);
+        if (total - rest == 0) skip.add(from);
+        setWant(to, orig.getOrDefault(to, 0) + rest);
+        skip.remove(to); FAILED.remove(to);
+        if (!revisit.contains(to) && indexOf(to) < idx) revisit.add(to);
+        Log.d("GATHER", "jij verving " + from + " door " + to + " (" + rest + ")");
+        return true;
+    }
     /** Overslaan aan/uit: hij haalt dit item niet (meer). */
     void setSkip(String item, boolean on) {
         if (on) skip.add(item); else { skip.remove(item); missing.remove(item); int i = indexOf(item); if (i >= 0 && i < idx && !revisit.contains(item)) revisit.add(item); }

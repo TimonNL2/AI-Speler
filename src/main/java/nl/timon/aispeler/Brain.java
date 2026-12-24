@@ -1645,13 +1645,15 @@ public final class Brain {
                 if (list == null && !m.naam().isEmpty()) yield Skills.failing("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam.");
                 if (list == null) yield Skills.failing("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\".");
                 if (list.counting()) yield Skills.failing("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\".");
-                var real = new LinkedHashMap<String, Integer>(list.items()); real.keySet().removeIf(Gather::notMaterial);
+                var items = new LinkedHashMap<String, Integer>(list.items());
+                if (m.keer() > 1) items.replaceAll((k, v) -> v * m.keer());
+                var real = new LinkedHashMap<String, Integer>(items); real.keySet().removeIf(Gather::notMaterial);
                 int total = real.values().stream().mapToInt(Integer::intValue).sum();
-                say.accept("Materialen van " + list.name() + ": " + real.size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
+                say.accept("Materialen van " + (m.keer() > 1 ? m.keer() + "x " : "") + list.name() + ": " + real.size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
                        : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt.")
                     + (m.kist().isEmpty() ? "" : " Daarna leg ik de gevulde shulkers in de kist \"" + m.kist() + "\"."));
-                yield withStore(c, new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
+                yield withStore(c, new Gather(m.keer() > 1 ? m.keer() + "x " + list.name() : list.name(), items, memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
             }
             case Plan.Wegleggen w -> {
                 if (w.kist() != null && !w.kist().isBlank()) memory.target(w.kist());
