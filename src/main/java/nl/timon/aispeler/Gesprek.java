@@ -50,6 +50,9 @@ final class Gesprek {
         - Schrijf bij vervang of overslaan nooit alle kleuren of soorten uit; gebruik een *.
         - Een schematic "maken", "doen", "klaarmaken" of "halen" = verzamel_materialen, ook als hij "deze" zegt. Alleen bij "bouwen" zeg je dat dat nog niet kan. Een schematic is nooit een vaardigheid.
         - "Doe eerst X" of "maak eerst X" = "wanneer":"nu". Wat loopt komt daarna vanzelf terug, zet dat dus niet zelf nog eens in de wachtrij.
+        - "Kom weer hier terug" = als laatste stap ga_naar met "doel" de Positie speler uit de situatie. Gebruik daar nooit beweeg voor.
+        - Noemt hij een schematic half (pumpkin, slime farm), dan gaat het over die schematic en niet over het item dat zo heet. "Maak er 2 van", "toch 2 keer" of "2 in plaats van 1" = dezelfde verzamel_materialen met het nieuwe "keer" en "in_plaats_van".
+        - Mag iets op de lijst later, doe dan niets met de lijst; overslaan is alleen voor wat helemaal niet meer hoeft.
         - De naam van een kist neem je precies over, met alle woorden die hij noemt.
         - Moet er bij het afk staan eerst iets gebeuren (deuren dicht), gebruik dan de les van die farm; daar zit dat al in.
         - Elke schematic krijgt een eigen kist, tenzij hij er zelf een noemt. Neem nooit de kist van een andere schematic.
@@ -116,11 +119,14 @@ final class Gesprek {
                 boolean straks = h.s("wanneer").equals("erna");
                 if (weg && !vervangen && !straks) { o.addProperty("wanneer", "in_plaats_van"); vervangen = true; }
                 // "Doe eerst X": wat loopt gaat opzij en komt terug. Alleen als hij zegt dat het niet meer hoeft, vervalt het.
-                else if (!weg && h.s("wanneer").equals("in_plaats_van") && b.matches("(?s).*\\beerst\\b.*") && !OPHOUDEN.matcher(b).find()) { o.addProperty("wanneer", "nu"); opzij = true; }
+                else if (!weg && h.s("wanneer").equals("in_plaats_van") && b.matches("(?s).*\\beerst\\b.*") && !OPHOUDEN.matcher(b).find()) o.addProperty("wanneer", "nu");
+                if (!straks && !VideoLes.text(o, "wanneer", 16).equals("in_plaats_van")) opzij = true;
                 stappen(o, b, nuStand);
                 String schem = schematic(o);
                 if (straks && opzij && !schem.isEmpty() && bezig.contains(schem.toLowerCase(Locale.ROOT))) continue; // komt vanzelf terug
             }
+            // "Die observers mag je straks doen" is uitstellen, geen overslaan: dan blijft hij gewoon op de lijst.
+            if (h.op().equals("lijst") && h.ja("overslaan") && b.matches("(?s).*\\b(straks|later)\\b.*") && !b.matches("(?s).*\\b(zelf|hoef\\w*|niet|geen|laat|heb|zonder|zitten)\\b.*")) continue;
             if (h.op().equals("afblijven")) {
                 if (o.has("pos") && o.get("pos").isJsonArray()) for (var e : o.getAsJsonArray("pos"))
                     if (!e.isJsonPrimitive() || !bericht.contains(e.getAsString().replaceAll("\\.0$", ""))) { o.remove("pos"); break; }
@@ -150,6 +156,11 @@ final class Gesprek {
                 while (m.find()) if (m.group(1).startsWith(k + " ") && m.group(1).split(" ").length <= 4) { s.addProperty("kist", m.group(1)); break; }
             }
             uit.add(s);
+        }
+        // Alleen ernaartoe, terwijl hij daar moet slaan of afk staan.
+        if (uit.size() == 1 && uit.get(0).isJsonObject() && VideoLes.text(uit.get(0).getAsJsonObject(), "actie", 32).equals("ga_naar") && b.matches("(?s).*\\b(afk|hitten|hit|slaan|sla|meppen|levelen|farmen|xp halen)\\b.*")) {
+            var w = new JsonObject(); w.addProperty("actie", "wacht"); w.addProperty("seconden", 3600); var twee = new JsonArray(); twee.add(uit.get(0)); twee.add(w);
+            if (stand.farms().keySet().stream().anyMatch(f -> b.contains(f.toLowerCase(Locale.ROOT)))) uit = twee;
         }
         // Afk bij een farm die ik ken: dan ook echt de farm gebruiken (deuren dicht, slaan), niet alleen ernaartoe en wachten.
         if (uit.size() == 2 && uit.get(0).isJsonObject() && uit.get(1).isJsonObject()) {

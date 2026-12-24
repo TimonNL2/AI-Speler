@@ -68,7 +68,7 @@ public final class Proef {
         new Zin("de slime farm mag je de spullen weer van gebruiken hoor", NIETS + "Uit kisten met deze labels pak je niets (klaargezet voor de speler): slime farm\n", List.of("mag_weer.*slime farm"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "\"op\":\"afblijven\"")),
         new Zin("je staat nu al een tijdje tegen een muur aan te vliegen man", PUMPKIN + LEEG, List.of("andere_aanpak"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")),
         new Zin("koop ff 12 bows bij die villagers van mij", NIETS, List.of("\"koop\"", "\"bow\"", "12"), List.of("\"op\":\"stop\"")),
-        new Zin("die observers mag je straks doen, pak nu eerst ff 2 stacks torches voor me", PUMPKIN + LEEG, List.of("torch", "128", "\"wanneer\":\"nu\""), List.of("\"op\":\"stop\"", "in_plaats_van")),
+        new Zin("die observers mag je straks doen, pak nu eerst ff 2 stacks torches voor me", PUMPKIN + LEEG, List.of("torch", "128", "\"wanneer\":\"nu\""), List.of("\"op\":\"stop\"", "in_plaats_van", "overslaan")),
         new Zin("als hij klaar is met de pumpkin zet hem dan maar bij de xp farm neer om te hitten", PUMPKIN + LEEG, List.of("\"wanneer\":\"erna\"", "gebruik_farm.*xp farm"), List.of("\"op\":\"stop\"", "in_plaats_van")),
         new Zin("ik wil van alle 3 de schematics de materials hebben behalve de smelter. alles in eigen kist", NIETS, List.of("WaystoneTeleporter1W", "efdcs_Slime_Farm_V2", "Pumpkin_Dispensing_Variant"), List.of("\"op\":\"stop\"", "\"naam\":\"smelter temp\"")),
         new Zin("er staat een kist op 120 64 210 noem die ff mining spul", NIETS, List.of("\"op\":\"label\"", "mining spul", "120"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")),

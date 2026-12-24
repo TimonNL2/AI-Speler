@@ -6,8 +6,9 @@ Het bovenste bericht is het meest recente.
 
 - Branch `claude/project-thread-0iqv91`, gebouwd op 0.15.65. Uitleg: [docs/VIDEOLEREN.md](docs/VIDEOLEREN.md).
 - Nieuw: `VideoLes`, `Dichtbij`, `Gesprek`, `Wachtrij`, webvak "Leren". Zelf verbanden leggen staat standaard uit.
-- Getest: bouw en controles, webpagina met nagemaakte mod, lezen van echte opnames.
-- Nog te testen: de prompts op het echte taalmodel (`tools/proef`), en alles in het spel.
+- Getest: bouw en controles, webpagina met nagemaakte mod, lezen van drie echte opnames (ook Minecraft in een venster).
+- Getest op het echte taalmodel (`tools/proef`): eerst 13 van 19 zinnen goed, na verbeteren 65 van 70 (streng nagekeken 60). Wat het model vaak verkeerd koos, zet `Gesprek.recht` recht.
+- Nog niet getest: alles in het spel (wachtrij, bijsturen, een les uitvoeren, video neerzetten bij de echte mod, kopen bij een villager vanuit een les).
 
 ## 2026-12-24 0.15.65
 

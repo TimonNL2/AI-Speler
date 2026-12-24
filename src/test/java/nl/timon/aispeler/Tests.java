@@ -77,6 +77,10 @@ public class Tests {
         String eerst = mats.formatted("in_plaats_van", "Brug_3") + "," + mats.formatted("erna", "Kasteel_v2");
         ok(recht.apply(eerst, "doe eerst ff de brug en daarna pas weer verder").equals("[opdracht:nu]") && recht.apply(eerst, "stop het kasteel, doe eerst de brug").equals("[opdracht:in_plaats_van, opdracht:erna]"), "eerst X: wat loopt komt vanzelf terug");
         ok(vol.apply(mats.formatted("nu", "Brug_3"), "haal ze en in de kist brug dingen stoppen").contains("\"kist\":\"brug dingen\"") && vol.apply(mats.formatted("nu", "Brug_3"), "stop ze in de kist brug en ga dan weg").contains("\"kist\":\"brug\""), "hele naam van de kist");
+        ok(recht.apply(mats.formatted("nu", "Brug_3") + "," + mats.formatted("erna", "Kasteel_v2"), "eerst de brug en dan weer het kasteel").equals("[opdracht:nu]"), "niet dubbel in de wachtrij");
+        String over = "{\"op\":\"lijst\",\"item\":\"observer\",\"overslaan\":true}";
+        ok(recht.apply(over, "die observers mag je straks doen").equals("[]") && recht.apply(over, "observers hoeft niet, doe ik straks zelf").equals("[lijst:]"), "uitstellen is geen overslaan");
+        ok(vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]}]}", "zet hem bij de slime farm neer om te hitten").contains("gebruik_farm") && !vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]}]}", "ga naar de slime farm").contains("gebruik_farm"), "slaan bij een farm");
         ok(vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de materials van de slime farm dan even af. en in de nether").contains("\"slime farm\"") && vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de kist materials af").contains("\"materials\""), "afblijven van het goede ding");
         ok(vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"Brug_3\"}]}", "maak deze").contains("verzamel_materialen"), "schematic is geen vaardigheid");
         String afk = "{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]},{\"actie\":\"wacht\",\"seconden\":43200}]}";
