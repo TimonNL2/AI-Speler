@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst ruimte, dan ophalen:** met een volle inventory gooit hij eerst puin en guardian-drops weg voordat hij lapis of books haalt. Pakt hij niets, dan telt dat als mislukt. Eerder bleef hij eindeloos "lapis halen".
+- **Niet gooien als het terugkaatst:** hij gooit alleen weg in een richting met ruimte. Staat hij ingesloten, dan gooit hij niets.
+
 ## 0.10.6
 
 Voor Minecraft 26.3 met Fabric API.

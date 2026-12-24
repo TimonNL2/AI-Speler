@@ -365,7 +365,22 @@ final class Resources {
             if (free(c) >= wantFree || stacks(c, junk) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
             // Eerst achterom kijken (de gang terug in), zodat de stapels niet voor mijn voeten vallen en ik ze weer oppak.
-            if (c.gui.screen() == null && !turned) { var p = c.player; if (back == null) back = p.getEyePosition().add(p.getLookAngle().multiply(-4, 0, -4)).add(0, -.5, 0); if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY; }
+            if (c.gui.screen() == null && !turned) {
+                var p = c.player;
+                if (back == null) {
+                    // Een richting met ruimte: achterom, anders opzij of vooruit. Zit ik ingesloten (gezien: in een gat van één
+                    // block onder de nis in de xp farm), dan niet gooien: alles kaatst terug en ik raap het weer op.
+                    var eye = p.getEyePosition(); var lk = p.getLookAngle(); var flat = new net.minecraft.world.phys.Vec3(lk.x, 0, lk.z);
+                    if (flat.lengthSqr() < 1e-4) flat = new net.minecraft.world.phys.Vec3(0, 0, 1); flat = flat.normalize();
+                    for (var d : new net.minecraft.world.phys.Vec3[]{flat.scale(-1), new net.minecraft.world.phys.Vec3(flat.z, 0, -flat.x), new net.minecraft.world.phys.Vec3(-flat.z, 0, flat.x), flat}) {
+                        boolean open = true;
+                        for (double k = 1; k <= 2.5 && open; k += .5) { var q = net.minecraft.core.BlockPos.containing(eye.add(d.scale(k))); open = c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
+                        if (open) { back = eye.add(d.scale(4)).add(0, -.5, 0); break; }
+                    }
+                    if (back == null) return Skills.Status.fail("Geen ruimte om iets weg te gooien.");
+                }
+                if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY;
+            }
             if (!(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
             if (t % 2 != 0) return Skills.Status.BUSY;
             // Gooi-actie direct op het vak (Ctrl+Q): geen cursor, geen klik naast het menu (gezien: het receptenboek stond open

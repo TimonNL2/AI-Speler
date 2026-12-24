@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.7 ophalen met volle inventory
+
+- **Door** Claude
+- **Aanleiding** Test: "lapis halen" met een volle inventory liep eindeloos door ("Niets gepakt" telde als gelukt). Gooien in het gat onder de nis kaatste terug.
+- **Wat veranderde**
+  - `Books`: als er iets gehaald moet worden en minder dan 2 vakken vrij zijn, eerst `Toss(2, drop)`. "books halen" en "lapis halen" zonder toename tellen als mislukt.
+  - `Toss`: zoekt een richting met 2,5 block vrij (achter, opzij, voor). Is er geen, dan mislukt het.
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.10.6 kort vliegen zonder looppad
 
 - **Door** Claude

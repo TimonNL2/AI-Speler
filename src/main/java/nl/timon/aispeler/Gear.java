@@ -396,7 +396,7 @@ final class Gear implements Skills.Task {
         static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
             "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3);
         private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
-        private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore; private boolean worn, onlyApply, again; private BlockPos home;
+        private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore, fetchedFrom; private boolean worn, onlyApply, again; private BlockPos home;
         Books(Brain b) { this.b = b; }
         /** "books op de gear": meteen naar het anvil, niet eerst enchanten. */
         Books(Brain b, boolean onlyApply) { this.b = b; this.onlyApply = onlyApply; if (onlyApply) phase = 1; }
@@ -436,6 +436,9 @@ final class Gear implements Skills.Task {
                 for (var st : c.player.getInventory().getNonEquipmentItems()) { if (st.isEmpty()) continue; var eq = c.player.getEquipmentSlotForItem(st); if (eq.isArmor() && c.player.getItemBySlot(eq).isEmpty()) { k = "aantrekken"; t = new Wear(); break; } }
             }
             key = k; sub = t; Log.d("BOOKS", k);
+            var mc = Minecraft.getInstance();
+            if (k.equals("books halen")) fetchedFrom = Skills.count(mc, st -> st.is(Items.BOOK));
+            if (k.equals("lapis halen")) fetchedFrom = Skills.count(mc, Skills.item("minecraft:lapis_lazuli"));
         }
         /** Wat het anvil op dit soort stuk kan zetten (vanilla). Wat niet past, slaat het anvil gewoon over. */
         static final Set<String> ARMOR = Set.of("minecraft:protection", "minecraft:fire_protection", "minecraft:blast_protection", "minecraft:projectile_protection",
@@ -494,6 +497,9 @@ final class Gear implements Skills.Task {
                     if (key.equals("enchanten")) made++;
                     if (key.equals("levels halen")) fails.remove("levels halen");
                     if (key.equals("books halen")) home = c.player.blockPosition();
+                    // "Niets gepakt" is ook mislukt.
+                    if ((key.equals("books halen") && Skills.count(c, st -> st.is(Items.BOOK)) <= fetchedFrom)
+                        || (key.equals("lapis halen") && Skills.count(c, Skills.item("minecraft:lapis_lazuli")) <= fetchedFrom)) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + ": niets gepakt (" + f + "x)"); }
                     // "Niets weggelegd" is ook mislukt (gezien: 97 klikken in een volle kist en dan opnieuw).
                     if (key.equals("books wegleggen") && junkBooks(c) >= junkBefore) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", "books wegleggen: niets weggelegd (" + f + "x)"); }
                     if (!s.info().isBlank()) Log.d("BOOKS", s.info());
@@ -506,6 +512,9 @@ final class Gear implements Skills.Task {
             if (phase == 1 && Resources.Toss.free(c) < 1 && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(2, Books::drop)); return Skills.Status.BUSY; }
             if (phase == 0) {
                 int plain = Skills.count(c, st -> st.is(Items.BOOK));
+                // Ophalen met een volle inventory pakt niets (gezien: eindeloos "lapis halen"): eerst ruimte maken.
+                boolean needFetch = plain == 0 || Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3;
+                if (needFetch && Resources.Toss.free(c) < 2 && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(2, Books::drop)); return Skills.Status.BUSY; }
                 // Lapis meteen mee als ik toch books ga halen: 3 per book.
                 if (plain == 0 && Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 60 && fails.getOrDefault("lapis halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } }
                 if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
