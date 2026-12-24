@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.9.82";
+    static final String VERSION = "0.9.83";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -571,7 +571,12 @@ public final class AiSpeler implements ClientModInitializer {
             if (++containerTicks >= 4 && (containerTicks % 10 == 4 || snapshotNow) && s.getMenu().getStateId() != 0) {
                 snapshotNow = false;
                 var be = c.level.getBlockEntity(lastUsed);
-                if (be instanceof Container) {
+                // Alleen als dit menu echt bij die kist hoort (gezien: het menu van het anvil of een villager werd als
+                // inhoud van de kist ernaast onthouden, en zo werden volle kisten "leeg").
+                var menu = s.getMenu(); int own = 0; for (var sl : menu.slots) if (sl.container != p.getInventory()) own++;
+                boolean fits = be instanceof Container ct && (menu instanceof net.minecraft.world.inventory.ChestMenu || menu instanceof net.minecraft.world.inventory.ShulkerBoxMenu
+                    || menu instanceof net.minecraft.world.inventory.HopperMenu || menu instanceof net.minecraft.world.inventory.DispenserMenu) && (own == ct.getContainerSize() || own == 2 * ct.getContainerSize());
+                if (fits) {
                     var items = new TreeMap<String, Integer>();
                     for (var slot : s.getMenu().slots) {
                         if (slot.container == p.getInventory() || slot.getItem().isEmpty()) continue;
@@ -584,6 +589,9 @@ public final class AiSpeler implements ClientModInitializer {
                         if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
+                    // Leeg na volle kennis: pas geloven als het na 2 s nog steeds leeg is (de inhoud kan nog onderweg zijn).
+                    var before = memory.chestAt(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
+                    if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 40) items.putAll(before.items());
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
                     // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
                     // weghalen, anders telt hij spullen dubbel of zoekt hij iets wat er niet meer ligt (gezien bij de uitvoerkist van een smelter).

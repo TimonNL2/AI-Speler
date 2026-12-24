@@ -2,6 +2,22 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.83 kistgeheugen niet leeg, xp farm slaan
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.82:
+  - Twee volle chests stonden als leeg in het geheugen.
+  - "haal 42 levels" sloeg niet.
+  - Hij hing op weg naar het bed.
+  - Hij kon geen books meer krijgen.
+- **Wat veranderde**
+  - `remember`: alleen ChestMenu, ShulkerBoxMenu, HopperMenu of DispenserMenu met het juiste aantal vakken. "Leeg" na volle stand pas na 40 tikken.
+  - `UseSpot` voor de xp farm gaat naar `Repair.levels`.
+  - `Sleep`: na 10 s zonder vooruitgang doorgaan.
+  - `Gear.extra`: books maken.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** chests die eerder als leeg in het geheugen stonden opnieuw openen.
+
 ## 2026-12-24 · KLAAR · 0.9.82 librarians onthouden, trap opnieuw
 
 - **Door** Claude

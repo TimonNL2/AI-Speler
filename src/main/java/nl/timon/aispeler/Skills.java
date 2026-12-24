@@ -1859,9 +1859,13 @@ final class Skills {
         final Memory.Spot spot; final String name; final int seconds; private int t;
         UseSpot(Memory.Spot spot, String name, int seconds) { this.spot = spot; this.name = name; this.seconds = seconds; }
         public String titel() { return name + " gebruiken (" + Math.max(0, seconds - t / 20) + " s)"; }
+        private Repair xp;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > seconds * 20) { h.hold(c, Hands.Key.SNEAK, false); return Status.done(name + " gebruikt."); }
+            // De xp farm: slaan zoals bij levels halen (sword in de hand, ook zonder zicht). Gezien: hier stond hij 90 s
+            // met de pickaxe stil.
+            if (xpFarm(name)) { if (xp == null) xp = Repair.levels(1000, spot); var st = xp.tick(c, h); return st.state() == State.BEZIG ? Status.BUSY : st; }
             h.hold(c, Hands.Key.SNEAK, spot.houding().equals("sneaken"));
             turn(c, spot.yaw(), spot.pitch(), 1.5);
             switch (spot.actie()) {
@@ -2387,7 +2391,7 @@ final class Skills {
     /** Slapen tot het ochtend is (timon 23-12: 's nachts eerst slapen, dan hoeft hij niet zo veel mobs te killen).
      * Lukt het niet (mobs in de buurt, andere spelers wakker), dan gewoon door; nooit blijven hangen. */
     static final class Sleep implements Task {
-        final BlockPos bed; private Walk walk; private int ticks, inBed, clicks;
+        final BlockPos bed; private Walk walk; private int ticks, inBed, clicks, bedStill; private double bedBest;
         Sleep(BlockPos bed) { this.bed = bed; }
         public String titel() { return "Slapen tot het ochtend is"; }
         public void reset() { walk = null; }
@@ -2402,7 +2406,10 @@ final class Skills {
             if (inBed > 0) { Log.d("SLAPEN", "wakker, het is ochtend"); return Status.done(""); }
             if (!night(c)) return Status.done("");
             if (c.player.blockPosition().distSqr(bed) > 2 * 2) {
-                if (walk == null) walk = new Walk(bed, 1.8, "het bed");
+                if (walk == null) { walk = new Walk(bed, 1.8, "het bed"); bedBest = Double.MAX_VALUE; bedStill = 0; }
+                // Vast tegen een muur (gezien bij de uitgang van de hal): na 10 s zonder vooruitgang gewoon doorgaan.
+                double bd0 = c.player.blockPosition().distSqr(bed);
+                if (bd0 < bedBest - 1) { bedBest = bd0; bedStill = 0; } else if (++bedStill > 20 * 10) { Walk.stop(c, h); walk = null; Log.d("SLAPEN", "ik kom niet bij het bed, ik ga door"); return Status.done(""); }
                 var s = walk.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
                 walk = null;

@@ -176,6 +176,8 @@ final class Gear implements Skills.Task {
             int em = Math.min(64, 25 * miss);
             if (count(c, "minecraft:emerald") < em && fails.getOrDefault("emeralds halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:emerald", em - count(c, "minecraft:emerald")); if (f != null) { start("emeralds halen", f); return; } }
             if (count(c, "minecraft:book") < miss && fails.getOrDefault("books halen", 0) < 2) { var f = b.fetchTask(c, "minecraft:book", miss - count(c, "minecraft:book")); if (f != null) { start("books halen", f); return; } }
+            // Geen kist met books bekend: zelf maken (3 paper en 1 leather).
+            if (count(c, "minecraft:book") < miss && fails.getOrDefault("books maken", 0) < 2) { start("books maken", b.makeTask(c, new Plan.Maak("book", miss - count(c, "minecraft:book")))); return; }
             subKey = gkey; sub = new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel"));
             Log.d("GEAR", "start: " + gkey + " (" + miss + "x)");
             return;

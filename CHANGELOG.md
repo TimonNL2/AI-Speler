@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.83
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Kistgeheugen:** volle chests worden niet meer als leeg onthouden. Hij onthoudt de inhoud alleen als het open menu echt bij die chest hoort; eerder telde het menu van een anvil of een villager mee. Na een volle stand gelooft hij "leeg" pas als de chest na 2 s nog steeds leeg is.
+- **xp farm gebruiken** (bijvoorbeeld "haal 42 levels"): hij slaat nu, met het sword, net als bij levels halen. Eerder stond hij stil met de pickaxe.
+- **Slapen:** komt hij 10 s niet dichter bij het bed, dan gaat hij gewoon door.
+- **Books:** kent hij geen chest met books, dan maakt hij ze zelf van paper en leather. Heeft hij geen book bij zich, dan zegt hij dat, en niet "ik kan het niet betalen".
+
 ## 0.9.82
 
 Voor Minecraft 26.3 met Fabric API.

@@ -545,7 +545,7 @@ final class Stations {
                 }
                 if (!result.getItem().isEmpty() && level(result.getItem(), ench) >= minLv) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {
-                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? " (of ik kan het niet betalen)" : "")); }
+                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (Skills.count(c, Skills.item("minecraft:book")) == 0 ? " (ik heb geen book)" : " (of ik kan het niet betalen)") : "")); }
                     if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
                 }
                 int left = Access.left(cs), top = Access.top(cs);
