@@ -1157,13 +1157,14 @@ final class Resources {
         }
         /** Mag ik dit blok weghakken in een gang? Lucht mag ook (een gat in de gang). Geen lava of water binnen 2. */
         static boolean falling(net.minecraft.world.level.block.state.BlockState st) { return st.getBlock() instanceof net.minecraft.world.level.block.FallingBlock; }
-        static boolean diggable(Minecraft c, BlockPos q) {
+        static boolean diggable(Minecraft c, BlockPos q) { return diggable(c, q, false, false); }
+        static boolean diggable(Minecraft c, BlockPos q, boolean waterBelow, boolean waterBeside) {
             var lvl = c.level; var st = lvl.getBlockState(q);
             // Geen gravel of zand boven de gang: dat valt op je hoofd en je stikt (gezien in een debris-gang).
             if (falling(lvl.getBlockState(q.above()))) return false;
             if (!st.getFluidState().isEmpty()) return false;
             // Geen water ernaast: dan loopt de gang vol.
-            for (var d : Direction.values()) if (!lvl.getFluidState(q.relative(d)).isEmpty()) return false;
+            for (var d : Direction.values()) if (!lvl.getFluidState(q.relative(d)).isEmpty() && !(d == Direction.DOWN && waterBelow) && !(d.getAxis().isHorizontal() && waterBeside)) return false;
             if (!st.isAir() && (st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || World.id(st).matches(".*(gravel|sand|concrete_powder|magma_block)$"))) return false;
             return !hotNear(lvl, q, 2);
         }

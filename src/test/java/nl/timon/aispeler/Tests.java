@@ -1122,6 +1122,10 @@ public class Tests {
             var s3 = new DigOut.Search(0, 10, 0, (x, y, z) -> pit.at(x, y, z) == 1 ? -1 : pit.at(x, y, z)); int r3; do r3 = s3.step(1000); while (r3 == 0);
             ok(r3 == -1, "nergens veilig te hakken: niets doen");
             var s4 = new DigOut.Search(0, 30, 0, pit); ok(s4.step(1000) == 1 && s4.path.size() == 1, "al buiten: niets te doen");
+            // Diep in een grote grot: naar boven tot de grond op y 64, om lava recht boven mij heen.
+            DigOut.Grid cave = (x, y, z) -> y >= 64 ? 0 : y >= 8 && y <= 12 && Math.abs(x) < 30 && Math.abs(z) < 30 ? 0 : y >= 30 && y <= 33 && Math.abs(x) < 4 && Math.abs(z) < 4 ? -1 : 1;
+            var s5 = new DigOut.Search(0, 8, 0, cave, (x, y, z) -> y >= 64 ? 1 : 0, 64); int r5; do r5 = s5.step(400); while (r5 == 0);
+            ok(r5 == 1 && s5.path.getLast()[1] == 64 && s5.path.size() < 75 && s5.path.stream().noneMatch(pa -> cave.at(pa[0], pa[1], pa[2]) < 0), "uit een grot helemaal naar boven (" + s5.path.size() + " stappen)");
         }
         { var up = Skills.steep(.5, 1.62, .5, .5, 5.1, .5, 0, 0, 37); var side = Skills.steep(.9, 1.62, .5, 1.1, 5.1, .5, 1, 0, 37); ok(up[0] == 37 && up[1] == -90 && Math.abs(side[0] + 90) < .01 && side[1] < -85 && side[1] > -90, "mikken op een ore bijna recht boven mij: " + side[0] + " " + side[1]); }
         ok(new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("verzamel 20 clay_ball")) && new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("haal 20 clay")) && new Plan.Maak("oak_log", 32).equals(Plan.quickCollect("hak 32 oak logs")) && Plan.quickCollect("haal 3 chests") == null && Plan.quickCollect("verzamel de materialen") == null, "verzamel 20 clay_ball: zelf halen, niet alleen erheen");

@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.36
+
+- Gezien op 0.15.34: moss 22 van 22 zelf gehaald. Daarna vast in een grot met water, "geen route op de kaart", en tegen het plafond blijven zwemmen; met de hand bevrijd.
+- Veranderd: `DigOut` kan nu helemaal naar boven (`toSurface`, `best`), gebruikt door `Skills.Go`, `FlyRoute`, de redder onder water en Coach. Kisten pas na 3 keer missen overslaan.
+- Open: bij twee kisten stond het vizier precies de andere kant op. Oorzaak onbekend; de OPENEN-regel logt nu kijkrichting en doelrichting.
+- Getest: bouw en controles (zoeken naar boven zonder het spel).
+- Nog in het spel testen: terug naar boven na een grot, ook met water.
+
 ## 2026-12-24 0.15.35
 
 - Gezien op 0.15.34.1: ice, powder snow, warped gate en sign lukten zelf. Moss stopte op 3 van 25, een shulker op de grond kwam 4 keer niet in het vizier.

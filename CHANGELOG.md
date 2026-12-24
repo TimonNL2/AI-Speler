@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.36
+
+- Diep onder de grond en het doel ligt boven: hij zoekt zelf een weg naar boven tot in de open lucht en hakt zich erdoor. Nooit langs lava en niet bij gebouwen. Eerst vloog hij door de grot terug en liep daar vast.
+- Onder water met een plafond boven zich: na 4 seconden hakt hij naar boven, in plaats van ertegenaan te blijven duwen.
+- Een kist die één keer niet in het vizier kwam, slaat hij niet meer over voor de rest van de opdracht. Pas na 3 keer.
+- In het logboek staat nu ook waar hij heen kijkt en waar hij heen zou moeten kijken als mikken niet lukt.
+
 ## 0.15.35
 
 - Minen: loopt hij even vast, dan slaat hij alleen dat ene block over en niet de hele plek. Liggen er nog blocks, dan doet hij nog een ronde voor hij wegvliegt. Gezien: weg met 3 van de 25 moss terwijl er 22 lagen.

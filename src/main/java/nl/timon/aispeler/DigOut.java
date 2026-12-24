@@ -20,6 +20,10 @@ final class DigOut implements Skills.Task {
         private final Map<Long, double[]> best = new HashMap<>(); private final Map<Long, int[]> prev = new HashMap<>();
         private final Set<Long> closed = new HashSet<>(), done = new HashSet<>(); private int seen;
         List<int[]> path = List.of();
+        /** Alleen bij "helemaal naar boven": wanneer ben ik er, en hoe hoog ligt de grond (stuurt het zoeken recht omhoog). */
+        private Grid top; private int surface = Integer.MIN_VALUE;
+        Search(int x, int y, int z, Grid grid, Grid top, int surface) { this(x, y, z, grid); this.top = top; this.surface = surface; }
+        private double guess(int y) { return top == null ? 0 : 5.2 * Math.max(0, surface - y); }
         Search(int x, int y, int z, Grid grid) { this.grid = grid; start = new int[] { x, y, z }; best.put(key(start), new double[] { 0 }); open.add(new double[] { 0, x, y, z }); }
         private static long key(int[] p) { return ((long) (p[0] & 0x3ffffff) << 38) | ((long) (p[2] & 0x3ffffff) << 12) | (p[1] & 0xfff); }
         private boolean free(int x, int y, int z) { return grid.at(x, y, z) == 0 && grid.at(x, y + 1, z) == 0; }
@@ -39,11 +43,11 @@ final class DigOut implements Skills.Task {
         /** 1 = gevonden, 0 = nog bezig, -1 = geen weg. */
         int step(int budget) {
             while (budget-- > 0) {
-                var top = open.poll(); if (top == null || seen > MAX) return -1;
-                var p = new int[] { (int) top[1], (int) top[2], (int) top[3] };
+                var a0 = open.poll(); if (a0 == null || seen > MAX) return -1;
+                var p = new int[] { (int) a0[1], (int) a0[2], (int) a0[3] };
                 if (!done.add(key(p))) continue;
                 seen++;
-                if (outside(p)) {
+                if (top != null ? top.at(p[0], p[1], p[2]) == 1 : outside(p)) {
                     var out = new ArrayList<int[]>(); for (var a = p; a != null; a = prev.get(key(a))) out.add(a);
                     Collections.reverse(out); path = out; return 1;
                 }
@@ -53,9 +57,9 @@ final class DigOut implements Skills.Task {
                     int feet = grid.at(n[0], n[1], n[2]), head = grid.at(n[0], n[1] + 1, n[2]);
                     if (feet < 0 || head < 0) continue;
                     // Liever omhoog of opzij dan omlaag; elk blok hakken telt als twee vakjes extra vliegen.
-                    double cost = top[0] + 1 + 2 * (feet + head) + (d[1] < 0 ? .5 : 0);
+                    double cost = best.get(key(p))[0] + 1 + 2 * (feet + head) + (d[1] < 0 ? .5 : 0);
                     var b = best.get(key(n));
-                    if (b == null || cost < b[0]) { best.put(key(n), new double[] { cost }); prev.put(key(n), p); open.add(new double[] { cost, n[0], n[1], n[2] }); }
+                    if (b == null || cost < b[0]) { best.put(key(n), new double[] { cost }); prev.put(key(n), p); open.add(new double[] { cost + guess(n[1]), n[0], n[1], n[2] }); }
                 }
             }
             return 0;
@@ -67,28 +71,47 @@ final class DigOut implements Skills.Task {
     static boolean busy() { return System.currentTimeMillis() - busyT < 300; }
     /** Hier net nog geprobeerd en niet gelukt? Dan niet meteen weer. */
     static boolean hopeless(BlockPos me) { return failAt != null && failAt.distSqr(me) < 4 * 4 && System.currentTimeMillis() - failT < 60_000; }
+    /** Helemaal naar boven, tot onder de open lucht (gezien 24-12: in een grot met water na het moss halen; gewoon "uit het gat" vond daar
+     * de grot zelf goed genoeg, en elke vlucht gaf "geen route op de kaart"). Mag ook door water heen, nooit langs lava. */
+    private final boolean up; private int startY = Integer.MIN_VALUE;
+    DigOut() { this(false); }
+    private DigOut(boolean up) { this.up = up; }
+    /** Zit ik diep onder de grond: dan helemaal naar boven, anders gewoon uit het gat. */
+    static DigOut best(Minecraft c) { return new DigOut(deep(c)); }
+    static DigOut toSurface() { return new DigOut(true); }
+    boolean surfacing() { return up; }
+    static int ground(Minecraft c, int x, int z) { return c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z); }
+    /** In de overworld, minstens 12 blokken onder de grond boven mij. */
+    static boolean deep(Minecraft c) {
+        var me = c.player.blockPosition();
+        return c.level.dimension().identifier().toString().equals("minecraft:overworld") && me.getY() < 56 && ground(c, me.getX(), me.getZ()) - me.getY() >= 12;
+    }
     private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private Skills.Task sub; private boolean mining;
     private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
-    public String titel() { return "Uit het gat komen"; }
+    public String titel() { return up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
     public String doing() { return path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
     public void reset() { sub = null; }
 
     private int look(Minecraft c, BlockPos q) {
         var l = c.level; if (!l.hasChunkAt(q)) return -1;
         var st = l.getBlockState(q);
+        if (up && st.getCollisionShape(l, q).isEmpty() && st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return Resources.Dig.hotNear(l, q, 1) ? -1 : 0;
         if (st.getCollisionShape(l, q).isEmpty()) return st.getFluidState().isEmpty() && !Resources.Dig.hotNear(l, q, 1) && !World.danger(st) ? 0 : -1;
-        return bad.contains(q) || !mayDig(c, q) ? -1 : 1;
+        return bad.contains(q) || !may(c, q) ? -1 : 1;
     }
     /** Mag dit blok weg: gewone grond, geen lava, water, zand of gravel erbij, en niets gebouwds of een bekende kist in de buurt. */
-    static boolean mayDig(Minecraft c, BlockPos q) {
+    static boolean mayDig(Minecraft c, BlockPos q) { return mayDig(c, q, false, false); }
+    private static boolean mayDig(Minecraft c, BlockPos q, boolean waterBelow, boolean waterBeside) {
         var l = c.level;
-        if (l.getBlockEntity(q) != null || !Resources.Dig.diggable(c, q)) return false;
+        if (l.getBlockEntity(q) != null || !Resources.Dig.diggable(c, q, waterBelow, waterBeside)) return false;
         for (int[] o : new int[][] { { 0, 0 }, { 5, 0 }, { -5, 0 }, { 0, 5 }, { 0, -5 } }) if (Resources.Dig.built(l, q.offset(o[0], 0, o[1]))) return false;
         var m = Memory.current; if (m == null) return true;
         String dim = l.dimension().identifier().toString();
         for (var ch : m.chests()) if (ch.dim().equals(dim) && q.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) < 16 * 16) return false;
         return true;
     }
+    /** Naar boven door een plafond boven water: water eronder (of vlak bij het begin ernaast) mag dan. */
+    private boolean may(Minecraft c, BlockPos q) { return mayDig(c, q, up, up && q.getY() <= startY + 3); }
     private void again(String why) { Log.d("UITGANG", why + ": opnieuw zoeken"); path = null; search = null; sub = null; memo.clear(); tries++; }
 
     public Skills.Status tick(Minecraft c, Hands h) {
@@ -98,12 +121,13 @@ final class DigOut implements Skills.Task {
         return s;
     }
     private Skills.Status run(Minecraft c, Hands h) {
-        var me = c.player.blockPosition();
+        var me = c.player.blockPosition(); if (startY == Integer.MIN_VALUE) startY = me.getY();
         if (path == null) {
             if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
             if (search == null) {
                 h.releaseAll(c);
-                search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))));
+                search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))),
+                    up ? (x, y, z) -> y >= ground(c, x, z) ? 1 : 0 : null, up ? ground(c, me.getX(), me.getZ()) : 0);
             }
             int r = search.step(400);
             if (r == 0) return Skills.Status.BUSY;
@@ -120,7 +144,7 @@ final class DigOut implements Skills.Task {
             Skills.Mine.release(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return Skills.Status.fail("Mijn inventaris is vol.");
             if (s.state() == Skills.State.MISLUKT) { again(was ? "hakken lukte niet" : "stap lukte niet (" + s.info() + ")"); return Skills.Status.BUSY; }
-            if (!was) i++; else if (++dug > 80) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
+            if (!was) i++; else if (++dug > (up ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
             return Skills.Status.BUSY;
         }
         if (i >= path.size()) { Log.d("UITGANG", "buiten bij " + me.toShortString()); return Skills.Status.done(""); }
@@ -130,10 +154,10 @@ final class DigOut implements Skills.Task {
         if (solid(c, next)) cells.add(next);
         if (!cells.isEmpty()) {
             // Vlak voor het hakken nog een keer kijken: lava kan intussen gestroomd zijn.
-            for (var q : cells) if (!mayDig(c, q)) { bad.add(q); again("niet veilig om te hakken bij " + q.toShortString()); return Skills.Status.BUSY; }
+            for (var q : cells) if (!may(c, q)) { bad.add(q); again("niet veilig om te hakken bij " + q.toShortString()); return Skills.Status.BUSY; }
             if (cells.stream().anyMatch(bad::contains)) { again("blok bleef staan"); return Skills.Status.BUSY; }
             var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(2));
-            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hoverOk = true;
+            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hoverOk = true; m.noWaterPlug = up;
             bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
             return Skills.Status.BUSY;
         }

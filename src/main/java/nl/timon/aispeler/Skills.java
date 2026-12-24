@@ -474,7 +474,7 @@ final class Skills {
             var state = lvl.getBlockState(current);
             if (state.isAir() || !want(current, state)) {
                 // Kwam er lava of water vrij? Dan dichtmaken zoals jij dat doet, voor hij verder hakt.
-                boolean water = !wet && Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
+                boolean water = !wet && !noWaterPlug && Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
                 for (var q : List.of(current, current.above(), current.below(), current.north(), current.south(), current.east(), current.west())) {
                     var fs = c.level.getBlockState(q).getFluidState();
                     if (fs.isEmpty() || leaks.contains(q)) continue;
@@ -716,6 +716,8 @@ final class Skills {
             return null;
         }
         /** Voor clay met Respiration op: onder water staan en vliegen mag (alleen water, nooit lava). */
+        /** Vrijgekomen water laten lopen (op weg naar boven door een plafond met water eronder). */
+        boolean noWaterPlug;
         private boolean wet, wetLooked;
         private static boolean open(net.minecraft.world.level.Level l, BlockPos q, boolean wet) {
             var f = l.getFluidState(q);
@@ -1447,7 +1449,9 @@ final class Skills {
         void reset() { move = null; forced = null; wait = 0; miss = 0; }
         Status tick(Minecraft c, Hands h) {
             var st = tick0(c, h);
-            if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); FAILS.merge(box.immutable(), 1, Integer::sum); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
+            // Niet kunnen mikken is vaak een kwestie van opnieuw proberen: pas na 3 keer telt de kist als onbereikbaar (gezien: blue_ice
+            // overgeslagen omdat de kist met packed_ice één keer niet in het vizier kwam).
+            if (st.state() == State.MISLUKT) { int n = FAILS.merge(box.immutable(), 1, Integer::sum); if (n >= 3 || !st.info().contains("vizier")) UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
             return st;
         }
         /** Vliegend een plek met zicht op de kist: erboven als daar ruimte is, anders schuin ernaast (gezien: de uitvoerkist
@@ -2160,6 +2164,10 @@ final class Skills {
                 if (flew && !triedOut) {
                     triedOut = true;
                     var out = outside(c, to);
+                    // Diep onder de grond en het doel ligt boven: door de grot terugvliegen liep dood (24-12), dus zelf recht naar boven.
+                    if (out == null && to.getY() - feet.getY() >= 12 && DigOut.deep(c) && !DigOut.hopeless(feet)) {
+                        Log.d("UITGANG", "diep onder de grond: eerst naar boven"); inner = new Optional(DigOut.toSurface(), "Naar boven"); goingOut = true; return Status.BUSY;
+                    }
                     if (out != null) { Log.d("LOPEN", "dak boven mij: eerst naar buiten bij " + out.toShortString()); inner = new Optional(new Walk(out, .8, "buiten"), "Naar buiten"); goingOut = true; return Status.BUSY; }
                 }
                 inner = flew ? FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()))
@@ -2283,7 +2291,7 @@ final class Skills {
         private DigOut out; private int outs;
         private boolean digOut(Minecraft c, Hands h) {
             if (outs >= 2 || DigOut.hopeless(c.player.blockPosition())) return false;
-            outs++; out = new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
+            outs++; out = to.getY() - c.player.getBlockY() >= 12 ? DigOut.best(c) : new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
             Log.d("UITGANG", "geen vrije weg naar " + to.toShortString() + ": eerst uit het gat"); return true;
         }
         public Status tick(Minecraft c, Hands h) {
@@ -2777,9 +2785,15 @@ final class Skills {
         return sb.toString();
     }
     /** Waarom neerzetten niet lukt: voor het logboek. */
+    /** Waar ik heen kijk en waar ik heen zou moeten kijken (gezien: het vizier stond precies de andere kant op dan de kist). */
+    private static String gaze(Minecraft c, BlockPos at) {
+        var p = c.player; var aim = World.aimUse(c, at, REACH); if (aim == null) return ", geen mikpunt";
+        var d = aim.subtract(p.getEyePosition());
+        return String.format(java.util.Locale.ROOT, ", kijk %.0f/%.0f, moet %.0f/%.0f (punt %.2f %.2f %.2f)", wrap(p.getYRot()), p.getXRot(), Math.toDegrees(Math.atan2(-d.x, d.z)), Math.toDegrees(-Math.atan2(d.y, Math.hypot(d.x, d.z))), aim.x, aim.y, aim.z);
+    }
     static String why(Minecraft c, BlockPos at) {
         var p = c.player; String hit = c.hitResult instanceof BlockHitResult b ? World.id(c.level.getBlockState(b.getBlockPos())) + " " + b.getBlockPos().toShortString() + " " + b.getDirection() : String.valueOf(c.hitResult == null ? null : c.hitResult.getType());
-        return "lukt niet bij " + at.toShortString() + ": daar " + World.id(c.level.getBlockState(at)) + ", eronder " + World.id(c.level.getBlockState(at.below()))
+        return "lukt niet bij " + at.toShortString() + ": daar " + World.id(c.level.getBlockState(at)) + ", eronder " + World.id(c.level.getBlockState(at.below())) + gaze(c, at)
             + ", ik sta op " + p.blockPosition().toShortString() + " (oog " + String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", p.getEyePosition().x, p.getEyePosition().y, p.getEyePosition().z) + "), vast " + Workbench.id(p.getMainHandItem())
             + ", mik " + hit + ", entiteiten op de plek " + c.level.getEntities(p, new AABB(at)).stream().map(e -> e.getType().toShortString()).toList() + ", menu " + (c.gui.screen() == null ? "-" : c.gui.screen().getClass().getSimpleName());
     }

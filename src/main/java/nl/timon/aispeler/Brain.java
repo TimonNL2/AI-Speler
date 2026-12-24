@@ -119,7 +119,7 @@ public final class Brain {
         extra.clear(); task = null; step++; paused = false; hands.settle();
         say.accept("Stap overgeslagen.");
     }
-    private boolean rescuing;
+    private boolean rescuing; private long rescueT;
     /** Houdt de springtoets vast zolang je onder water bent met minder dan driekwart lucht; laat hem los zodra je boven bent. */
     private long lavaSince;
     /** Uit de lava: naar de dichtstbijzijnde droge plek kijken, springen en vooruit (in lava zwem je zo omhoog en eruit).
@@ -532,11 +532,18 @@ public final class Brain {
         if ((plan != null && !paused || fallKey > 0) && fallCatch(c)) return;
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
-        if (plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
+        // Al 4 s omhoog zwemmen zonder lucht: er zit een plafond boven mij (gezien 24-12: 2 minuten tegen het dak van een grot geduwd).
+        // Dan hakken: de redder laat de weg naar boven zijn gang gaan.
+        boolean surfacing = extra.peek() instanceof DigOut o && o.surfacing();
+        if (rescuing && !surfacing && plan != null && !paused && !waitingHelp && c.player != null && c.player.isUnderWater() && System.currentTimeMillis() - rescueT > 4000
+            && !DigOut.hopeless(c.player.blockPosition()) && Skills.Unstuck.headroom(c, c.player.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            Log.d("UITGANG", "geen lucht boven mij, ik hak naar boven"); rescuing = false; hands.releaseAll(c); extra.push(DigOut.toSurface()); surfacing = true;
+        }
+        if (!surfacing && plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
             && c.player != null && !c.player.isInLava() && (Skills.diver(c)
                 ? (c.player.isUnderWater() || rescuing) && needAir(c.player.getAirSupply(), c.player.getMaxAirSupply(), c.player.getHealth(), rescuing, true)
                 : c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40)) {
-            boolean was = rescuing; rescuing = true;
+            boolean was = rescuing; rescuing = true; if (!was) rescueT = System.currentTimeMillis();
             if (!was) hands.releaseAll(c);
             // Met mijn hoofd boven water en vliegend: daar blijven hangen tot de lucht vol is.
             if (!c.player.isUnderWater() && Skills.Fly.flying(c)) { hands.hold(c, Hands.Key.SPRING, false); return; } if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
@@ -825,7 +832,7 @@ public final class Brain {
             case ANDERE_PLEK -> { if (!run.unstick(why)) return false; hands.releaseAll(c); }
             case OVERSLAAN -> { if (!run.defer(why)) return false; hands.releaseAll(c); }
             case OPNIEUW -> { hands.releaseAll(c); task = null; }
-            case OPEN_RUIMTE -> { hands.releaseAll(c); run.reset(); extra.push(new DigOut()); }
+            case OPEN_RUIMTE -> { hands.releaseAll(c); run.reset(); extra.push(DigOut.best(c)); }
             case LOSKOMEN -> { hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); }
             case TERUG -> { hands.releaseAll(c); run.reset(); extra.push(new Skills.Go(goodAt, "de plek waar het wel lukte")); }
         }
