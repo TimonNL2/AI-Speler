@@ -389,7 +389,7 @@ final class Resources {
                 if (++tries > 3) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
                 return Skills.Status.BUSY;
             }
-            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 260; route.maxExpanded = 200_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
+            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 450; route.maxExpanded = 400_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
             int res = route.step(c, 5000);
             if (res == 0) return Skills.Status.BUSY;
             var r = route; route = null;
@@ -593,7 +593,7 @@ final class Resources {
             int res = r.step(c, 5000);
             if (res == 0) { pending = true; return List.of(); }
             route = null;
-            if (res < 0) { tried.add(r.goal); NO_ROUTE.add(r.goal); Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            if (res < 0) { tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); // pas echt onthouden als er veel bekeken is (gezien: naast gravel kon hij nergens heen, en werden alle 31 debris afgestreept) Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
             way = List.of();
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong

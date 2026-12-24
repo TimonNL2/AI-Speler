@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.95
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Debris zonder route:** die streept hij alleen voorgoed af als hij echt veel heeft gezocht. Eerder kon hij naast gravel nergens heen, en streepte hij in één keer alle 31 debris af.
+- **Gang terug naar het portaal** mag langer zijn: hij zoekt verder en accepteert een langere gang.
+
 ## 0.9.94
 
 Voor Minecraft 26.3 met Fabric API. Belangrijke veiligheidsfix.
