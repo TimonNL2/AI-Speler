@@ -27,6 +27,8 @@ final class Resources {
             case "ice", "packed_ice", "blue_ice" -> "minecraft:" + id; // alleen met silk touch
             case "diamond" -> "minecraft:diamond_ore"; // timon 24-12: "zorg dat hij ook diamonds en lapis kan mijnen"
             case "lapis_lazuli" -> "minecraft:lapis_ore";
+            case "raw_iron" -> "minecraft:iron_ore"; // geen iron in de kisten: zelf minen en smelten
+            case "coal" -> "minecraft:coal_ore";
             case "quartz" -> "minecraft:nether_quartz_ore";
             case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
@@ -68,6 +70,12 @@ final class Resources {
         /** Zoveel iron pickaxes maak ik erbij voor een mijnreis: samen goed voor zo'n 500 blokken. */
         static int extra(int uses) { return uses >= 450 ? 0 : uses >= 200 ? 1 : 2; }
         /** Welke pickaxes ik nu moet craften (de eerste die kan), leeg = nog genoeg. */
+        /** Iron en coal: daar is een stone pickaxe goed genoeg voor (en iron is juist wat ik mis). */
+        static boolean simple(String block) { return block.endsWith("iron_ore") || block.endsWith("coal_ore"); }
+        static List<String> wanted(int ore, int other, boolean simple) {
+            if (simple) return ore <= 5 || ore <= 40 && other <= 0 ? List.of("minecraft:stone_pickaxe") : List.of();
+            return wanted(ore, other);
+        }
         static List<String> wanted(int ore, int other) {
             if (ore <= 5) return List.of("minecraft:iron_pickaxe");
             return ore <= 40 && other <= 0 ? List.of("minecraft:stone_pickaxe", "minecraft:iron_pickaxe") : List.of();
@@ -80,7 +88,7 @@ final class Resources {
         /** Vóór een mijnreis: wat ik mis uit de kisten halen of craften, of null als ik genoeg heb. */
         static Skills.Task before(Minecraft c, String block) {
             if (supply == null) return null;
-            int had = uses(c, block)[0], n = extra(had);
+            int had = uses(c, block)[0]; boolean simple = simple(block); final int n = simple ? had >= 250 ? 0 : 2 : extra(had);
             boolean bare = Skills.count(c, Skills.item("crafting_table")) == 0 || Skills.count(c, Skills.item("stick")) < 4;
             if (n == 0 && (!bare || had >= 1500)) return null;
             var seq = new ArrayList<Skills.Task>();
@@ -89,9 +97,14 @@ final class Resources {
             // De crafting table eerst: zonder werkbank lukt de pickaxe niet (gezien 24-12: 7 iron en 2 sticks, en geen hout).
             seq.add(new Skills.Optional(new Skills.Later("Crafting table maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("crafting_table")) > 0 ? new Skills.Wait(0) : supply.apply("crafting_table", 1)), "Crafting table voor de mijnreis"));
             seq.add(new Skills.Optional(new Skills.Later("Sticks maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("stick")) >= 8 + 2 * n ? new Skills.Wait(0) : supply.apply("stick", 8 + 2 * n)), "Sticks voor de mijnreis"));
-            if (n > 0) seq.add(new Skills.Optional(new Skills.Later("Iron pickaxes maken", () -> supply.apply("iron_pickaxe", n)), "Pickaxes voor de mijnreis"));
+            if (n > 0 && simple) {
+                seq.add(new Skills.Optional(new Skills.Later("Stone pickaxes maken", () -> supply.apply("stone_pickaxe", n)), "Pickaxes voor de mijnreis"));
+                // Geen cobblestone en niets om het mee te halen: met een wooden pickaxe beginnen.
+                seq.add(new Skills.Later("Pickaxe nakijken", () -> { var u = uses(Minecraft.getInstance(), block); return u[0] > 0 ? new Skills.Wait(0)
+                    : new Skills.Seq(List.of(new Skills.Optional(new Skills.Later("Wooden pickaxe maken", () -> supply.apply("wooden_pickaxe", 1)), "Wooden pickaxe"), new Skills.Optional(new Skills.Later("Stone pickaxes maken", () -> supply.apply("stone_pickaxe", n)), "Pickaxes voor de mijnreis"))); }));
+            } else if (n > 0) seq.add(new Skills.Optional(new Skills.Later("Iron pickaxes maken", () -> supply.apply("iron_pickaxe", n)), "Pickaxes voor de mijnreis"));
             seq.add(takeTable());
-            Log.d("GEREEDSCHAP", "voor de mijnreis: nog " + had + " blokken met deze pickaxes, " + n + " iron pickaxes erbij, plus sticks en een crafting table");
+            Log.d("GEREEDSCHAP", "voor de mijnreis: nog " + had + " blokken met deze pickaxes, " + n + (simple ? " stone" : " iron") + " pickaxes erbij, plus sticks en een crafting table");
             return new Skills.Seq(seq);
         }
         /** Mijn eigen neergezette werkbank hier weer oppakken. */
@@ -133,7 +146,7 @@ final class Resources {
     /** Hoeveel items één blok oplevert. */
     static int per(String item) { return item.endsWith("clay_ball") || item.endsWith("snowball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : item.endsWith("glowstone_dust") ? 2 : 1; }
     /** Zit diep in de overworld: daarvoor graaf ik een eigen gang, ver van alles wat ik ken. */
-    static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore");
+    static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore", "minecraft:iron_ore", "minecraft:coal_ore");
     static boolean deep(String item) { var b = blockFor(item); return b != null && DEEP.contains(b); }
     /** Mag ook met "zelf graven uit": hiervoor maakt hij een eigen mijnreis, ver van alles wat ik ken. */
     static boolean own(String item) { return deep(item) || "minecraft:ancient_debris".equals(blockFor(item)); }
@@ -886,7 +899,7 @@ final class Resources {
                 return Skills.Status.BUSY;
             }
             if (DEEP.contains(block) && c.gui.screen() == null && toss == null) {
-                var left = Kit.uses(c, block); var ids = Kit.wanted(left[0], left[1]);
+                var left = Kit.uses(c, block); var ids = Kit.wanted(left[0], left[1], Kit.simple(block));
                 if (!ids.isEmpty() && System.currentTimeMillis() > craftWait) {
                     craft = Kit.here(c, ids);
                     if (craft != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
@@ -1334,9 +1347,9 @@ final class Resources {
         boolean debris() { return block.endsWith("ancient_debris") || DEEP.contains(block); }
         /** Tussen welke hoogtes ik zoek, en op welke hoogte de gang rechtdoor gaat. Diamonds: gang op y -52, net boven de
          * lava die onder y -54 ligt. */
-        int lo() { return block.endsWith("diamond_ore") ? -63 : block.endsWith("lapis_ore") ? -40 : 8; }
-        int hi() { return block.endsWith("diamond_ore") ? -20 : block.endsWith("lapis_ore") ? 40 : 24; }
-        int level() { return block.endsWith("diamond_ore") ? -52 : block.endsWith("lapis_ore") ? 0 : 15; }
+        int lo() { return block.endsWith("diamond_ore") ? -63 : block.endsWith("lapis_ore") ? -40 : block.endsWith("coal_ore") ? 30 : 8; }
+        int hi() { return block.endsWith("diamond_ore") ? -20 : block.endsWith("lapis_ore") ? 40 : block.endsWith("iron_ore") ? 56 : block.endsWith("coal_ore") ? 90 : 24; }
+        int level() { return block.endsWith("diamond_ore") ? -52 : block.endsWith("lapis_ore") ? 0 : block.endsWith("iron_ore") ? 16 : block.endsWith("coal_ore") ? 48 : 15; }
         /** Kortste rechte gang (max 3 blokken) van lucht naar p, door blokken die je gewoon kunt breken. Null: geen. */
         static List<BlockPos> tunnel(Minecraft c, BlockPos p, int max) {
             var lvl = c.level; List<BlockPos> best = null;

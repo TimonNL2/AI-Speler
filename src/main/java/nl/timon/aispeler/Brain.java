@@ -1664,7 +1664,7 @@ public final class Brain {
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new Gear(this);
             case Plan.Netherite u -> new Gear.Netherite(this);
-            case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Diamonds en lapis minen kan alleen in de overworld."); }
+            case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Ores minen kan alleen in de overworld."); }
             case Plan.GearSet gs -> new GearSet(this, gs);
             case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
             case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));

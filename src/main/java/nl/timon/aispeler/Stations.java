@@ -109,11 +109,16 @@ final class Stations {
 
     /** Smelten in een oven: ingrediënt en brandstof erin, wachten, resultaat eruit. Wat over is gaat terug. */
     static final class Smelt extends Station {
-        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut, noFuel; boolean finishing;
+        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut, noFuel; boolean finishing, askedOven, askedFuel;
         Smelt(Crafting.Step s) { super("minecraft:furnace", "oven"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelten: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return "oven: " + got + " van " + want + " klaar"; }
         public Skills.Status tick(Minecraft c, Hands h) {
+            // Geen oven hier en geen bij me: eerst een maken (8 cobblestone).
+            if (sub == null && c.gui.screen() == null && !askedOven && Resources.supply != null && Skills.count(c, Skills.item(block)) == 0 && find(c, block, 24) == null) {
+                askedOven = true; Log.d("OVEN", "geen furnace hier: ik maak er een");
+                sub = new Skills.Optional(Resources.supply.apply("furnace", 1), "Furnace maken");
+            }
             var r = reach(c, h, AbstractFurnaceMenu.class);
             if (r != null) return r;
             var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (AbstractFurnaceMenu) s.getMenu();
@@ -132,7 +137,7 @@ final class Stations {
             }
             // Zonder brandstof leg ik er niets in.
             if (input.getItem().isEmpty() && !m.isLit() && fuel.getItem().isEmpty() && invMatch(c, s, st -> fuelValue(Workbench.id(st)) > 0) == null) {
-                Hands.closeScreen(c); return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+                Hands.closeScreen(c); return fuel();
             }
             int left = want - got - (input.getItem().isEmpty() ? 0 : input.getItem().getCount());
             if (left > 0 && (input.getItem().isEmpty() || Workbench.id(input.getItem()).equals(in) && input.getItem().getCount() < input.getItem().getMaxStackSize())) {
@@ -149,7 +154,7 @@ final class Stations {
                     // De invoer niet achterlaten (gezien: ancient debris bleef in de furnace liggen).
                     Hands.click(c, input, true);
                     if (++noFuel < 3) return Skills.Status.BUSY;
-                    Hands.closeScreen(c); return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+                    Hands.closeScreen(c); return fuel();
                 }
                 int need = Math.max(1, (int) Math.ceil(queued / v));
                 var from = invSlot(c, s, best);
@@ -160,6 +165,13 @@ final class Stations {
             if (queued == 0 && !burning && invSlot(c, s, in) == null) { finishing = true; return Skills.Status.BUSY; }
             if (++idle > 20 * 15 / 4) { finishing = true; Brain.note("Oven deed 15 s niets (" + titel() + ")."); }
             return Skills.Status.BUSY;
+        }
+        /** Brandstof op: eerst coal halen (uit een kist of zelf minen), daarna weer hier verder. */
+        private Skills.Status fuel() {
+            if (askedFuel || Resources.supply == null) return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+            askedFuel = true; open = null; noFuel = 0; int n = Math.max(1, (want - got + 7) / 8);
+            Log.d("OVEN", "geen brandstof: eerst " + n + " coal halen");
+            sub = new Skills.Optional(Resources.supply.apply("coal", n), "Coal halen"); return Skills.Status.BUSY;
         }
     }
 

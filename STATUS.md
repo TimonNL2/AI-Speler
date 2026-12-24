@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.49
+
+- Nieuw: `raw_iron` en `coal` in `Resources.blockFor` en `DEEP`, `Kit.simple` (stone pickaxes), `Smelt` vraagt zelf om furnace en coal, `Crafting` kiest raw iron als er niets van iron is.
+- Getest: bouw en controles. Nog in het spel testen: iron minen en smelten.
+
 ## 2026-12-24 0.15.48
 
 - In het spel bevestigd met 0.15.47: 12 van de 15 diamonds zonder hulp, en de weg terug door zijn eigen gang.

@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.49
+
+- Nieuw: iron en coal minen. Ligt er geen iron in de kisten, dan mint hij iron ore (y 8 tot 56, ver van je base) en smelt hij de raw iron. Hiervoor gebruikt hij stone pickaxes.
+- "@ai mine 32 iron", "@ai mine 32 coal" en "@ai haal 10 iron ingots" werken direct.
+- Smelten: heeft hij geen furnace of brandstof, dan maakt hij eerst een furnace en haalt of mint hij coal.
+
 ## 0.15.48
 
 - Crafting table onder de grond: alleen op een plek die hij vanaf zijn plek kan aanklikken. Is die er niet, dan hakt hij eerst een blok uit de wand.

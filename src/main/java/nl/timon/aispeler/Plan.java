@@ -249,8 +249,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** "mine 20 diamonds", "haal 64 lapis uit de grond": direct minen, of null. */
     static Mijn mineOrder(String text) {
-        var m = java.util.regex.Pattern.compile("(?:kan je |kun je |ga )?(?:mine|min|mijn|graaf|delf|ga)(?:en)? (?:even |nog )?(?:(\\d{1,3}) )?(diamonds?|diamanten|lapis(?: lazuli)?)(?: minen| mijnen)?[.!?]?").matcher(text.toLowerCase(Locale.ROOT).strip());
+        var m = java.util.regex.Pattern.compile("(?:kan je |kun je |ga )?(?:mine|min|mijn|graaf|delf|ga)(?:en)? (?:even |nog )?(?:(\\d{1,3}) )?(diamonds?|diamanten|lapis(?: lazuli)?|iron(?: ore)?|raw iron|coal(?: ore)?)(?: minen| mijnen)?[.!?]?").matcher(text.toLowerCase(Locale.ROOT).strip());
         if (!m.matches()) return null;
+        if (m.group(2).contains("iron") || m.group(2).startsWith("coal")) return new Mijn(m.group(2).contains("iron") ? "raw_iron" : "coal", Math.max(1, m.group(1) == null ? 32 : Integer.parseInt(m.group(1))));
         return new Mijn(m.group(2).startsWith("lapis") ? "lapis_lazuli" : "diamond", Math.max(1, m.group(1) == null ? m.group(2).startsWith("lapis") ? 64 : 24 : Integer.parseInt(m.group(1))));
     }
     record Verkoop(int emeralds, String item) implements Step {
@@ -352,8 +353,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             .matcher(text.toLowerCase(Locale.ROOT).strip());
         if (!m.matches()) return null;
         String w = m.group(2).strip().replace(' ', '_'); w = SMELT_NL.getOrDefault(w, w);
-        for (var id : new String[] { w, w.replaceAll("s$", ""), w.equals("clay") ? "clay_ball" : w, w.equals("moss") ? "moss_block" : w })
+        for (var id : new String[] { w, w.replaceAll("s$", ""), w.equals("clay") ? "clay_ball" : w, w.equals("moss") ? "moss_block" : w, w.equals("iron") || w.equals("iron_ore") ? "raw_iron" : w })
             if (Resources.blockFor(id) != null) return new Maak(id, Math.max(1, Math.min(Integer.parseInt(m.group(1)), 64 * 36)));
+        if (w.matches("iron_ingots?")) return new Maak("iron_ingot", Math.max(1, Math.min(Integer.parseInt(m.group(1)), 64 * 36)));
         return null;
     }
     /** "maak een iron pickaxe", "craft 16 torches", "kan je een stone axe maken": direct craften, of null. */

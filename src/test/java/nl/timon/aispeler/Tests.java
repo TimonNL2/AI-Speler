@@ -1159,6 +1159,18 @@ public class Tests {
         }
         p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
         ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
+        {
+            // Geen iron in de kisten: raw iron minen en smelten; ligt er een iron block of iron ingot, dan dat.
+            var ip = Crafting.plan(Map.of("minecraft:iron_pickaxe", 2), Map.of("minecraft:stick", 8, "minecraft:crafting_table", 1), all);
+            ok(ip.missing().equals(Map.of("minecraft:raw_iron", 6)) && Gather.toObtain(ip).equals(Map.of("minecraft:raw_iron", 6)), "iron pickaxe zonder iron: raw iron minen: " + ip.missing() + " " + Gather.toObtain(ip));
+            var ib = Crafting.plan(Map.of("minecraft:iron_pickaxe", 1), Map.of("minecraft:stick", 8, "minecraft:iron_block", 1), all);
+            ok(ib.missing().isEmpty(), "iron pickaxe uit een iron block: " + ib.missing());
+            var tp = Crafting.plan(Map.of("minecraft:torch", 8), Map.of("minecraft:stick", 8), all);
+            ok(tp.missing().equals(Map.of("minecraft:coal", 2)) || tp.missing().keySet().stream().allMatch(k -> Resources.blockFor(k) != null), "torches zonder coal: zelf te halen: " + tp.missing());
+            ok(new Plan.Mijn("raw_iron", 32).equals(Plan.mineOrder("mine 32 iron")) && new Plan.Mijn("coal", 32).equals(Plan.mineOrder("mine coal")) && new Plan.Mijn("diamond", 20).equals(Plan.mineOrder("mine 20 diamonds"))
+                && new Plan.Maak("iron_ingot", 10).equals(Plan.quickCollect("haal 10 iron ingots")) && Resources.Kit.wanted(0, 0, true).equals(List.of("minecraft:stone_pickaxe")) && Resources.Kit.fits("minecraft:stone_pickaxe", "minecraft:iron_ore")
+                && !Resources.Kit.fits("minecraft:wooden_pickaxe", "minecraft:iron_ore"), "iron en coal minen op commando");
+        }
         coach();
     }
     static void coach() {
