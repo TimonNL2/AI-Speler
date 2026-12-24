@@ -2196,7 +2196,7 @@ final class Skills {
         /** Naar een plek waar je zelf altijd via een vaste weg komt (kisten in je basis): jouw route heeft voorrang, ook als hij kan vliegen. */
         Go(BlockPos to, String title, boolean byRoute) { this(to, title); this.byRoute = byRoute; }
         public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
-        public String doing() { return inner == null ? "route kiezen" : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
+        public String doing() { return inner == null ? "route kiezen" : goingOut ? inner.titel() + " · " + inner.doing() : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
         public void reset() { if (inner != null) inner.reset(); }
         boolean noChain; private boolean triedOut, goingOut;
         /** De dichtstbijzijnde plek met open lucht waar ik heen kan lopen, als ik in de overworld onder een laag dak sta. */

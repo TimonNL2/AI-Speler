@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.58";
+    static final String VERSION = "0.15.59";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -513,6 +513,7 @@ public final class AiSpeler implements ClientModInitializer {
         try { WorldMap.tick(c); } catch (RuntimeException e) { Log.d("KAART", "fout: " + e); }
         try { Senses.tick(c); } catch (RuntimeException e) { Log.d("OMGEVING", "fout: " + e); }
         if (thinking != null && thinking.isDone()) finishThinking(c);
+        Crumbs.tick(c);
         brain.tick(c, memory, dim);
         if (agent != null && agent.running && !brain.active() && thinking == null && pendingPlan == null) {
             agent.outcome(true, "");

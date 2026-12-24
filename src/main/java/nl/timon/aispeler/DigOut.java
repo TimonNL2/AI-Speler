@@ -82,7 +82,10 @@ final class DigOut implements Skills.Task {
     static DigOut best(Minecraft c) { return new DigOut(deep(c)); }
     static DigOut toSurface() { return new DigOut(true); }
     boolean surfacing() { return up; }
-    static int ground(Minecraft c, int x, int z) { return c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z); }
+    /** Hoogte van de grond. In mijn eigen schacht (één blok breed, open naar boven) is dat de rand eromheen en niet de bodem. */
+    static int ground(Minecraft c, int x, int z) { return ground(top(c, x, z), top(c, x + 3, z), top(c, x - 3, z), top(c, x, z + 3), top(c, x, z - 3)); }
+    static int ground(int here, int a, int b, int d, int e) { return Math.max(here, Math.min(Math.min(a, b), Math.min(d, e))); }
+    private static int top(Minecraft c, int x, int z) { return c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z); }
     /** In de overworld, minstens 12 blokken onder de grond boven mij. */
     static boolean deep(Minecraft c) {
         var me = c.player.blockPosition();
@@ -91,7 +94,7 @@ final class DigOut implements Skills.Task {
     /** Ligt het doel niet meer hier onder de grond, dan begint de reis met naar boven gaan. dy: hoeveel hoger, far: hoe ver opzij. */
     static boolean first(int dy, double far, int toY) { return dy >= 12 || far > 24 && toY >= 50; }
     static boolean first(BlockPos me, BlockPos to) { return first(to.getY() - me.getY(), Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()), to.getY()); }
-    private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private boolean noOpen, noStairs, stairs; private Skills.Task sub; private boolean mining;
+    private Search search; private List<BlockPos> path; private int i = 1, tries, dug, trails; private boolean noOpen, noStairs, stairs; private Skills.Task sub; private boolean mining;
     private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
     public String titel() { return up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
     public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
@@ -135,6 +138,11 @@ final class DigOut implements Skills.Task {
         }
         if (path == null) {
             if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
+            // Mijn eigen weg omlaag terug, als die er nog is.
+            if (up && trails < 2 && search == null) {
+                trails++; var back = Crumbs.out(c);
+                if (back != null) { path = back; i = 1; h.releaseAll(c); Log.d("UITGANG", "langs mijn eigen weg terug: " + back.size() + " stappen naar " + back.getLast().toShortString()); return Skills.Status.BUSY; }
+            }
             if (search == null) {
                 h.releaseAll(c);
                 search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))),

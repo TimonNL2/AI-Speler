@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.59
+
+- Aanleiding uit het spel: op y -55 geen weg omhoog terwijl de eigen trap vlakbij lag, en de controle na 6 s brak het naar buiten gaan af.
+- Nieuw: `Crumbs` (spoor omlaag, bewaard in het geheugen). `DigOut.ground` rekent in de eigen schacht met de rand eromheen; anders dacht hij onderin de schacht al buiten te zijn.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.58
 
 - Aanleiding uit het spel: de schacht begon niet ("ik zak niet"), de eigen opslag koos een nieuwe plek, en een nieuwe tools-opdracht telde de tools van de vorige keer niet mee.

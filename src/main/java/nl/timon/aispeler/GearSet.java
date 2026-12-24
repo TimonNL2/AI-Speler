@@ -213,6 +213,9 @@ final class GearSet implements Skills.Task {
         if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
         var pcs = pcs();
         boolean late = System.currentTimeMillis() - st.setBegin > MAX_MS;
+        // Tussen twee stappen nooit onder de grond blijven: craften en enchanten doe ik boven (24-12: reservestuk op y -55 zonder werkbank).
+        if (DigOut.deep(c) && f("naar boven") < 3) { fails.merge("naar boven", 1, Integer::sum); start("naar boven", new Skills.Optional(DigOut.toSurface(), "Eerst naar boven")); return Skills.Status.BUSY; }
+        if (!DigOut.deep(c)) fails.remove("naar boven");
         if (st.afleveren) return deliver(c, pcs);
 
         if (order.verder() && !fetched) { fetched = true; var t = fetchSet(c, pcs); if (t != null) { start("stukken van de set ophalen", t); return Skills.Status.BUSY; } }

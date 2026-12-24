@@ -687,7 +687,7 @@ public final class Brain {
         // Vast op één plek (binnen 2 blokken, niets erbij, de taak meldt geen voortgang) terwijl ik wel beweeg: heen en weer,
         // tegen een plafond, tegen een wandje springen. Na 10 s: los komen en dan opnieuw. Nog eens op dezelfde plek binnen
         // 90 s: dan pas opgeven (zoals na 25 s stilstand).
-        if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && !(run instanceof DigOut) && boxed(c, run)) {
+        if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && !(run instanceof DigOut) && !DigOut.busy() && boxed(c, run)) {
             boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
                 || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             if (!exempt) {
@@ -700,15 +700,16 @@ public final class Brain {
                     // Weinig ruimte boven mij: dan zit ik in een gat; zelf een weg naar buiten zoeken of hakken.
                     boolean pit = Skills.Fly.canFly(c) && !DigOut.hopeless(here) && Skills.Unstuck.headroom(c, here) < 6;
                     if (pit) Log.d("UITGANG", why);
-                    extra.push(pit ? new DigOut() : new Skills.Unstuck()); return; }
+                    extra.push(pit ? DigOut.best(c) : new Skills.Unstuck()); return; }
                 if (run.unstick(why)) { hands.releaseAll(c); return; }
                 s = Skills.Status.fail(why);
             }
         }
         // Druk bezig zonder dat het iets oplevert (timon 24-12: hij bleef boven het water naar clay hakken, en timon moest dat zelf
         // zien): zelf een andere aanpak kiezen.
+        if (DigOut.busy()) anchor = null;
         if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck)) {
-            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+            boolean exempt = DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
                 || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
             String why = exempt ? yield.pause(System.currentTimeMillis()) : yield.check(System.currentTimeMillis(), p.getX(), p.getY(), p.getZ(), inv, run.titel(), hands.moving(), hands.holding(Hands.Key.AANVAL));

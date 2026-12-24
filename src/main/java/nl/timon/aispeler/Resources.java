@@ -90,7 +90,7 @@ final class Resources {
         /** Ruim onder de grond in de overworld. */
         static boolean below(Minecraft c) {
             var p = c.player.blockPosition();
-            return c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && p.getY() < c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) - 8;
+            return c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && p.getY() < DigOut.ground(c, p.getX(), p.getZ()) - 8;
         }
         /** Vóór een mijnreis: wat ik mis uit de kisten halen of craften, of null als ik genoeg heb. */
         static Skills.Task before(Minecraft c, String block) {
@@ -1076,6 +1076,7 @@ final class Resources {
                 var all = new ArrayList<BlockPos>(way); all.addAll(found);
                 for (var q : way) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
+                seam = List.copyOf(found); seamGot = got;
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
                 mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
                 if (!debris()) mine.through = q -> { var st = c.level.getBlockState(q); float hard = st.getDestroySpeed(c.level, q);
@@ -1126,7 +1127,14 @@ final class Resources {
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return debris() && makeRoom(c) ? Skills.Status.BUSY : s;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
-            if (s.state() != Skills.State.BEZIG) mine = null;
+            if (s.state() != Skills.State.BEZIG) {
+                // Wat werd het echt: gehakt, blijven staan, of iets anders geworden (dan was het nooit ore: nep-ore van de server).
+                if (debris() && !seam.isEmpty()) {
+                    int air = 0, left = 0; for (var q : seam) { var st = c.level.getBlockState(q); if (is(World.id(st))) left++; else if (st.isAir()) air++; }
+                    Log.d("GRAVEN", "ader van " + seam.size() + ": " + air + " weg, " + left + " blijven staan, " + (seam.size() - air - left) + " waren geen ore; " + (got - seamGot) + "x " + item.replace("minecraft:", "") + " opgeraapt tot nu toe");
+                }
+                mine = null;
+            }
             return Skills.Status.BUSY;
         }
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
@@ -1305,7 +1313,7 @@ final class Resources {
             }
             return false;
         }
-        private Toss toss; private long tossWait; private int noStart;
+        private Toss toss; private long tossWait; private int noStart, seamGot; private List<BlockPos> seam = List.of();
         /** Puin dat weg mag tijdens het graven: ook gewone steen en dirt. */
         static boolean stone(net.minecraft.world.item.ItemStack s) { return Toss.rubble(s) || STONE.contains(World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState())); }
         static final Set<String> STONE = Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:stone", "minecraft:deepslate", "minecraft:dirt", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:tuff");

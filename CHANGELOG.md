@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.59
+
+- Hij onthoudt zijn weg omlaag onder de grond en gaat langs dezelfde weg terug, ook na een herstart.
+- Onderweg naar buiten breekt de controle op vastzitten hem niet meer af, zodat hij niet halverwege een nieuwe gang gaat hakken.
+- Een gear-opdracht gaat na het minen eerst naar boven voordat hij craft of enchant.
+- Het logboek laat per ader zien hoeveel ores er weg zijn, blijven staan of geen echte ore waren.
+
 ## 0.15.58
 
 - Schacht: hij zet vliegen eerst uit, schuift naar het midden van het blok en hakt pas als hij echt staat.

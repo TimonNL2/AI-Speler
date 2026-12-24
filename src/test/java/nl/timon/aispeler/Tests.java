@@ -1236,6 +1236,12 @@ public class Tests {
         ok(!Resources.Shaft.off(.1, -.15) && Resources.Shaft.off(0, .25) && Resources.Shaft.off(-.3, 0), "schacht: ver uit het midden eerst schuiven");
         ok(Owned.carried(Map.of("a", 1, "b", 2, "c", 1), Map.of("a", 1, "b", 1, "c", 2, "d", 1)).equals(Map.of("a", 1, "b", 1)) && Owned.merge(Map.of("a", 1), Map.of("a", 2, "b", 1)).equals(Map.of("a", 2, "b", 1)), "eigen gear telt mee, maar niet als er een van timon bij kan zitten");
         ok(Plan.ownGearOrder("deze tools zijn van jou") != null && Plan.ownGearOrder("deze tools zijn van mij") == null, "deze tools zijn van jou");
+        var way = new ArrayList<int[]>(); for (int k = 0; k < 10; k++) Crumbs.add(way, new int[] { k, 60 - k, 0 }); // trap omlaag
+        for (int k = 1; k < 6; k++) Crumbs.add(way, new int[] { 9, 51, k }); for (int k = 5; k >= 0; k--) Crumbs.add(way, new int[] { 9, 51, k }); // zijgang heen en terug
+        var home = Crumbs.back(way, way.size() - 1); boolean steps = true; for (int k = 1; k < home.size(); k++) if (Crumbs.dist(home.get(k), home.get(k - 1)) != 1) steps = false;
+        ok(way.size() <= 11 && steps && home.getLast()[0] == 0 && home.getLast()[1] == 60 && home.size() < 25, "spoor omlaag: zijgang valt eruit en terug is aaneengesloten");
+        Crumbs.add(way, new int[] { 500, 64, 500 }); ok(way.size() == 1, "spoor: na een sprong opnieuw");
+        ok(DigOut.ground(-48, 64, 65, 63, 66) == 63 && DigOut.ground(70, 64, 65, 63, 66) == 70 && DigOut.ground(40, 64, 65, 40, 41) == 40, "onderin mijn schacht is de grond de rand erboven");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

@@ -26,6 +26,8 @@ final class Memory {
         Map<String, List<String>> enchants = new TreeMap<>();
         /** Per dimensie de hoek en vorm van de eigen opslag van de bot (x, y, z, kisten per rij, rijen). */
         Map<String, int[]> eigenOpslag = new TreeMap<>();
+        /** Mijn weg omlaag onder de grond, per speler (zie Crumbs). */
+        Map<String, List<int[]>> spoor = new TreeMap<>();
         /** Gear die de bot voor zichzelf maakte, per speler (soort + enchants → aantal): telt mee in een volgende opdracht. */
         Map<String, Map<String, Integer>> eigenGear = new TreeMap<>();
         Map<String, Chunk> chunks = new LinkedHashMap<>();
@@ -288,6 +290,8 @@ final class Memory {
     }
     Map<String, Integer> ownGear(String player) { return data.eigenGear == null ? Map.of() : data.eigenGear.getOrDefault(player, Map.of()); }
     void ownGear(String player, Map<String, Integer> made) { if (data.eigenGear == null) data.eigenGear = new TreeMap<>(); if (!made.equals(data.eigenGear.put(player, new TreeMap<>(made)))) dirty = true; }
+    List<int[]> trail(String player) { return data.spoor == null ? List.of() : data.spoor.getOrDefault(player, List.of()); }
+    void trail(String player, List<int[]> way) { if (data.spoor == null) data.spoor = new TreeMap<>(); data.spoor.put(player, new ArrayList<>(way)); dirty = true; }
     int[] ownStore(String dim) { return data.eigenOpslag == null ? null : data.eigenOpslag.get(dim); }
     void ownStore(String dim, int[] g) { if (data.eigenOpslag == null) data.eigenOpslag = new TreeMap<>(); data.eigenOpslag.put(dim, g); dirty = true; }
     int enchantedIn(Chest ch, String id, boolean shulker) { return data.enchants == null ? 0 : Owned.enchantedIn(data.enchants.get(key(ch.dim(), ch.x(), ch.y(), ch.z())), id, shulker); }
