@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.20.1
+
+- Zelf halen voor de hele lijst in één keer werkt nu ook voor quartz en ice: het totaal was 0 door een andere naam (nether_quartz_ore, packed_ice), dus hij ging voor 9 quartz de nether in en daarna niet meer voor de 368 observers.
+
 ## 0.15.20
 
 - Niet meer wachten bij de smelter zolang er andere items te doen zijn: hij vult hem, gaat verder en haalt het later op. Items die gesmolten moeten worden komen vooraan.

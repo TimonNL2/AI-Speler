@@ -424,7 +424,9 @@ final class Gather implements Skills.Task {
                     var remain = new LinkedHashMap<String, Integer>();
                     for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
                     var all = Crafting.plan(remain, have, recipes);
-                    int tot = all.missing().getOrDefault(m.getKey(), 0);
+                    // Dezelfde sleutels als toObtain (quartz, niet nether_quartz_ore; ice, niet packed_ice): anders was het
+                    // totaal 0 en vloog hij voor 9 quartz, waarna obtainTries de tweede reis (368 observers) blokkeerde.
+                    int tot = toObtain(all).getOrDefault(m.getKey(), 0);
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
                     if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }

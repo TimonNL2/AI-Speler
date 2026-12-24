@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.20.1
+
+- Veranderd: `Gather` telt het totaal voor zelf halen met `toObtain(all)` in plaats van `all.missing()`.
+- Getest: bouw en controles.
+- Nog in het spel testen: één netherreis voor alle quartz van de schematic.
+
 ## 2026-12-24 0.15.20
 
 - Gemeten in het log van die ochtend: 42% van de opdrachttijd stond hij stil (vooral smelter, vastzittend vliegen, bows kopen, zand en dirt).
