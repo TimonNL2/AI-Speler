@@ -467,10 +467,9 @@ final class Gear implements Skills.Task {
         }
         /** Hoeveel levels dit book dit stuk oplevert; 0 = niets, -1 = er komt iets ongewensts op. Wat niet past of botst met
          * wat er al op zit, zet het anvil niet op (alleen 1 level extra), dus dat is geen bezwaar. */
-        static int gain(ItemStack piece, ItemStack book) {
-            String k = kind(piece);
+        static int gain(ItemStack piece, ItemStack book) { return gain(kind(piece), Stations.enchantsOf(piece), Stations.enchantsOf(book)); }
+        static int gain(String k, Map<String, Integer> have, Map<String, Integer> add) {
             var ok = new HashSet<>(OK.getOrDefault(k, Set.of())); if (k.equals("axe")) ok.add("minecraft:sharpness");
-            var have = Stations.enchantsOf(piece); var add = Stations.enchantsOf(book);
             int g = 0;
             for (var e : add.entrySet()) {
                 String n = e.getKey();
@@ -495,7 +494,7 @@ final class Gear implements Skills.Task {
                     } }
                 else {
                     if (key.equals("enchanten")) made++;
-                    if (key.equals("levels halen")) fails.remove("levels halen");
+                    if (key.equals("levels halen")) { fails.remove("levels halen"); fails.remove("weggooien"); }
                     if (key.equals("books halen")) home = c.player.blockPosition();
                     // "Niets gepakt" is ook mislukt.
                     if ((key.equals("books halen") && Skills.count(c, st -> st.is(Items.BOOK)) <= fetchedFrom)
@@ -555,18 +554,32 @@ final class Gear implements Skills.Task {
             if (phase == 1) {
                 var all = all(c);
                 var books = new ArrayList<ItemStack>(); for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK)) books.add(st);
-                // Gelijke Sharpness-books samenvoegen (3+3=4, 4+4=5).
+                // Twee books met hetzelfde level samenvoegen (3+3=4) als het stuk dan een level hoger kan (4+4=5). Andere
+                // enchants op die books mogen, als ze niet op het stuk passen of ermee botsen (Fortune gaat niet op een sword).
+                for (String e : List.of("minecraft:sharpness", "minecraft:efficiency", "minecraft:feather_falling", "minecraft:sweeping_edge"))
                 for (int x = 0; x < books.size(); x++) for (int y = x + 1; y < books.size(); y++) {
                     var bx = books.get(x); var by = books.get(y);
-                    int lx = Stations.level(bx, "minecraft:sharpness"), ly = Stations.level(by, "minecraft:sharpness");
-                    if (lx > 0 && lx == ly && lx < 5 && Stations.enchantsOf(bx).size() == 1 && Stations.enchantsOf(by).size() == 1) {
-                        String k = "anvil book sharpness " + lx;
-                        if (bad.contains(k) || fails.getOrDefault(k, 0) >= 2) continue;
-                        if (c.player.experienceLevel < 10) { var t = b.levelsTask(c, 36); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } }
-                        final int L = lx; var a = new Stations.Anvil(st -> st.is(Items.ENCHANTED_BOOK) && Stations.level(st, "minecraft:sharpness") == L && Stations.enchantsOf(st).size() == 1,
-                            st -> st.is(Items.ENCHANTED_BOOK) && Stations.level(st, "minecraft:sharpness") == L && Stations.enchantsOf(st).size() == 1, "sharpness " + L + " + " + L);
-                        a.maxCost = 39; start(k, a); return Skills.Status.BUSY;
+                    int lx = Stations.level(bx, e), ly = Stations.level(by, e);
+                    if (lx == 0 || lx != ly || lx + 1 >= MAX.getOrDefault(e, 1) + 1) continue;
+                    var merged = new HashMap<String, Integer>(Stations.enchantsOf(bx));
+                    for (var en : Stations.enchantsOf(by).entrySet()) merged.merge(en.getKey(), en.getValue(), Math::max);
+                    merged.put(e, lx + 1);
+                    boolean helps = false;
+                    for (var piece : all) {
+                        if (!netherite(piece) || !applies(kind(piece), e)) continue;
+                        var have = Stations.enchantsOf(piece);
+                        // Alleen als dit book meer oplevert dan elk book los.
+                        if (have.getOrDefault(e, 0) == lx + 1 && gain(kind(piece), have, merged) > Math.max(gain(piece, bx), gain(piece, by))) helps = true;
                     }
+                    if (!helps) continue;
+                    // Links het book met de minste enchants (daar komt het andere bij).
+                    var left = Stations.enchantsOf(bx).size() <= Stations.enchantsOf(by).size() ? bx : by; var right = left == bx ? by : bx;
+                    String ls = Stations.enchants(left), rs = Stations.enchants(right);
+                    String k = "anvil book [" + ls + "] + [" + rs + "]";
+                    if (bad.contains(k) || fails.getOrDefault(k, 0) >= 2) continue;
+                    if (c.player.experienceLevel < 10) { var t = b.levelsTask(c, 48); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } }
+                    var a = new Stations.Anvil(st -> st.is(Items.ENCHANTED_BOOK) && Stations.enchants(st).equals(ls), st -> st.is(Items.ENCHANTED_BOOK) && Stations.enchants(st).equals(rs), e.replace("minecraft:", "") + " " + lx + " + " + lx);
+                    a.maxCost = 39; start(k, a); return Skills.Status.BUSY;
                 }
                 // Grootste winst eerst (Efficiency 5 op een pickaxe vóór Sharpness 3 op het sword).
                 var pairs = new ArrayList<ItemStack[]>();

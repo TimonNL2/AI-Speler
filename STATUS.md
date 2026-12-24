@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.10 books samenvoegen
+
+- **Door** Claude
+- **Aanleiding** Sharpness 5 was binnen bereik: het sword had Sharpness 4, en er lagen de books [sharpness 3] en [fortune 2, sharpness 3]. Samenvoegen ging alleen bij books met één enchant.
+- **Wat veranderde**
+  - `Books` fase 1 voegt samen als een stuk precies level + 1 heeft, en als het samengevoegde book meer oplevert dan elk book los (`gain(kind, have, add)` op maps).
+  - Het book met de minste enchants komt links.
+  - "weggooien"-fails worden gewist na een gelukte "levels halen".
+- **Getest** `java Build.java`.
+- **Nog open** "kort vliegen" vanaf de farm-plek vliegt recht omhoog tegen het plafond.
+
 ## 2026-12-24 · KLAAR · 0.10.9 landen voor de plek
 
 - **Door** Claude

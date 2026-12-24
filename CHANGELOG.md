@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.10
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books samenvoegen voor het laatste level:** twee books met hetzelfde level Sharpness, Efficiency, Feather Falling of Sweeping Edge voegt hij samen, als het stuk daarmee een level hoger komt. Voorbeeld: twee keer Sharpness 3 wordt Sharpness 4, en met een Sharpness 4 sword geeft dat Sharpness 5. Andere enchants op die books mogen, als ze niet op het stuk passen of ermee botsen.
+- Na het levels halen probeert hij weggooien weer opnieuw.
+
 ## 0.10.9
 
 Voor Minecraft 26.3 met Fabric API.
