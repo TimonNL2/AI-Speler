@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.40.1
+
+- Veranderd: `adoptMemory` kopieert geen `.tmp`-bestanden. Getest: bouw en controles. Nog in het spel: eerste login met de alt.
+
 ## 2026-12-24 0.15.40
 
 - Gezien op 0.15.39: testronde 2 gaf 6 van de 6 soorten zonder hulp, 1347 s waarvan 361 s stil. Op de terugweg van quartz 5 keer vast in een gang van 184 stappen; vliegend was hij er in 12 s.

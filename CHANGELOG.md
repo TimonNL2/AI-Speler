@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.40.1
+
+- Geheugen overnemen voor een ander account slaat half geschreven `.tmp`-bestanden over.
+
 ## 0.15.40
 
 - Terug uit de nether vliegt hij eerst; pas als dat niet lukt graaft hij een gang. Na ancient debris begint hij wel met de gang.

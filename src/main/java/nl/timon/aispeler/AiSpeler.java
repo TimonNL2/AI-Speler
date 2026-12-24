@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.40";
+    static final String VERSION = "0.15.40.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -445,7 +445,7 @@ public final class AiSpeler implements ClientModInitializer {
             try (var list = java.nio.file.Files.list(dir)) {
                 for (var f : (Iterable<java.nio.file.Path>) list::iterator) {
                     String fn = f.getFileName().toString();
-                    if (!fn.startsWith(from) || fn.endsWith(".ip")) continue;
+                    if (!fn.startsWith(from) || fn.endsWith(".ip") || fn.contains(".tmp")) continue;
                     var to = dir.resolve(name + fn.substring(from.length()));
                     if (!java.nio.file.Files.exists(to)) java.nio.file.Files.copy(f, to);
                 }
