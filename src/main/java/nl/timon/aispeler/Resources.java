@@ -625,7 +625,7 @@ final class Resources {
             Route(BlockPos start, BlockPos goal) { this.start = start; this.goal = goal; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
             double h(BlockPos p) { return Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
             boolean pass(Minecraft c, BlockPos q) {
-                return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) : diggable(c, q); });
+                return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) && !falling(c.level.getBlockState(q.above())) : diggable(c, q); });
             }
             boolean floor(Minecraft c, BlockPos q) { var st = c.level.getBlockState(q.below()); return !st.isAir() && st.getFluidState().isEmpty(); }
             boolean done(BlockPos n) { return Math.abs(n.getX() - goal.getX()) + Math.abs(n.getZ() - goal.getZ()) == 1 && Math.abs(n.getY() - goal.getY()) <= 1; }
@@ -727,8 +727,11 @@ final class Resources {
             return out; // van de lucht naar de debris
         }
         /** Mag ik dit blok weghakken in een gang? Lucht mag ook (een gat in de gang). Geen lava of water binnen 2. */
+        static boolean falling(net.minecraft.world.level.block.state.BlockState st) { return st.getBlock() instanceof net.minecraft.world.level.block.FallingBlock; }
         static boolean diggable(Minecraft c, BlockPos q) {
             var lvl = c.level; var st = lvl.getBlockState(q);
+            // Geen gravel of zand boven de gang: dat valt op je hoofd en je stikt (gezien in een debris-gang).
+            if (falling(lvl.getBlockState(q.above()))) return false;
             if (!st.getFluidState().isEmpty()) return false;
             if (!st.isAir() && (st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || World.id(st).matches(".*(gravel|sand|concrete_powder|magma_block)$"))) return false;
             return !hotNear(lvl, q, 2);

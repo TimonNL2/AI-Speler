@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.94 niet stikken in gravel
+
+- **Door** Claude
+- **Aanleiding** Bij 24 van de 34 debris viel er in de gang gravel op zijn hoofd. Hij reageerde niet en zakte van 19 naar 6 levens; met de hand bevrijd.
+- **Wat veranderde**
+  - `Brain.unbury`: bij `isInWall` het beste gereedschap pakken en aanval vasthouden op het block waar het hoofd of de voeten in zitten. Dit gebeurt meteen na `lavaEscape`, met of zonder opdracht.
+  - `diggable` en `Route.pass` weigeren een cel met een `FallingBlock` erboven.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** vrijhakken (komt hopelijk niet meer voor).
+
 ## 2026-12-24 · KLAAR · 0.9.93 gang-opdracht, niet wegvliegen
 
 - **Door** Claude

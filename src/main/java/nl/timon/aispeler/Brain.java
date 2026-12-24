@@ -305,6 +305,24 @@ public final class Brain {
         var q = hazardAt(c);
         return q == null ? " (geen vuur of lava gezien binnen 3 blokken)" : " (" + World.id(c.level.getBlockState(q)).replace("minecraft:", "") + " bij " + q.toShortString() + ")";
     }
+    private boolean buried;
+    /** Stikken in een block (gezien: gravel viel in de gang op zijn hoofd, van 19 naar 6 levens zonder dat er iets
+     * gebeurde): altijd eerst, ook zonder opdracht. Schep in de hand voor gravel en zand, aanval vasthouden tot hoofd en
+     * voeten vrij zijn; de kolom erboven valt na, dus gewoon doorgaan. */
+    private boolean unbury(Minecraft c) {
+        var p = c.player;
+        if (p == null || !p.isAlive() || c.gui.screen() != null) { if (buried) { hands.hold(c, Hands.Key.AANVAL, false); buried = false; } return false; }
+        if (!p.isInWall()) { if (buried) { hands.hold(c, Hands.Key.AANVAL, false); buried = false; Log.d("VEILIG", "weer vrij"); } return false; }
+        var head = BlockPos.containing(p.getEyePosition());
+        var target = !c.level.getBlockState(head).isAir() ? head : p.blockPosition();
+        var st = c.level.getBlockState(target);
+        if (!buried) { buried = true; Log.d("VEILIG", "ik stik in " + World.id(st).replace("minecraft:", "") + " bij " + target.toShortString() + ": weghakken"); }
+        int tool = Skills.bestTool(c, st);
+        if (tool >= 0 && tool < 9 && p.getInventory().getSelectedSlot() != tool) hands.hotbar(c, tool);
+        Skills.look(c, net.minecraft.world.phys.Vec3.atCenterOf(target), 30);
+        hands.hold(c, Hands.Key.AANVAL, true);
+        return true;
+    }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
         // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
@@ -318,6 +336,7 @@ public final class Brain {
             if (plan != null && System.currentTimeMillis() - lavaSince > 20_000) stop("Noodstop: ik kom al 20 seconden niet uit de lava" + hazard(c) + ". Neem het over.");
             return;
         }
+        if (unbury(c)) return;
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;

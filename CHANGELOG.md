@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.94
+
+Voor Minecraft 26.3 met Fabric API. Belangrijke veiligheidsfix.
+
+- **Stikken:** zit zijn hoofd of zitten zijn voeten in een block (bijvoorbeeld gravel dat naar beneden viel), dan hakt hij zich meteen vrij, met de shovel als dat het beste gereedschap is. Dit gaat voor alles, ook als hij geen opdracht heeft. Eerder viel gravel in een debris-gang op zijn hoofd en zakte hij van 19 naar 6 levens zonder te reageren.
+- **Gangen** gaan nooit onder gravel of zand door. Ook een stuk bestaande gang met gravel erboven slaat hij over.
+
 ## 0.9.93
 
 Voor Minecraft 26.3 met Fabric API.
