@@ -83,6 +83,23 @@ final class Resources {
                 var p = m.place(n);
                 if (p != null && p.dim().equals(here)) return new Seek(first, make, p, kind);
             }
+            // Geen genoemde plek: een chunk die ik zag met dit als bodem (sand, dirt, ...) of als erts, de dichtstbijzijnde die
+            // niet bij een basis ligt (gezien: "geen vrijliggend sand", terwijl ik 77 sand-chunks kende, 116 blocks verderop).
+            String bare = block.replace("minecraft:", "");
+            if (!AiSpeler.digAllowed()) return first.get(); // alleen in je box: niet ergens anders heen
+            var me = c.player.blockPosition(); Memory.Chunk best = null; double bd = Double.MAX_VALUE;
+            for (var ch : m.chunkList()) {
+                if (!ch.dim().equals(here) || !(bare.equals(ch.ground()) || ch.ores() != null && ch.ores().containsKey(bare))) continue;
+                var at = new BlockPos((ch.cx() << 4) + 8, ch.top(), (ch.cz() << 4) + 8);
+                double d = at.distSqr(me);
+                if (d < 32 * 32 || d >= bd || nearBases(at, 64)) continue;
+                bd = d; best = ch;
+            }
+            if (best != null && bd < 2000.0 * 2000) {
+                var hint = new Memory.Place(here, (best.cx() << 4) + 8, best.top() + 1, (best.cz() << 4) + 8, System.currentTimeMillis());
+                Log.d("ZELF", bare + ": bekende chunk " + best.cx() + "," + best.cz() + " (" + (int) Math.sqrt(bd) + " blocks)");
+                return new Seek(first, make, hint, bare);
+            }
             return first.get();
         }
         public String titel() { return cur.titel(); }
@@ -101,6 +118,12 @@ final class Resources {
         }
     }
 
+    /** Ligt dit bij een van je kisten (je basis)? */
+    static boolean nearBases(BlockPos at, int r) {
+        var m = Memory.current; if (m == null) return false;
+        for (var ch : m.chests()) if (new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(at) < (double) r * r) return true;
+        return false;
+    }
     /** Ver vliegen in de nether: eerst omhoog naar y 95, op die hoogte erheen en dan omlaag. Laag in een rechte lijn liep hij
      * vast tegen netherrack (gezien op Stonehaven: twee keer op y 67; op y 88-98 kwam hij er wel langs). */
     static Skills.Task cruise(BlockPos to, String title) {

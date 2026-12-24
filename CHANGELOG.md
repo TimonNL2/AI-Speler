@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.11.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- 0.11.1 en 0.10.12 samengevoegd: gear sets en zelf minen, plus gewone items kopen ("@ai koop 10 bow") en zelf halen bij een plek die hij eerder zag.
+
 ## 0.11.1
 
 Voor Minecraft 26.3 met Fabric API.
@@ -24,6 +30,13 @@ Voor Minecraft 26.3 met Fabric API.
 - **Tijd meten:** per stap staat de tijd in het logboek en aan het eind zegt hij hoe lang het duurde. Na 2 uur per set koopt hij geen books meer en maakt hij af wat er is.
 - **Armor zonder Protection** enchant hij hooguit 3 keer opnieuw, zolang er nog geen Mending op zit.
 - **Opgelost:** ancient debris bleef in de furnace liggen als er geen brandstof was, hij kwam niet uit de nis in de xp farm naar de enchantment table, hij bleef books proberen te kopen die er niet waren, en in de gang terug liep zijn inventaris vol.
+
+## 0.10.12
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf halen bij een bekende plek:** vindt hij geen vrijliggend sand, dirt of een erts in de buurt, dan vliegt hij naar de dichtstbijzijnde chunk die hij eerder zag met dat als bodem of erts. Die chunk ligt niet bij je basis. Dat werkt alleen als zelf graven aanstaat ("@ai zelf graven aan"); met alleen de MiniHUD-box blijft hij in de box.
+- **Gewone items kopen:** "@ai koop 10 bow" koopt bij elke villager met een beroep, bijvoorbeeld de fletcher. In de log staat de prijs.
 
 ## 0.10.11
 
