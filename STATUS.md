@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.41
+
+- Gezien: na het afsluiten bleef een half kaartbestand (.tmp) over en waren de laatste minuten van de kaart weg.
+- Veranderd: `WorldMap.save` bij het afsluiten op de hoofdthread, `WorldMap.leftover` ruimt halve bestanden op.
+- Getest: bouw en controles.
+- Nog in het spel testen: afsluiten en kijken of er geen .tmp overblijft; testronde 3 zodra timon de laptop klaar heeft.
+
 ## 2026-12-24 0.15.40.1
 
 - Veranderd: `adoptMemory` kopieert geen `.tmp`-bestanden. Getest: bouw en controles. Nog in het spel: eerste login met de alt.

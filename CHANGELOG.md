@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.41
+
+- De wereldkaart wordt bij het afsluiten van het spel helemaal opgeslagen. Eerst gingen de laatste minuten verloren.
+- Halve kaartbestanden van vroeger ruimt hij zelf op.
+
 ## 0.15.40.1
 
 - Geheugen overnemen voor een ander account slaat half geschreven `.tmp`-bestanden over.
