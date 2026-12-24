@@ -1865,7 +1865,7 @@ final class Skills {
         final Memory.Spot spot; private int t, noGain; private double bestD = 1e9; private boolean axis, zFirst;
         Assume(Memory.Spot spot) { this.spot = spot; }
         public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
-        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; fine = null; }
+        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; fine = null; land = null; sinkT = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
@@ -1902,6 +1902,18 @@ final class Skills {
                     return Status.BUSY;
                 }
                 gap = null;
+                // Op hoogte maar nog vliegend: zwevend zit mijn hoofd net te hoog (gezien: 163,009 tegen een plafond op 163, elke
+                // stap naar de plek stopte). Eerst zakken en vliegen uit, pas dan sturen.
+                if (Fly.flying(c) && landTries < 3) {
+                    stopAll(c, h);
+                    if (!p.onGround()) { h.hold(c, Hands.Key.SNEAK, true); if (++sinkT < 40) return Status.BUSY; }
+                    h.hold(c, Hands.Key.SNEAK, false); sinkT = 0;
+                    if (land == null) land = new Land();
+                    var ls = land.tick(c, h);
+                    if (ls.state() == State.BEZIG) return Status.BUSY;
+                    land = null; landTries++;
+                    return Status.BUSY;
+                }
                 double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
                 if (d > .2) {
                     // Schuin op de plek af liep hij in de xp farm 30 s vast in een hek-hoek. Geen voortgang: één as tegelijk.
@@ -1933,10 +1945,11 @@ final class Skills {
             }
             return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
         }
-        private BlockPos gap; private Fly flyOn; private List<double[]> fine; private int fi;
+        private BlockPos gap; private Fly flyOn; private List<double[]> fine; private int fi, sinkT, landTries; private Land land;
         /** Kleinste stapjes (0,1 block) met mijn echte hitbox rond de plek: om een hekpaal heen in plaats van ertegen. */
         private List<double[]> finePath(Minecraft c) {
-            var p = c.player; var box = p.getBoundingBox().deflate(.01, 0, .01).move(0, .01, 0);
+            // Op de vloerhoogte van de plek, niet waar ik nu zweef.
+            var p = c.player; var box0 = p.getBoundingBox().deflate(.01, 0, .01); var box = box0.move(0, spot.y() - box0.minY + .01, 0);
             final double st = .1; final int R = 30; // ±3 blocks rond de plek
             double ox = spot.x(), oz = spot.z();
             int sx = (int) Math.round((p.getX() - ox) / st), sz = (int) Math.round((p.getZ() - oz) / st);

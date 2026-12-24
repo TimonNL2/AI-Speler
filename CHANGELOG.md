@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst landen, dan op de plek gaan staan:** is hij op de goede hoogte maar vliegt hij nog, dan zakt hij met sneak tot op de grond en zet hij vliegen uit. Pas daarna stuurt hij. Zwevend raakte zijn hoofd in de xp farm net het plafond, en daar bleef hij steeds steken.
+- Het fijne pad rekent nu met de hoogte van de vloer van de plek.
+
 ## 0.10.8
 
 Voor Minecraft 26.3 met Fabric API.

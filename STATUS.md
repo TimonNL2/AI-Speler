@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.9 landen voor de plek
+
+- **Door** Claude
+- **Aanleiding** Gevonden door de test: zwevend is y 0,02 hoger, dus het hoofd raakt het plafond boven de doorgang. Staand past hij erdoor.
+- **Wat veranderde**
+  - `Assume`: vliegt hij nog binnen 0,6 van de hoogte, dan sneak tot hij op de grond staat (max 2 s). Daarna `Land`, hooguit 3 keer.
+  - `finePath` gebruikt de hitbox op spot.y.
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.10.8 fijn pad naar de plek
 
 - **Door** Claude
