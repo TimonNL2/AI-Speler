@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-speler</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo" aria-hidden="true"></span><h1>AI-speler</h1><span id="versie" class="muted"></span></div>
+  <div class="pills">
+    <span id="pil-verbinding" class="pill">verbinden…</span>
+    <span id="pil-opname" class="pill"></span>
+    <span id="pil-ai" class="pill"></span>
+    <button data-actie="stop" class="noodstop" title="Stopt alles wat de AI doet (zelfde als Shift+F10 in het spel)">■ Stop AI</button>
+  </div>
+</header>
+
+<main>
+    <div class="kaart breed" id="materialen-kaart" hidden>
+      <div class="kop"><h2>Materialenlijst</h2><span id="mat-kop" class="muted"></span></div>
+      <p class="hint muted">Per item: hoeveel nodig, hoeveel al verzameld, en wat er in de wereld ligt (in kisten, in shulkers, in je inventaris), zoals de AI het van je kisten kent. Pas het aantal aan of vink <em>overslaan</em> aan; dat geldt meteen, ook terwijl hij bezig is.</p>
+      <input id="mat-zoek" class="zoek" placeholder="Zoek een item…" autocomplete="off">
+      <div class="tabelrol"><table class="mat"><thead><tr><th>Item</th><th title="Hoeveel er nodig is">Nodig</th><th title="Al verzameld (in je doelshulkers/-kisten of al bij je)">Klaar</th><th title="Los in kisten en vaten">Kisten</th><th title="In shulkers (in kisten of neergezet)">Shulkers</th><th title="In je inventaris (ook in shulkers daarin)">Bij je</th><th>Status</th><th title="Niet halen">Overslaan</th></tr></thead><tbody id="mat-rijen"></tbody></table></div>
+    </div>
+
+  <section class="kolom chatkolom">
+    <div class="kaart chat">
+      <div class="kop"><h2>Gesprek</h2><span id="denkt" class="muted" hidden>AI denkt na…</span></div>
+      <ol id="log" aria-live="polite"></ol>
+      <div id="bevestigen" class="melding" hidden>
+        <strong>Plan wacht op bevestiging</strong>
+        <p id="bevestigen-uitleg" class="muted"></p>
+        <ol id="bevestigen-stappen"></ol>
+        <div class="knoppen"><button data-actie="ja" class="primair">Ja, uitvoeren</button><button data-actie="nee">Nee</button></div>
+      </div>
+      <div id="vraag" class="melding" hidden><strong>Vraag van de AI</strong><p id="vraag-tekst"></p><p class="muted">Typ je antwoord hieronder.</p></div>
+      <form id="opdracht">
+        <input id="opdracht-tekst" maxlength="500" autocomplete="off" placeholder="Wat moet de AI doen? Bijvoorbeeld: hak 3 stacks hout bij de basis">
+        <button class="primair" type="submit">Versturen</button>
+      </form>
+      <p class="hint muted">Hetzelfde als <code>@ai …</code> in de chat. Korte commando's werken ook: <code>status</code>, <code>plekken</code>, <code>onthoud basis</code>.</p>
+    </div>
+  </section>
+
+  <section class="kolom">
+    <div class="kaart">
+      <div class="kop"><h2>Taak</h2><span id="taak-status" class="muted">geen taak</span></div>
+      <ol id="stappen" class="stappen"></ol>
+      <div class="knoppen">
+        <button data-actie="pauze">Pauze</button>
+        <button data-actie="verder">Verder</button>
+        <button data-actie="overslaan">Stap overslaan</button>
+        <button data-actie="stop" class="gevaar">Stop</button>
+      </div>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Speler</h2><span id="speler-wereld" class="muted"></span></div>
+      <div class="raster">
+        <div><span class="label">Leven</span><div class="balk"><i id="leven"></i></div></div>
+        <div><span class="label">Honger</span><div class="balk honger"><i id="honger"></i></div></div>
+        <div><span class="label">Positie</span><span id="positie" class="mono"></span></div>
+        <div><span class="label">Activiteit</span><span id="activiteit"></span></div>
+        <div><span class="label">In de hand</span><span id="hand"></span></div>
+        <div><span class="label">Kijkt naar</span><span id="doel"></span></div>
+      </div>
+      <div class="label">Meteor-modules aan</div>
+      <div id="modules" class="chips"></div>
+      <div id="server-toestaan" class="melding klein" hidden>
+        AI-opdrachten staan uit op deze server. Alleen aanzetten als bots hier mogen.
+        <button data-actie="server_toestaan">Toestaan</button>
+      </div>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Opname</h2>
+        <label class="schakel"><input type="checkbox" id="opname-schakel"><span></span></label>
+      </div>
+      <p id="opname-info" class="muted"></p>
+      <div id="labels" class="labels"></div>
+      <h3>Jouw stijl</h3>
+      <p id="stijl" class="muted"></p>
+      <div class="knoppen"><button id="stijl-leren">Stijl opnieuw leren</button></div>
+      <h3>Laatste acties met mods</h3>
+      <ul id="modacties" class="modacties"></ul>
+      <div class="knoppen"><button id="opname-weg">Laatste 5 minuten weggooien</button></div>
+    </div>
+    <div class="kaart">
+      <div class="kop"><h2>Pauzelogboek</h2><span id="pauze-aantal" class="muted"></span></div>
+      <p class="hint muted">Elke keer dat de AI tijdens een taak een seconde of langer stilstond: tijd, duur, plek, taak en waar hij mee bezig was. Kopieer het en stuur het op als hij hapert.</p>
+      <textarea id="pauzelog" rows="8" readonly spellcheck="false"></textarea>
+      <div class="knoppen"><button id="pauze-kopie">Kopiëren</button></div>
+    </div>
+  </section>
+
+  <section class="kolom">
+    <div class="kaart">
+      <div class="kop"><h2>Geheugen</h2><span id="geheugen-telling" class="muted"></span></div>
+      <h3>Plekken</h3>
+      <ul id="plekken" class="lijst"></ul>
+      <details><summary>Kisten in de buurt</summary><ul id="kisten" class="lijst klein"></ul></details>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Shulkers</h2><span id="sh-kop" class="muted"></span></div>
+      <p class="hint muted">Elke shulker heeft een eigen nummer (of een naam die je hem gaf). Klik op het nummer om het te veranderen; het moet uniek zijn. Daarna kun je zeggen: "doe het in shulker 5 tot 11". <em>onzeker</em> = er is een gelijke shulker (zelfde kleur en inhoud), dus de AI weet niet zeker welke het is.</p>
+      <input id="sh-zoek" class="zoek" placeholder="Zoek op nummer, kleur, inhoud of plek…" autocomplete="off">
+      <ul id="shulkers" class="lijst klein shulkerlijst"></ul>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Opnames</h2><span id="opnames-totaal" class="muted"></span></div>
+      <table><thead><tr><th>Sessie</th><th>Server</th><th>Minuten</th><th>Grootte</th></tr></thead><tbody id="opnames"></tbody></table>
+    </div>
+
+    <div class="kaart">
+      <div class="kop"><h2>Instellingen</h2></div>
+      <form id="instellingen" class="formulier">
+        <label>Adres taalmodel<input id="i-adres" placeholder="http://localhost:11434"></label>
+        <label>Model<input id="i-model" list="modellen" placeholder="leeg = kiest zelf het beste model"><datalist id="modellen"></datalist></label>
+        <div class="knoppen"><button type="button" id="test-model">Verbinding testen</button><span id="modeltest" class="muted"></span></div>
+        <div class="knoppen"><button type="button" id="installeer-model" hidden>Aanbevolen model installeren</button></div>
+        <label>Opnamemap<input id="i-map" placeholder="leeg = standaard, bijvoorbeeld D:/minecraft-opnames"></label>
+        <p id="i-map-echt" class="muted klein"></p>
+        <label>Maximaal per server (MB)<input id="i-max" type="number" min="64" step="64"></label>
+        <label class="rij"><input id="i-auto" type="checkbox"> Opname start vanzelf bij een nieuwe wereld</label>
+        <div class="knoppen"><button class="primair" type="submit">Opslaan</button></div>
+      </form>
+    </div>
+  </section>
+</main>
+<div id="fout" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

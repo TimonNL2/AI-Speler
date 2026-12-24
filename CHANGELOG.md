@@ -1,6 +1,1379 @@
 # Wijzigingen
 
-Het bovenste stuk is de nieuwste versie. Bij elke nieuwe versie op main maakt GitHub automatisch een release met de JAR en deze tekst.
+Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
+
+## 0.10.12
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf halen bij een bekende plek:** vindt hij geen vrijliggend sand, dirt of een erts in de buurt, dan vliegt hij naar de dichtstbijzijnde chunk die hij eerder zag met dat als bodem of erts. Die chunk ligt niet bij je basis. Dat werkt alleen als zelf graven aanstaat ("@ai zelf graven aan"); met alleen de MiniHUD-box blijft hij in de box.
+- **Gewone items kopen:** "@ai koop 10 bow" koopt bij elke villager met een beroep, bijvoorbeeld de fletcher. In de log staat de prijs.
+
+## 0.10.11
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Nieuwe opdracht "@ai verkoop 30 iron_ingot":** hij verkoopt het item bij de villagers die het kopen, behalve librarians, tot hij 30 emeralds heeft verdiend of alle villagers heeft bekeken. Ruilen waarbij hij meer dan 10 per emerald moet geven, slaat hij over.
+- **Nieuwe opdracht "@ai koop 2 sweeping_edge 2":** hij koopt enchanted books met minstens dat level bij de librarians.
+- **Slimmer samenvoegen:** twee books voegt hij ook samen als het stuk die enchant nog niet heeft, bijvoorbeeld twee keer Sweeping Edge 2 tot Sweeping Edge 3. Elke beurt aan het anvil maakt de volgende duurder, dus zo is één beurt genoeg.
+- **Genoeg levels voor het anvil:** hij rekent de straf voor eerdere anvil-beurten mee voordat hij begint.
+
+## 0.10.10
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books samenvoegen voor het laatste level:** twee books met hetzelfde level Sharpness, Efficiency, Feather Falling of Sweeping Edge voegt hij samen, als het stuk daarmee een level hoger komt. Voorbeeld: twee keer Sharpness 3 wordt Sharpness 4, en met een Sharpness 4 sword geeft dat Sharpness 5. Andere enchants op die books mogen, als ze niet op het stuk passen of ermee botsen.
+- Na het levels halen probeert hij weggooien weer opnieuw.
+
+## 0.10.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst landen, dan op de plek gaan staan:** is hij op de goede hoogte maar vliegt hij nog, dan zakt hij met sneak tot op de grond en zet hij vliegen uit. Pas daarna stuurt hij. Zwevend raakte zijn hoofd in de xp farm net het plafond, en daar bleef hij steeds steken.
+- Het fijne pad rekent nu met de hoogte van de vloer van de plek.
+
+## 0.10.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Om een hekpaal heen naar de plek:** komt hij bij het precies gaan staan niet dichterbij, dan zoekt hij in stapjes van 0,1 block een weg met zijn echte breedte en loopt die met sneak. Eerder bleef zijn lichaam in de xp farm achter een hekpaal hangen.
+
+## 0.10.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst ruimte, dan ophalen:** met een volle inventory gooit hij eerst puin en guardian-drops weg voordat hij lapis of books haalt. Pakt hij niets, dan telt dat als mislukt. Eerder bleef hij eindeloos "lapis halen".
+- **Niet gooien als het terugkaatst:** hij gooit alleen weg in een richting met ruimte. Staat hij ingesloten, dan gooit hij niets.
+
+## 0.10.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Kort vliegen als er geen looppad is:** ligt het doel binnen 12 blocks en is er geen looppad, dan vliegt hij naar een vrije plek ernaast. Eerder vond hij vanaf de plek in de xp farm geen pad naar de enchanting table en het anvil.
+- Kwam hij niet bij het anvil, dan probeert hij die combinatie later opnieuw, hooguit 4 keer.
+
+## 0.10.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Na het slapen te voet naar buiten:** hij loopt eerst terug naar waar hij stond voordat hij ging slapen, en gaat pas daarna verder. Eerder zette hij in een huisje vliegen aan en bleef hij tegen het plafond duwen.
+
+## 0.10.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Veiliger omlaag naar een plek:** staat hij te hoog, dan kiest hij alleen een opening met een bodem op de hoogte van de plek. Hij zakt er vliegend met sneak doorheen en loopt nooit van een rand. Eerder viel hij in de xp farm door een opening zonder bodem tot in zee.
+- **Op de plek staan telt pas als ook de hoogte klopt.** Staat hij lager, dan meldt hij dat.
+- **Levels halen en repareren stoppen meteen** als hij niet op de plek in de xp farm staat (verder dan 1,5 block) of in het water ligt.
+- **Vangen bij een val:** valt hij snel met meer dan 6 blocks lucht onder zich, dan zet hij meteen vliegen aan.
+- **Onder water tijdens een taak** die niets met water te maken heeft, zwemt hij meteen omhoog, niet pas als de lucht bijna op is.
+- Met 0.10.3 (geleende shulker altijd terug).
+
+## 0.10.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Geleende shulker gaat altijd terug:** ook als zijn inventory vol raakt terwijl hij iets uit een shulker haalt. Lukt terugleggen niet, dan zet hij de shulker bij de kist neer en zegt hij waar. Eerder vloog hij met jouw shulker (scaffolding, ladders) naar de xp farm.
+
+## 0.10.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Te hoog op de plek:** staat hij boven de plek (bijvoorbeeld op een dichte trapdoor), dan loopt hij naar een opening ernaast en zakt hij erdoor. Daarna gaat hij op de plek staan.
+- **Meer books zijn bruikbaar:** een enchant die niet op het stuk past of botst met wat erop zit, zet het anvil niet op. Zo'n book weigert hij dus niet meer. Hij weigert alleen een book met iets ongewensts dat er wel op zou komen, zoals Fire Aspect of Knockback. Sharpness op de axe is goed.
+- **Grootste winst eerst:** hij zet eerst het book op de gear dat de meeste levels oplevert.
+- **Lapis mee:** als hij nieuwe plain books haalt, neemt hij ook lapis mee tot 64.
+- Mislukte "levels halen"-pogingen tellen niet meer mee na een gelukte.
+
+## 0.10.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books die nergens op passen** legt hij bij de base weg, waar hij toch de volgende plain books haalt, en niet meer in de volle chest bij de xp farm. Lukt wegleggen niet, dan telt dat als mislukt en blijft hij niet herhalen.
+- **Inventory vol bij de xp farm:** hij gooit puin en guardian-drops (prismarine, vis) pas weg vlak voor het enchanten, en dan net genoeg voor de books van die ronde.
+- **Anvil alleen als het iets oplevert:** hij trekt geen armor uit als er geen nuttig book is. Na een ronde enchanten zet hij nuttige books meteen op de gear, met de levels die over zijn.
+
+## 0.10.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zakken bij het doel:** vliegt hij vlak bij de plek waar hij heen loopt nog in de lucht, dan zakt hij met sneak tot hij staat. Eerder hing hij twee keer 10 s een block boven de plek in de xp farm.
+- **Precies op een plek gaan staan:** komt hij schuin niet dichterbij (een hek-hoek), dan stuurt hij één as tegelijk.
+- **Meer levels per keer:** bij het enchanten van books haalt hij tot level 48 in plaats van 36, dus meer books per keer naar de xp farm.
+
+## 0.9.99
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Geen "Los komen" meer als hij stilstaat:** hij denkt alleen dat hij vastzit als hij ook echt probeert te bewegen. Eerder draaide hij zich op de krappe plek in de xp farm om, terwijl hij alleen een toets indrukte.
+- **Na "Los komen" kijkt hij weer zoals ervoor.**
+
+## 0.9.98
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Lopen terwijl hij nog vliegt:** lukt landen niet, dan zakt hij met sneak tot hij op de grond staat, en loopt hij daarna verder. Lukt ook dat na 6 s niet, dan meldt hij het. Eerder zweefde hij in de xp farm 10 s stil, een block boven de plek, zonder een toets in te drukken.
+
+## 0.9.97
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books in porties:** hij enchant hooguit 20 books per keer, of minder als zijn inventory bijna vol zit. Die zet hij eerst op de gear. Books die nergens op passen en die hij niet bewaart om samen te voegen, legt hij in een chest vlakbij; hij gooit ze nooit weg. Daarna enchant hij verder.
+- **Nieuwe opdracht "@ai books op de gear":** hij zet de books die hij bij zich heeft meteen met het anvil op de gear, zonder eerst te enchanten.
+
+## 0.9.96
+
+Voor Minecraft 26.3 met Fabric API. Je gear is netherite. Dit is voor de laatste enchants.
+
+- **Nieuwe opdracht "@ai books enchanten":** hij enchant gewone books op de enchantment table, alleen met de optie van 30 levels. Levels haalt hij in de xp farm, met armor aan. Daarna zet hij met het anvil op je netherite gear wat nuttig is:
+  - Sharpness en Sweeping Edge op het sword.
+  - Efficiency op de tools, ook 4 + 4 = 5.
+  - Aqua Affinity op de helmet.
+  - Feather Falling op de boots.
+  - Unbreaking en Protection waar dat past.
+  - Twee gelijke Sharpness-books voegt hij samen.
+  - Nooit Fire Aspect of Knockback, en nooit een book met iets ongewensts erop.
+- **Anvil:** hij weigert als het resultaat een enchant kwijtraakt of niets toevoegt, en bij 39 levels of meer.
+- **Ruimte maken** gooit de stapel direct uit het vak weg (zoals Ctrl+Q), ook als het receptenboek openstaat.
+
+## 0.9.95
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Debris zonder route:** die streept hij alleen voorgoed af als hij echt veel heeft gezocht. Eerder kon hij naast gravel nergens heen, en streepte hij in één keer alle 31 debris af.
+- **Gang terug naar het portaal** mag langer zijn: hij zoekt verder en accepteert een langere gang.
+- **Netherrack weggooien:** hij gooit de stapels direct uit het vak weg (zoals Ctrl+Q), en de cursor komt er niet meer aan te pas. Eerder stond het receptenboek open en bleef de stapel aan de cursor hangen. Hij kijkt eerst achterom de gang in, zodat hij de stapels niet meteen weer opraapt, en maakt nu 10 vakken vrij.
+
+## 0.9.94
+
+Voor Minecraft 26.3 met Fabric API. Belangrijke veiligheidsfix.
+
+- **Stikken:** zit zijn hoofd of zitten zijn voeten in een block (bijvoorbeeld gravel dat naar beneden viel), dan hakt hij zich meteen vrij, met de shovel als dat het beste gereedschap is. Dit gaat voor alles, ook als hij geen opdracht heeft. Eerder viel gravel in een debris-gang op zijn hoofd en zakte hij van 19 naar 6 levens zonder te reageren.
+- **Gangen** gaan nooit onder gravel of zand door. Ook een stuk bestaande gang met gravel erboven slaat hij over.
+
+## 0.9.93
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Nieuwe opdracht:** "@ai door een gang naar x y z" (ook "ga door de gang naar ..."). Hij graaft een te lopen trap naar dat punt, nooit binnen 2 blocks van lava, en vliegt niet.
+- **Geen gang gevonden of vast in de gang:** hij blijft staan en meldt het. Eerder vloog hij dan alsnog weg, en zo kwam hij eerder in het lavameer.
+
+## 0.9.92
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Netherrack weggooien:** heeft hij bij het debris graven minder dan 4 vakken vrij, dan gooit hij stapels netherrack, blackstone en basalt weg. Eén stapel houdt hij, en hij gaat er niet voor naar huis.
+- **Terug door een gang:** zit hij diep in de nether, dan graaft hij eerst een te lopen trap terug naar het portaal. Die trap komt nooit binnen 2 blocks van lava. Pas daarna vliegt hij het laatste stuk. Vindt hij geen veilige gang, dan vliegt hij zoals eerst.
+
+## 0.9.91
+
+Voor Minecraft 26.3 met Fabric API. Debris komt binnen: de eerste 6 zijn er.
+
+- **Gang hakken:** hij raapt geen netherrack meer op. Eerder wachtte hij na elke stap tot 25 s op blocks die hij niet kon pakken.
+- **Debris oprapen:** hij raapt alleen ancient debris op, en wacht daar hooguit 6 s op.
+- **Debris zonder veilige route** rekent hij niet steeds opnieuw uit, ook niet bij een nieuwe opdracht.
+
+## 0.9.90
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gang naar debris:** eerst de hele gang stap voor stap, dan pas de debris. Eerder begon de debris al in dezelfde tick door steen heen te lopen, en bleef hij staan.
+- Wat hij aan het doen is (in het logboek en voor de controle of hij vastzit) komt nu van de stap waar hij echt mee bezig is.
+
+## 0.9.89
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gang naar debris stap voor stap:** eerst hakt hij de blocks van één stap, dan gaat hij precies op die stap staan, en dan de volgende. Eerder sprong hij door naar diepere blocks die hij nog niet kon zien.
+- Lukt een stap niet, dan rekent hij opnieuw vanaf waar hij staat, tot 3 keer per debris, en pas dan kiest hij een andere. Staat hij in brand, dan stopt hij met de gang.
+
+## 0.9.88
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Route naar debris:** hij rekent vanaf zijn voeten een gang uit naar de dichtstbijzijnde veilige debris. Het is een trap die je kunt lopen: met vaste grond, ruimte voor je hoofd, en elk block minstens 2 blocks van lava. Bestaande gang telt als goedkoop. Hij rekent hooguit 5000 stappen per tick, zodat het spel niet vastloopt. Lukt het niet, dan probeert hij de volgende debris.
+- **Zelf een gang graven** (als er geen route is): kan hij geen trede omlaag, dan gaat hij rechtdoor. Twee stappen zijn genoeg.
+
+## 0.9.87
+
+Voor Minecraft 26.3 met Fabric API. Veiliger graven naar debris.
+
+- **Gang naar debris:** de gang begint alleen vlak bij hem: hooguit 6 stappen, door lucht die nergens binnen 3 blocks van lava of vuur ligt. Anders graaft hij vanaf zijn voeten zelf een gang. Eerder liep hij naar een begin 20 blocks verderop aan de lavakant.
+- **Lopen in de nether:** hij loopt niet naast lava of vuur, ook niet een block ernaast.
+- **Weg van het vuur:** hij kiest een plek op vaste grond, zonder lava binnen 3 blocks, zo ver mogelijk van het vuur. Is die er niet, dan blijft hij staan.
+- **Debris zoeken** is begrensd, zodat het spel niet meer 17 s vastloopt.
+
+## 0.9.86
+
+Voor Minecraft 26.3 met Fabric API. De gang naar debris kan hij nu ook echt lopen.
+
+- **Gang graven:** per stap hakt hij van boven naar beneden; eerder wilde hij het onderste blok eerst, en dat kon hij niet zien. De gang naar debris is een trap, met elke stap één block opzij en hooguit één omhoog of omlaag, en ruimte voor je hoofd. Een rechte schacht graaft hij niet meer.
+- **Mikken:** ligt het mikpunt vlak naast zijn ogen (trap omlaag), dan draait hij naar het midden van het block. Eerder keek hij de verkeerde kant op en hakte hij niet.
+- **In de gang** vliegt hij niet, hij loopt alleen.
+- Hij begint geen gang in iets dat jij gebouwd hebt, zoals de polished blackstone bij de portal.
+
+## 0.9.85
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Debris:** een gang begint alleen bij lucht waar hij echt kan komen. Eerder koos hij een dichte holte op y 17 onder 33 blocks steen, en hing hij daar.
+- **Zelf een gang graven:** dat doet hij in de richting van de dichtstbijzijnde debris, vanaf de grond onder hem (ook als hij vliegt).
+- **Vast bij graven:** hij slaat die plek over en kiest een andere, in plaats van steeds hetzelfde te proberen.
+
+## 0.9.84
+
+Voor Minecraft 26.3 met Fabric API. Ancient debris zoeken zoals je dat zelf doet.
+
+- **Debris vinden:** hij zoekt ancient debris op y 8-24 binnen 64 blocks. Ligt het in de muur, dan graaft hij er een gang van 2 hoog heen, tot 32 blocks lang. Elk block van de gang ligt minstens 2 blocks van lava, en debris zelf minstens 3. In het logboek staat hoeveel debris hij zag en hoeveel daarvan veilig was.
+- **Zelf een gang graven:** ziet hij geen debris, dan graaft hij een trap omlaag naar y 15, en daar 24 blocks rechtdoor. Daarna kijkt hij opnieuw, tot 40 gangen lang. Hij gaat nooit boven een gat of lava uitkomen, en graaft niet door gravel of magma.
+- **Netherite:** eerst graaft hij alle debris die nodig is. Templates, gold en scrap laat hij in een chest vlakbij achter voor hij de nether in gaat.
+- **In de nether** vraagt hij het taalmodel niet meer om een nieuw plan als iets mislukt. Eerder stuurde dat hem naar een fortress en naar het lavameer.
+
+## 0.9.83
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Kistgeheugen:** volle chests worden niet meer als leeg onthouden. Hij onthoudt de inhoud alleen als het open menu echt bij die chest hoort; eerder telde het menu van een anvil of een villager mee. Na een volle stand gelooft hij "leeg" pas als de chest na 2 s nog steeds leeg is.
+- **xp farm gebruiken** (bijvoorbeeld "haal 42 levels"): hij slaat nu, met het sword, net als bij levels halen. Eerder stond hij stil met de pickaxe.
+- **Slapen:** komt hij 10 s niet dichter bij het bed, dan gaat hij gewoon door.
+- **Books:** kent hij geen chest met books, dan maakt hij ze zelf van paper en leather. Heeft hij geen book bij zich, dan zegt hij dat, en niet "ik kan het niet betalen".
+
+## 0.9.82
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Librarians onthouden:** hij weet per librarian wat die verkoopt, zodra hij er één keer heeft gekeken. Daarna gaat hij meteen naar de goede, in plaats van 85 s te zoeken.
+- **Route mislukt is niet "niet te koop":** staat hij niet bij de hal (bijvoorbeeld vast op de trap), dan gaat hij opnieuw naar de hal, tot 3 keer.
+- **Ingangen:** vast op een stuk (gezien op de trap van de hal)? Dan gaat hij terug naar het vorige punt en probeert hij het preciezer opnieuw, tot 3 keer.
+- **Weinig emeralds:** eerst Sharpness, Fortune en Efficiency, dan Unbreaking, Silk Touch als laatste.
+
+## 0.9.81
+
+Voor Minecraft 26.3 met Fabric API. Extra enchants zuiniger en sneller.
+
+- **Ruilen:** hij koopt één book per klik en legt het in een vrij vak. Eerder kocht hij met een shift-klik zoveel als zijn emeralds toelieten (1 gevraagd, 3 gekocht).
+- **Extra enchants in één keer:** eerst koopt hij alle ontbrekende books, daarna zet hij ze allemaal op het anvil. Staat er een anvil vlakbij, zoals in de villager hall, dan gebruikt hij dat. Ook Efficiency 4 op de tweede pickaxe.
+- **Geen vulsel** meer als alles al Mending heeft (eerder gooide hij 320 cobblestone op de vloer van de hal).
+- **Eten:** hij kijkt weg van een chest, deur of ander blok dat opengaat, want rechtsklikken opent dat in plaats van te eten. Hij eet het voedzaamste eten eerst (cooked porkchop voor potatoes).
+- **Anvil:** lukt openen niet, dan vliegt hij naar de plek waar het de vorige keer lukte, en anders loopt hij tot vlak bij het anvil.
+- **Rommel wegleggen:** alleen in echte chests en barrels, nooit in een hopper.
+
+## 0.9.80
+
+Voor Minecraft 26.3 met Fabric API. Gear maakt nu alles "fully enchanted" voordat hij aan netherite begint.
+
+- **Extra enchants:** als alle stukken Mending hebben, koopt hij de ontbrekende books bij de librarians en zet hij ze erop met het anvil.
+  - Unbreaking 3 op alles.
+  - Sharpness 5 op het sword.
+  - Efficiency 4 op de shovel.
+  - Fortune 3 op de ene pickaxe en Silk Touch op de andere.
+  - Lukt een enchant 2 keer niet (bijvoorbeeld als niemand het book verkoopt, of het te duur is op het anvil), dan slaat hij die over en meldt hij het.
+- **Ruilen:** hij kan nu een minimaal level eisen (bijvoorbeeld Efficiency 4, niet Efficiency 1).
+
+## 0.9.79
+
+Voor Minecraft 26.3 met Fabric API. Het anvil werkt: Mending staat nu op 8 van de 9 stukken.
+
+- **Anvil:** als hij het anvil niet kan zien of bereiken, loopt hij eerst tot vlak bij het anvil en probeert hij het nog eens.
+- **Voorbereiden:** Mending-books die hij al bij zich heeft tellen mee. Hij haalt dan geen emeralds en books meer om nieuwe te kopen.
+
+## 0.9.78
+
+Voor Minecraft 26.3 met Fabric API. Mending kopen werkt nu (6 books in één keer).
+
+- **Ruilen:** hij klikt pas als de goede villager twee tikken achter elkaar in het richtkruis staat. Hij onthoudt de villager die hij echt opende. Eerder opende hij de buurman en sloeg hij daardoor de Mending-librarian over.
+- **Ingangen:** eerst gaat hij via de ene ingang naar buiten (uit de villager hall), en pas daarna via de andere naar binnen (de xp farm). Naar buiten begint hij bij het dichtstbijzijnde punt.
+- **Vulsel:** dirt of cobblestone pakt hij alleen uit een chest binnen 64 blocks; hij vliegt er niet meer voor naar huis. Rommel legt hij alleen in de chest bij de xp farm, niet in een chest in je villager hall.
+
+## 0.9.77
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Binnen in de farm verder:** staat hij al binnen, bijvoorbeeld bij de enchantment table, dan vliegt hij vanaf het dichtstbijzijnde ingangpunt verder naar de plek waar hij slaat. Eerder bleef hij 30 s heen en weer schuiven. Voor de levels gaat hij eerst via de ingang naar die plek en gaat daarna pas precies staan.
+
+## 0.9.76
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ruimte maken:** is de inventaris vol, dan legt hij eerst rommel in een chest die hij kent binnen 10 blocks, zoals de chest naast de enchantment table. Alleen als dat niet lukt, gooit hij iets weg, en dan eerst de grootste stapel vulsel. Weggegooide prismarine pakte hij namelijk meteen weer op.
+
+## 0.9.75
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ingangen voor elke plek:** plekken met "ingang" in de naam ("hal ingang 1", "hal ingang 2", ... of "farm ingang", "farm ingang 2", ...) vormen samen een route. Gaat hij naar een plek binnen 40 blocks van het laatste punt, dan vliegt hij die punten precies af. Gaat hij weer weg, dan vliegt hij ze in omgekeerde volgorde. Zo komt hij in en uit de villager hall en de xp farm zoals jij.
+- **Ruilen:** hij wacht na het openen minstens 1,5 s tot de ruilen binnen zijn. Eerder wees hij de Mending-librarian na 0,5 s af. Wat de villager aanbiedt, komt in het logboek. Lukt het aanklikken 4 s niet, dan loopt hij dichter naar de villager toe; na 3 keer probeert hij de volgende.
+
+## 0.9.74
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Volle inventaris:** voordat iets naar de enchantment table, het anvil of de grindstone gaat, zorgt hij voor minstens één vrij vak. Is de inventaris vol, dan gooit hij een stapel weg die er niet toe doet: dirt, cobblestone, cod of prismarine van de guardians. In de vorige test mislukte het uittrekken van de helmet drie keer omdat de guardian drops alle vakken hadden gevuld.
+
+## 0.9.73
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Xp farm:** de punten van de ingang vliegt hij precies, tot op 0,15 block, want de schacht is één block breed. Kent hij geen houding voor de farm, dan gaat hij precies op de plek van de farm staan.
+- **Slaan:** elke mob in het richtkruis telt. Lukt richten 2 seconden niet, bijvoorbeeld door glas of een randje, dan kijkt hij een tijdje in jouw richting uit de farm en slaat hij door de kier.
+
+## 0.9.72
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Naar binnen in de xp farm:** heb je bij de farm plekken onthouden met "ingang" in de naam ("farm ingang", "farm ingang 2", ...), dan vliegt hij daar precies langs, op volgorde van naam. Zo komt hij binnen zoals jij, en niet recht van boven waar het glazen dak hem tegenhield.
+
+## 0.9.71
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gear:** hij trekt een stuk pas uit vlak voordat het naar de enchantment table, het anvil of de grindstone gaat. Eerst haalt hij de levels. In 0.9.70 trok hij de helmet om de halve seconde uit en weer aan, en ging hij nooit naar de farm.
+
+## 0.9.70
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Veilig in de xp farm:** voordat hij levels gaat halen, trekt hij zijn armor aan. Hij slaat met het zwaard, niet met de axe. Bij 4 hartjes of minder gaat hij weg en wacht hij tot hij weer bijgekomen is. In de vorige test ging hij zonder armor van 20 naar 5 levens.
+- **Ingang van de farm:** ken hij een plek met "ingang" in de naam vlak bij de farm, dan vliegt hij eerst daarboven en daalt hij daar in. Eerder kwam hij onder de vloer of achter het trapdoor uit.
+- **Enchanten met armor aan:** een stuk dat hij draagt, trekt hij eerst uit voordat het naar de enchantment table, het anvil of de grindstone gaat.
+- **Meer soorten eten** om mee te nemen, zoals apples, carrots en potatoes. Bij het vullen met dirt houdt hij 3 vakken vrij.
+- **Craften:** hij kijkt nu tot 2000 blocks ver in chests die hij kent, dus ook bij je tree farm. Voor sticks kiest hij hout boven bamboo.
+
+## 0.9.69
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Xp farm:** "loskomen" gaat niet meer af terwijl hij expres stilstaat. Dat geldt voor de xp farm, het enchanten, het anvil, het ruilen, de smithing table en de grindstone. Eerder tilde het hem elke 10 s 4 blocks omhoog, weg van de guardians.
+- **Zwaard:** ligt het zwaard niet in de hotbar, dan zet hij het daar eerst neer voordat hij levels gaat halen.
+
+## 0.9.68
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Gear voorbereiden:** "@ai gear" pakt eerst alles in één keer: de stukken, lapis, emeralds, books en eten. Wat er niet is, craft hij, met diamonds uit je chests. Daarna vult hij de lege vakken met dirt, zodat hij in de xp farm geen guardian drops oppakt (timon).
+- **"@ai netherite":** zet de gear stuk voor stuk om naar netherite op de smithing table, de belangrijkste stukken eerst. Hij pakt templates en gold uit de chests en maakt de ingots. Mist hij scrap, dan haalt hij ancient debris in de nether; daarvoor moet "zelf graven" aan staan. Gedragen armor trekt hij eerst uit en daarna weer aan.
+- **Ancient debris:** hij zoekt tussen y 8 en 24, tot 64 blocks om zich heen. Hij hakt een gangetje van hoogstens 8 blocks, nooit binnen 2 blocks van lava.
+- **Craften:** hij haalt een block alleen uit elkaar als hij dat block echt heeft. Een netherite ingot craft hij dus niet meer uit een netherite block dat hij niet heeft.
+- **Omgeving in het logboek:** om de 10 s een regel met levens, eten, level, hoogte, wat er onder hem ligt (ook lava), de dichtstbijzijnde lava of fire en vijanden. Bij gevaar komt die regel elke seconde.
+
+## 0.9.67
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek: nieuwe gear na de dood in de lava.
+
+- **"@ai gear":** maakt een complete diamond set: helmet, chestplate, leggings, boots, sword, 2 pickaxes, axe en shovel. Per stuk pakt hij het uit een chest of craft hij het. Daarna enchant hij het op de enchantment table bij de xp farm, waar hij eerst levels haalt. Mending koopt hij bij een librarian, met emeralds en een book, en zet hij erop met het anvil. Fire Aspect en curses haalt hij eraf met de grindstone. Tot slot trekt hij alles aan.
+- **Nieuw te bedienen:** enchantment table, anvil, grindstone en ruilen met villagers.
+- **Vliegen boven lava:** hij blijft minstens 12 blocks boven lava. Meteor Flight zet je soms ineens omlaag (timon). Valt hij er toch in, dan vliegt hij opzij naar de kant en niet omhoog, want brandend zak je in de nether elke tik.
+
+## 0.9.66
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 45, waarin hij door een lavafall vloog en in het lavameer van de nether doodging.
+
+- **Vooruitkijken tijdens het vliegen:** bij elke vlucht kijkt hij op de echte wereld een paar blocks vooruit, verder naarmate hij harder gaat. Ligt er lava of fire op zijn weg of een block ernaast, ook een lavafall, dan remt hij. Hij zet die plek op de kaart en plant een andere route.
+- **Afstand van lava op de kaart:** de vliegroute houdt minstens een block afstand van lava en fire. Een stuk dat nog niet op de kaart staat, telt niet meer als vrij om blind rechtdoor te vliegen. Daar plant hij nu eerst.
+- **Uit de lava vliegen:** het vliegen uit de lava (0.9.65) remt niet voor de lava om hem heen.
+
+## 0.9.65
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Uit een lavameer vliegen:** ligt hij in lava zonder droge plek binnen 6 blocks, bijvoorbeeld midden in het lavameer van de nether, dan zet hij vliegen aan. Hij vliegt dan naar de laatste plek waar hij veilig op de grond stond, of anders 8 blocks recht omhoog. Eerder hield hij alleen de springtoets ingedrukt en bleef hij in de lava drijven.
+
+## 0.9.64
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Ore in een muur:** zit quartz (of een andere ore) in een muur, dan hakt hij er een kort gangetje naartoe van hoogstens drie blocks. Eerder pakte hij alleen ore die aan de lucht grensde. Hij graaft niet van bovenaf naar beneden, niet door gravel of sand, en niet naast lava of water. Een ore met een kortere weg erheen gaat voor.
+
+## 0.9.63
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek: een kaart op de achtergrond.
+
+- **Kaart:** terwijl hij speelt, onthoudt de mod van alles wat geladen is welke blocks dicht zijn en waar lava, fire of magma ligt. Dat gebeurt per stuk van 16 bij 16 bij 16 blocks. De kaart wordt per server en per dimensie naast het geheugen bewaard, dus na een herstart weet hij het nog. Van het gebied rond je nether-portaal maakt hij de hele hoogte van de nether in kaart.
+- **Vliegroute plannen:** moet hij vliegen en zit er volgens de kaart iets in de weg, dan plant hij eerst een route eromheen. Dat werkt ook voor stukken die nu niet geladen zijn. Daarna vliegt hij die route stuk voor stuk. Lukt een stuk niet, dan plant hij opnieuw, tot drie keer. Is de lijn vrij, dan vliegt hij gewoon rechtdoor.
+
+## 0.9.62
+
+Voor Minecraft 26.3 met Fabric API. Een algemene aanpak van vastlopen en traagheid, voor elke schematic.
+
+- **Vastzitten sneller zien:** hangt hij 10 seconden binnen 2 blocks van dezelfde plek zonder dat er iets bij komt, dan zit hij vast. Dat geldt ook als hij heen en weer schuift, tegen een plafond duwt of tegen een wandje springt. Eerst stopte hij pas na 25 seconden echt stilstaan.
+  - Hij komt dan zelf los: zit er iets boven hem, dan gaat hij opzij naar een plek met ruimte erboven, en anders omhoog. Daarna probeert hij het opnieuw.
+  - Hangt hij binnen 90 seconden weer op dezelfde plek, dan slaat hij die stap over.
+- **Eerst wat al kan:** bij een schematic doet hij eerst alles wat hij met de voorraad in de buurt kan craften. Pas daarna gaat hij op reis (nether, verre chests, zelf graven of hakken). Wat kort geleden mislukte, komt als laatste.
+
+## 0.9.61
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Eten:** hij eet al bij 7 drumsticks of minder, en blijft eten tot hij weer vol genoeg is. Heeft hij schade, dan eet hij ook bij een bijna volle balk, zodat hij sneller herstelt. Heeft hij geen eten bij zich, dan haalt hij het uit de dichtstbijzijnde chest die hij kent.
+- Rotten flesh, spider eye, rauwe kip, pufferfish en ander eten waar je ziek van wordt, eet hij niet.
+
+## 0.9.60
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 43 op Stonehaven: 968 dirt erbij en geen enkele keer in brand.
+
+- **Plafonds bij het minen:** lukt een blok niet, dan slaat hij ook de blokken direct ernaast over. Na drie mislukte blokken achter elkaar kiest hij een andere plek. Tot nu toe duwde hij bij elk blok van een quartz-ader 12 seconden tegen een plafond.
+- **Slapen:** hij kiest liefst een bed in de open lucht. Na het slapen in het hutje kwam hij er niet uit.
+
+## 0.9.59
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 42 op Stonehaven (19 van de 34 comparators).
+
+- **Fire dat niet uitgaat:** brandt er na het uitslaan nog fire vlak bij de ore, dan slaat hij die plek over. Plekken waar hij in brand vloog, onthoudt hij nu ook voor een volgende graaftaak. In ronde 42 liep hij 5 keer in hetzelfde fire.
+- **Lege shulker boxes in de doelkist** telt hij nu mee, zodat hij er bij een nieuwe start niet steeds meer maakt.
+
+## 0.9.58
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Flint and steel mee:** gaat hij door een portaal naar je chests in de nether en heeft hij geen flint and steel bij zich, dan pakt hij er eerst een uit een chest. Ligt er geen, dan craft hij er een van iron ingot en flint. Lukt dat niet, dan gaat hij toch.
+- Om een portaal aan te steken, haalt hij de flint and steel ook uit zijn inventaris naar de hotbar.
+
+## 0.9.57
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Fire uitslaan:** ligt er fire bij de ore die hij wil minen, bijvoorbeeld quartz in de nether, dan slaat hij dat eerst uit en mijnt hij daarna. Eerst liep hij er steeds omheen. Bij lava en magma blijft hij nog steeds weg.
+- **Portaal aansteken:** staat een portaal dat hij kent uit, bijvoorbeeld door een creeper, dan steekt hij het weer aan met flint and steel. Hij klikt daarbij alleen op de obsidian onderin het frame. Mist er obsidian, of heeft hij geen flint and steel in zijn hotbar, dan zegt hij dat en gaat hij verder met iets anders.
+- **Portaal zoeken:** hij zoekt het echte portaalblok bij de plek die hij onthouden heeft, want die plek kan een blok ernaast liggen.
+
+## 0.9.56
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 41 op Stonehaven.
+
+- **Portaal dat niet werkt:** brengt een portaal hem niet naar de nether, dan kiest hij het die sessie niet meer. Chests die alleen via dat portaal te bereiken zijn, tellen dan niet meer als voorraad. Hij haalt het dan ergens anders, bijvoorbeeld dirt uit je box in plaats van van je nether roof. Het portaal in je box stond uit.
+- **Dirt:** voor grass blocks gebruikt hij een shovel en geen silk touch, dus hij krijgt dirt en het gaat sneller.
+- **Nether:** lange stukken vliegt hij op y 88. Op y 118 kwam hij niet door het plafond boven je portaal heen, en op y 95 bleef hij onder de kruin van een fungus-boom hangen.
+
+## 0.9.55
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 40 op Stonehaven: 33 van de 51 soorten klaar.
+
+- **Portaal:** staat hij 6 seconden in een portaal zonder dat er iets gebeurt, dan stapt hij er even uit en daarna weer in. In ronde 40 stond hij ruim 3 minuten stil in het portaal.
+- **Nether:** voor lange stukken vliegt hij op y 118 in plaats van y 95. Zo komt hij boven de grote fungus-bomen uit, waar hij steeds onder vast bleef zitten.
+
+## 0.9.54
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 39 op Stonehaven (4 soorten erbij: 30 van de 51).
+
+- **Terug uit de nether:** hij kiest een portaal aan zijn eigen kant van het bedrock. In ronde 39 koos hij onder het dak je dakportaal, waarna hij viel en twee keer lava raakte. De nieuwe lava-ontsnapping haalde hem eruit.
+
+## 0.9.53
+
+Voor Minecraft 26.3 met Fabric API. Op timons verzoek.
+
+- **Slapen:** is het nacht (of onweer) en staat er een vrij bed bij je chests in de buurt, dan gaat hij eerst slapen en werkt hij daarna verder. Dat scheelt veel mobs. Lukt slapen niet, bijvoorbeeld door mobs in de buurt of andere spelers die wakker blijven, dan gaat hij gewoon door. Hij probeert het hooguit eens per 3 minuten.
+- **Bomen:** eerst hakt hij de leaves rond de stammen weg, daarna de stammen. Leaves die iemand zelf heeft neergezet, laat hij staan.
+
+## 0.9.52
+
+Voor Minecraft 26.3 met Fabric API. Naar aanleiding van timons video over de xp farm.
+
+- **Armor repareren:** is je armor (met Mending) bijna kapot, dan gaat hij naar je xp farm. Daar slaat hij de mobs met zijn sword tot de armor weer heel is, en daarna gaat hij terug aan het werk. Tot nu toe deed hij dat alleen voor tools.
+
+## 0.9.51
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 38: hij kwam in de lava bij je iron farm terecht.
+
+- **Uit de lava:** staat hij in lava, dan zoekt hij de dichtstbijzijnde droge plek en springt en loopt erheen. Dat doet hij ook zonder opdracht. Pas na 20 seconden volgt de noodstop. Eerst stopte hij meteen en bleef hij in de lava staan.
+  - Druk je zelf een looptoets in, dan laat hij jou.
+  - Toetsen via de koppeling worden in lava niet meer geweigerd.
+- **Wegleggen:** chests met lava of fire ernaast gebruikt hij nooit, ook niet om iets weg te leggen.
+- **Shulkers:** lukt het maken van een shulker box één keer niet, dan stopt niet de hele opdracht. Dat item komt dan later nog eens aan de beurt.
+- **Bomen:** een afgekeurde boom blijft afgekeurd, ook voor een nieuwe hak-taak. Eerst koos hij 18 keer dezelfde boom.
+
+## 0.9.50
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 37 op Stonehaven.
+
+- **Lava bij een chest:** ziet hij bij aankomst lava of fire bij de chest, dan gaat hij er niet heen en haalt hij het ergens anders. Dit kwam doordat hij voor iron ingots de put van je iron farm in vloog. Hij kijkt nu ook iets verder om de chest heen.
+- **Bomen:** keurt hij een boom af, dan keurt hij de hele boom af, ook de stammen erboven. Eerst koos hij 24 keer de bovenste 2 stammen van dezelfde boom.
+- **Mislukte items achteraan:** wat kort geleden mislukte, komt bij een nieuwe start achteraan. Zo loopt hij niet elke keer eerst 4 minuten vast op hetzelfde.
+
+## 0.9.49
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Chests op afstand:** ligt iets niet in de chests binnen 300 blocks, dan haalt hij het uit je chests tot 2000 blocks ver, bijvoorbeeld de oak logs bij je tree farm. Hij vliegt er hoog heen en gaat dan weer verder. Chests dichtbij gaan altijd voor.
+
+## 0.9.48
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 36 op Stonehaven: hij werd in het birch forest aangevallen.
+
+- **Terugvechten:** valt een vijandige mob hem aan, dan pakt hij zijn sword (of axe) en slaat terug tot het rustig is. Daarna gaat hij verder met zijn taak.
+  - Villagers, dieren, tamme dieren en mobs met een naam laat hij met rust.
+  - Neutrale mobs (zombified piglins, endermen) slaat hij alleen als ze hem al aanvallen.
+  - Bij weinig levens stopt hij niet meer als hij nog wordt aangevallen; dan verdedigt hij zich eerst.
+- **Bomen hakken:** een boom die twee keer niets oplevert, slaat hij over (hij koos steeds dezelfde twee logs).
+- **Silk touch:** voor ice, packed ice en blue ice pakt hij de pickaxe met silk touch, en voor ores juist niet. Ice haalt hij alleen als hij een silk touch pickaxe heeft.
+
+## 0.9.47
+
+Voor Minecraft 26.3 met Fabric API. Na je seed en je verzoek om een dubbele chest "materials".
+
+- **Plekken voor materialen:** met "@ai onthoud birch op x y z" onthoudt hij een plek op afstand, bijvoorbeeld een biome die je op Chunkbase vond. Vindt hij een materiaal niet bij je basis of in je box, dan gaat hij naar zo'n plek en hakt of graaft het daar. Dat geldt voor birch, bamboo, clay en meer.
+  - Die plek telt als jouw toestemming.
+  - Nooit binnen 48 blocks van je chests, en nooit naast iets dat gebouwd is.
+- **Warped en crimson stems** hakt hij zelf in de nether.
+- **Bamboo** haalt hij zelf.
+- **Double chest:** is de chest met het doellabel enkel, dan zet hij er een chest naast, zodat het een double chest wordt.
+
+## 0.9.46
+
+Voor Minecraft 26.3 met Fabric API. Met je portaal naar het netherdak.
+
+- **Netherdak:** chests op het dak, boven het bedrock, haalt hij via een portaal dat op het dak uitkomt. Chests eronder haalt hij via een gewoon portaal. Door het bedrock kan hij niet.
+- Op het dak vliegt hij ook op dakhoogte.
+- Erts graven doet hij nooit via het dakportaal.
+
+## 0.9.45
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 35 op Stonehaven.
+
+- **Quartz echt weg van vuur:** erts binnen 5 blokken van fire, soul fire, magma of lava slaat hij over. Vliegt hij toch in brand, dan graaft hij 10 blokken rond die plek niet meer. Eerst koos hij steeds hetzelfde erts op 3 tot 4 blokken van fire, en stond hij 11 keer in brand.
+
+## 0.9.44
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 34 op Stonehaven: 26 van de 51 soorten voor de pumpkin-schematic liggen in de chest "materials".
+
+- **Nether-reis hoger:** naar je kisten vliegt hij eerst omhoog naar y 95, en op die hoogte gaat hij erheen. Laag in een rechte lijn liep hij steeds vast tegen netherrack.
+- **Quartz niet bij vuur:** erts naast vuur of lava slaat hij over. Hij liep 10 keer door hetzelfde vuur.
+- **Dirt in je box:** hij zoekt nu door de hele MiniHUD-box. Eerst keek hij alleen 48 blokken om zich heen, en vanaf base1 viel de box daar net buiten.
+- **Chest "materials" houdt zijn label:** het label komt er pas op als de chest echt staat. Eerst raakte het label kwijt, zodat hij er een volgende keer een nieuwe neer zou zetten.
+- **Alles in één chest:** shulkers van een eerdere poging die in een andere chest liggen, bijvoorbeeld 106 en 107 in "ai test", legt hij aan het eind ook in "materials".
+- **Eigen crafting table opruimen:** een crafting table die hij zelf neerzette, breekt hij na de opdracht weer af en neemt hij mee.
+
+## 0.9.43
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 33 op Stonehaven.
+
+- **Geen spoken in het geheugen:** opent hij een kist en ligt wat hij zocht er niet (meer), dan vergeet hij het voor die kist. Eerst probeerde hij vier keer 4 spruce planks te halen uit een kist waar ze niet lagen, en daarna stopte hij. Nu neemt hij een andere bron, bijvoorbeeld stammen om planken van te maken.
+- **Kist "materials":** is er geen kist om neer te zetten, dan maakt hij er zelf een. In het logboek staat waarom het niet lukt, als het niet lukt.
+- Zet hij zelf een werkbank neer, dan meldt hij waar.
+
+## 0.9.42
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 32 op Stonehaven, met de pumpkin-schematic.
+
+- **Geen blokken meer op je werkbank of kisten:**
+  - Rechtsklikken terwijl hij sluipt of omlaag vliegt, zet het blok uit zijn hand neer in plaats van het menu te openen. Zo kwam er een kei op je werkbank. Nu laat hij eerst de sluiptoets los.
+  - Is een werkbank niet te bereiken, dan neemt hij een andere.
+  - Is er geen andere, dan maakt hij er zelf een van planken.
+- **Portaal:** hij landt naast het portaal en stapt er van opzij in. Eerst landde hij er bovenop.
+- **Dirt uit gras:** onder het gras ligt dirt. Hij graaft nu ook grasblokken af, want die geven dirt.
+- **Kist "materials" meteen neerzetten:** de kist met het label komt er nu aan het begin, niet pas aan het eind.
+
+## 0.9.41
+
+Voor Minecraft 26.3 met Fabric API. Op jouw uitleg over de smelter.
+
+- **Smelter doorspoelen:** komt een deel er niet uit, dan doet hij na 30 seconden ongeveer 5 stacks cobblestone in de invoerkist. Dat spoelt de rest erdoorheen. De cobblestone haalt hij uit je dichtstbijzijnde kist met keien.
+- **Brandstof:** daar zorgen je tapijt-dupers voor, dus hij doet zelf nooit brandstof in de smelter.
+- Pas als het daarna nog een minuut stil blijft, smelt hij de rest in een gewone oven.
+
+## 0.9.40
+
+Voor Minecraft 26.3 met Fabric API. Na ronde 31 op Stonehaven, de eerste netherreis.
+
+- **Eerst wat hier ligt:** kan hij iets maken met wat in de overworld ligt, dan gaat hij niet naar de nether. Eerst wilde hij 46 cobblestone slabs uit je netherkisten halen, terwijl er duizenden keien bij je basis lagen.
+- **Door het portaal:**
+  - hij stapt echt in het portaal en blijft dat proberen tot de wereld wisselt;
+  - in de nether stapt hij eerst uit het portaal. Hij bleef daar 25 seconden in staan;
+  - na terugkomst stapt hij er ook weer uit.
+- **Nooit in de verkeerde wereld verder:** staat hij in de nether terwijl de opdracht in de overworld is, dan gaat hij eerst terug door het dichtstbijzijnde portaal. Hij vloog in de nether naar de plek van een kist uit de overworld.
+- In het logboek staat nu hoeveel hij uit de nether gaat halen.
+
+## 0.9.39
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek, na de pumpkin-ronde.
+
+- **Smelter niet meer leegklikken:** hij wacht steeds iets langer tussen het kijken in de uitvoerkist, van 4 tot 20 seconden. Eerst keek hij elke 6 seconden, 43 keer achter elkaar.
+- **Smelter te traag:** komt er een minuut niets meer uit, dan stopt hij met wat er is. De rest smelt hij 20 minuten lang in een gewone oven. Eerst bleef hij ruim 4 minuten wachten op 5 coal die niet kwamen.
+- **Zelf een kist neerzetten:** ken hij geen kist met het label dat je noemt, of zitten ze allemaal vol, dan zet hij er zelf een neer en geeft hem dat label. Bijvoorbeeld "doe ze in de kist met tag materials".
+
+## 0.9.38
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek gebruikt hij nu ook je kisten in de nether.
+
+- **Kisten in de nether tellen mee als voorraad** voor schematics, net als je kisten in de overworld. Voorwaarden:
+  - hij kent een portaal;
+  - de kist staat binnen 2000 blokken van waar dat portaal in de nether uitkomt.
+- **Ophalen:** ligt iets niet in de overworld maar wel in de nether, dan:
+  - gaat hij door het portaal;
+  - vliegt naar die kisten;
+  - pakt wat in zijn inventaris past;
+  - komt terug.
+  Past het niet in één keer, dan gaat hij nog een keer.
+- **Geen onnodig graven:** netherrack en dergelijke graaft hij niet af zolang het in je kisten ligt.
+- **Veiligheid:** zakt zijn leven in de nether onder 6 hartjes, dan gaat hij meteen terug naar het portaal.
+
+## 0.9.37
+
+Voor Minecraft 26.3 met Fabric API. Op jouw verzoek: hij haalt nu zelf spullen uit de nether.
+
+- **Quartz uit de nether:** mist hij quartz voor een schematic (voor comparators en observers), dan gaat hij door het dichtstbijzijnde bekende netherportaal. Daar graaft hij vrijliggend quartz-erts af en komt door hetzelfde portaal terug. Daarna gaat hij verder met de opdracht.
+- Ook netherrack, blackstone, basalt, soul sand en soul soil haalt hij daar.
+- In de nether graaft hij niet binnen 48 blokken van je kisten, en niet naast iets dat gebouwd is.
+- De MiniHUD-box geldt alleen in de overworld.
+- Een portaal kent hij als jij of hij er eens doorheen ging terwijl de mod draaide.
+
+## 0.9.36
+
+Voor Minecraft 26.3 met Fabric API. Na de 28e ronde op Stonehaven: boven een kist van je iron farm ligt open lava. Daar kwam in ronde 27 de noodstop vandaan.
+
+- **Geen kisten bij lava of vuur:** een kist met lava, vuur of magma vlakbij (2 blokken opzij, tot 3 erboven) gebruikt hij niet als voorraad. Hij gaat er dus ook niet boven hangen. Hij neemt dan een andere kist, of meldt dat het ontbreekt.
+- De eerste melding zegt nu "Al klaar … van een eerdere poging" in plaats van "in je inventaris".
+
+## 0.9.35
+
+Voor Minecraft 26.3 met Fabric API. Na de 27e ronde op Stonehaven: verdergaan na een onderbreking werkt. Van "tree farm shulker loaders" haalde hij 586 van de 709 items.
+
+- **In brand:** als hij in brand staat, loopt hij weg van het vuur en gaat daarna gewoon verder. Eerst stopte de hele opdracht. Brandt hij na 10 seconden nog, of verliest hij meer dan 2 hartjes, dan volgt alsnog de noodstop. Bij lava stopt hij nog steeds meteen.
+- In de melding en in het logboek staat nu welk blok het was en waar.
+- **Verder na een onderbreking:** een shulker die van een eerdere poging nog op de grond staat en ruimte heeft, vult hij eerst verder aan. Eerst maakte hij een nieuwe.
+- De eindmelding noemt spullen uit een eerdere poging niet meer "in je inventaris".
+
+## 0.9.34
+
+Voor Minecraft 26.3 met Fabric API. Na de 26e ronde op Stonehaven: "stone farm storage" kwam met 587 van 668 items in de kist "ai test".
+
+- **Verder na een stop:** een shulker die hij voor een schematic vult, onthoudt hij meteen als pakket van die schematic, niet pas aan het eind. Wordt de opdracht onderbroken, dan gaat hij de volgende keer verder met wat er al ligt en maakt hij het niet opnieuw.
+- **Plek voor een shulker:** vindt hij vlakbij geen vrije plek, dan zoekt hij verder weg, tot 6 blokken.
+- **Shulkers maken:** hij probeert het vaker voordat hij opgeeft, 4 keer in plaats van 2.
+
+## 0.9.33
+
+Voor Minecraft 26.3 met Fabric API. Na de 25e ronde op Stonehaven: de auto sorter is gelukt, 321 van 325 items, zonder pauze. Ook na het slapen kon hij weer rondkijken.
+
+- Iets dat hij zelf moet halen en nergens vindt, zoekt hij één keer, niet drie keer. Bij bomen deed hij dat al.
+- Staat zelf graven uit, dan zegt hij bij "niets gevonden" dat hij alleen in je MiniHUD-box zocht.
+
+## 0.9.32
+
+Voor Minecraft 26.3 met Fabric API. Na de 24e ronde op Stonehaven: na het slapen draaide hij zijn hoofd niet meer, en daardoor kreeg hij geen kist meer open.
+
+- **Kijken werkt altijd:** draait Minecraft even niet mee met de muis (muis los, venster op de achtergrond, net uit bed), dan draait hij de speler zelf, met dezelfde formule. Eerst ging die beweging verloren.
+- Ontbreekt er hout dat nergens groeit, dan zoekt hij één keer naar een boom, niet drie keer.
+
+## 0.9.31
+
+Voor Minecraft 26.3 met Fabric API. Na de 23e ronde op Stonehaven: chests, zand smelten, acacia planks en de auto crafter liepen achter elkaar door, zonder pauze of mislukte stap.
+
+- **Je doelkist blijft heel:** uit een kist waar hij resultaten in legt (zoals "ai test"), haalt hij voor een volgende opdracht niets meer. Eerder gebruikte hij de klaargelegde acacia planks daaruit om chests te maken.
+
+## 0.9.30
+
+Voor Minecraft 26.3 met Fabric API. Na de 22e ronde op Stonehaven: hij hakte zelf acacia in je MiniHUD-box (alleen binnen de box) en legde 32 acacia planks in de kist "ai test".
+
+- **Eerst oprapen, dan tellen:** na de laatste stam raapt hij de stammen die nog op de grond liggen op, voordat hij zegt dat er te weinig zijn.
+- **Geen vragen midden in een opdracht:** bedenkt hij na een fout een andere aanpak met een vraag erin, dan laat hij die vraag weg en gaat hij door.
+
+## 0.9.29
+
+Voor Minecraft 26.3 met Fabric API. Na de 21e ronde op Stonehaven: hij ziet je MiniHUD-box en vloog naar een acacia daarin, maar bleef bovenop de boom hangen.
+
+- **Alleen stammen in de box:** van een boom die boven je box uitsteekt, hakt hij alleen de stammen die in de box liggen.
+- **Van onderen beginnen:** hij loopt eerst naar de voet van de boom, in plaats van op de bladeren te landen.
+- **Andere boom na 15 seconden:** komt er bij een boom 15 seconden lang geen stam bij, dan kiest hij een andere boom (eerder: 17 keer "geen pad").
+
+## 0.9.28
+
+Voor Minecraft 26.3 met Fabric API. Na de twintigste ronde op Stonehaven.
+
+- **Ook bij een gewone opdracht geen pauze meer:** mist er bij "craft …", "pak …", "smelt …", "leg …" of een schematic iets, dan meldt hij dat als mislukte stap. Hij probeert het nog een keer en gaat dan door. Hij stond eerst 9 minuten stil.
+- **Hout hakken bij een craftopdracht:** mist er hout (bijvoorbeeld acacia), dan hakt hij het zelf. Staat zelf halen uit, dan doet hij dat alleen in je MiniHUD-box.
+- "@ai zelf graven uit" zegt nu of hij je MiniHUD-box ziet, met de hoeken.
+
+## 0.9.27
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Hij pauzeert niet meer bij een fout:** lukt een stap niet, dan probeert hij die nog een keer. Lukt het dan nog niet, dan slaat hij de stap over en gaat hij door met de rest. Een menu dat een minuut openstaat, sluit hij en hij gaat verder. Alleen voor je veiligheid stopt hij nog: weinig levens, lava of vuur, geen lucht, of als jij zelf toetsen indrukt.
+- **Hakken in je MiniHUD-box:** staat zelf halen uit, dan hakt en graaft hij toch binnen je MiniHUD-box in de overworld, maar alleen daar.
+- De eindmelding na een deels gelukte opdracht is nu "Klaar, maar niet alles lukte".
+
+## 0.9.26
+
+Voor Minecraft 26.3 met Fabric API. Na de achttiende ronde op Stonehaven: de Hoglin farm ging verder waar hij gebleven was, en 2220 van de 2255 items liggen in de kist "ai test".
+
+- **Een gebroken shulker altijd oprapen:** ligt hij lager dan waar ik sta, dan loop ik naar het blok zelf, en ik zoek tot 20 seconden (was 8). Shulker 94 met 1416 items bleef eerst als item op de grond liggen.
+- **Eerlijke melding bij wegleggen:** "in de kist gelegd" zeg ik alleen als het echt lukte. Lukt het niet, dan zeg ik waar de shulker nu is, en ga ik door met de volgende.
+- **Een shulker die een blok verderop terechtkomt, wordt niet vergeten:** ik open hem daar, pak hem daar op en leg hem terug. Jouw shulker 20 bleef eerst op de grond staan. Gaat er onderweg iets mis, dan pak ik hem eerst op en leg ik hem dan terug.
+- **"@ai breek het blok op x y z"** doet nu precies dat.
+
+## 0.9.25
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf halen staat weer standaard aan:** mist er hout of steen dat hij niet kan craften, dan hakt of graaft hij het zelf, zoals je eerder vroeg. Hij graaft nooit binnen 48 blokken van je basis, kisten of gelabelde plekken (eerst was dat 20), en nooit naast iets gebouwds zoals planken, glas, rails of redstone. Bomen hakt hij alleen als ze echte, gegroeide bladeren hebben. Met "@ai zelf graven uit" zet je het uit.
+
+## 0.9.24
+
+Voor Minecraft 26.3 met Fabric API. Na de zeventiende ronde op Stonehaven (de drie zoekgeraakte shulkers teruggevonden en opgepakt).
+
+- **Niet zelf graven:** mist er iets voor een schematic, dan meldt hij dat en gaat hij door. Hij graaft of hakt niet meer zelf. Wil je dat wel, zeg dan "@ai zelf graven aan" ("uit" zet het weer uit). Hij wilde 17 dirt afgraven bij je basis.
+- **"leg shulker 94 terug in de kist bij …"** pakt een neergezette shulker eerst op.
+- **Hervatten:** shulkers die hij eerder voor dezelfde schematic vulde, tellen als al gedaan. Een neergezette shulker gaat mee naar je kist. Voor oudere shulkers zeg je "@ai pakket 94 en 95 voor hoglin farm".
+
+## 0.9.23
+
+Voor Minecraft 26.3 met Fabric API. Na de zestiende ronde op Stonehaven (Hoglin farm, 2255 items: smelten met wachten werkte, maar 3 nieuwe shulkers raakten zoek).
+
+- **Shulker op een andere plek terechtgekomen:** hij klikt pas als hij stilstaat op het mikpunt. Komt een shulker toch ergens anders, dan vindt hij hem en gebruikt hij die (eerder: "Geen shulkerbox bij me" en een shulker kwijt).
+- **Na "Ik stop" toch wegleggen:** wat al in shulkers zit, legt hij nog in je kist met label (eerder bleef shulker 94 met 1416 items op de grond staan).
+- **Geen "Klaar." meer na een opdracht die deels lukte.**
+- **"@ai lege shulkers in de buurt"** toont lege, onbekende shulkers binnen 24 blokken; **"@ai ruim lege shulkers op"** pakt ze op.
+- De eindmelding noemt de echte plek van de shulker.
+
+## 0.9.22
+
+Voor Minecraft 26.3 met Fabric API. Na de veertiende ronde op Stonehaven: 2 hopper minecarts in de kist "ai test" gelukt, smelten niet.
+
+- **Bij de uitvoerkist van je smelter:** ligt er iets boven een kist (je uitvoerkist ligt recht onder de invoerkist), dan gaat hij er vliegend schuin naast hangen in plaats van erboven.
+- **Niet blijven bijvullen:** wat hij in de smelter deed, onthoudt hij. Een nieuwe poging vult niet opnieuw (eerder: 128 zand voor een opdracht van 32), en als hij niet bij de uitvoer kan, vult hij niet bij en zegt hij dat.
+- **"smelt 32 zand"** werkt nu ook in het Nederlands (zand, keien, ijzer, goud, koper, klei en meer).
+
+## 0.9.21
+
+Voor Minecraft 26.3 met Fabric API. Na de twaalfde en dertiende ronde op Stonehaven: de auto crafter en de pumpkin farm liepen helemaal door, in gewone woorden.
+
+- **Niet op de eigen plek bouwen:** staat hij zelf op de plek waar de shulker moet komen, dan stapt hij eerst opzij.
+- **Kist net geopend:** vindt hij niets om te pakken, dan wacht hij een seconde op de inhoud van de server en kijkt hij opnieuw (eerder: "Niets gepakt" en een extra rondje).
+
+## 0.9.20
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de elfde ronde op Stonehaven, samen met de haperingen uit ronde 8 tot 10.
+
+- **Werkbank gaat niet open:** na 2 seconden gaat hij dichterbij staan (tot 3 keer) en zegt hij waarop hij richtte, in plaats van 10 seconden klikken vanaf de rand van zijn bereik.
+- **Echte reden bij een mislukte shulker:** lukt het maken van een shulker niet, dan zegt hij waarom ("de werkbank ging niet open") en probeert hij het niet vier keer hetzelfde.
+- **Vast bij lopen:** kan hij vliegen, dan vliegt hij al na 2 keer vastzitten verder (was 7 keer, 19 seconden voor 6 blokken).
+- **Geen rondjes meer draaien** als hij recht boven of onder het mikpunt staat.
+
+## 0.9.19
+
+Voor Minecraft 26.3 met Fabric API. Na de tiende ronde op Stonehaven (shulker in de kist met label "ai test" gelegd).
+
+- **Labels van meer woorden:** "doe ze in de kist met tag ai test" (ook met aanhalingstekens) leest hij nu als kist "ai test", niet als kist "ai" en shulkers "test".
+- **Neergezette pakketten blijven heel:** hij haalde spullen uit de shulker van de vorige opdracht die nog op de grond stond.
+
+## 0.9.18
+
+Voor Minecraft 26.3 met Fabric API. Na de negende ronde op Stonehaven (auto crafter gelukt: alles behalve waxed copper bulb in één shulker).
+
+- **Redder in nood:** onder water met weinig lucht zwemt hij zelf omhoog, ook zonder opdracht (behalve als jij zelf beweegt).
+- **Eigen nummer voor elke shulker:** een nieuwe shulker met toevallig dezelfde inhoud als een shulker in een kist kreeg diens nummer.
+
+## 0.9.17
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de achtste ronde op Stonehaven.
+
+- **Geen crash meer** bij "geen lege shulker meer: ik craft er een" (een lege stappenlijst liet het spel vastlopen).
+- **Een volle shulker is geen grondstof:** hij pakte jouw volle shulker als "1x shulker_box". Shulkers in kisten tellen niet meer als voorraad; voor een nieuwe shulker craft hij er een uit shells.
+- **Pakketten ook uit het plan:** wat in een pakket-shulker zit, telt niet meer mee bij het plannen (hij wilde zwart glas uit een pakket halen).
+- **Dezelfde shulker voor alle items:** een paar items over in de inventaris (8 gecraft, 3 gevraagd) betekent niet meer dat de shulker vol is.
+
+## 0.9.16
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de zevende ronde op Stonehaven.
+
+- **Klaargezette sets blijven heel:** shulkers die hij voor een schematic vulde, zijn een "pakket" en geen voorraad voor een volgende opdracht. Oudere sets markeer je met "@ai pakket 84 tot 87" ("@ai geen pakket 85" maakt het ongedaan).
+- **Shulker neerzetten terwijl hij vliegt:** hij zoekt nu een plek op de grond onder zich, in plaats van "geen vrije plek".
+- **Precies wegleggen:** ook bij wegleggen splitst hij een stapel (3 zwart glas in de shulker, niet 8).
+
+## 0.9.15
+
+Voor Minecraft 26.3 met Fabric API. Reparatie na de zesde ronde op Stonehaven.
+
+- **Shulker neerzetten om er iets uit te halen:** gaf hij op met "te ver", dan legde hij de shulker meteen terug. Nu gaat hij eerst dichterbij staan en probeert hij tot drie plekken. In het logboek staan de plek en de afstand.
+
+## 0.9.14
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de vijfde ronde op Stonehaven.
+
+- **"leg shulker 19 terug in de kist (bij x y z)"** werkt nu direct: hij legt precies die shulker in de kist op die plek, of in de kist waar hij het laatst lag. Ook coördinaten als plek in andere opdrachten.
+- **Shulker uit een kist halen:** lag de vrije plek net buiten bereik, dan gaf hij meteen op ("te ver"). Nu loopt hij er eerst heen.
+- **Eerlijke samenvatting:** ontbreken er nog soorten, dan begint het bericht met "Deels gelukt".
+
+## 0.9.13
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de vierde ronde op Stonehaven.
+
+- **Dichtbij eerst, ook in shulkers:** voor 1 wither rose vloog hij 300 blokken weg naar een losse stapel, terwijl er een shulker vol lag op 10 blokken. Nu telt een shulker in een kist mee op afstand (een beetje extra werk).
+- **Shulker gaat altijd terug:** lukte het neerzetten van een opgehaalde shulker niet, dan bleef jouw shulker (met 118 ijzerblokken) in je inventaris. Nu legt hij hem terug in zijn kist.
+- **Niet op een steenzaag, aambeeld of slijpsteen neerzetten** (daar ging het neerzetten mis).
+- **Vliegend naar een kist op een verhoging:** hij landt niet meer eerst (dan zakte hij eronder en sprong hij rondjes), maar gaat boven de kist hangen.
+- **"ga naar …" landt echt:** bleef hij hoog hangen, dan vliegt hij eerst omlaag en landt hij vlak boven de grond.
+
+## 0.9.12
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de derde ronde op Stonehaven.
+
+- **Smelten telt pas als het zand echt in de smelter zit.** Kwam hij niet bij de invoerkist, dan pakte hij oud glas uit de uitvoer en meldde hij "Klaar". Nu probeert hij het opnieuw, en lukt het twee keer niet, dan zegt hij dat.
+- **Kist op een verhoging:** lukt lopen niet, dan vliegt hij (met Meteor) boven de kist en opent hem van bovenaf, in plaats van eronder rondjes te springen.
+- **Schematic: de materialenlijst staat er vóór je "ja" zegt**, met het aantal soorten, het totaal en de grootste posten.
+
+## 0.9.11
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de tweede ronde op Stonehaven.
+
+- **"smelt 64 sand en doe het glas in shulker 6" smelt nu echt.** Eerder pakte hij glas dat al in je kisten lag.
+- **Niet meer wegleggen dan gevraagd:** hij legt precies het gevraagde aantal in de shulker, en pakt uit een stapel alleen wat nodig is (ook als dat meer dan de helft is).
+- **Dubbele kist telt één keer**, en hij pakt liever alles uit één kist of shulker in de buurt dan 1 plank uit vier kisten.
+
+## 0.9.10
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na de eerste test op Stonehaven.
+
+- **"craft 4 chests" maakt er 4 bij.** Eerder telde hij de 4 die je al bij je had mee en deed hij niets.
+- **"smelt 16 sand" haalt eerst het zand** uit je kisten, stopt het in je smelter en haalt het glas eruit. Eerder liep hij zonder zand naar de smelter en zei hij "Klaar".
+- **Niets gepakt of niets weggelegd telt als mislukt** bij een opdracht met een vast aantal, in plaats van "Klaar".
+- **Geen onnodige rondgang:** heeft hij alles al bij zich, dan kijkt hij niet eerst in onbekende kisten in de buurt.
+
+## 0.9.9
+
+Voor Minecraft 26.3 met Fabric API. Reparaties na jouw test van 23 december op je server.
+
+- **Craften met spullen uit meer kisten:** lag er in één kist te weinig (65 van de 80 cobblestone), dan ging hij toch craften en liep het mis. Nu haalt hij de rest uit de volgende kist.
+- **Kist naast een andere kist openen:** hij mikte op de rand en opende dan de kist ernaast. Nu kiest hij een mikpunt waar een klein beetje mis nog op de goede kist valt.
+- **Smelten met jouw smelter:** hij had van een kist naast een oven (shulker erin, shells eruit) een "smelter" geleerd en stopte je zand daarin. Zo'n verband leert hij niet meer, en smelten gaat eerst naar je kisten met label "smelter invoer" en "smelter uitvoer".
+- **"smelt 192 sand en doe het in shulker 6"** begrijpt hij nu zelf, zonder taalmodel: zand halen, smelten in jouw smelter, glas in shulker 6.
+
+## 0.9.8
+
+Voor Minecraft 26.3 met Fabric API. Deze versie is getest in een echte Minecraft-client, ook op een losse server met 150 ms vertraging (zie docs/CLIENTTEST.md).
+
+- **Craften klopt nu op een server.** Klikken in een menu gaan als één klik naar de server, en na het vullen van het raster wacht hij tot de server bijgewerkt is. Eerder kwamen er soms dubbel zoveel items in een vak, of in het verkeerde vak. Hij telt een craft pas als het aantal in zijn inventaris een paar tikken gelijk blijft.
+- **Werkbank:** hij mikt op het midden van de werkbank, zodat hij hem echt opent. Een nieuwe werkbank zet hij niet meer op een hopper of kist, en niet pal voor een kist of oven.
+- **Item bleef aan de muis hangen** bij craften: hij probeerde het terug te leggen in een harnasvak. Nu alleen in gewone vakken.
+- **Hout:** voordat hij gaat hakken kijkt hij of er hout in je kisten of in shulkers in kisten zit, en haalt hij dat eerst.
+- **Shulkers:** een kapotgeslagen shulker raapt hij altijd op (hij loopt erheen). Een neergezette shulker met inhoud telt als gelukt. Een shulker neerzetten met een volle hotbar lukt nu (cijfertoets in plaats van shift-klik). Lukt een plek niet, dan kiest hij een andere.
+- **Smelten met jouw smelter:** invoer in de invoerkist, resultaat uit de uitvoerkist. Hij wacht langer als de smelter nog bezig is. Bij de uitvoerkist tussen hoppers loopt hij dichterbij als mikken van verder weg niet lukt.
+- **Volle inventaris:** past een item niet meer, dan legt hij eerst weg wat hij voor deze opdracht niet nodig heeft (in een opslagkist).
+- **Vastlopen:** loopt één item 25 seconden vast, dan slaat hij dat item over en gaat hij door met de rest. Items die mislukten krijgen aan het eind nog één poging.
+- **Schematicnamen met spaties, punten en plus** worden helemaal gelezen: "met de naam 2025.11.23 cobblestone farm 128.2k", "Encryptd Dirt Farm 1.20.5+", of tussen aanhalingstekens.
+- **Shulkerbox als materiaal:** een shulker past niet in een shulker, dus die legt hij los in de kist met jouw label.
+- **Verbinding weg:** valt de verbinding weg midden in een opdracht, dan zegt hij na opnieuw verbinden waar hij was. Met "@ai verder" of F10 gaat hij door.
+- **Alleen voorraad in de buurt:** hij haalt spullen uit kisten binnen 300 blokken van waar je de opdracht geeft, niet meer uit een kist 1400 blokken verderop.
+- **Dubbele kist:** hij onthoudt de inhoud bij één helft. Eerder kon een oude momentopname van de andere helft blijven staan, waardoor hij dubbel telde of iets ging halen wat er niet meer lag.
+- **Shulker neerzetten naast een werkbank of kist:** hij klikt niet meer op die werkbank (dan ging het menu open), en kiest geen plek pal ernaast.
+- De samenvatting telt ontbrekende items niet meer dubbel en noemt het echte aantal gebruikte shulkers.
+
+## 0.9.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **De hele keten in één opdracht:** "haal en craft alle items van de schematic met de naam X, stop alles in shulkerboxes en stop alle shulkerboxes in de kist met tag Y". Hij vult lege shulkers (die krijgen dan hun nummer) en legt aan het eind alleen de shulkers van deze opdracht in de kist met label Y. Shulkers die je al bij je had (zoals die met wither roses) blijven waar ze zijn. Is de kist vol, dan neemt hij de volgende kist met hetzelfde label. Is er nergens plek, dan zegt hij welke shulker waar blijft staan.
+- **Te weinig lege shulkers:** vooraf zegt hij hoeveel hij er ongeveer nodig heeft en hoeveel lege hij kent. Raken ze op, dan maakt hij er een als hij shulker shells en een kist kan krijgen. Lukt dat niet, dan zegt hij hoeveel er nog missen.
+- **Elk shulkernummer werkt als bestemming:** "in shulker 7", "in shulker 3, 8 en 12", "in shulker 5 tot 11".
+- "met de naam X" na schematic wordt herkend, ook als je "schemetic" typt. "shulker boxes" wordt niet meer als label "boxes" gelezen.
+- Na een craft- of haal-opdracht kan het ook: "craft 64 chests, doe ze in een shulker en leg die in de kist met tag opslag".
+
+## 0.9.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **"craft 64 chests en doe ze in shulker sh1" doet nu ook het tweede deel.** Een bestemming in je opdracht ("in shulker sh1", "in shulker 5 tot 11", "in een shulker", "in kist ijzer") wordt een eigen stap achter het craften of halen. Hij zoekt die shulker op (ook in een kist), zet hem neer, legt de items erin en zet hem terug. Dit geldt voor de snelle craft-opdracht en voor plannen van het taalmodel.
+- **Werkbank openen:** hij klikt pas als hij echt op de werkbank richt. Gaat er toch een ander menu open (zoals een kist ernaast), dan sluit hij het en probeert opnieuw.
+- **Craften wordt nagekeken:** hij telt een craft pas mee als de items echt in zijn inventaris zitten, en na het craften kijkt hij of het aantal klopt. Zo niet, dan craft hij de rest nog een keer en zegt hij hoeveel hij heeft.
+
+## 0.9.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Lege shulkers krijgen geen ID meer.** Een nieuwe, lege shulker kreeg het ID van een andere lege van dezelfde kleur (bijvoorbeeld sh1), omdat ze er hetzelfde uitzien. Nu krijgt een lege shulker die nooit gebruikt is geen ID. Zodra er iets in gaat, krijgt hij een nieuw, eigen nummer. Een shulker die al een nummer heeft, houdt dat ook als hij weer leeg is, zolang hij op dezelfde plek blijft. Een nummer springt nooit op uiterlijk alleen naar een andere shulker.
+- **Zelf een naam geven aan een lege shulker** kan nog steeds in het shulkermenu. Die naam geldt dan alleen voor die ene.
+- **Opgeruimd:** de verkeerde ID's van lege shulkers (zoals sh1 op elke lege rode) worden bij het laden één keer weggehaald.
+- **Na het vullen** zegt hij welke shulkernummers hij gebruikte.
+
+## 0.9.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Doelshulker terug in de kist.** Haalt hij een doelshulker (bijvoorbeeld shulker 5) uit een kist om te vullen, dan pakt hij hem na het vullen weer op en legt hij hem terug in die kist. Dat doet hij als de shulker vol is, en anders aan het eind. Is er in die kist geen plek meer, dan laat hij de shulker staan en zegt hij waar die staat.
+
+## 0.9.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Materialenlijst in de webinterface.** Zodra hij materialen voor een schematic verzamelt, zie je de hele lijst: per item hoeveel er nodig is, hoeveel er al verzameld is, en hoeveel er in de wereld ligt (los in kisten, in shulkers, bij jou). Je kunt het aantal aanpassen en items op "overslaan" zetten. Dat geldt meteen, ook terwijl hij bezig is.
+- **Elke shulker een eigen nummer.** Shulkers krijgen vanzelf een nummer (1, 2, 3, …), ook shulkers die in een kist zitten zodra je die kist opent. Een nummer komt nooit terug, ook niet als een shulker verdwijnt. De mod houdt bij waar elke shulker is: in welke kist, neergezet of in je inventaris. Zijn er twee precies gelijke (zelfde kleur, zelfde inhoud), dan staat er "onzeker" bij in plaats van een gok.
+- **Het nummer zelf aanpassen**, in het shulkermenu (het vak links) en in de webinterface (lijst Shulkers). Elk nummer of elke naam is uniek. Het nummer vervangt het shulkerlabel: oude labels zoals sh1 worden het ID. "Niet aanraken" blijft een knop per shulker. In de tooltip zie je het ID.
+- **"Doe het in shulker 5 tot 11"** werkt (met 11 erbij).
+- **Kistendatabase:** hij onthoudt nu tot 20.000 kisten per server (was 2048), met inhoud, shulkers erin en wanneer hij ze zag.
+- **Stilstaan voor een kist opgelost.** Volgens het padzoeken stond hij al goed (gemeten vanaf het midden van zijn blok), maar vanaf waar hij echt stond zag hij de kist niet. Dan stond hij tot 20 seconden stil. Nu stapt hij naar het midden van het blok.
+
+## 0.9.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Vastlopen bij een kist in een huis.** De kist stond in een dorpshuis met een dichte deur, en hij kon geen deuren open doen. Hij duwde daarom tegen de muur. Nu doet hij deuren en hekken open (en achter zich weer dicht). Lukt het bij een kist dichtbij na 30 seconden nog niet, dan slaat hij die kist de rest van de klus over.
+- **Jouw smelter.** Kisten met een eigen label waarin "invoer" en "uitvoer" staat ("smelter invoer", "smelter uitvoer") zijn de in- en uitvoer van een machine. Daar ruimt hij nooit spullen in op, en uit de invoer pakt hij niets. Moet er iets gesmolten worden, dan doet hij het in de invoerkist met wat extra (jouw smelter houdt soms items vast). Daarna haalt hij het resultaat uit de uitvoerkist en telt hij echt wat eruit kwam. Komt er te weinig uit, dan vult hij bij. Brandstof neemt hij daarvoor niet mee.
+- **Zelf hout hakken en steen afgraven.** Mist er hout van een soort (bijvoorbeeld berken), dan hakt hij het bij de dichtstbijzijnde echte boom van die soort. Een echte boom herkent hij aan bladeren die vanzelf groeiden, dus hij hakt geen stammen uit je gebouwen. Steensoorten zoals andesiet, dioriet, graniet en tuf, en zand en grind, graaft hij af waar ze vrij liggen, nooit binnen 20 blokken van je kisten. Kan hij een steensoort niet craften, dan graaft hij hem af.
+- **Per item doorgaan tot het aantal klopt.** Lukt een item niet helemaal, dan zegt hij hoeveel hij heeft weggelegd en wat er mist. Gaat maken of wegleggen een keer mis, dan probeert hij het nog een keer.
+- **De juiste aantallen pakken.** Heeft hij er maar een paar nodig, dan pakt hij niet meer een hele stapel uit de kist, maar precies wat nodig is.
+- **Sneller craften in bulk.** Hij legt het juiste aantal in één keer in elk vakje, in plaats van één item per tik.
+- **Logboek.** In `aispeler/logboek.log` schrijft hij per stap wat hij wilde en deed, de aantallen voor en na bij elke kist, zijn plan per item, waarom iets mislukte, en twee keer per seconde zijn beweging en toetsen. Samen is het hooguit 32 MB.
+
+## 0.9.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Heen en weer pendelen bij het vliegen.** Op korte afstanden (tussen de kisten) liep hij een looppad af terwijl vliegen nog aanstond. Met vliegsnelheid schoot hij elk punt voorbij, draaide om en schoot weer voorbij, een halve minuut lang. Nu landt hij eerst als hij gaat lopen.
+- **Remmen bij het vliegen.** Hij rekende met bijna meteen stilstaan, maar met Meteor Flight glijdt hij 5 tot 7 blokken door. Nu meet hij tijdens het vliegen hoe ver hij uitglijdt en laat hij op tijd los.
+- **Kisten in hoog gras.** Hij mikte op een vol blok, maar een kist is lager, en gras ervoor telde als muur. Daardoor vond hij geen plek om te staan en bleef hij 25 seconden stilstaan voor de kist. Nu mikt hij op de echte vorm van het blok en slaat hij gras of varens die ervoor staan eerst weg. Dat geldt ook bij het hakken en bij rechtsklikken op een blok.
+
+## 0.9.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Klikken in menu's werkte niet.** Minecraft 26.3 nummert de muisknoppen anders (links = 1, rechts = 3 in plaats van 0 en 1). Daardoor deed elke klik van de AI in een kist, werkbank of shulker niets: hij opende kisten maar pakte er niets uit en legde er niets in, en craften lukte niet. Nu vertaalt de mod de knoppen goed. Ook Enter en Escape in het labelvak gebruiken nu de nieuwe toetscodes.
+- **Alle recepten.** De AI kent nu alle recepten van Minecraft zelf (ongeveer 1.700: werkbank, oven en steenzaag), niet alleen wat in je receptenboek staat, en rekent tussenstappen uit (stam → planken → kist, ijzerblok → staven, keien → steen → steenbakstenen). Per keuzevakje kiest hij wat er is of helemaal te maken is.
+- **Smelten en zagen.** Hij bedient een oven (met kolen, houtskool of hout als brandstof) en een steenzaag. Is er geen werkbank, oven of steenzaag in de buurt, dan maakt hij er een en zet hem neer.
+- **Kisten leren kennen.** Bij het begin van "verzamel de materialen" opent hij kisten, vaten en shulkers binnen 32 blokken die hij nog niet kent, om te zien wat erin zit. Items in shulkers in kisten haalt hij eruit: shulker pakken, neerzetten, eruit halen, oppakken en dezelfde shulker terug in de kist (jouw eigen shulkers blijven waar ze zijn).
+- **Eerst ophalen, dan maken.** Hij haalt eerst alles op wat nodig is en craft pas als het echt in zijn inventaris zit. Lukt ophalen twee keer niet, dan gaat hij door met het volgende item en zegt waarom.
+- **Labels algemeen.** Ook "doe ze in de kisten met label bouw", "in de vaten met label farm", "in de shulkers genaamd redstone spul", reeksen ("bouw 1 tot bouw 3", "a1 t/m a5") en lijsten ("iron, gold en redstone"). Gelabelde kisten en shulkers zijn het doel, nooit een bron.
+- **Labels verdwijnen** als de kist of shulker op die plek weg is (kapot of opgepakt). Het label van een opgepakte shulker gaat mee.
+- Draait hij rondjes zonder op te schieten, dan komt dat met de taak erbij in het pauzelogboek.
+
+## 0.8.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Op een server wacht hij na het openen van een kist tot de inhoud binnen is (tot 5 s). Eerder kon een kist die nog leeg leek dicht gaan zonder dat hij iets pakte, en kon een volle kist als leeg onthouden worden.
+- Bij het begin zegt hij hoeveel er al bij je is (ook in de shulkers in je inventaris), hoeveel in kisten die hij kent en hoeveel nog gecraft of gevonden moet worden. Ontbreekt er iets, dan zegt hij hoeveel kisten hij kent.
+- Een gelabelde shulker en een gelabelde kist zijn verschillend: alleen neergezette shulkers met het label zijn het doel, en uit die doel-shulkers haalt hij niets.
+
+## 0.8.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- "doe ze in de shulkers sh1 tot sh5" (zonder "met label") wordt nu begrepen. Eerder viel het label weg en zocht hij naar lege shulkers.
+- Shulkers in je inventaris waar al materiaal in zit (bijvoorbeeld wither roses) tellen als al verzameld. Hij laat ze met rust en noemt ze in het eindbericht.
+- Kistgeheugen onthoudt lege shulkers apart. Volle shulkers in een kist ziet hij niet meer als "lege shulker om op te halen".
+- "Weggelegd/Gepakt: N items" telt nu wat er echt in je inventaris veranderde, niet het aantal klikken. Een shulker in een shulker leggen probeert hij niet meer.
+- Na een nieuwe aanpak van het taalmodel probeert hij de mislukte stap opnieuw, in plaats van hem over te slaan en "Klaar" te zeggen. Stopt het verzamelen omdat er geen shulker is, dan pauzeert hij met de reden, zonder taalmodel-herkansing.
+
+## 0.8.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Reeksen van shulkerlabels: "in de shulkers sh 1 tot sh 5" (ook "sh1 t/m sh5", "sh1-sh5" of "sh1, sh2 en sh3") vult sh1, sh2, sh3, sh4 en sh5. Spaties en hoofdletters maken niet uit, dus "sh 1" is hetzelfde als "sh1".
+- Neergezette shulkers met jouw label worden nu gebruikt: hij loopt erheen en vult ze, de dichtstbijzijnde eerst; is er een vol, dan neemt hij de volgende. Eerder zocht hij alleen in je inventaris en in kisten.
+- Lukt het helemaal niet (geen enkele shulker gevonden), dan zegt hij niet meer "Klaar" maar pauzeert hij met de reden.
+- Bij het labelen van een shulker staat er "Shulker gelabeld als …".
+
+## 0.8.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers labelen zoals kisten: open een neergezette shulker en typ het label in het vakje boven het menu. Een aambeeld is niet meer nodig, al werkt een naam uit een aambeeld ook nog.
+- Het label gaat mee als je de shulker oppakt. De AI herkent hem aan zijn kleur en wat erin zit. In de tooltip van de shulker in je inventaris staat dan "AI-label: …". Zet je hem ergens anders neer en open je hem, dan staat het label er weer.
+- Grens: twee shulkers met dezelfde kleur en precies dezelfde inhoud (bijvoorbeeld twee lege rode) kan hij niet uit elkaar houden. Die krijgen hetzelfde label. Geef ze een andere kleur of een aambeeldnaam als dat uitmaakt.
+- Labelvak: de voorbeeldtekst viel buiten het vakje. Het vak is nu even hoog als de knop en de voorbeeldtekst is korter.
+
+## 0.8.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers labelen: geef een shulker een naam in een aambeeld, bijvoorbeeld "pumpkin". Die naam blijft bij de shulker, ook als je hem oppakt en ergens anders neerzet. Zeg dan bijvoorbeeld "verzamel de materialen voor de pumpkin schematic in de shulkers met label pumpkin" (of "in de pumpkin shulkers"). Hij gebruikt dan alleen shulkers met die naam die nog ruimte hebben, uit je inventaris of uit een kist. Ze hoeven niet leeg te zijn. Is er een vol, dan pakt hij de volgende met die naam.
+- Hij onthoudt welke shulkers met een naam in welke kist liggen, zodra je die kist een keer opent.
+
+## 0.8.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: in de video bleef hij 25 seconden staan bij "shulkerbox voor de materialen neerzetten". Op die plek stond gras, en daar kon hij niet "door" klikken. Nu klikt hij op het gras zelf, zoals jij doet, en dan komt het blok in de plaats van het gras. Hetzelfde geldt voor bloemen en sneeuwlaagjes. Lukt het richten toch niet, dan zegt hij dat na 3 seconden.
+- Materialen in shulkerboxen: heeft hij geen lege shulkerbox (ook niet in een kist), dan zegt hij dat meteen en stopt hij. Eerder probeerde hij dat bij elk van de 51 items opnieuw.
+- De rij kisten of shulkers voor schematic-materialen begint nu recht voor je, in plaats van 15 blokken opzij.
+
+## 0.8.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- F10 start en pauzeert de AI. Wacht een plan op "ja", dan begint hij. Is hij bezig, dan pauzeert hij. Is hij gepauzeerd, dan gaat hij verder. Shift+F10 (of de rode knop in de webinterface) stopt alles helemaal.
+- De muis pauzeert hem niet meer. "Je nam het over (Left Button)" kwam steeds ten onrechte, vlak na de start. Alleen bewegingstoetsen op je toetsenbord nemen hem nog over.
+- Labelvak: met Escape, Enter of ergens anders in het menu klikken kom je weer uit het vak. Het label wordt dan bewaard. Escape sluit het menu pas als je niet in het vak zit.
+- Kisten: doet een shift-klik in een kist niets, dan verplaatst hij het item direct. Dat zet hij ook als melding in het pauzelogboek, zodat we kunnen zien waarom de klik niet aankwam. Eerder dacht hij in dat geval bij wegleggen dat de kist vol was.
+
+## 0.8.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Je eigen label typ je nu in een tekstvak boven het kistmenu, naast de labelknop. Klik erin, typ bijvoorbeeld "iron storage" en druk op Enter. Een leeg vak betekent opslag. Tijdens het typen sluit "E" het menu niet en wisselen cijfers je hotbar niet.
+- Kistlabels in de wereld: boven elke kist met een label staat een klein naambordje, tot 16 blokken ver, met een gekleurd lijntje (blauw = eigen label, oranje = invoer, groen = uitvoer, rood = niet aanraken). Gewone opslagkisten krijgen geen bordje. Ver weg vervaagt het, en als een menu open is verdwijnt het.
+- Aan/uit: "@ai kistlabels aan" / "@ai kistlabels uit", of een sneltoets die je bij Besturing instelt ("Kistlabels tonen aan/uit"). De keuze blijft bewaard.
+
+## 0.8.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers in kisten: wat in een shulkerbox in een kist zit, telt nu mee bij "pak", "maak/craft" en schematic-materialen. Heeft hij het nodig, dan pakt hij de shulker uit de kist, zet hem neer, haalt eruit wat hij nodig heeft, pakt de shulker weer op en legt hem terug in dezelfde kist.
+- Eigen labels voor kisten, bijvoorbeeld "iron storage". Klik op ✎ naast de labelknop in het kistmenu (de chat gaat open met "@ai label "), of zeg "@ai label iron storage" nadat je de kist open had.
+  - Hij snapt wat erbij hoort: bij "iron storage" alles met iron in de naam (ijzerstaven, ruw ijzer, ijzerblokken). Nederlandse woorden als ijzer, goud, hout en steen kent hij ook. Bij een label dat hij niet kan koppelen, legt hij er alleen in wat er al in ligt.
+  - Bij opruimen gaan die spullen eerst naar de kist met dat label, en niet in gewone opslagkisten.
+  - Je kunt het label in opdrachten noemen: "leg al het ijzer in iron storage" of "ga naar iron storage".
+  - Het taalmodel ziet de labels bij de kisten in de buurt.
+
+## 0.8.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Kisten labelen: boven elk kistmenu (kist, vat, shulker, enzovoort) staat nu een knop "AI: opslag". Met klikken wissel je tussen **opslag**, **invoer**, **uitvoer** en **niet aanraken**. Zonder keuze is een kist opslag.
+  - opslag: hij mag er spullen in opruimen en uit halen.
+  - invoer (van een machine): hij ruimt er niets in op en haalt er niets uit.
+  - uitvoer (van een machine): hij mag eruit halen, maar ruimt er niets in op.
+  - niet aanraken: hij komt niet aan die kist.
+- Opruimen, materialen verzamelen en ontbrekende spullen halen houden zich aan die labels. Bij een dubbele kist telt het label van beide helften.
+
+## 0.7.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: "verzamel de materialen van de schematic" bleef hangen op "Litematica telt de materialen nog". Litematica telt een plaatsing alleen in geladen chunks, dus bij een plaatsing verderop wordt die telling nooit klaar. De AI telt nu zelf uit het schematic-bestand. Dat is meteen klaar, dus "@ai verder" is niet meer nodig.
+- Een schematic bij naam noemen: "verzamel alle materials voor de pumpkin-dispensing_variant schematic". Hij zoekt eerst bij je Litematica-plaatsingen en anders in de map `schematics` (geplaatst hoeft niet). Een kleine tikfout in de naam mag.
+- "... en doe ze in shulkerboxen": dan legt hij de materialen niet elk in een eigen kist, maar in lege shulkerboxen die hij naast elkaar neerzet. Is een box vol, dan pakt hij de volgende (uit je inventaris of uit een bekende kist).
+
+## 0.7.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Minen echt laag voor laag, zoals Timon het wil: lagen van hooguit 2 hoog, en binnen een laag rijen van 1 blok breed langs de lange kant van het gebied.
+- Na elke rij kijkt hij of er in die rij nog blokken staan. Zo ja, dan doet hij die eerst voor hij aan de volgende rij begint (elk blok hooguit twee keer opnieuw).
+
+## 0.7.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: hij opende kisten maar legde er niets in. In een kist met andere spullen mocht hij pas iets leggen als hij eerst álle kisten binnen 200 blokken had bekeken, dus zag je hem kist na kist openen en weer sluiten. Nu legt hij zijn spullen in de eerste kist met ruimte, tenzij hij een andere kist kent waar dat item al in zit.
+
+## 0.7.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: de pauzes van 3 à 4 seconden tijdens het minen. Na een rij blokken wilde hij de gevallen spullen oprapen, maar die lagen een blok lager in het gat, net buiten oppakbereik. Hij dacht dat hij er al stond en bleef 4 seconden wachten. Nu slaat hij zo'n item meteen over en mijnt hij door.
+
+## 0.7.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Pauzelogboek: elke keer dat de AI tijdens een taak een seconde of langer stilstaat (niet beweegt, niets oppakt, niets breekt), schrijft hij op wanneer, hoe lang, waar, welke taak en waar hij mee bezig was. Je vindt het in de webinterface (kaart "Pauzelogboek", met kopieerknop) en in het bestand `aispeler/pauzes.log` in je Minecraft-map.
+- Vastzitten melden: komt hij 25 seconden niet verder, dan zegt hij dat (met waar hij mee bezig was) en probeert hij iets anders, in plaats van eindeloos te blijven staan.
+- Fix: "ga naar" de coördinaten van een kist of muur liep eindeloos tegen dat blok aan zonder iets te zeggen. Nu gaat hij op de dichtstbijzijnde vrije plek ernaast of erboven staan.
+
+## 0.7.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Kisten openen opnieuw gebouwd (voor wegleggen, iets uit een kist halen en een nieuwe kist vullen). Ver weg neemt hij jouw vaste weg naar de kisten, als hij die kent, ook als hij kan vliegen. Daarna loopt hij via het padzoeken (om muren heen) naar een plek waar hij de kist echt ziet. Dan kijkt hij ernaar en opent hem. Zit er iets tussen, dan kiest hij een andere plek. Lukt het na een paar plekken niet, dan gaat hij door naar de volgende kist.
+- Fix: in 0.7.3 keek hij alleen of de kist binnen 4,4 blokken was, niet of hij hem kon zien. Stond er een muur of ander blok tussen, dan bleef hij er eindeloos naar kijken zonder te klikken.
+
+## 0.7.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix vliegen: voor een doel dichterbij dan 48 blokken vloog hij jouw opgenomen route na, met al je heen-en-weer-bewegingen, en zigzagde hij tientallen seconden rond in plaats van erheen te vliegen. Kan hij vliegen, dan volgt hij jouw route nu alleen bij verre doelen en als die niet veel omweg is. Op een route mikt hij op het volgende punt dat voor hem ligt, en hij gaat nooit terug om een punt precies te raken.
+- Fix "Je nam het over (je muis bewoog 60 pixels)": een hand op de muis telde al als overnemen. Nu moet je de muis echt een tijdje bewegen (meer dan 200 pixels in een halve seconde).
+- Fix vastlopen bij het hakken: stond hij dichtbij een blok dat achter een ander blok zat, dan bleef hij tot 40 seconden staan. Nu doet hij eerst de andere blokken en komt hij later terug. Na 12 seconden zonder resultaat gaat hij door naar het volgende blok.
+
+## 0.7.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Wegleggen in kisten opnieuw gebouwd. Hij zoekt nu zelf kisten en vaten binnen 200 blokken (alles wat je client geladen heeft), ook kisten die hij nog nooit open had. Hij gaat erheen (vliegend als het ver is), opent ze en legt de spullen erin. De volgorde: eerst kisten waar het item al in zit, dan lege kisten, dan kisten die hij nog niet kent (openen en kijken). Pas als het niet anders kan legt hij ze in een kist met andere spullen. Een volle kist slaat hij over en hij gaat door naar de volgende. Is er nergens ruimte, dan zet hij een shulker of nieuwe kist neer.
+- Fix: in een volle kist bleef hij tot 10 seconden klikken zonder dat er iets bewoog, en daarna zei hij "Klaar" terwijl alles nog in zijn inventaris zat. "Opruimen" deed niets als hij nog geen kisten kende.
+
+## 0.7.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vloeiender minen: na een gebroken blok gaat hij in dezelfde tick door naar het volgende, met de aanvalstoets nog ingedrukt.
+- Spullen oprapen tijdens het minen: na ongeveer elke 20 blokken raapt hij de spullen op die vlakbij liggen (hooguit 4 seconden), in plaats van alles pas aan het eind.
+- Geen vergeten blokken meer: voor hij een laag verlaat en aan het eind loopt hij de laag nog eens na en hakt hij weg wat er nog staat (ook grind dat erin viel). Elk blok hooguit twee keer opnieuw, zodat hij niet blijft hangen.
+- Lava of water dichtmaken buiten bereik: hij gaat eerst dichterbij staan (lopend, anders vliegend erboven) en plaatst dan pas het blok.
+- Doorspelen als je naar een ander programma gaat: zolang hij bezig is opent Minecraft geen pauzemenu meer bij verlies van focus (je instelling komt terug als hij klaar is), en een toets die Minecraft intussen losliet drukt hij opnieuw in.
+
+## 0.7.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Je kunt nu gewoon tegen hem praten en dingen uitleggen. Is wat je zegt geen opdracht maar uitleg, een regel of een voorkeur ("in de kist bij de deur zitten mijn bouwblokken", "gebruik nooit silk touch op netherrack"), dan doet hij niets, onthoudt hij het en houdt hij er bij elke volgende opdracht rekening mee. Stel je een vraag, dan geeft hij gewoon antwoord.
+- Direct, zonder taalmodel: "@ai onthoud dat ...". "@ai uitleg" laat zien wat hij weet, "@ai vergeet uitleg 3" en "@ai vergeet alle uitleg" wissen. Uitleg geldt per wereld of server.
+
+## 0.6.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Meekijken is nu echt alleen kijken. Vraag je in welke woorden dan ook om mee te kijken ("kijk je mee", "kan je even meekijken", "let op hoe ik ...", "volg me"), dan stopt hij wat hij deed, maakt hij geen plan, vraagt hij geen "ja" en drukt hij niets in. Dat blijft zo tot je "@ai klaar" zegt of hem zelf een nieuwe opdracht geeft. Bij een nieuwe opdracht slaat hij eerst op wat hij zag.
+- Zeg je alleen "kijk je mee" zonder te zeggen wat je gaat doen, dan bepaalt hij zelf uit wat hij ziet wat voor klus het was.
+
+## 0.6.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: "Je nam het over (je drukte Left Button in)" kwam in 0.6.5 nog steeds tijdens het hakken. Hij leest de muisknoppen nu rechtstreeks van je fysieke muis (GLFW), en pas als je een knop een kwart seconde vasthoudt telt het als overnemen. Een losse klik, of een klik die een andere mod doorgeeft, pauzeert hem niet meer.
+- "kijk je mee hoe ik deze minihud box uitmijn" en "let op hoe ik ..." worden nu herkend als meekijken. Eerder ging hij dan zelf graven.
+
+## 0.6.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Bij minen schakelt hij zelf tussen vliegen en staan. Is het blok binnen bereik en staat er grond onder hem, dan zet hij vliegen uit (je Meteor-vliegtoets, of in creative landen) en hakt hij staand, want in de lucht gaat hakken vijf keer zo traag. Moet hij verder dan 14 blokken, of ligt het blok hoger dan hij staand raakt, dan zet hij vliegen weer aan. Als hij al vliegt, vliegt hij vanaf 6 blokken.
+- Een blok dat toevallig in zijn vizier komt pakt hij alleen nog mee als het in de laag en strook zit waar hij mee bezig is.
+
+## 0.6.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Minen gaat nu echt laag voor laag. Hij werkt de bovenste laag helemaal af voordat hij lager gaat, en in brede gebieden doet hij elke laag in stroken van 5 breed, heen en terug. Eerder pakte hij ook blokken uit lagere lagen als die makkelijker te raken waren, waardoor het willekeurig leek.
+- De laagdikte kiest hij zelf: standaard 3 hoog (wat je staand raakt). Heeft hij jou zien minen (bijvoorbeeld na "@ai ik ga dat minen, kijk je mee"), dan neemt hij jouw laagdikte over.
+
+## 0.6.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eén knop stopt alles: F10 (in te stellen onder Opties → Besturing → AI-speler) stopt nu ook het nadenken, een plan dat op "ja" wacht en de AI die zelf speelt. In de webinterface staat bovenaan altijd een rode knop "Stop AI" die hetzelfde doet.
+- Fix: de AI pauzeerde steeds met "Je nam het over (je drukte Left Button in)" terwijl je niets deed. Muisknoppen tellen nu alleen bij een echte klik in het spel, niet meer als de knop als "ingedrukt" bleef hangen.
+- Fix: "ga naar de nether portal" in de overworld ging naar de coördinaten aan de netherkant. Het geheugen geeft de taalmodel-situatie nu alleen de portalen aan jouw kant.
+- "ga naar <plek>", "vlieg naar <waypoint>" en "ga naar 100 64 -20" gaan direct, zonder taalmodel.
+- "maak een iron pickaxe" of "craft 16 torches" gaat direct, zonder taalmodel. Wat ontbreekt haalt hij eerst uit de kisten die hij kent, daarna craft hij.
+- Xaero's Minimap: de AI leest jouw waypoints (per server en dimensie) en kent ze bij naam. Ze staan ook in de situatie voor het taalmodel. De verkende wereldkaart zelf leest hij niet.
+
+## 0.6.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Fix: in 0.6.3 gaf llama.cpp met Qwen4 bij elke vraag een fout 500 uit het chat-sjabloon, door de manier waarop het nadenken werd uitgezet. Nu vraagt de mod `reasoning_effort: none` (zet het nadenken uit op llama.cpp met Qwen4). Weigert de server of het sjabloon dat (fout 400 of 500), dan probeert hij het meteen opnieuw met `low` en daarna zonder instelling.
+- Geeft de server een fout terwijl hij wel draait, dan zegt de melding dat, in plaats van "Draait Ollama?".
+
+## 0.6.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Terug naar de snelle manier: een opdracht gaat weer in één keer naar een plan met de ingebouwde vaardigheden (minen, vliegen, kisten, farms, craften, enzovoort). Stap voor stap zelf uitzoeken gebeurt alleen als je `@ai zelf <doel>` zegt (of `stapVoorStap` aanzet in de instellingen). Meekijken, voordoen en wat hij van je leert blijven gewoon werken.
+- Sneller antwoord: bij Qwen op llama.cpp zet de mod het nadenken vooraf uit (`enable_thinking: false`), naast `reasoning_effort: low`. Weigert de server dat, dan probeert hij het zonder.
+- Nether-portalen die hij zag, staan nu in wat het taalmodel weet, en "ga naar de nether portal" gaat naar het dichtstbijzijnde portaal.
+- "Je nam het over" zegt nu waarom (muis bewogen, welke toets), en een kleine muisbeweging telt minder snel als overnemen.
+
+## 0.6.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Handelingen gekoppeld aan wat ze opleveren. Kijkt de AI mee naar een farm (`@ai ik ga naar de iron farm, kijk je mee`), dan wordt dat een vaardigheid: erheen, de knoppen, hendels en rechtsklikken die jij daar deed, en de farm gebruiken zoals jij, met wat het opleverde (xp of welke items). Bij een voorgedane klus onthoudt hij ook wat er in je inventaris bij kwam.
+- Het taalmodel ziet bij elk doel een lijst "waar je dingen vandaan haalt": welk item of xp uit welke voorgedane vaardigheid komt. Heeft hij later iets nodig, dan zet hij die vaardigheid zelf in, ook als je de farm niet noemt.
+
+## 0.6.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Voordoen wordt een vaardigheid: zeg `@ai ik ga ..., kijk je mee`, doe het voor en zeg `@ai klaar`. Wat je deed (breken, neerzetten, rechtsklikken, waar je heen ging) wordt een vaardigheid onder die naam, ook voor klussen waar geen functie voor bestaat. Een reeks breken wordt graven over dat gebied, de rest blijven losse stappen. Vraag je later iets vergelijkbaars, dan ziet het taalmodel die vaardigheid en doet hij het zoals jij, of past hij hem aan een andere plek aan.
+- Rechtsklikken op blokken (deur, knop, oven) telt nu ook mee bij het meekijken.
+
+## 0.6.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI speelt zelf. Een opdracht in gewone taal is nu een doel: het taalmodel bekijkt de situatie, kiest een paar kleine stappen, ziet wat er gebeurde (gelukt, mislukt, wat er veranderde) en kiest daarna de volgende stappen, tot het doel bereikt is (hooguit 30 beurten). Mislukt iets, dan bedenkt hij zelf iets anders. In de chat zie je kort wat hij denkt.
+- Eigen vaardigheden: wat lukte, onthoudt hij per doel. Bij een vergelijkbaar doel ziet het taalmodel die vaardigheid en kan hij hem in één keer opnieuw gebruiken; wat vaak mislukt, laat hij liggen.
+- Kleine bouwstenen zodat hij zelf dingen kan uitvogelen in plaats van dat elke functie ingebouwd moet worden: één blok breken, een blok neerzetten, craften (met tussenproducten, uit je receptenboek), een blok rechtsklikken. De grote klussen (gebied uitgraven, bomen hakken, materialen van een schematic) blijven als hulpmiddel beschikbaar.
+- De situatie die het taalmodel ziet, noemt nu ook wat er vlak in de buurt staat (bomen, ertsen, werkbank, ovens, kisten, deuren, water, lava) met coördinaten.
+- Veiligheid blijft in de mod: breken vraagt één keer "ja" per doel, de noodstop en jouw invoer gaan altijd voor. `zelfSpelen` in de instellingen zet het terug naar één plan per opdracht.
+
+## 0.5.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Materialen voor een schematic: `@ai craft alle items van deze schematic` (of in eigen woorden). De AI leest de materialenlijst van de geselecteerde Litematica-plaatsing (of de open materialenlijst), haalt per item wat er in je kisten ligt, craft wat ontbreekt (eerst tussenproducten, zoals stammen naar planken naar trappen) en zet elk item in een eigen nieuwe kist in een rij bij waar hij begon. Grote aantallen gaan in porties die in zijn inventaris passen; heeft hij geen kist bij zich, dan craft hij er een. Aan het eind zegt hij wat niet lukte en waarom.
+- Craften zoals jij: recepten uit je eigen receptenboek, met de muis in het raster leggen en het resultaat eruit shift-klikken. Kleine recepten in je inventaris, grotere op de dichtstbijzijnde werkbank (of hij zet er een neer).
+
+## 0.4.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Grote gebieden minen: tot 1024 blokken breed en 400 hoog (ook een grote MiniHUD-box of Litematica-selectie). De AI deelt het zelf op in stukken van hooguit 32 bij 32 en 16 hoog, werkt van boven naar beneden in een slangenpatroon zodat elk stuk naast het vorige ligt, en bekijkt per stuk het terrein en de beste beginplek. Opslag, repareren en gevaren regelt hij per stuk zoals altijd.
+- Taalmodel: geeft de server een fout op `reasoning_effort`, dan vraagt hij het één keer opnieuw zonder. Een model dat alleen nadenkt en geen antwoord geeft, krijgt een duidelijke melding.
+
+## 0.4.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Jouw paden volgen waar het kan: komt geen van jouw wegen helemaal bij het doel, dan volgt de AI je weg zo ver die de goede kant op gaat (minstens 30% en 8 blokken dichterbij) en gaat hij pas daarna zelf verder. Een weg die de verkeerde kant op gaat, laat hij liggen.
+
+## 0.4.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Meekijken naar een plek: `@ai ik ga nu naar de xp farm voor mijn tools, kijk je mee`. De AI onthoudt de weg die je neemt (ook door een portal heen), ziet vanzelf dat je er bent als je even blijft staan (of zeg `@ai hier`), en kijkt wat je daar doet en wat het oplevert. Daarna kent hij de plek onder die naam, met je houding, kijkrichting, weg en waarvoor je er kwam. Raakt je gereedschap op, dan gaat hij daar repareren; heeft hij iets nodig dat een farm oplevert en staat het in geen kist, dan haalt hij het daar.
+- Meekijken bij een klus: `@ai ik ga al het water in die minihud box weghalen`, `@ai ik ga die schematic bouwen`, `@ai ik ga dat minen`. Hij let op waar je begint, of je van boven naar beneden werkt, of je vliegt, welk gereedschap en welke blokken je gebruikt en hoe snel het gaat, en bewaart dat per soort klus. `@ai klaar` rondt af (of een paar minuten niets doen).
+- Altijd meekijken: ook zonder aankondiging herkent hij klussen aan wat je doet (veel blokken in water zetten is water weghalen, veel breken is minen, veel neerzetten is bouwen) en leert hij jouw aanpak. Een aankondiging maakt het alleen preciezer.
+- Nieuw: water (of lava) weghalen. `@ai haal het water weg in de minihud box`: laag voor laag van boven naar beneden elk waterblok dichtzetten (met het blok dat jij daarvoor gebruikt) en die laag weer weghakken.
+- Het taalmodel kent je aanpak per klus en waarvoor je plekken gebruikt.
+
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Shulkers zien: de AI kijkt in shulkerboxen in je inventaris en in kisten. Hij weet dus ook wat er in een shulker in een kist zit, en het taalmodel kent die inhoud.
+- Uitmijnen en wegzetten in één opdracht: "mine dat gedeelte uit en zet het in de dichtstbijzijnde kist". Hij brengt alles naar de dichtstbijzijnde kist (binnen 48 blokken), zo veel mogelijk gesorteerd bij wat er al in zit.
+- Geen kist in de buurt: heeft hij een shulker met ruimte bij zich, dan zet hij die neer, stopt alles erin en hakt hem weer op. Anders zet hij zelf een nieuwe kist (of barrel) neer en stopt het daarin.
+
+## 0.3.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Farms precies vastleggen: `@ai onthoud <naam>` bewaart nu ook je precieze plek (tot op een deel van een blok), je houding (staan, sneaken, kruipen, liggen, in een minecart of boot) en je kijkrichting.
+- Zelf farms ontdekken: sta je een halve minuut op dezelfde plek en krijg je ineens veel xp (of veel van één item, zonder kist), dan snapt de AI dat dat een farm is. Hij onthoudt de plek, houding, kijkrichting en wat je deed (slaan, rechtsklikken of wachten), meldt het één keer, en een bekende plek wordt zekerder elke keer dat hij het weer ziet.
+- Farms gebruiken: `@ai gebruik xp farm` (of `@ai gebruik xp farm 10 min`). Hij gaat erheen, gaat precies zo staan (stapt in de minecart als jij daar zat), kijkt dezelfde kant op en doet wat jij deed. Repareren in de xp-farm gebruikt die plek en kijkrichting ook. Het taalmodel kent je farms (stap `gebruik_farm`).
+
+## 0.3.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Zelf verbanden leggen tussen kisten: stop je iets in kist A en haal je binnen een half uur de bewerkte versie uit kist B in de buurt (bijvoorbeeld ruw ijzer erin en ijzeren staven eruit, zand en glas, rauw en gebakken vlees), dan snapt de AI dat A de invoer en B de uitvoer van een machine is. Hij kijkt welke ovens ernaast staan (smelter, hoogoven, roker), onthoudt het per server, en meldt een nieuw verband één keer in de chat. Hoe vaker hij het ziet, hoe zekerder.
+- De machine zelf gebruiken: `@ai smelt 64 raw iron` (of in eigen woorden). Hij stopt het in de invoerkist, wacht even en haalt het resultaat uit de uitvoerkist. Het taalmodel kent de machines ook.
+
+## 0.3.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Jouw routes volgen: de mod leert uit je opnames op deze server elk blok waar je langskwam, waar je vandaan kwam en of je daar vloog. Moet de AI ergens heen (naar de nether portal, je opslag, de xp-farm), dan zoekt hij eerst de weg die jij vanuit die omgeving nam, waarbij een weg die jij vaker nam voorgaat. Die route volgt hij zoals jij: dezelfde trap, dezelfde brug, hetzelfde gat in de muur. Hij springt waar jij omhoog ging, vliegt waar jij vloog (vliegen gaat zelf aan), en loopt niet terug omhoog waar jij naar beneden viel. Kent hij geen route, of loopt hij vast, dan kiest hij zelf tussen lopen en vliegen.
+- Routes worden geleerd met je stijl: bij het opstarten, na een opname en elk half uur, alleen als er nieuwe opnames zijn. Ze blijven op je pc, per server.
+
+## 0.3.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eerst het terrein bekijken: voor het uitgraven verkent de AI het gebied en de rand eromheen. Hij kijkt wat erin zit (soorten blokken, lava, water, grind of zand, wat al lucht is) en hoeveel blokken hij bij zich heeft om lava dicht te maken. Ook zoekt hij de beste plek om te beginnen: naast het gebied op de hoogte van de bovenste laag, het dichtst bij jou. Is er geen plek om te staan, dan begint hij vliegend boven het gebied. Dat terreinverslag zie je bij het plan voordat je "ja" zegt, en het taalmodel krijgt het ook mee.
+- Zelf kiezen tussen vliegen en lopen bij elke verplaatsing: hij vliegt als hij al vliegt, als het ver is (meer dan 8 blokken) of veel hoger of lager ligt (meer dan 3), en loopt dichtbij. Vindt hij lopend geen pad, dan vliegt hij alsnog. Bij het uitgraven vliegt hij naast een blok dat hij lopend niet kan bereiken.
+
+## 0.3.0
+
+Voor Minecraft 26.3 met Fabric API. De AI lost lastige situaties op zoals jij.
+
+- Leren van jouw oplossingen: uit je opnames leert de mod wat jij doet als er lava of water vrijkomt bij het hakken (dichtmaken met een blok, weglopen of niets doen), met welk blok je dichtmaakt, en of je vallend grind of zand doorhakt of er een fakkel onder zet. Je ziet het op de webinterface bij je stijl.
+- Minen met gevaren: komt er lava (of water, als jij dat ook dichtmaakt) vrij, dan zet hij er meteen een blok in, met jouw vaste blok (cobblestone, netherrack, ...). Een blok naast lava hakt hij alleen als hij blokken heeft om het dicht te maken. Ligt er grind of zand boven een blok en staat hij eronder, dan stapt hij eerst opzij. Hij hakt nog steeds niet het blok onder zich als hij dan diep valt.
+- Meedenken: mislukt een stap, dan pauzeert hij niet meteen, maar vraagt hij het taalmodel wat jij in deze situatie zou doen. Het taalmodel krijgt de gevaren in de buurt (lava, water, grind, diepe val) en jouw geleerde oplossingen erbij. Met een goed idee gaat hij verder met de nieuwe aanpak en daarna de rest van de taak; anders pauzeert hij zoals vroeger. Gewoon werk wacht nooit op het taalmodel, alleen een vastgelopen stap.
+- Het taalmodel kent bij elke opdracht de gevaren in de buurt en jouw oplossingen.
+
+## 0.2.15
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Repareren in de xp-farm: zeg één keer in je farm `@ai onthoud xp farm`. Raakt gereedschap met Mending bijna op (15% of minder), dan onderbreekt de AI zijn taak, gaat (vliegend) naar de farm, slaat de mobs met dat gereedschap in de hand tot het weer heel is, en gaat terug om verder te werken. Kan ook als opdracht: `@ai repareer`. Gereedschap zonder Mending meldt hij één keer.
+- Volle inventaris: alles gaat gesorteerd naar de kisten. Elk item naar een kist waar het al in zit (de mod onthoudt wat er in je kisten zit als je ze opent), de rest naar de kist bij "opslag". Gereedschap en eten houdt hij bij zich. Daarna gaat hij terug. Kan ook als opdracht: `@ai ruim je inventaris op`.
+- "Je nam het over" kwam veel te vaak, ook meteen na "verder" en onderweg. Nu telt alleen echte muisbeweging terwijl Minecraft de muis vastheeft en het venster actief is (minstens drie ticks bewegen, samen meer dan 30 pixels). Werk je in je browser of een ander venster, dan gaat hij gewoon door.
+- Vliegen: tegen een muur of heuvel vliegt hij eroverheen in plaats van te blijven hangen.
+- Uitgraven zegt erbij hoeveel blokken in het gebied al lucht waren, zodat "11 blokken gebroken" bij een box van 128 duidelijk is.
+
+## 0.2.14
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Dubbele sneltoetsen worden per menu geleerd: in het menu van een mod hoort een gedeelde toets bij die mod, en in een gewoon menu (inventaris, kist) bij de mods die daar werken. De webinterface zegt erbij in welk menu je de toets gebruikte, en de opname bewaart per toets het menu, zodat de AI leert welke functie een toets in welk menu heeft.
+
+## 0.2.13
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI zet vliegen zelf aan, zoals jij: met de sneltoets van Meteor Flight (die leest hij uit Meteor), of met de toets waarmee hij jou Flight zag aanzetten, of in creative door twee keer te springen. Je hoeft niet meer eerst zelf V in te drukken.
+- Verplaatsen gaat standaard vliegend: "beweeg" en "ga naar" (verder dan een paar blokken) vliegen als vliegen kan, anders lopen. Bij uitgraven kiest hij zelf: naar een ver blok vliegt hij, bij het hakken zakt hij naar de grond als die vlak onder hem is (in de lucht hak je vijf keer zo traag).
+- Vliegen houdt rekening met doorglijden: hij remt op tijd af, met creative-vliegen eerder dan met Meteor Flight, ook bij stijgen en dalen.
+- Kan hij niet hoger (Nether-plafond) of niet lager (grond), dan stopt hij op de goede plek in plaats van te blijven hangen. Komt hij een tijd niet dichterbij, dan stopt hij ook.
+- Sneltoetsen: veel mods delen toetsen. De mod laat nu alleen de functie zien die echt reageert: debugfuncties (zoals Reload Chunks op A) alleen als F3 ingedrukt is, en een modfunctie op een gewone speltoets (zoals Shift voor "Transfer on Hover") alleen in een menu. Dat geldt voor de webinterface en de opname.
+
+## 0.2.12
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Uitgraven gaat veel vlotter. De AI kiest steeds het blok dat hij van waar hij staat kan raken en waarvoor hij het minst hoeft te draaien (hoogste laag eerst), in plaats van een vaste volgorde waarvoor hij steeds moest lopen. Zit er onderweg een ander blok uit het gebied in zijn vizier, dan slaat hij dat meteen. Hij begint te slaan zodra het blok in beeld is, zonder eerst stil te staan om precies te mikken.
+- Een blok dat hij wel kon zien maar via het dichtstbijzijnde punt niet raakte, telde als onbereikbaar ("1 overgeslagen"). Nu probeert hij ook de andere kanten van het blok.
+- Vliegend vlak boven de grond zakt hij even om te staan, want in de lucht hak je vijf keer zo traag.
+- Vliegen: dichtbij het doel draait hij niet meer om maar beweegt hij opzij of achteruit, en hij remt op tijd, zodat hij met de snelheid van Meteor Flight niet voorbij het doel schiet en heen en weer gaat.
+- Lopen en vliegen gebeurt met sprint zodra hij rechtdoor gaat, zoals jij.
+
+## 0.2.11
+
+Voor Minecraft 26.3 met Fabric API.
+
+Zelfde code als de JAR van 21:06 (die nog 0.2.0 heette), nu met een eigen nummer.
+
+- De webinterface laat Meteor-modules en de laatste acties met mods (sneltoetsen, knoppen in mod-menu's, mod-schermen, modules aan en uit) nu altijd zien, ook als de opname uitstaat. Is Meteor er wel maar niet te lezen, dan staat dat er.
+- Je stijl wordt nu ook geleerd na het stoppen van een opname, bij het verlaten van een wereld en elk half uur, niet alleen bij het opstarten.
+- Zonder geopende wereld toont "Speler" geen oude waarden meer.
+- Elke versie krijgt voortaan een eigen nummer en een eigen release. Oudere versies blijven staan, zodat er een versiegeschiedenis is.
+
+## 0.2.10
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Uitgraven bleef hangen ("4 gebroken") en liep weg van het gebied: hij zocht een plek "in de buurt" van een blok in plaats van een plek waar hij het echt kan raken, en bleef dan eindeloos hetzelfde pad lopen. Nu kiest hij een plek binnen bereik, stopt hij na een paar mislukte pogingen, en probeert hij overgeslagen blokken aan het eind nog één keer.
+
+## 0.2.9
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De opname zie en bedien je alleen nog in de webinterface; in het spel staat er geen aanduiding of chatbericht meer over.
+- "Kijkt naar" werkt ook op afstand (tot 128 blokken) en tijdens vliegen, en toont ook wezens.
+- Door een portaal gaan stopt de AI niet meer: een lopende taak gaat door, de opname loopt door, en het portaal komt vanzelf in het geheugen.
+- De AI snapt vrije opdrachten beter: het taalmodel krijgt voorbeelden van gewone spreektaal, en als een plan niet klopt vraagt de mod het één keer opnieuw met de reden erbij.
+
+## 0.2.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De webinterface liet de opname altijd als "uit" zien (en geen Meteor-modules), ook als hij in het spel aanstond. Opgelost.
+
+## 0.2.7
+
+Voor Minecraft 26.3 met Fabric API.
+
+- De AI pauzeerde direct na elke opdracht met "Je nam het over": de muis springt naar het midden als de chat sluit en dat telde als jouw beweging. Na het sluiten van een menu en bij het (her)starten telt muisbeweging nu een seconde niet.
+- "Ga naar" terwijl je vliegt, vliegt rechtstreeks in plaats van een pad over de grond te zoeken (dat mislukte boven lava in de Nether).
+
+## 0.2.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vliegen en verplaatsen: "zet met V flight aan en vlieg 20 blokken naar het noorden en 3 omhoog" werkt. De AI drukt een sneltoets van een mod in zoals jij (via het toetsenbord van Minecraft, dus Meteor ziet hem), vliegt met vooruit, springen en sneaken, en loopt als hij niet vliegt. Het taalmodel weet of je vliegt en welke Meteor-modules aanstaan.
+- Taalmodel-server vinden werkt beter: virtuele netwerkkaarten (WSL, Hyper-V, VPN) worden overgeslagen, 192.168-netwerken eerst, ook een zelf ingevuld adres valt terug op zoeken, en een gevonden server wordt onthouden. "Verbinding testen" blijft niet meer hangen.
+
+## 0.2.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Gebied uitgraven uit een MiniHUD-box of een Litematica-selectie: `@ai mine het gebied in de minihud box uit` of `@ai graaf de litematica selectie uit`. Zo'n opdracht werkt direct, ook zonder taalmodel, en vraagt eerst om bevestiging (`@ai ja`). Het taalmodel kent de box en de selectie ook.
+
+## 0.2.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Vindt naast Ollama ook llama.cpp (poort 8080) en LM Studio (poort 1234) in je thuisnetwerk. Modelnamen van llama.cpp (`.gguf`) worden herkend. Uitleg in docs/TAALMODEL.md.
+
+## 0.2.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Eerste stap van fase 5: de mod leert jouw stijl uit je opnames (hoe snel en precies je draait, hoe vaak je sprint) en de AI draait en loopt daarna zoals jij. Gebeurt vanzelf als er nieuwe opnames zijn, in een paar seconden, zonder GPU. `@ai stijl` laat zien wat hij geleerd heeft, `@ai stijl leren` doet het meteen; ook op de webinterface.
+
+## 0.2.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Zoekt Ollama in je thuisnetwerk als hij niet op `localhost` of `ms-s1` draait, en een gids voor het opzetten op de MS-S1 Max.
+
+## 0.2.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Werkt zonder instellen met Ollama: standaard `localhost:11434`, en als daar niets draait `ms-s1:11434`. Zonder ingevuld model kiest de mod zelf het beste geïnstalleerde model (Qwen 4 eerst).
+- `@ai model installeren` of de knop op de webinterface laat Ollama het aanbevolen model `qwen4:35b-a3b` downloaden, met voortgang.
+- Denkende modellen krijgen `reasoning_effort: low`, zodat een plan snel komt; `<think>`-tekst wordt genegeerd.
+- Elke wijziging die nog niet in main staat, verschijnt meteen als testversie (pre-release) bij Releases.
+
+## 0.2.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- Webinterface: druk F12 in het spel (of typ `@ai web`) en je browser opent een pagina op je eigen pc. Daar zie je wat de AI doet, zijn plan en stappen, je levens, positie en activiteit, de opname, het geheugen (plekken en kisten) en je opnames. Je kunt er opdrachten geven, met de AI praten, plannen bevestigen, pauzeren, stoppen, de opname aan of uit zetten en de instellingen van het taalmodel en de opnamemap aanpassen. Shift + F12 kopieert de link.
+- De opname ziet nu interactie met elke mod, niet alleen Meteor: bij een toets staat welke toetsfunctie van welke mod erop zit, bij een klik in een menu welke knop (met tekst en mod) onder de muis zat, bij een scherm van welke mod het is, en als een mod zijn instellingen opslaat staat welk bestand en hoe je dat waarschijnlijk deed.
+- De webinterface toont de laatste acties met mods.
 
 ## 0.1.1
 

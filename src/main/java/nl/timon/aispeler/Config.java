@@ -9,15 +9,26 @@ import java.util.*;
 final class Config {
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /** OpenAI-compatibel adres, bijvoorbeeld van Ollama of LM Studio op de MS-S1 Max. */
-    String adres = "http://ms-s1:11434/v1";
-    /** Leeg betekent: neem het eerste model dat de server aanbiedt. */
+    /** OpenAI-compatibel adres van Ollama, LM Studio of iets dergelijks. Standaard Ollama op deze pc; werkt dat niet,
+     * dan Ollama op de MS-S1 Max (http://ms-s1:11434), en anders zoekt hij een taalmodel-server in het thuisnetwerk (Planner.findOnNetwork). */
+    static final String OLLAMA = "http://localhost:11434/v1", MS_S1 = "http://ms-s1:11434/v1";
+    String adres = OLLAMA;
+    /** Leeg betekent: kies zelf het beste geïnstalleerde model (zie Planner.pick). */
     String model = "";
     /** Alleen nodig als de server een sleutel vraagt. Blijft lokaal. */
     String sleutel = "";
     String voorvoegsel = "@ai";
     int wachttijdSeconden = 120;
     boolean opnameStandaardAan = true;
+    /** Aan: elke opdracht stap voor stap door het taalmodel (trager). Uit (standaard): opdrachten gaan direct naar de
+     * ingebouwde vaardigheden; stap voor stap alleen met "@ai zelf ...". */
+    boolean stapVoorStap = false;
+    /** Naambordjes boven kisten met een label tonen in de wereld. */
+    boolean kistlabelsTonen = true;
+    /** Ontbreekt er iets voor een schematic of craftopdracht: mag hij het zelf uit de wereld halen (graven, hakken)?
+     * Standaard aan (timon 22-12: "birch gaan hakken bij de dichtstbijzijnde boom", ook steensoorten), maar nooit binnen 48
+     * blokken van je basis, kisten of labels en nooit naast iets gebouwds. */
+    boolean zelfGraven = true;
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;
@@ -37,7 +48,7 @@ final class Config {
         return c;
     }
     void fix() {
-        if (adres == null || adres.isBlank()) adres = "http://ms-s1:11434/v1";
+        if (adres == null || adres.isBlank()) adres = OLLAMA;
         adres = adres.strip();
         while (adres.endsWith("/")) adres = adres.substring(0, adres.length() - 1);
         if (!adres.matches("https?://.+")) adres = "http://" + adres;

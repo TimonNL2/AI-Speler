@@ -1,0 +1,865 @@
+package nl.timon.aispeler;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.AABB;
+import java.util.*;
+
+/** Grondstoffen die niet in je kisten liggen en niet te craften of smelten zijn: zelf halen, zoals jij. Hout hakken bij de
+ * dichtstbijzijnde echte boom van die soort, steensoorten (andesiet, dioriet, graniet, tuf, ...) en zand of grind
+ * afgraven waar het vrij ligt, niet bij je basis en niet uit je gebouwen. */
+final class Resources {
+    private Resources() {}
+
+    /** Welk blok levert dit item op als je het hakt (zonder zijdezacht). Null = niet zelf te halen. */
+    static String blockFor(String item) {
+        String id = item.replace("minecraft:", "");
+        if (id.endsWith("_log") && !id.startsWith("stripped_") && !id.startsWith("crimson") && !id.startsWith("warped")) return "minecraft:" + id;
+        return switch (id) {
+            case "cobblestone" -> "minecraft:stone";
+            case "cobbled_deepslate" -> "minecraft:deepslate";
+            case "andesite", "diorite", "granite", "tuff", "calcite", "dripstone_block", "sand", "red_sand", "gravel", "dirt",
+                 "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
+            case "clay_ball" -> "minecraft:clay";
+            case "bamboo" -> "minecraft:bamboo";
+            case "ice", "packed_ice", "blue_ice" -> "minecraft:" + id; // alleen met silk touch
+            case "quartz" -> "minecraft:nether_quartz_ore";
+            case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
+            case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
+            default -> null;
+        };
+    }
+    static boolean hasSilk() {
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p == null) return false;
+        for (int i = 0; i < 36; i++) if (Skills.silk(p.getInventory().getItem(i))) return true;
+        return false;
+    }
+    /** Hoeveel items één blok oplevert. */
+    static int per(String item) { return item.endsWith("clay_ball") ? 4 : 1; }
+    static boolean log(String item) { var b = blockFor(item); return b != null && b.endsWith("_log"); }
+
+    /** Een taak die n stuks van dit item haalt, of null als dat niet kan. */
+    static Skills.Task obtain(String item, int n, Collection<BlockPos> base) { return obtain(item, n, base, null); }
+    /** Met area: alleen daarbinnen (je MiniHUD-box). Graven doe ik dan ook alleen daar. */
+    static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
+        String block = blockFor(item);
+        if (block == null || n <= 0) return null;
+        if (Skills.silkNeeded(block) && !hasSilk()) return null;
+        // Eerst hier (of in je box), dan bij een plek die je voor dit materiaal noemde ("onthoud birch op x y z"). Die plek is je
+        // toestemming om daar te hakken of te graven, ook buiten de box (wel nooit bij je basis of naast iets gebouwds).
+        if (block.endsWith("_log")) return Seek.of(item, block, () -> new Skills.Chop(n, 64, block).in(area), () -> new Skills.Chop(n, 64, block));
+        // Uit de nether (timon 23-12: "voortaan ook in de nether quartz enzo gaan halen"). De MiniHUD-box geldt alleen in de overworld.
+        if (NETHER.contains(block)) {
+            var c = Minecraft.getInstance(); String here = c.level.dimension().identifier().toString();
+            var nb = netherBases();
+            if (here.equals("minecraft:the_nether")) return block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb);
+            if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
+            var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
+        }
+        int blocks = (n + per(item) - 1) / per(item);
+        if (area != null) return Seek.of(item, block, () -> { var d = new Dig(item, block, blocks, List.of()); d.area = area; return d; }, () -> new Dig(item, block, blocks, base));
+        return Seek.of(item, block, () -> new Dig(item, block, blocks, base), () -> new Dig(item, block, blocks, base));
+    }
+
+    /** Lukt het hier niet (geen boom, niets vrijliggend), en ken ik een plek voor dit materiaal ("onthoud birch op x y z",
+     * bv. een biome van Chunkbase), dan daarheen en daar nog een keer. */
+    static final class Seek implements Skills.Task {
+        final java.util.function.Supplier<Skills.Task> make; final Memory.Place hint; final String what; Skills.Task cur; int phase;
+        private Seek(java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make, Memory.Place hint, String what) { this.make = make; this.hint = hint; this.what = what; cur = first.get(); }
+        static Skills.Task of(String item, String block, java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make) {
+            var m = Memory.current; var c = Minecraft.getInstance();
+            if (m == null || c.level == null) return first.get();
+            String here = c.level.dimension().identifier().toString();
+            String kind = block.replace("minecraft:", "").replace("_log", "").replace("_stem", "");
+            for (var n : List.of(kind, item.replace("minecraft:", ""), kind + " bos", kind + " forest", kind + " biome")) {
+                var p = m.place(n);
+                if (p != null && p.dim().equals(here)) return new Seek(first, make, p, kind);
+            }
+            // Geen genoemde plek: een chunk die ik zag met dit als bodem (sand, dirt, ...) of als erts, de dichtstbijzijnde die
+            // niet bij een basis ligt (gezien: "geen vrijliggend sand", terwijl ik 77 sand-chunks kende, 116 blocks verderop).
+            String bare = block.replace("minecraft:", "");
+            if (!AiSpeler.digAllowed()) return first.get(); // alleen in je box: niet ergens anders heen
+            var me = c.player.blockPosition(); Memory.Chunk best = null; double bd = Double.MAX_VALUE;
+            for (var ch : m.chunkList()) {
+                if (!ch.dim().equals(here) || !(bare.equals(ch.ground()) || ch.ores() != null && ch.ores().containsKey(bare))) continue;
+                var at = new BlockPos((ch.cx() << 4) + 8, ch.top(), (ch.cz() << 4) + 8);
+                double d = at.distSqr(me);
+                if (d < 32 * 32 || d >= bd || nearBases(at, 64)) continue;
+                bd = d; best = ch;
+            }
+            if (best != null && bd < 2000.0 * 2000) {
+                var hint = new Memory.Place(here, (best.cx() << 4) + 8, best.top() + 1, (best.cz() << 4) + 8, System.currentTimeMillis());
+                Log.d("ZELF", bare + ": bekende chunk " + best.cx() + "," + best.cz() + " (" + (int) Math.sqrt(bd) + " blocks)");
+                return new Seek(first, make, hint, bare);
+            }
+            return first.get();
+        }
+        public String titel() { return cur.titel(); }
+        public void reset() { cur.reset(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var s = cur.tick(c, h);
+            var to = new BlockPos(hint.x(), hint.y(), hint.z());
+            if (phase == 1) {
+                if (s.state() == Skills.State.BEZIG) return s;
+                Log.d("ZELF", "bij de plek voor " + what + " (" + s.info() + "), ik probeer het daar");
+                phase = 2; cur = make.get(); return Skills.Status.BUSY;
+            }
+            if (s.state() != Skills.State.MISLUKT || phase >= 2 || to.distSqr(c.player.blockPosition()) < 48 * 48) return s;
+            Log.d("ZELF", "hier geen " + what + " (" + s.info() + "), ik ga naar de plek " + to.toShortString());
+            phase = 1; cur = new Skills.Go(to, what); return Skills.Status.BUSY;
+        }
+    }
+
+    /** Ligt dit bij een van je kisten (je basis)? */
+    static boolean nearBases(BlockPos at, int r) {
+        var m = Memory.current; if (m == null) return false;
+        for (var ch : m.chests()) if (new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(at) < (double) r * r) return true;
+        return false;
+    }
+    /** Ver vliegen in de nether: eerst omhoog naar y 95, op die hoogte erheen en dan omlaag. Laag in een rechte lijn liep hij
+     * vast tegen netherrack (gezien op Stonehaven: twee keer op y 67; op y 88-98 kwam hij er wel langs). */
+    static Skills.Task cruise(BlockPos to, String title) {
+        return new Skills.Later(title, () -> {
+            var me = Minecraft.getInstance().player.blockPosition();
+            if (Math.max(Math.abs(me.getX() - to.getX()), Math.abs(me.getZ() - to.getZ())) < 64) return new Skills.Go(to, title);
+            // Op het netherdak (boven het bedrock) blijf ik op het dak.
+            // In de nether onder het dak: y 88, onder de kruinen van de fungus-bomen door (op y 95 bleef hij onder een kruin
+            // hangen, en y 118 haalde hij niet door het plafond boven je portaal); in de overworld y 95.
+            boolean nether = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:the_nether");
+            int y = to.getY() >= 128 || me.getY() >= 128 ? Math.max(132, to.getY() + 2) : nether ? 88 : 95;
+            return new Skills.Seq(List.of(new Leg(new BlockPos(me.getX(), y, me.getZ()), title + " (omhoog)"),
+                new Leg(new BlockPos(to.getX(), y, to.getZ()), title), new Skills.Go(to, title)));
+        });
+    }
+    /** Een stuk van de reis: lukt het niet helemaal, dan toch door met het volgende stuk. */
+    private static final class Leg implements Skills.Task {
+        final Skills.Go go; Leg(BlockPos to, String t) { go = new Skills.Go(to, t); }
+        public String titel() { return go.titel(); }
+        public void reset() { go.reset(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var s = go.tick(c, h);
+            if (s.state() == Skills.State.MISLUKT) { Log.d("NETHER", "stuk van de reis lukte niet (" + s.info() + "), ik ga door"); return Skills.Status.done(""); }
+            return s;
+        }
+    }
+    /** Alleen in de nether te vinden. */
+    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:ancient_debris", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
+    /** Je kisten in de nether: daar niet graven. */
+    static List<BlockPos> netherBases() {
+        var m = Memory.current; var out = new ArrayList<BlockPos>();
+        if (m != null) for (var ch : m.chests()) if (ch.dim().equals("minecraft:the_nether")) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        return out;
+    }
+    /** Het dichtstbijzijnde portaal hier dat naar de nether gaat (onthouden toen jij of ik erdoor ging). */
+    /** Portalen die deze sessie niet werkten (uit, of ze brachten me niet naar de nether). */
+    static final Set<BlockPos> DEAD = java.util.Collections.synchronizedSet(new HashSet<>());
+    static Memory.Portal portal(Minecraft c) { return portal(c, null); }
+    /** roof: true = een portaal dat op het netherdak uitkomt (boven het bedrock, y 128+), false = eronder, null = maakt niet uit.
+     * Door het bedrock kan ik niet: kisten op het dak haal ik via een dakportaal, kisten eronder via een gewoon portaal. */
+    static Memory.Portal portal(Minecraft c, Boolean roof) {
+        var m = Memory.current; if (m == null || c.player == null) return null;
+        String here = c.level.dimension().identifier().toString(); var me = c.player.blockPosition();
+        Memory.Portal best = null; double bd = Double.MAX_VALUE;
+        for (var q : m.portals()) {
+            if (!q.fromDim().equals(here) || !q.toDim().equals("minecraft:the_nether")) continue;
+            if (roof != null && (q.ty() >= 128) != roof) continue;
+            if (DEAD.contains(new BlockPos(q.fx(), q.fy(), q.fz()))) continue;
+            double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
+        }
+        return best != null && bd < 1500.0 * 1500 ? best : null;
+    }
+
+    /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
+    static final class Nether implements Skills.Task {
+        final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what; Boolean roof;
+        private Skills.Task stepOut; private long portalT, stepOutT;
+        private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
+        Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
+        /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        static Nether doing(String item, String what, java.util.function.Supplier<Skills.Task> work) { var n = new Nether(item, "", 0, List.of()); n.work = work; n.what = what; return n; }
+        /** Ik sta in de nether terwijl de opdracht in de overworld is: terug door het dichtstbijzijnde portaal. */
+        static Nether back(Minecraft c) {
+            var m = Memory.current; if (m == null) return null; var me = c.player.blockPosition();
+            Memory.Portal best = null; double bd = Double.MAX_VALUE;
+            // Alleen een portaal aan mijn kant van het bedrock (gezien: onder het dak koos hij je dakportaal, zette op
+            // y 90 het vliegen uit en viel in de lava). Eerst mijn kant; alleen als daar niets is, de rest.
+            boolean onRoof = me.getY() >= 128;
+            for (int pass = 0; pass < 2 && best == null; pass++) {
+                for (var q : m.portals()) {
+                    if (!q.fromDim().equals("minecraft:the_nether") || pass == 0 && (q.fy() >= 128) != onRoof) continue;
+                    double d = me.distSqr(new BlockPos(q.fx(), q.fy(), q.fz())); if (d < bd) { bd = d; best = q; }
+                }
+                // Ook een portaal waar ik door de nether in kwam: daar sta ik bij aankomst in.
+                for (var q : m.portals()) {
+                    if (!q.toDim().equals("minecraft:the_nether") || pass == 0 && (q.ty() >= 128) != onRoof) continue;
+                    double d = me.distSqr(new BlockPos(q.tx(), q.ty(), q.tz())); if (d < bd) { bd = d; best = new Memory.Portal(q.toDim(), q.tx(), q.ty(), q.tz(), q.fromDim(), q.fx(), q.fy(), q.fz(), q.seen()); }
+                }
+            }
+            if (best == null) return null;
+            var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
+            n.sub = new Skills.Go(beside(c, n.portalN), "het portaal terug"); n.phase = 3; return n;
+        }
+        public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
+        public void reset() { if (sub != null) sub.reset(); }
+        private static boolean inPortal(Minecraft c) { var b = c.player.blockPosition(); return World.id(c.level.getBlockState(b)).endsWith("nether_portal") || World.id(c.level.getBlockState(b.above())).endsWith("nether_portal"); }
+        private static String dim(Minecraft c) { return c.level.dimension().identifier().toString(); }
+        /** Een plek 2-3 blokken naast het portaal waar ik kan staan (niet in het portaal, niet in lava). */
+        private static BlockPos outside(Minecraft c) {
+            var lvl = c.level; var f = c.player.blockPosition();
+            for (int r = 2; r <= 4; r++) for (var d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy >= -1; dy--) {
+                var p = f.relative(d, r).above(dy);
+                var feet = lvl.getBlockState(p); var head = lvl.getBlockState(p.above()); var below = lvl.getBlockState(p.below());
+                if (World.id(feet).endsWith("nether_portal") || World.id(head).endsWith("nether_portal")) continue;
+                if (!feet.getCollisionShape(lvl, p).isEmpty() || !head.getCollisionShape(lvl, p.above()).isEmpty() || !feet.getFluidState().isEmpty()) continue;
+                if (below.getCollisionShape(lvl, p.below()).isEmpty() || World.lava(below)) continue;
+                return p;
+            }
+            return null;
+        }
+        /** Een plek naast het portaal op dezelfde hoogte om heen te gaan (als de wereld daar geladen is), anders het portaal zelf. */
+        static BlockPos beside(Minecraft c, BlockPos portal) {
+            var lvl = c.level; if (!lvl.hasChunkAt(portal)) return portal;
+            for (int r = 1; r <= 3; r++) for (var d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy >= -1; dy--) {
+                var p = portal.relative(d, r).above(dy);
+                if (World.id(lvl.getBlockState(p)).endsWith("nether_portal") || !lvl.getBlockState(p).getCollisionShape(lvl, p).isEmpty() || !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+                if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() || World.lava(lvl.getBlockState(p.below()))) continue;
+                return p;
+            }
+            return portal;
+        }
+        /** Het portaalblok in stappen tot de wereld wisselt (Walk is soms al "klaar" naast het portaal). */
+        /** Het echte portaalblok bij de onthouden plek (binnen 8 blokken): de plek uit het geheugen is waar je stond toen je
+         * erdoor ging, en dat kan een blok of meer naast het portaal zijn (gezien: een leeg frame naast je echte portaal). */
+        static BlockPos realPortal(Minecraft c, BlockPos at) {
+            if (!c.level.hasChunkAt(at)) return at;
+            BlockPos best = null; double bd = 1e9;
+            for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) {
+                if (!World.id(c.level.getBlockState(q)).endsWith("nether_portal")) continue;
+                double d = q.distSqr(at);
+                if (d < bd) { bd = d; best = q.immutable(); }
+            }
+            return best != null ? best : at;
+        }
+        /** Een uitgevallen portaal (gezien: waarschijnlijk door een creeper) opnieuw aansteken met flint and steel, alleen het
+         * frame zelf: op de obsidian onderin het frame klikken. Geeft een melding terug als het niet kan, anders null. */
+        private int lightTries; private long lightT; private Skills.ToHotbar toHotbar;
+        private String relight(Minecraft c, Hands h, BlockPos at) {
+            var lvl = c.level;
+            if (!lvl.hasChunkAt(at) || c.player.blockPosition().distSqr(at) > 6 * 6) return null; // eerst erheen
+            for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) if (World.id(lvl.getBlockState(q)).endsWith("nether_portal")) return null;
+            // Onderkant van het frame: obsidian onder de plek waar je stond.
+            BlockPos floor = null;
+            for (int dy = 0; dy >= -3 && floor == null; dy--) if (World.id(lvl.getBlockState(at.above(dy - 1))).endsWith(":obsidian") && lvl.getBlockState(at.above(dy)).isAir()) floor = at.above(dy - 1);
+            if (floor == null) return "Het portaal staat uit en ik zie het obsidian frame niet compleet (mist er obsidian?).";
+            int slot = -1; var inv = c.player.getInventory();
+            for (int i = 0; i < 36; i++) if (inv.getItem(i).is(net.minecraft.world.item.Items.FLINT_AND_STEEL) && (slot < 0 || slot >= 9)) slot = i;
+            if (slot < 0) return "Het portaal staat uit en ik heb geen flint and steel om het aan te steken.";
+            if (slot >= 9) {
+                if (toHotbar == null) toHotbar = new Skills.ToHotbar(slot);
+                var th = toHotbar.tick(c, h);
+                if (th.state() != Skills.State.BEZIG) toHotbar = null;
+                return "";
+            }
+            if (lightTries >= 3) return "Het portaal staat uit en aansteken lukte 3 keer niet (mist er obsidian in het frame?).";
+            if (System.currentTimeMillis() - lightT < 1500) return ""; // even wachten op het resultaat
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return ""; }
+            Skills.look(c, net.minecraft.world.phys.Vec3.atCenterOf(floor).add(0, .5, 0), 3);
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getBlockPos().equals(floor) && bh.getDirection() == Direction.UP) {
+                h.tap(c, Hands.Key.GEBRUIK); lightTries++; lightT = System.currentTimeMillis(); waitT = System.currentTimeMillis();
+                Log.d("NETHER", "portaal bij " + at.toShortString() + " stond uit; ik steek het aan (poging " + lightTries + ")");
+            }
+            return "";
+        }
+        private Skills.Status enter(Minecraft c, Hands h, BlockPos at0, boolean toNether) {
+            if (toNether && dim(c).equals("minecraft:overworld")) {
+                var why = relight(c, h, at0);
+                if (why != null && !why.isEmpty()) { DEAD.add(at0.immutable()); Skills.Walk.stop(c, h); return Skills.Status.fail(why); }
+                if (why != null) return Skills.Status.BUSY;
+            }
+            var at = realPortal(c, at0);
+            if (dim(c).equals("minecraft:the_nether") == toNether) { Skills.Walk.stop(c, h); sub = null; return null; }
+            if (System.currentTimeMillis() - waitT > 20_000) {
+                // Werkt dit portaal niet (gezien: het portaal in je box stond uit, een leeg frame), dan het deze sessie
+                // niet meer kiezen; dan haalt hij het ergens anders (dirt in je box in plaats van op het netherdak).
+                if (toNether && home != null) { DEAD.add(home.immutable()); Log.d("NETHER", "portaal bij " + home.toShortString() + " werkt niet; ik kies het niet meer"); }
+                Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
+            // Uitstappen en opnieuw in: na 6 s in het portaal zonder dat er iets gebeurt (gezien: ruim 3 minuten stil
+            // in het portaal; er even uit en weer in hielp meteen, net als bij jou).
+            if (stepOut != null) {
+                var so = stepOut.tick(c, h);
+                if (so.state() == Skills.State.BEZIG && System.currentTimeMillis() - stepOutT < 4000) return so;
+                Skills.Walk.stop(c, h); stepOut = null; sub = null; portalT = 0; return Skills.Status.BUSY;
+            }
+            if (inPortal(c)) {
+                Skills.Walk.stop(c, h);
+                if (portalT == 0) portalT = System.currentTimeMillis();
+                else if (System.currentTimeMillis() - portalT > 6000) {
+                    var out = outside(c);
+                    if (out != null) { Log.d("NETHER", "staat 6 s in het portaal zonder iets; even eruit en weer in"); stepOut = new Skills.Walk(out, 0.3, "even uit het portaal"); stepOutT = System.currentTimeMillis(); waitT += 6000; }
+                    portalT = 0;
+                }
+                return Skills.Status.BUSY; // erin: wachten
+            }
+            portalT = 0;
+            if (sub == null || sub.tick(c, h).state() != Skills.State.BEZIG) sub = new Skills.Walk(at, 0.1, "het portaal in");
+            return Skills.Status.BUSY;
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            switch (phase) {
+                case 0 -> { // naar het portaal
+                    if (sub == null) {
+                        var q = portal(c, roof); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether" + (Boolean.TRUE.equals(roof) ? " dat op het dak uitkomt." : "."));
+                        home = new BlockPos(q.fx(), q.fy(), q.fz());
+                        Log.d("NETHER", "naar het portaal voor " + what);
+                        // Naast het portaal landen, op dezelfde hoogte, niet erbovenop (gezien: bovenop het portaal, geen pad naar beneden).
+                        sub = new Skills.Go(beside(c, home), "het netherportaal");
+                    }
+                    if (dim(c).equals("minecraft:the_nether")) { phase = 2; sub = null; return Skills.Status.BUSY; }
+                    var s = sub.tick(c, h);
+                    if (s.state() == Skills.State.MISLUKT && home.distSqr(c.player.blockPosition()) > 25) return Skills.Status.fail("Ik kom niet bij het netherportaal: " + s.info());
+                    if (s.state() != Skills.State.BEZIG) { phase = 1; waitT = System.currentTimeMillis(); sub = null; }
+                    return Skills.Status.BUSY;
+                }
+                case 1 -> { var s = enter(c, h, home, true); if (s != null) return s; phase = 2; return Skills.Status.BUSY; }
+                case 2 -> { // aangekomen: eerst uit het portaal stappen, dan het werk
+                    if (arrival == null) {
+                        if (portalN == null) portalN = c.player.blockPosition();
+                        if (inPortal(c)) {
+                            if (sub == null) { var out = outside(c); if (out == null) return Skills.Status.fail("Ik kan in de nether niet uit het portaal stappen."); sub = new Skills.Walk(out, 0.4, "uit het portaal"); }
+                            var s = sub.tick(c, h);
+                            if (s.state() == Skills.State.MISLUKT) sub = null;
+                            return Skills.Status.BUSY;
+                        }
+                        Skills.Walk.stop(c, h);
+                        arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
+                        sub = work != null ? work.get() : block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : new Dig(item, block, goal, base);
+                    }
+                    var s = sub.tick(c, h);
+                    // Te weinig levens in de nether: meteen terug (geen tweede poging daar).
+                    if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG) { Skills.Walk.stop(c, h); s = Skills.Status.fail("weinig levens, ik ga terug"); }
+                    if (s.state() == Skills.State.OPSLAG_NODIG) s = Skills.Status.done("Mijn inventaris is vol.");
+                    if (s.state() == Skills.State.BEZIG) return s;
+                    result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h);
+                    Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
+                    sub = cruise(arrival, "het portaal terug");
+                    // Diep in een gang (debris)? Eerst via een te lopen gang omhoog naar het portaal, niet vliegend langs lava.
+                    if (c.player.getBlockY() < arrival.getY() - 8) { final var back = sub; sub = new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), back))); }
+                    phase = 3; return Skills.Status.BUSY;
+                }
+                case 3 -> { // terug naar het portaal in de nether
+                    if (!dim(c).equals("minecraft:the_nether")) { phase = 5; sub = null; return Skills.Status.BUSY; }
+                    var s = sub.tick(c, h);
+                    if (s.state() == Skills.State.MISLUKT && arrival.distSqr(c.player.blockPosition()) > 25) return Skills.Status.fail("Ik kom niet terug bij het portaal in de nether: " + s.info());
+                    if (s.state() != Skills.State.BEZIG) { phase = 4; waitT = System.currentTimeMillis(); sub = null; }
+                    return Skills.Status.BUSY;
+                }
+                case 4 -> { var s = enter(c, h, portalN, false); if (s != null) return s; phase = 5; return Skills.Status.BUSY; }
+                default -> { // terug: uit het portaal stappen (anders ga ik meteen weer terug)
+                    if (inPortal(c)) {
+                        if (sub == null) { var out = outside(c); if (out == null) return Skills.Status.BUSY; sub = new Skills.Walk(out, 0.4, "uit het portaal"); }
+                        if (sub.tick(c, h).state() == Skills.State.MISLUKT) sub = null;
+                        return Skills.Status.BUSY;
+                    }
+                    Skills.Walk.stop(c, h);
+                    if (item.isEmpty()) return Skills.Status.done("Terug uit de nether.");
+                    int have = Skills.count(c, Skills.item(item));
+                    return have > 0 ? Skills.Status.done("Uit de nether: " + result) : Skills.Status.fail("In de nether niets gevonden: " + result);
+                }
+            }
+        }
+    }
+
+    /** Stapels netherrack, blackstone en basalt weggooien tot er genoeg vakken vrij zijn (één stapel houd ik, om lava dicht te maken). */
+    static final class Toss implements Skills.Task {
+        final int wantFree; int t; boolean turned; net.minecraft.world.phys.Vec3 back;
+        /** Wat weg mag. Standaard netherrack en ander puin; bij de books ook guardian-drops. */
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = Toss::rubble;
+        Toss(int wantFree) { this.wantFree = wantFree; }
+        Toss(int wantFree, java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk) { this.wantFree = wantFree; this.junk = junk; }
+        static int stacks(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk) { int n = 0; for (int k = 0; k < 36; k++) { var st = c.player.getInventory().getItem(k); if (!st.isEmpty() && junk.test(st)) n++; } return n; }
+        static boolean rubble(net.minecraft.world.item.ItemStack s) { var i = World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState()); return i.endsWith(":netherrack") || i.endsWith(":blackstone") || i.endsWith(":basalt") || i.endsWith(":soul_soil") || i.endsWith(":gravel"); }
+        static int free(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) n++; return n; }
+        static int rubbleStacks(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (rubble(c.player.getInventory().getItem(k))) n++; return n; }
+        public String titel() { return "Netherrack weggooien"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (free(c) >= wantFree || stacks(c, junk) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            // Eerst achterom kijken (de gang terug in), zodat de stapels niet voor mijn voeten vallen en ik ze weer oppak.
+            if (c.gui.screen() == null && !turned) {
+                var p = c.player;
+                if (back == null) {
+                    // Een richting met ruimte: achterom, anders opzij of vooruit. Zit ik ingesloten (gezien: in een gat van één
+                    // block onder de nis in de xp farm), dan niet gooien: alles kaatst terug en ik raap het weer op.
+                    var eye = p.getEyePosition(); var lk = p.getLookAngle(); var flat = new net.minecraft.world.phys.Vec3(lk.x, 0, lk.z);
+                    if (flat.lengthSqr() < 1e-4) flat = new net.minecraft.world.phys.Vec3(0, 0, 1); flat = flat.normalize();
+                    for (var d : new net.minecraft.world.phys.Vec3[]{flat.scale(-1), new net.minecraft.world.phys.Vec3(flat.z, 0, -flat.x), new net.minecraft.world.phys.Vec3(-flat.z, 0, flat.x), flat}) {
+                        boolean open = true;
+                        for (double k = 1; k <= 2.5 && open; k += .5) { var q = net.minecraft.core.BlockPos.containing(eye.add(d.scale(k))); open = c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
+                        if (open) { back = eye.add(d.scale(4)).add(0, -.5, 0); break; }
+                    }
+                    if (back == null) return Skills.Status.fail("Geen ruimte om iets weg te gooien.");
+                }
+                if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY;
+            }
+            if (!(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
+            if (t % 2 != 0) return Skills.Status.BUSY;
+            // Gooi-actie direct op het vak (Ctrl+Q): geen cursor, geen klik naast het menu (gezien: het receptenboek stond open
+            // en de stapel bleef aan de cursor hangen).
+            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, 3, c.getWindow().getGuiScaledHeight() - 3); return Skills.Status.BUSY; }
+            int kept = 0;
+            for (var sl : inv.getMenu().slots)
+                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && !sl.getItem().isEmpty() && junk.test(sl.getItem())) {
+                    if (kept++ == 0) continue; // één stapel houden
+                    Hands.throwStack(c, sl); return Skills.Status.BUSY;
+                }
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Door een te lopen gang (trap, nooit naast lava) naar een plek, bv. terug naar het portaal. Lukt de route niet, dan klaar
+     * (en vliegt de volgende stap er gewoon heen). */
+    static final class TunnelTo implements Skills.Task {
+        final BlockPos to; private Dig.Route route; private Skills.Task steps; private int tries;
+        TunnelTo(BlockPos to) { this.to = to; }
+        public String titel() { return "Door een gang naar " + to.toShortString(); }
+        public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
+        public void reset() { if (steps != null) steps.reset(); }
+        @Override public boolean unstick(String why) { if (steps == null) return false; steps = null; route = null; return true; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (c.player.blockPosition().distSqr(to) < 3 * 3) return Skills.Status.done("");
+            if (steps != null) {
+                var st = steps.tick(c, h);
+                if (st.state() == Skills.State.BEZIG) return st;
+                steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                if (st.state() == Skills.State.KLAAR) return Skills.Status.done("");
+                // Niet opgeven door weg te vliegen (zo stierf hij in het lavameer): stil blijven staan en melden.
+                if (++tries > 3) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
+                return Skills.Status.BUSY;
+            }
+            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 450; route.maxExpanded = 400_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
+            int res = route.step(c, 5000);
+            if (res == 0) return Skills.Status.BUSY;
+            var r = route; route = null;
+            if (res < 0) { Log.d("GRAVEN", "geen veilige gang (" + r.expanded + " stappen bekeken)"); return Skills.Status.fail("Ik stop: geen veilige gang naar " + to.toShortString() + " gevonden; ik blijf hier staan."); }
+            Log.d("GRAVEN", "gang terug: " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
+            steps = Dig.stepsFor(c, r);
+            return steps == null ? Skills.Status.done("") : Skills.Status.BUSY;
+        }
+    }
+
+    /** Vrijliggende blokken van één soort afgraven, telkens de dichtstbijzijnde plek. Nooit binnen 20 blokken van een kist
+     * of label die ik ken (je basis, je machines) en niet hoger dan waar het natuurlijk ligt. */
+    static final class Dig implements Skills.Task {
+        final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
+        private int start = -1, searches, strips; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
+        /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
+        private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
+        static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
+            for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.endsWith(":fire") || id.endsWith("soul_fire") || id.endsWith("magma_block") || lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+            return false;
+        }
+        /** Lava of magma vlakbij: daar blijf ik weg. Vuur niet: dat sla ik eerst uit (timon 23-12: "hij moet het gewoon weg hakken"). */
+        static boolean hotNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
+            for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                if (World.id(lvl.getBlockState(q)).endsWith("magma_block") || lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            }
+            return false;
+        }
+        static List<BlockPos> fires(net.minecraft.world.level.Level lvl, Collection<BlockPos> around, int r) {
+            var out = new LinkedHashSet<BlockPos>();
+            for (var p : around) for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.endsWith(":fire") || id.endsWith("soul_fire")) out.add(q.immutable());
+            }
+            return new ArrayList<>(out);
+        }
+        private Skills.Task douse;
+        Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
+        int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
+        boolean is(String id) { return id.equals(block) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
+        public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
+        public String doing() { return steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
+        public void reset() { if (mine != null) mine.reset(); }
+        /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
+        @Override public boolean unstick(String why) {
+            if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
+            if (mine == null) return false;
+            tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (start < 0) start = have(c);
+            int got = have(c) - start;
+            if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
+            // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
+            if (toss != null) { if (toss.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; toss = null; }
+            if (debris() && Toss.free(c) < 4 && Toss.rubbleStacks(c) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10); Log.d("GRAVEN", "inventaris bijna vol: netherrack weggooien"); return Skills.Status.BUSY; }
+            if (steps != null) {
+                if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
+                var st = steps.tick(c, h);
+                if (st.state() == Skills.State.BEZIG) return st;
+                steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                if (st.state() == Skills.State.MISLUKT) {
+                    // Niet meteen opgeven: opnieuw rekenen vanaf waar ik nu sta (3 keer per debris).
+                    int n = reroutes.merge(stepsGoal, 1, Integer::sum);
+                    Log.d("GRAVEN", "gangstap lukte niet (" + st.info() + "), opnieuw rekenen (" + n + ")");
+                    if (n > 3) tried.add(stepsGoal);
+                    mine = null; return Skills.Status.BUSY;
+                }
+            }
+            if (mine == null || mine.empty()) {
+                var found = debris() ? findDebris(c) : find(c, goal * per(item) - got);
+                if (found.isEmpty() && debris() && pending) return Skills.Status.BUSY; // nog aan het rekenen
+                // Geen debris te zien: zelf een gang graven op y 15 (timon 23-12, zo doe je dat), en dan opnieuw kijken.
+                if (found.isEmpty() && debris() && strips < 40) {
+                    var plan = strip(c);
+                    if (plan != null) {
+                        strips++; searches = 0;
+                        Log.d("GRAVEN", "geen debris te zien: gang " + strips + " van " + plan.size() + " blokken vanaf " + c.player.blockPosition().toShortString());
+                        var bb = new AABB(plan.getFirst()).minmax(new AABB(plan.getLast())).inflate(2);
+                        mine = new Skills.Mine(plan, st -> is(World.id(st)), "Gang graven voor ancient debris", bb);
+                        mine.tunnel.addAll(plan); mine.noFly = true; mine.pickOnly = st -> st.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS);
+                        return Skills.Status.BUSY;
+                    }
+                }
+                if (found.isEmpty()) {
+                    if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
+                    return Skills.Status.BUSY;
+                }
+                searches = 0; tried.addAll(found);
+                int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+                for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
+                Log.d("GRAVEN", block + " bij " + found.getFirst().toShortString() + ": " + found.size() + " blokken");
+                var all = new ArrayList<BlockPos>(way); all.addAll(found);
+                for (var q : way) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
+                if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
+                mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
+                mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
+                if (debris()) mine.pickOnly = st -> st.is(net.minecraft.world.item.Items.ANCIENT_DEBRIS);
+                // Eerst de gang stap voor stap; de debris pas daarna (gezien: de debris-Mine liep al door steen heen).
+                if (steps != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+                var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
+                if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
+            }
+            if (douse != null) {
+                var ds = douse.tick(c, h);
+                if (ds.state() == Skills.State.BEZIG) return ds;
+                douse = null; Skills.Mine.release(c, h);
+                // Nog vuur vlak bij de ore (gezien: hetzelfde vuur bleef terugkomen en hij liep er toch in): deze plek laten.
+                if (mine != null && !fires(c.level, mine.targets(), 3).isEmpty()) {
+                    var at = mine.targets().iterator().next();
+                    burnt.add(at.immutable()); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
+                    mine = null; return Skills.Status.BUSY;
+                }
+            }
+            if (c.player.isOnFire() && burnt.stream().noneMatch(b -> b.distSqr(c.player.blockPosition()) < 4 * 4)) {
+                burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
+                Skills.Mine.release(c, h); mine = null; return Skills.Status.BUSY;
+            }
+            var s = mine.tick(c, h);
+            if (s.state() == Skills.State.OPSLAG_NODIG) return s;
+            if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
+            if (s.state() != Skills.State.BEZIG) mine = null;
+            return Skills.Status.BUSY;
+        }
+        /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
+        private List<BlockPos> find(Minecraft c, int want) {
+            var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
+            BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of();
+            var mp = new BlockPos.MutableBlockPos();
+            // Met een gebied (je MiniHUD-box): het hele gebied doorzoeken, niet alleen 48 blokken om mij heen (gezien: vanaf
+            // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
+            int ay0 = area != null ? area.y1() - feet.getY() : -24, ay1 = area != null ? area.y2() - feet.getY() : 16;
+            // Ancient debris zit in de nether tussen y 8 en 22 (meest rond 15): die hoogte doorzoeken, waar ik ook ben.
+            if (debris() && area == null) { ay0 = 8 - feet.getY(); ay1 = 24 - feet.getY(); r = 64; }
+            int ax0 = area != null ? area.x1() - feet.getX() : -r, ax1 = area != null ? area.x2() - feet.getX() : r;
+            int az0 = area != null ? area.z1() - feet.getZ() : -r, az1 = area != null ? area.z2() - feet.getZ() : r;
+            if ((long) (ax1 - ax0 + 1) * (ay1 - ay0 + 1) * (az1 - az0 + 1) > 2_000_000) { ax0 = -r; ax1 = r; ay0 = -24; ay1 = 16; az0 = -r; az1 = r; }
+            for (int y = ay0; y <= ay1; y++) for (int z = az0; z <= az1; z++) for (int x = ax0; x <= ax1; x++) {
+                mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
+                if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
+                double d = x * x + z * z + y * y * 3;
+                if (d >= bd || nearBase(mp) || area != null && !inArea(mp)) continue;
+                boolean open = false;
+                for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir()) { open = true; break; } }
+                // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
+                List<BlockPos> way = open ? List.of() : buried() ? tunnel(c, mp, debris() ? 8 : 3) : null;
+                if (way == null) continue;
+                d += way.size() * 40;
+                if (d >= bd) continue;
+                if (!safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                bd = d; best = mp.immutable(); bestWay = way;
+            }
+            if (best == null) return List.of();
+            way = bestWay;
+            var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
+            q.add(best); seen.add(best);
+            while (!q.isEmpty() && out.size() < Math.min(64, Math.max(4, want))) {
+                var p = q.poll(); out.add(p);
+                for (var dir : Direction.values()) {
+                    var n = p.relative(dir);
+                    if (seen.add(n) && is(World.id(lvl.getBlockState(n))) && !nearBase(n) && (area == null || inArea(n)) && safe(c, n) && !built(lvl, n) && !hotNear(lvl, n, 5)) q.add(n);
+                }
+            }
+            out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
+            return out;
+        }
+        /** Ancient debris: de dichtstbijzijnde (y 8-24, 64 blokken), met een gang van 2 hoog vanaf de lucht (tot 32 lang),
+         * nergens binnen 2 blokken van lava. Eerder zocht hij alleen een rechte gang van 8: "geen vrijliggend debris". */
+        private List<BlockPos> debrisCandidates(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            var cands = new ArrayList<BlockPos>(); int raw = 0;
+            var mp = new BlockPos.MutableBlockPos();
+            for (int y = 8; y <= 24; y++) for (int z = -64; z <= 64; z++) for (int x = -64; x <= 64; x++) {
+                mp.set(feet.getX() + x, y, feet.getZ() + z);
+                if (!lvl.hasChunkAt(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
+                raw++;
+                if (tried.contains(mp) || NO_ROUTE.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
+                cands.add(mp.immutable());
+            }
+            cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
+            if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", "ancient debris in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
+            aim = cands.isEmpty() ? null : cands.getFirst();
+            return cands;
+        }
+        /** Volgende debris met een te lopen gang erheen, uitgerekend over meerdere tikken (A* vanaf mijn voeten). Leeg en
+         * pending: nog aan het rekenen. Leeg en niet pending: niets (meer). */
+        private List<BlockPos> findDebris(Minecraft c) {
+            var lvl = c.level;
+            pending = false;
+            if (route == null) {
+                var cands = debrisCandidates(c);
+                if (cands.isEmpty()) return List.of();
+                route = new Route(c.player.blockPosition(), cands.getFirst());
+                Log.d("GRAVEN", "route zoeken naar debris bij " + cands.getFirst().toShortString() + " (" + cands.size() + " kandidaten)");
+            }
+            var r = route;
+            int res = r.step(c, 5000);
+            if (res == 0) { pending = true; return List.of(); }
+            route = null;
+            if (res < 0) { tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            way = List.of();
+            Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
+            // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
+            // hij door naar diepere blocks die hij niet kon zien).
+            steps = stepsFor(c, r); stepsGoal = r.goal;
+            var out = new ArrayList<BlockPos>(); out.add(r.goal);
+            for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
+            return out;
+        }
+        /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
+        static final Set<BlockPos> NO_ROUTE = java.util.Collections.synchronizedSet(new HashSet<>());
+        static Skills.Task stepsFor(Minecraft c, Route r) {
+            var seq = new ArrayList<Skills.Task>();
+            for (int i = 1; i < r.path.size(); i++) {
+                final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
+                seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
+            }
+            return seq.isEmpty() ? null : new Skills.Seq(seq);
+        }
+        private Toss toss;
+        boolean pending; private Route route; private Skills.Task steps; private BlockPos stepsGoal; private final Map<BlockPos, Integer> reroutes = new HashMap<>();
+        /** A* door steen: alleen te lopen stappen (rechtdoor of één trede op/af met ruimte voor je hoofd), vaste vloer,
+         * elk blok minstens 2 van lava. Bestaande gang (lucht) is goedkoop. */
+        static final class Route {
+            final BlockPos start, goal; final PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
+            final Map<Long, Long> prev = new HashMap<>(); final Map<Long, Double> g = new HashMap<>(); final Map<Long, Boolean> dig = new HashMap<>();
+            int expanded; List<BlockPos> path = List.of(); double maxG = 90; int maxExpanded = 40_000;
+            Route(BlockPos start, BlockPos goal) { this.start = start; this.goal = goal; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
+            double h(BlockPos p) { return Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
+            boolean pass(Minecraft c, BlockPos q) {
+                return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) && !falling(c.level.getBlockState(q.above())) : diggable(c, q); });
+            }
+            boolean floor(Minecraft c, BlockPos q) { var st = c.level.getBlockState(q.below()); return !st.isAir() && st.getFluidState().isEmpty(); }
+            boolean done(BlockPos n) { return Math.abs(n.getX() - goal.getX()) + Math.abs(n.getZ() - goal.getZ()) == 1 && Math.abs(n.getY() - goal.getY()) <= 1; }
+            /** 1: gevonden, 0: nog bezig, -1: geen route. */
+            int step(Minecraft c, int budget) {
+                for (int k = 0; k < budget; k++) {
+                    var top = open.poll();
+                    if (top == null || expanded > maxExpanded) return -1;
+                    var cur = BlockPos.of((long) top[1]); double gc = g.getOrDefault(cur.asLong(), 1e9);
+                    if (top[0] > gc + h(cur) + 1e-6) continue; // verouderd
+                    expanded++;
+                    if (done(cur) && !cur.equals(start) || done(cur)) {
+                        var out = new ArrayList<BlockPos>(); for (Long at = cur.asLong(); at != null; at = prev.get(at)) out.add(BlockPos.of(at));
+                        java.util.Collections.reverse(out); path = out; return 1;
+                    }
+                    if (gc > maxG) continue;
+                    for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dy = -1; dy <= 1; dy++) {
+                        var n = cur.relative(hd).above(dy);
+                        if (!pass(c, n) || !pass(c, n.above()) || !floor(c, n)) continue;
+                        if (dy > 0 && !pass(c, cur.above(2))) continue;
+                        if (dy < 0 && !pass(c, n.above(2))) continue;
+                        int solid = (c.level.getBlockState(n).isAir() ? 0 : 1) + (c.level.getBlockState(n.above()).isAir() ? 0 : 1);
+                        double ng = gc + 1 + .6 * solid;
+                        if (ng < g.getOrDefault(n.asLong(), 1e9)) { g.put(n.asLong(), ng); prev.put(n.asLong(), cur.asLong()); open.add(new double[] { ng + h(n), n.asLong() }); }
+                    }
+                }
+                return 0;
+            }
+            List<BlockPos> stepCells(Minecraft c, int i) {
+                var a = path.get(i - 1); var n = path.get(i);
+                var cells = new ArrayList<BlockPos>();
+                if (n.getY() > a.getY()) cells.add(a.above(2));
+                if (n.getY() < a.getY()) cells.add(n.above(2));
+                cells.add(n.above()); cells.add(n);
+                cells.removeIf(q -> c.level.getBlockState(q).isAir());
+                return cells;
+            }
+            /** De blokken om te hakken, op volgorde, per stap van boven naar beneden. */
+            List<BlockPos> tunnel(Minecraft c) {
+                var out = new ArrayList<BlockPos>();
+                for (int i = 1; i < path.size(); i++) {
+                    var a = path.get(i - 1); var n = path.get(i);
+                    var cells = new ArrayList<BlockPos>();
+                    if (n.getY() > a.getY()) cells.add(a.above(2));
+                    if (n.getY() < a.getY()) cells.add(n.above(2));
+                    cells.add(n.above()); cells.add(n);
+                    for (var q : cells) if (!c.level.getBlockState(q).isAir() && !out.contains(q)) out.add(q.immutable());
+                }
+                return out;
+            }
+        }
+        private int debrisLog;
+        /** Kortste gang van 2 hoog door breekbaar steen van de lucht naar p (p zelf niet), of null. */
+        /** Lucht die vanaf mijn voeten bereikbaar is (vliegend, 48 blocks om mij heen, hooguit 80.000 vakjes). */
+        /** Lucht vlak bij mij (hooguit 6 stappen, nergens binnen 3 van lava of vuur): alleen daar mag een gang beginnen.
+         * Gezien: een begin 20 blocks verderop aan de lavakant, en lopend erheen stapte hij de lava in. */
+        static Set<Long> reachableAir(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            var seen = new HashSet<Long>(); var dist = new HashMap<Long, Integer>(); var q = new ArrayDeque<BlockPos>();
+            q.add(feet); seen.add(feet.asLong()); seen.add(feet.above().asLong()); dist.put(feet.asLong(), 0);
+            while (!q.isEmpty() && seen.size() < 4000) {
+                var cur = q.poll(); int d = dist.get(cur.asLong());
+                if (d >= 6) continue;
+                for (var dir : Direction.values()) {
+                    var n = cur.relative(dir);
+                    if (seen.contains(n.asLong())) continue;
+                    var st = lvl.getBlockState(n);
+                    if (!st.isAir() || hotNear(lvl, n, 3) || fireNear(lvl, n, 1)) continue;
+                    seen.add(n.asLong()); dist.put(n.asLong(), d + 1); q.add(n);
+                }
+            }
+            return seen;
+        }
+        BlockPos aim;
+        static List<BlockPos> bfsTunnel(Minecraft c, BlockPos p, int max, Set<Long> reach) {
+            var lvl = c.level;
+            var prev = new HashMap<BlockPos, BlockPos>(); var dist = new HashMap<BlockPos, Integer>();
+            var q = new ArrayDeque<BlockPos>(); q.add(p); dist.put(p, 0);
+            BlockPos end = null;
+            while (!q.isEmpty() && end == null && dist.size() < 3000) { // begrensd: eerder 17 s stilstand in het spel
+                var cur = q.poll(); int d = dist.get(cur);
+                // Alleen te lopen stappen: rechtdoor, of één schuin omhoog of omlaag (een trap), nooit een schacht.
+                for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dyv = -1; dyv <= 1; dyv++) {
+                    var n = cur.relative(hd).above(dyv);
+                    if (dist.containsKey(n)) continue;
+                    if (dyv != 0 && !diggable(c, (dyv > 0 ? n : cur).above(2))) continue; // ruimte voor je hoofd op de trap
+                    var st = lvl.getBlockState(n);
+                    if (st.isAir() && reach.contains(n.asLong()) && lvl.getBlockState(n.above()).isAir() && !World.lava(lvl.getBlockState(n.below()))) { if (cur != p) { prev.put(n, cur); end = n; } break; }
+                    if (st.isAir() && !reach.contains(n.asLong())) { /* dichte holte: gewoon doorgraven */ }
+                    if (d + 1 > max || !diggable(c, n) || !diggable(c, n.above())) continue;
+                    dist.put(n, d + 1); prev.put(n, cur); q.add(n);
+                }
+            }
+            if (end == null) return null;
+            var path = new ArrayList<BlockPos>();
+            for (var at = prev.get(end); at != null && !at.equals(p); at = prev.get(at)) path.add(at);
+            var out = new ArrayList<BlockPos>();
+            for (var at : path) { if (!lvl.getBlockState(at.above(2)).isAir() && diggable(c, at.above(2))) out.add(at.above(2)); if (!lvl.getBlockState(at.above()).isAir()) out.add(at.above()); if (!lvl.getBlockState(at).isAir()) out.add(at); }
+            return out; // van de lucht naar de debris
+        }
+        /** Mag ik dit blok weghakken in een gang? Lucht mag ook (een gat in de gang). Geen lava of water binnen 2. */
+        static boolean falling(net.minecraft.world.level.block.state.BlockState st) { return st.getBlock() instanceof net.minecraft.world.level.block.FallingBlock; }
+        static boolean diggable(Minecraft c, BlockPos q) {
+            var lvl = c.level; var st = lvl.getBlockState(q);
+            // Geen gravel of zand boven de gang: dat valt op je hoofd en je stikt (gezien in een debris-gang).
+            if (falling(lvl.getBlockState(q.above()))) return false;
+            if (!st.getFluidState().isEmpty()) return false;
+            if (!st.isAir() && (st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || World.id(st).matches(".*(gravel|sand|concrete_powder|magma_block)$"))) return false;
+            return !hotNear(lvl, q, 2);
+        }
+        /** Een gang naar y 15 (trap omlaag) of op y 15 rechtdoor, 24 blokken, in de veiligste richting. Null: kan nergens. */
+        private List<BlockPos> strip(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            // Vliegend: begin op de grond onder mij.
+            for (int k = 0; k < 24 && lvl.getBlockState(feet.below()).isAir(); k++) feet = feet.below();
+            List<BlockPos> best = null;
+            var dirs = new ArrayList<>(List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST));
+            // Richting de dichtstbijzijnde veilige debris (die ik wel zie maar niet kan bereiken).
+            if (aim != null) { int dx = aim.getX() - feet.getX(), dz = aim.getZ() - feet.getZ(); dirs.sort(Comparator.comparingInt(d -> -(d.getStepX() * dx + d.getStepZ() * dz))); }
+            else if (lastStrip != null) { dirs.remove(lastStrip); dirs.addFirst(lastStrip); }
+            for (var dir : dirs) {
+                var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0;
+                for (int k = 0; k < 24; k++) {
+                    BlockPos nx = null;
+                    // Liefst een trede omlaag (tot y 15); kan dat niet, dan rechtdoor.
+                    for (var opt : at.getY() > 15 ? List.of(at.relative(dir).below(), at.relative(dir)) : List.of(at.relative(dir))) {
+                        boolean ok = true;
+                        for (int up = 0; up <= (opt.getY() < at.getY() ? 2 : 1); up++) if (!diggable(c, opt.above(up))) ok = false;
+                        // Niet boven een gat (grot, lavameer) uitkomen.
+                        if (lvl.getBlockState(opt.below()).isAir() || World.lava(lvl.getBlockState(opt.below()))) ok = false;
+                        if (ok && !nearBase(opt) && !built(lvl, opt)) { nx = opt; break; }
+                    }
+                    if (nx == null) break;
+                    for (int up = (nx.getY() < at.getY() ? 2 : 1); up >= 0; up--) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable()); // van boven naar beneden
+                    at = nx; steps++;
+                }
+                if (steps >= 2 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
+                if (steps >= 2 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
+            }
+            if (best != null && !best.isEmpty()) { lastStrip = lastDir; return best; }
+            return null;
+        }
+        private Direction lastStrip, lastDir;
+        /** Het gangetje voor de laatst gevonden ore (van de lucht naar de ore toe, de ore zelf niet). */
+        List<BlockPos> way = List.of();
+        /** Ores mogen in de muur zitten; dirt en dergelijke niet (daar is genoeg van aan de oppervlakte). */
+        boolean buried() { return block.endsWith("_ore") || block.endsWith("ancient_debris"); }
+        boolean debris() { return block.endsWith("ancient_debris"); }
+        /** Kortste rechte gang (max 3 blokken) van lucht naar p, door blokken die je gewoon kunt breken. Null: geen. */
+        static List<BlockPos> tunnel(Minecraft c, BlockPos p, int max) {
+            var lvl = c.level; List<BlockPos> best = null;
+            for (var dir : Direction.values()) {
+                if (dir == Direction.DOWN) continue; // niet van bovenaf naar beneden graven: dan val je erin
+                var way = new ArrayList<BlockPos>(); var q = p;
+                for (int i = 0; i <= max; i++) {
+                    q = q.relative(dir);
+                    var st = lvl.getBlockState(q);
+                    if (st.isAir()) { if (best == null || way.size() < best.size()) best = way; break; }
+                    if (!st.getFluidState().isEmpty() || st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || !safe(c, q)
+                        || World.id(st).matches(".*(gravel|sand|concrete_powder)$") || hotNear(lvl, q, 2)) break;
+                    way.add(q.immutable());
+                }
+            }
+            if (best == null) return null;
+            var out = new ArrayList<>(best); java.util.Collections.reverse(out); return out;
+        }
+        private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
+        private boolean nearBase(BlockPos p) {
+            // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
+            for (var b : base) if (b.distSqr(p) < 48 * 48) return true;
+            return false;
+        }
+        /** Staat er iets gebouwds vlakbij (planken, glas, steen­bewerkingen, rails, redstone, wol...)? Dan niet: dat is van jou. */
+        static boolean built(net.minecraft.world.level.Level lvl, BlockPos p) {
+            for (var q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) {
+                String id = World.id(lvl.getBlockState(q));
+                if (id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*") && !id.endsWith("grass_block") && !id.endsWith("snow_block")) return true;
+            }
+            return false;
+        }
+        /** Geen lava of water ernaast. */
+        private static boolean safe(Minecraft c, BlockPos p) {
+            for (var dir : Direction.values()) { var s = c.level.getBlockState(p.relative(dir)); if (World.lava(s) || !s.getFluidState().isEmpty()) return false; }
+            return true;
+        }
+    }
+}

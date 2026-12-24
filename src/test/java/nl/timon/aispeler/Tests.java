@@ -17,7 +17,7 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes();
         System.out.println(checks + " controles geslaagd.");
     }
 
@@ -69,7 +69,10 @@ public class Tests {
     static Plan.Context ctx(boolean marked) {
         return new Plan.Context() {
             public Plan.Pos place(String n) { return n.equals("basis") ? new Plan.Pos(10, 64, -20) : null; }
-            public Plan.Pos[] marked() { return marked ? new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)} : null; }
+            public Plan.Pos[] area(String source) {
+                if (!marked) throw new IllegalArgumentException("Geen " + source + ".");
+                return source.equals("minihud") ? new Plan.Pos[]{new Plan.Pos(10, 60, 10), new Plan.Pos(12, 61, 12)} : new Plan.Pos[]{new Plan.Pos(0, 60, 0), new Plan.Pos(4, 62, 4)};
+            }
             public boolean block(String id) { return Set.of("stone", "cobblestone", "oak_log", "dirt").contains(id); }
             public boolean item(String id) { return Set.of("oak_log", "cobblestone", "diamond_pickaxe", "bread").contains(id); }
             public int minY() { return -64; }
@@ -96,7 +99,7 @@ public class Tests {
         ok(chest.steps().size() == 6 && chest.steps().get(1) instanceof Plan.Leg l && l.item() == null && "basis".equals(l.plek()), "kist en overige stappen");
         ok(chest.steps().get(3) instanceof Plan.Onthoud o && o.naam().equals("mijn mijn"), "namen in kleine letters");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"nergens\"}]}", c, "onbekende plek");
-        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[80,60,0]}]}", c, "te groot gebied");
+        rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1100,60,0]}]}", c, "te groot gebied");
         rejects("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[1,60,1],\"blok\":\"lava_fake\"}]}", c, "onbekend blok");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0,999,0]}]}", c, "hoogte buiten de wereld");
         rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[0.5,60,0]}]}", c, "geen geheel getal");
@@ -134,6 +137,27 @@ public class Tests {
         for (int i = 0; i < Memory.FREQUENT + 5; i++) nearBase |= m.visit("minecraft:overworld", 100, 100);
         ok(!nearBase, "geen voorstel bij een bekende plek");
         ok(Memory.fromJson("{kapot").places().isEmpty(), "kapot bestand geeft leeg geheugen");
+        {
+            var pm = new Memory();
+            var recs = pm.observeShulkers("kist", "minecraft:overworld", 10, 64, 10, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3)), Memory.shulkerPrint("blue_shulker_box", Map.of("minecraft:comparator", 5))));
+            pm.chest("minecraft:overworld", 10, 64, 10, "minecraft:chest", Map.of("minecraft:comparator@shulker", 8), 1);
+            var ch = pm.chestAt("minecraft:overworld", 10, 64, 10);
+            ok(pm.shulkerStock(ch, "minecraft:comparator") == 8, "shulkervoorraad zonder pakketten");
+            pm.packet(recs.get(0).id(), true);
+            ok(Plan.quickSmelt("smelt 32 zand en doe het glas in de kist met tag ai test") != null, "smelt zand (Nederlands)");
+            var tagged = Plan.materials("haal en craft al deze items van de schematic met de naam tilable auto crafter stop alles in shulkerboxes en doe ze in de kist met tag ai test");
+            ok("ai test".equals(tagged.kist()) && tagged.shulkerLabel().isEmpty() && tagged.shulkers(), "label van twee woorden: " + tagged);
+            var quoted = Plan.storeChest("craft de schematic pumpkin in shulkers en leg de shulkers daarna in de kist met label \"ai test\"");
+            ok("ai test".equals(quoted[0]), "label tussen aanhalingstekens: " + quoted[0]);
+            ok("sh1 tot sh5".equals(Plan.storeChest("doe het in shulkers en dan in de kist sh1 tot sh5")[0]), "reeks blijft een reeks");
+            ok(pm.shulkerStock(ch, "minecraft:comparator") == 5, "pakket telt niet als voorraad");
+            ok(Memory.fromJson(pm.toJson()).packet(recs.get(0).id()), "pakket blijft na herstart");
+            pm.packetOf(recs.get(1).id(), "Hoglin farm");
+            var again = Memory.fromJson(pm.toJson());
+            ok(again.packetsFor("hoglin farm").size() == 1 && Memory.contents(again.packetsFor("hoglin farm").get(0).print()).getOrDefault("minecraft:comparator", 0) == 5, "pakket hoort bij een schematic (hervatten)");
+            var placed = pm.observeShulkers("neergezet", "minecraft:overworld", 20, 64, 20, List.of(Memory.shulkerPrint("red_shulker_box", Map.of("minecraft:comparator", 3))));
+            ok(!placed.getFirst().id().equals(recs.get(0).id()), "nieuwe shulker met dezelfde inhoud krijgt een eigen nummer");
+        }
         try { for (int i = 0; i < Memory.MAX_PLACES + 1; i++) m.remember("p" + i, "d", 0, 0, 0, 0); ok(false, "maximum plekken"); }
         catch (IllegalArgumentException e) { ok(true, "maximum plekken"); }
     }
@@ -192,8 +216,23 @@ public class Tests {
         ok(diag.complete() && diag.path().size() == 2, "geen hoek afsnijden");
     }
 
-    static void config() {
+    static void config() throws Exception {
         var c = new Config();
+        ok(new Config().adres.equals("http://localhost:11434/v1"), "standaard Ollama op deze pc");
+        ok("qwen4:35b-a3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b", "qwen4:35b-a3b"))), "beste model kiezen");
+        ok("llama3.2:3b".equals(Planner.pick(List.of("nomic-embed-text:latest", "llama3.2:3b"))), "geen embedding-model kiezen");
+        ok(Planner.pick(List.of()) == null, "geen modellen");
+        ok("Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf".equals(Planner.pick(List.of("Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf"))) && Planner.good(List.of("models/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf")), "llama.cpp-modelnaam herkennen");
+        try (var leeg = new java.net.ServerSocket(0, 50, java.net.InetAddress.getByName("127.0.0.1"))) {
+            var llm = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 4);
+            llm.createContext("/v1/models", ex -> { byte[] b = "{\"object\":\"list\",\"data\":[{\"id\":\"Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf\"}]}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
+            llm.start();
+            try {
+                int port = llm.getAddress().getPort();
+                String found = Planner.scan(List.of(java.net.InetAddress.getByName("127.0.0.2"), java.net.InetAddress.getByName("127.0.0.1")), leeg.getLocalPort(), port);
+                ok(("http://127.0.0.1:" + port + "/v1").equals(found), "taalmodel-server in het netwerk vinden, andere poorten overslaan");
+            } finally { llm.stop(0); }
+        }
         c.adres = "ms-s1:11434/"; c.fix();
         ok(c.adres.equals("http://ms-s1:11434/v1"), "adres aanvullen");
         c.adres = "http://192.168.1.20:1234/v1"; c.fix();
@@ -214,10 +253,15 @@ public class Tests {
         srv.createContext("/v1/models", ex -> { byte[] b = "{\"data\":[{\"id\":\"qwen-test\"}]}".getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close(); });
         srv.createContext("/v1/chat/completions", ex -> {
             seen.set(new String(ex.getRequestBody().readAllBytes()));
-            String content = "Hier is het plan: {\"uitleg\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":64}]}";
+            String content = "<think>eerst {nadenken}</think>Hier is het plan: {\"uitleg\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":64}]}";
             var o = new com.google.gson.JsonObject(); var ch = new com.google.gson.JsonArray(); var c = new com.google.gson.JsonObject(); var m = new com.google.gson.JsonObject();
             m.addProperty("role", "assistant"); m.addProperty("content", content); c.add("message", m); ch.add(c); o.add("choices", ch);
             byte[] b = o.toString().getBytes(); ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
+        });
+        srv.createContext("/api/pull", ex -> {
+            seen.set(new String(ex.getRequestBody().readAllBytes()));
+            byte[] b = "{\"status\":\"pulling manifest\"}\n{\"status\":\"pulling\",\"total\":4294967296,\"completed\":2147483648}\n{\"status\":\"success\"}\n".getBytes();
+            ex.sendResponseHeaders(200, b.length); ex.getResponseBody().write(b); ex.close();
         });
         srv.start();
         try {
@@ -226,6 +270,9 @@ public class Tests {
             var plan = Plan.parse(answer, ctx(false));
             ok(plan.steps().get(0) instanceof Plan.Hak h && h.aantal() == 64, "plan van het taalmodel");
             ok(seen.get().contains("\"model\":\"qwen-test\"") && seen.get().contains("hak een stack hout"), "eerste model gekozen en opdracht meegestuurd");
+            var status = new java.util.concurrent.CopyOnWriteArrayList<String>();
+            new Planner().install(cfg, Planner.RECOMMENDED, status::add).get(10, java.util.concurrent.TimeUnit.SECONDS);
+            ok(seen.get().contains(Planner.RECOMMENDED) && status.contains("downloaden 50% van 4 GB") && status.contains("success"), "model installeren via Ollama");
         } finally { srv.stop(0); }
     }
 
@@ -255,7 +302,104 @@ public class Tests {
                 .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"muis\":[5,0]}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
             spel.join();
             ok(post.statusCode() == 200, "invoer komt aan op de spelthread");
+            // Webinterface
+            var pagina = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(pagina.statusCode() == 200 && pagina.body().contains("<html") && pagina.headers().firstValue("Content-Security-Policy").isPresent(), "webpagina zonder sleutel, met CSP");
+            var script = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/app.js")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(script.statusCode() == 200 && script.headers().firstValue("Content-Type").orElse("").startsWith("text/javascript"), "script van de webinterface");
+            var vreemd = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/")).header("Origin", "http://evil.example").build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(vreemd.statusCode() != 200 || !vreemd.body().contains("<html"), "pagina niet vanaf een andere website");
+            var eigen = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/toestand")).header("Authorization", "Bearer " + sleutel).header("Origin", adres).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(eigen.statusCode() == 200 && eigen.body().contains("\"leven\":20"), "webinterface leest toestand");
+            var apiZonder = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/toestand")).header("Origin", adres).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(apiZonder.statusCode() == 401, "webinterface heeft de sleutel nodig");
+            var actieVreemd = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel).header("Origin", "http://evil.example")
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"stop\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(actieVreemd.statusCode() == 403, "actie vanaf andere website geweigerd");
+            var actieZonderOrigin = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel)
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"stop\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            ok(actieZonderOrigin.statusCode() == 403, "webactie alleen vanaf de eigen pagina");
+            var spel2 = Thread.ofVirtual().start(() -> {
+                for (int i = 0; i < 200; i++) {
+                    var r = b.poll();
+                    if (r != null) { r.result().complete(r.path().equals("/api/actie") ? "" : "fout"); return; }
+                    try { Thread.sleep(10); } catch (InterruptedException e) { return; }
+                }
+            });
+            var actie = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel).header("Origin", adres)
+                .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"pauze\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            spel2.join();
+            ok(actie.statusCode() == 200, "webactie komt aan op de spelthread");
+            ok(b.link().toString().startsWith(adres + "/#") && b.link().toString().endsWith(sleutel), "link met sleutel achter #");
         } finally { b.close(); Sink.deleteTree(dir); }
+    }
+
+    static void mods() throws Exception {
+        var vlieg = Plan.parse("{\"uitleg\":\"vliegen\",\"stappen\":[{\"actie\":\"druk_toets\",\"toets\":\"V\"},{\"actie\":\"beweeg\",\"noord\":20,\"omhoog\":3,\"vliegen\":true}]}", ctx(false));
+        ok(vlieg.steps().get(0) instanceof Plan.Toets t && t.toets().equals("v"), "toets V indrukken");
+        ok(vlieg.steps().get(1) instanceof Plan.Beweeg m && m.zuid() == -20 && m.omhoog() == 3 && m.oost() == 0 && m.vliegen(), "20 noord en 3 omhoog vliegen");
+        ok(vlieg.steps().get(1).titel().equals("Vlieg 20 noord, 3 omhoog"), "titel van de vlucht");
+        rejects("{\"stappen\":[{\"actie\":\"druk_toets\",\"toets\":\"escape\"}]}", ctx(false), "geen escape");
+        rejects("{\"stappen\":[{\"actie\":\"beweeg\",\"noord\":5000}]}", ctx(false), "te ver");
+        rejects("{\"stappen\":[{\"actie\":\"ga_naar\",\"plek\":\"hier\"}]}", ctx(false), "hier is geen plek");
+        ok("minihud".equals(Plan.quickArea("mine het gebied in de minihud box uit")), "minihud-opdracht herkennen");
+        ok("minihud".equals(Plan.quickArea("graaf de box uit")), "box-opdracht herkennen");
+        ok("litematica".equals(Plan.quickArea("graaf de litematica selectie uit")), "litematica-opdracht herkennen");
+        ok(Plan.quickArea("hak 20 eiken") == null && Plan.quickArea("wat zit er in de box?") == null, "andere opdrachten naar het taalmodel");
+        var mp = Plan.area("minihud", ctx(true));
+        ok(mp.risico() && mp.steps().get(0) instanceof Plan.Graaf g && g.van().x() == 10 && g.tot().y() == 61, "plan uit de MiniHUD-box");
+        try { Plan.area("minihud", ctx(false)); ok(false, "zonder box geen plan"); } catch (IllegalArgumentException e) { ok(true, ""); }
+        var box = ClientMods.blocks("Box", 10, 60, 10, 13, 62, 13);
+        ok(box.x1() == 10 && box.x2() == 12 && box.y2() == 61, "randen van de box naar blokken");
+        var plat = ClientMods.blocks("Box", 5, 64, 5, 5, 64, 5);
+        ok(plat.x1() == 5 && plat.x2() == 5, "box van nul dik is één blok");
+        ok(ClientMods.keyOwner("key.meteor-client.open-gui", null).equals("meteor-client"), "toets van Meteor");
+        ok(ClientMods.keyOwner("key.forward", "minecraft").equals("minecraft"), "toets van Minecraft");
+        ok(ClientMods.keyOwner("iets", "litematica").equals("litematica"), "toets via categorie");
+        ok(ClientMods.configOwner("litematica.json").equals("litematica"), "config-bestand naar mod");
+        ok(ClientMods.configOwner("meteor-client/modules.nbt").equals("meteor-client"), "config-map naar mod");
+        Path dir = Files.createTempDirectory("aispeler-config");
+        try {
+            Files.writeString(dir.resolve("minihud.json"), "{}");
+            Files.createDirectories(dir.resolve("timon-aispeler"));
+            Files.writeString(dir.resolve("timon-aispeler/koppeling.json"), "{}");
+            var scan = Recorder.scanConfig(dir);
+            ok(scan != null && scan.containsKey("minihud.json") && scan.size() == 1, "configmap scannen zonder eigen bestanden");
+        } finally { Sink.deleteTree(dir); }
+    }
+
+    static void style() throws Exception {
+        Path dir = Files.createTempDirectory("aispeler-stijl");
+        try {
+            // Nagebootste speler: draait steeds 30% van de resterende hoek, sprint de helft van de tijd.
+            var sb = new StringBuilder("{\"t\":\"kop\"}\n");
+            var rnd = new Random(1);
+            double yaw = 0, pitch = 0; long n = 0;
+            for (int turn = 0; turn < 200; turn++) {
+                double ty = yaw + (rnd.nextDouble() * 160 - 80), tp = Math.max(-80, Math.min(80, pitch + rnd.nextDouble() * 40 - 20));
+                for (int i = 0; i < 25; i++) {
+                    yaw += (ty - yaw) * .3; pitch += (tp - pitch) * .3;
+                    int k = 1 | (n % 2 == 0 ? 64 : 0);
+                    sb.append("{\"t\":\"tik\",\"n\":").append(n++).append(",\"k\":").append(k).append(",\"yaw\":").append(Style.wrap(yaw))
+                        .append(",\"pitch\":").append(pitch).append(",\"f\":").append(1 | 1024 | (k >= 64 ? 8 : 0)).append("}\n");
+                }
+                for (int i = 0; i < 5; i++) sb.append("{\"t\":\"tik\",\"n\":").append(n++).append(",\"k\":1,\"yaw\":").append(Style.wrap(yaw)).append(",\"pitch\":").append(pitch).append(",\"f\":1025}\n");
+            }
+            Path f = dir.resolve("server-x/20261221-1200/deel-0001.ndjson.gz");
+            Files.createDirectories(f.getParent());
+            try (var out = new java.io.OutputStreamWriter(new java.util.zip.GZIPOutputStream(Files.newOutputStream(f)), java.nio.charset.StandardCharsets.UTF_8)) { out.write(sb.toString()); }
+            var s = Style.learn(dir);
+            ok(s.turns >= 150, "draaien gevonden: " + s.turns);
+            ok(Math.abs(s.ratio[Style.bin(20)] - .3) < .08 && Math.abs(s.ratio[Style.bin(5)] - .3) < .1, "draaisnelheid geleerd: " + Arrays.toString(s.ratio));
+            ok(Math.abs(s.sprint - .5) < .1, "sprinten geleerd: " + s.sprint);
+            ok(s.jitter < .05, "geen zijwaartse afwijking bij rechte draaien");
+            s.write(dir.resolve("stijl.json"));
+            var back = Style.read(dir.resolve("stijl.json"));
+            ok(back != null && back.turns == s.turns, "stijl opslaan en inlezen");
+            double[] st = back.step(50);
+            ok(st[0] > 5 && st[0] <= back.maxStep, "stap volgens stijl");
+            ok(new Style().step(.5)[0] <= .5, "nooit verder draaien dan nodig");
+        } finally { Sink.deleteTree(dir); }
     }
 
     static void sink() throws Exception {
@@ -279,5 +423,579 @@ public class Tests {
             Sink.prune(dir.resolve("server-x"), 10);
             try (var w = Files.list(dir.resolve("server-x"))) { ok(w.findAny().isEmpty(), "schijfgrens"); }
         } finally { Sink.deleteTree(dir); }
+    }
+
+    static void agent() {
+        var a = new Agent("Maak een stenen pikhouweel!");
+        ok(Agent.skillName(a.goal).equals("maak een stenen pikhouweel"), "zelf spelen: naam van een vaardigheid");
+        a.running = true; a.pendingDenk = "hout halen"; a.pendingSteps = "[{\"actie\":\"hak_bomen\",\"aantal\":4}]";
+        a.note("4 stammen gehakt.");
+        a.outcome(true, "");
+        a.running = true; a.pendingDenk = "craften"; a.pendingSteps = "[{\"actie\":\"craft\",\"item\":\"diamond_pickaxe\"}]";
+        a.outcome(false, "mis diamanten");
+        ok(a.turns.size() == 2 && a.turns.get(0).uitkomst().contains("4 stammen gehakt") && a.turns.get(1).uitkomst().startsWith("MISLUKT"), "zelf spelen: uitkomst per beurt");
+        ok(a.skillSteps().equals("[{\"actie\":\"hak_bomen\",\"aantal\":4}]"), "zelf spelen: alleen gelukte stappen worden de vaardigheid");
+        var skills = Map.of("maak een stenen pikhouweel", new Memory.Skill("x", "[]", 2, 0, 0), "hak bomen", new Memory.Skill("y", "[]", 1, 0, 0), "maak een bed", new Memory.Skill("z", "[]", 0, 3, 0));
+        var rel = Agent.relevant("maak nog een stenen pikhouweel", skills, 5);
+        ok(rel.size() == 1 && rel.get(0).getKey().equals("maak een stenen pikhouweel"), "zelf spelen: lijkende vaardigheid vinden, mislukte niet");
+        String pr = a.prompt("Positie 0 64 0", skills);
+        ok(pr.contains("Doel van de speler") && pr.contains("MISLUKT") && pr.contains("Beurt 3"), "zelf spelen: prompt met geschiedenis");
+        var src = Map.of("iron farm gebruiken", new Memory.Skill("naar iron farm en blijven staan zoals jij — levert op: iron ingot", "[]", 1, 0, 0));
+        ok(new Agent("maak een emmer").prompt("p", src).contains("iron ingot ← vaardigheid \"iron farm gebruiken\""), "zelf spelen: weet waar iets vandaan komt");
+        ok(AiSpeler.yields(Map.of("minecraft:iron_ingot", 3), Map.of("minecraft:iron_ingot", 35, "minecraft:poppy", 2), 0).equals("32x iron_ingot, 2x poppy"), "voordoen: wat het opleverde");
+        var base = ctx(false);
+        var withSkill = new Plan.Context() {
+            public Plan.Pos place(String n) { return base.place(n); }
+            public Plan.Pos[] area(String s) { return base.area(s); }
+            public boolean block(String id) { return true; }
+            public boolean item(String id) { return true; }
+            public int minY() { return -64; }
+            public int maxY() { return 320; }
+            public String skill(String n) { return n.equals("hout halen") ? "[{\"actie\":\"hak_bomen\",\"aantal\":8},{\"actie\":\"craft\",\"item\":\"oak_planks\",\"aantal\":4}]" : null; }
+        };
+        var pv = Plan.parse("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"hout halen\"},{\"actie\":\"breek_blok\",\"pos\":[1,64,2]},{\"actie\":\"plaats_blok\",\"item\":\"torch\",\"pos\":[1,65,2]},{\"actie\":\"gebruik_blok\",\"pos\":[0,64,0]}]}", withSkill);
+        ok(pv.steps().size() == 5 && pv.steps().get(1) instanceof Plan.Maak mk && mk.aantal() == 4 && pv.steps().get(2) instanceof Plan.Breek && pv.risico(), "zelf spelen: vaardigheid en kleine bouwstenen");
+        rejects("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"vliegen\"}]}", withSkill, "onbekende vaardigheid");
+    }
+
+    static void demo() {
+        var j = new Approach(Approach.parse("ik ga een deur maken kijk je mee"), null, 0);
+        for (int k = 0; k < 6; k++) j.broke(k, 64, 0, "minecraft:stone", "minecraft:iron_pickaxe", k);
+        j.placed(2, 64, 0, "minecraft:cobblestone", false, 10);
+        j.used(2, 64, 0, "minecraft:oak_door", 11);
+        j.broke(40, 64, 0, "minecraft:dirt", "", 12);
+        var d = j.demo().toString();
+        ok(d.startsWith("[{\"actie\":\"graaf_gebied\",\"van\":[0,64,0],\"tot\":[5,64,0],\"blok\":\"stone\"}") && d.contains("\"actie\":\"plaats_blok\",\"pos\":[2,64,0],\"item\":\"cobblestone\"")
+            && d.contains("gebruik_blok") && d.contains("\"actie\":\"ga_naar\",\"doel\":[40,64,0]") && d.endsWith("{\"actie\":\"breek_blok\",\"pos\":[40,64,0]}]"), "voordoen: jouw acties worden stappen");
+        ok(Plan.parse("{\"stappen\":" + d + "}", ctx(false)).steps().size() == 5, "voordoen: stappen zijn uitvoerbaar");
+    }
+
+    static void crafting() {
+        var planks = new Crafting.Recipe("minecraft:oak_planks", 4, 0, 0, List.of(List.of("minecraft:oak_log")));
+        var stairs = new Crafting.Recipe("minecraft:oak_stairs", 4, 3, 3, List.of(
+            List.of("minecraft:oak_planks"), List.of(), List.of(), List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks"), List.of(),
+            List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks"), List.of("minecraft:oak_planks")));
+        var chest = new Crafting.Recipe("minecraft:chest", 1, 3, 3, Collections.nCopies(9, List.of("minecraft:oak_planks", "minecraft:spruce_planks")).stream()
+            .map(l -> l).collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
+        chest.cells().set(4, List.of());
+        var rec = Map.of("minecraft:oak_planks", List.of(planks), "minecraft:oak_stairs", List.of(stairs), "minecraft:chest", List.of(chest));
+        var p = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of("minecraft:oak_log", 10), rec);
+        ok(p.missing().isEmpty() && p.steps().size() == 2 && p.steps().get(0).recipe() == planks && p.steps().get(1).crafts() == 2, "craften: eerst planken, dan trappen");
+        ok(p.raw().get("minecraft:oak_log") == 3 && p.steps().get(0).crafts() == 3, "craften: precies genoeg stammen (12 planken)");
+        var p2 = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of("minecraft:oak_planks", 20), rec);
+        ok(p2.steps().size() == 1 && p2.raw().get("minecraft:oak_planks") == 12, "craften: planken die er al zijn eerst gebruiken");
+        var p3 = Crafting.plan(Map.of("minecraft:oak_stairs", 8), Map.of(), rec);
+        ok(p3.missing().containsKey("minecraft:oak_log"), "craften: ontbrekende grondstof melden");
+        var p4 = Crafting.plan(Map.of("minecraft:chest", 1), Map.of("minecraft:spruce_planks", 8), rec);
+        ok(p4.missing().isEmpty() && p4.steps().get(0).chosen().contains("minecraft:spruce_planks"), "craften: het alternatief kiezen dat er is");
+        var p5 = Crafting.plan(Map.of("minecraft:stone", 64), Map.of("minecraft:stone", 100), rec);
+        ok(p5.steps().isEmpty() && p5.raw().get("minecraft:stone") == 64, "craften: wat er is gewoon ophalen");
+        ok(Crafting.slots(Map.of("a", 130, "b", 1), id -> id.equals("b") ? 1 : 64) == 4, "craften: inventarisvakken tellen");
+        ok(planks.small() && !stairs.small(), "craften: 2x2 in de inventaris, 3x3 op de werkbank");
+        ok(Plan.quickMaterials("craft alle items van deze schematic") && Plan.quickMaterials("verzamel de materialen van de litematica") && !Plan.quickMaterials("mine de box uit"), "craften: opdracht herkennen");
+    }
+
+    static void watching() {
+        var secs = Skills.sections(0, 0, 0, 99, 39, 63, 32, 16);
+        ok(secs.size() == 3 * 4 * 2 && secs.get(0)[4] == 39 && secs.get(0)[1] == 24 && secs.get(secs.size() - 1)[1] == 0, "groot gebied: plakken van boven naar beneden");
+        ok(secs.get(3)[3] == 99 && secs.get(4)[0] == 96 && secs.get(4)[2] == 32, "groot gebied: stukken in een slangenpatroon");
+        long vol = 0; for (var q : secs) vol += (long) (q[3] - q[0] + 1) * (q[4] - q[1] + 1) * (q[5] - q[2] + 1);
+        ok(vol == 100L * 40 * 64, "groot gebied: elk blok precies één keer");
+        // Meekijken naar een plek.
+        var e = Escort.parse("ik ga nu naar de xp farm voor mijn tools kijk je mee");
+        ok(e != null && e.name().equals("xp farm") && e.doel().equals("mijn tools") && e.effect().equals("xp"), "meekijken: xp farm voor tools");
+        var e2 = Escort.parse("Ik ga naar die iron farm om ijzer te halen, kijk je mee?");
+        ok(e2 != null && e2.name().equals("iron farm") && e2.doel().equals("ijzer te halen") && e2.effect().isEmpty(), "meekijken: iron farm om ijzer");
+        ok(Escort.goods("om ijzer te halen").equals("ijzer"), "meekijken: wat je gaat halen");
+        ok(Escort.parse("hak 64 stammen") == null && Escort.parse("ik ga al het water weghalen") == null, "meekijken: geen plek");
+        var es = new Escort(e, "minecraft:overworld", 0, 0, 0);
+        Escort.Result res = null;
+        for (int k = 0; k < 20; k++) { es.step("minecraft:overworld", k, 64, 0, k > 10); es.add(new Effects.Sample("minecraft:overworld", k, 64, 0, 0, 0, "staan", 0, Map.of(), 0, 0, false), 1000L * k); }
+        ok(es.phase() == Escort.Phase.ONDERWEG, "meekijken: onderweg");
+        for (int k = 20; k < 40; k++) { var r = es.add(new Effects.Sample("minecraft:overworld", 20.2, 64, 0.1, 90, 10, "sneaken", (k - 20) * 3, Map.of(), k - 20, 0, false), 1000L * k); if (r != null) res = r; }
+        ok(es.phase() == Escort.Phase.ER, "meekijken: aangekomen na stilstaan");
+        res = es.add(new Effects.Sample("minecraft:overworld", 40, 64, 0, 0, 0, "staan", 60, Map.of(), 25, 0, false), 41_000L);
+        ok(res != null && res.effect().equals("xp") && res.actie().equals("aanvallen") && res.pose().equals("sneaken") && Math.abs(res.x() - 20.2) < .5, "meekijken: plek, houding, actie en xp");
+        ok(res.trail().size() == 1 && res.trail().values().iterator().next().size() == 20, "meekijken: de weg erheen");
+        var r2 = new Routes(); r2.addTrail("minecraft:overworld", res.trail().values().iterator().next());
+        ok(r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { 19, 64, 0 }) != null, "meekijken: weg wordt route");
+        var part = r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { 40, 64, 0 });
+        ok(part != null && part.get(part.size() - 1)[0] == 19, "routes: jouw weg volgen zo ver hij de goede kant op gaat");
+        ok(r2.find("minecraft:overworld", new int[] { 0, 64, 0 }, new int[] { -40, 64, 0 }) == null, "routes: niet je weg volgen als die de verkeerde kant op gaat");
+        // Meekijken bij een klus.
+        var a = Approach.parse("ik ga al het water weghalen in die minihud box");
+        ok(a != null && a.soort().equals("water weghalen") && a.selectie().equals("minihud"), "klus: water weghalen in minihud box");
+        var b = Approach.parse("ik ga die schematic bouwen kijk je mee");
+        ok(b != null && b.soort().equals("bouwen") && b.selectie().equals("litematica"), "klus: schematic bouwen");
+        ok(Approach.parse("ik ga dat minen").soort().equals("minen"), "klus: dat minen");
+        ok(Approach.parse("ik wil dat je 64 stammen hakt") == null && Approach.parse("ik ga naar de xp farm") == null, "klus: geen opdracht aan de AI of plek");
+        ok(Plan.fluidIn("haal het water weg in de minihud box").equals("water") && Plan.fluidIn("mine de box uit") == null, "klus: water weghalen als opdracht");
+        var down = new ArrayList<int[]>(); for (int y = 70; y >= 60; y--) for (int x = 0; x < 3; x++) down.add(new int[] { x, y, 0 });
+        ok(Approach.direction(down, false).equals("van boven naar beneden"), "klus: van boven naar beneden");
+        var up = new ArrayList<>(down); Collections.reverse(up);
+        ok(Approach.direction(up, true).equals("van onder naar boven"), "klus: van onder naar boven");
+        ok(Approach.start(down, new int[] { 0, 60, 0, 10, 70, 10 }).equals("bovenaan aan de noordwestkant"), "klus: waar je begint");
+        var job = new Approach(a, new int[] { 0, 60, 0, 10, 70, 10 }, 0);
+        for (int k = 0; k < 40; k++) { job.placed(k % 10, 70 - k / 10, 0, "minecraft:sand", true, 1000L * k); job.sample(true); }
+        for (int k = 0; k < 40; k++) job.broke(k % 10, 70 - k / 10, 0, "minecraft:sand", "minecraft:diamond_shovel", 50_000L + 1000L * k);
+        job.placed(50, 64, 50, "minecraft:dirt", false, 1); // buiten het gebied
+        var aa = job.finish(null, 100_000L);
+        ok(aa.soort().equals("water weghalen") && Approach.mostPlaced(aa).equals("minecraft:sand") && aa.vliegen() == 100 && aa.richting().equals("van boven naar beneden"), "klus: aanpak geleerd");
+        var aa2 = job.finish(aa, 100_000L);
+        ok(aa2.keer() == 2 && aa2.geplaatst() == 80, "klus: aanpak samengevoegd");
+        var auto = new Approach(null, null, 0);
+        for (int k = 0; k < 40; k++) auto.placed(k, 64, 0, "minecraft:cobblestone", true, 1000L * k);
+        ok("water weghalen".equals(auto.classify()), "altijd meekijken: water weghalen herkend");
+        var auto2 = new Approach(null, null, 0);
+        for (int k = 0; k < 40; k++) auto2.broke(k, 64, 0, "minecraft:stone", "minecraft:diamond_pickaxe", 1000L * k);
+        ok("minen".equals(auto2.classify()) && !auto2.idle(60_000L) && auto2.idle(300_000L), "altijd meekijken: minen herkend, klaar na stilte");
+        ok(new Approach(null, null, 0).classify() == null, "altijd meekijken: niets gedaan is geen klus");
+    }
+
+    static void mining() {
+        List<int[]> todo = List.of(new int[] { 5, 68, 0 }, new int[] { 1, 66, 0 }, new int[] { 1, 68, 0 }, new int[] { 9, 68, 9 });
+        java.util.function.ToDoubleFunction<int[]> d2 = b -> Math.pow(b[0] - .5, 2) + Math.pow(b[1] + .5 - 69.62, 2) + Math.pow(b[2], 2);
+        int i = Skills.Mine.choose(todo, b -> b[1], d2, b -> d2.applyAsDouble(b) < 30, b -> b[0] * 10.0);
+        ok(i == 2, "graven: bereikbaar blok uit de hoogste laag eerst");
+        i = Skills.Mine.choose(todo, b -> b[1], d2, b -> false, b -> 0);
+        ok(i == 2, "graven: niets bereikbaar, dan dichtstbijzijnde van de hoogste laag");
+        i = Skills.Mine.choose(todo, b -> b[1], d2, b -> b[1] == 66, b -> 0);
+        ok(i == 1, "graven: lager blok als dat het enige bereikbare is (niet eerst lopen)");
+        List<String[]> keys = List.of(new String[] { "key.debug.reloadChunks", "Reload Chunks", "debug" }, new String[] { "key.left", "Links", "minecraft" });
+        var r = ClientMods.reacting(keys, false, false);
+        ok(r.size() == 1 && r.get(0)[0].equals("key.left"), "sneltoets: A zonder F3 is lopen, geen debug");
+        r = ClientMods.reacting(keys, false, true);
+        ok(r.size() == 1 && r.get(0)[0].equals("key.debug.reloadChunks"), "sneltoets: F3 + A is de debugfunctie");
+        List<String[]> shift = List.of(new String[] { "key.sneak", "Sluipen", "minecraft" }, new String[] { "key.ie.transfer", "Transfer on Hover", "inventoryessentials" });
+        ok(ClientMods.reacting(shift, false, false).size() == 1 && ClientMods.reacting(shift, false, false).get(0)[2].equals("minecraft"), "sneltoets: Shift in het spel is sluipen");
+        ok(ClientMods.reacting(shift, true, false).size() == 1 && ClientMods.reacting(shift, true, false).get(0)[2].equals("inventoryessentials"), "sneltoets: Shift in een menu is de mod");
+        List<String[]> v = List.<String[]>of(new String[] { "key.meteor.flight", "Flight", "meteor-client" });
+        ok(ClientMods.reacting(v, false, false).size() == 1, "sneltoets: eigen modtoets blijft");
+        double bw = Skills.Fly.brakeDistance(.7, .91);
+        ok(bw > 5 && bw < 9 && Skills.Fly.brakeDistance(.7, .5) < 1 && Skills.Fly.brakeDistance(0, .91) == 0, "remweg bij 0,7 blok/tik en 0,91 per tik: 5-9 blokken (test 20:08: 5-7 blokken uitglijden): " + bw);
+        List<String[]> two = List.of(new String[] { "key.a.x", "Zoeken", "mod-a" }, new String[] { "key.b.y", "Sorteren", "mod-b" });
+        ok(ClientMods.inMenu(two, "mod-b").size() == 1 && ClientMods.inMenu(two, "mod-b").get(0)[2].equals("mod-b"), "sneltoets: in het menu van een mod hoort de toets bij die mod");
+        ok(ClientMods.inMenu(two, "minecraft").size() == 2 && ClientMods.inMenu(two, "mod-c").size() == 2, "sneltoets: in een gewoon menu blijven alle functies");
+        ok(Skills.worn(1561, 1561 - 200) && !Skills.worn(1561, 100) && Skills.worn(250, 215) && !Skills.worn(0, 0), "versleten: 15% of 40 keer over");
+        ok(Skills.repaired(1561, 50) && !Skills.repaired(1561, 200), "gerepareerd: 95% heel");
+        ok(Skills.xpFarm("xp farm") && Skills.xpFarm("XPfarm") && Skills.xpFarm("ervaring") && !Skills.xpFarm("opslag"), "xp-farm herkennen aan de naam");
+        var sp = Brain.sortPlan(List.of("minecraft:cobblestone", "minecraft:dirt", "minecraft:diamond"), id -> id.equals("minecraft:dirt") ? "kist-a" : id.equals("minecraft:diamond") ? "kist-b" : null, "opslag");
+        ok(sp.get("kist-a").equals(Set.of("minecraft:dirt")) && sp.get("kist-b").equals(Set.of("minecraft:diamond")) && sp.get("opslag").equals(Set.of("minecraft:cobblestone")), "opruimen: elk item naar zijn kist, rest naar opslag");
+        ok(Brain.sortPlan(List.of("minecraft:dirt"), id -> null, null).isEmpty(), "opruimen: zonder kist niets");
+        ok(!Hands.takeover(List.of(0.0, 80.0, 0.0, 0.0)), "overnemen: één muissprong telt niet");
+        ok(Hands.takeover(List.of(40.0, 45.0, 38.0, 42.0, 40.0, 44.0)) && !Hands.takeover(List.of(3.0, 3.0, 3.0)), "overnemen: echt bewegen telt, trillen niet");
+        ok(!Hands.takeover(List.of(16.0, 19.0, 22.0, 18.0)), "overnemen: een hand op de muis (60 pixels) telt niet");
+        var sl = new Solutions.Learner();
+        for (String line : List.of(
+            "{\"t\":\"kubus\",\"n\":1,\"lava\":0,\"water\":0}",
+            "{\"t\":\"tik\",\"n\":2,\"f\":1,\"pos\":[0.5,12,0.5]}",
+            "{\"t\":\"breek\",\"n\":3,\"pos\":[1,12,0],\"blok\":\"minecraft:stone\",\"ai\":false}",
+            "{\"t\":\"kubus\",\"n\":6,\"lava\":3,\"water\":0}",
+            "{\"t\":\"plaats\",\"n\":20,\"pos\":[1,12,0],\"blok\":\"minecraft:cobblestone\",\"item\":\"minecraft:cobblestone\",\"ai\":false}",
+            "{\"t\":\"breek\",\"n\":100,\"pos\":[2,13,0],\"blok\":\"minecraft:gravel\",\"ai\":false}",
+            "{\"t\":\"breek\",\"n\":110,\"pos\":[2,13,0],\"blok\":\"minecraft:gravel\",\"ai\":false}"))
+            sl.line(com.google.gson.JsonParser.parseString(line).getAsJsonObject());
+        var so = sl.result();
+        ok(so.counts.get("lava").get("dichtmaken") == 1 && so.fillerOrder().get(0).equals("minecraft:cobblestone"), "oplossingen: lava dichtgemaakt met cobblestone geleerd");
+        ok(so.counts.get("grind").get("doorhakken") == 1, "oplossingen: vallend grind doorhakken geleerd");
+        ok(so.choice("lava", "dichtmaken").equals("dichtmaken") && so.choice("water", "x").equals("x"), "oplossingen: te weinig gezien, dan de standaard");
+        ok(so.describe().contains("lava") && so.describe().contains("cobblestone"), "oplossingen: beschrijving voor het taalmodel");
+        ok(Solutions.gravity("minecraft:gravel") && Solutions.gravity("minecraft:sand") && !Solutions.gravity("minecraft:sandstone"), "vallende blokken herkennen");
+        ok(Terrain.preferFly(20, 0, true, false) && Terrain.preferFly(4, 6, true, false) && !Terrain.preferFly(5, 1, true, false) && !Terrain.preferFly(50, 20, false, false)
+            && Terrain.preferFly(4, 0, true, true), "vliegen of lopen: ver of hoog vliegen, dichtbij lopen, zonder vliegen altijd lopen");
+        var st = Terrain.bestStand(List.of(new int[] { 0, 70, 0, 0 }, new int[] { 3, 66, 0, 0 }, new int[] { 1, 66, 1, 1 }), 3, 66, 5, 65);
+        ok(st != null && st[0] == 3 && st[1] == 66, "beginplek: naast het gebied op de hoogte van de bovenste laag, dichtbij");
+        var ro = new Routes();
+        // Jouw weg: van (0,64,0) oostwaarts, trap op bij x=5, verder tot x=12. Een rechte lijn kan niet (muur).
+        int[][] walk = { {0,64,0},{1,64,0},{2,64,0},{3,64,0},{4,64,0},{5,65,0},{6,66,0},{7,66,0},{8,66,0},{9,66,0},{10,66,0},{11,66,0},{12,66,0} };
+        for (int k = 1; k < walk.length; k++) ro.step("minecraft:overworld", walk[k - 1], walk[k], false);
+        var path = ro.find("minecraft:overworld", new int[] { 0, 64, 1 }, new int[] { 12, 66, 1 });
+        ok(path != null && path.get(0)[0] == 0 && path.get(path.size() - 1)[0] == 12 && path.stream().anyMatch(q -> q[0] == 5 && q[1] == 65), "routes: jouw weg met de trap terugvinden");
+        ok(ro.find("minecraft:the_nether", new int[] { 0, 64, 0 }, new int[] { 12, 66, 0 }) == null, "routes: andere dimensie heeft geen route");
+        var back = ro.find("minecraft:overworld", new int[] { 12, 66, 0 }, new int[] { 0, 64, 0 });
+        ok(back != null && back.get(back.size() - 1)[0] == 0, "routes: terug langs dezelfde weg");
+        ro.step("minecraft:overworld", new int[] { 20, 80, 0 }, new int[] { 20, 70, 0 }, false);
+        ok(ro.edges.get(Routes.key("minecraft:overworld", 20, 70, 0)).isEmpty(), "routes: na een val niet terug omhoog");
+        var th = Routes.thin(path);
+        ok(th.size() < path.size() && th.stream().anyMatch(q -> q[1] == 65), "routes: waypoints houden de trap");
+        ok(Machines.related("minecraft:raw_iron", "minecraft:iron_ingot") && Machines.related("minecraft:deepslate_gold_ore", "minecraft:gold_ingot")
+            && Machines.related("minecraft:beef", "minecraft:cooked_beef") && Machines.related("minecraft:sand", "minecraft:glass") && Machines.related("minecraft:oak_log", "minecraft:charcoal")
+            && !Machines.related("minecraft:dirt", "minecraft:diamond") && !Machines.related("minecraft:raw_iron", "minecraft:raw_iron"), "machines: wat bij elkaar hoort (ruw → staaf, rauw → gebakken)");
+        var dep = List.of(new Machines.Deposit("minecraft:overworld", 10, 64, 10, "minecraft:raw_iron", 1000));
+        var lk = Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:iron_ingot", 61_000, List.of("minecraft:furnace"));
+        ok(lk != null && lk.ix() == 10 && lk.oz() == 14 && lk.soort().equals("smelter") && lk.recepten().get("minecraft:raw_iron").equals("minecraft:iron_ingot"), "machines: invoer- en uitvoerkist van een smelter herkennen");
+        ok(Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:dirt", 61_000, List.of()) == null, "machines: geen verband zonder samenhang");
+        ok(Machines.match(dep, "minecraft:overworld", 10, 62, 14, "minecraft:iron_ingot", 3_000_000, List.of()) == null, "machines: te lang geleden telt niet");
+        var links = new ArrayList<Machines.Link>(); Machines.merge(links, lk); Machines.merge(links, lk);
+        ok(links.size() == 1 && links.get(0).gezien() == 2 && Machines.forItem(links, "minecraft:overworld", "raw_iron") != null, "machines: vaker gezien wordt zekerder en is te gebruiken");
+        var ef = new Effects(); Effects.Found fo = null;
+        for (int k = 0; k < 30; k++) {
+            var rr = ef.add(new Effects.Sample("minecraft:overworld", 10.3, 64, 5.7, 90, 20, "sneaken", 100 + k * 2, Map.of(), k, 0, false), 1000L * k);
+            if (rr != null) fo = rr;
+        }
+        ok(fo != null && fo.effect().equals("xp") && fo.actie().equals("aanvallen") && fo.pose().equals("sneaken") && Math.abs(fo.yaw() - 90) < 1, "farms: veel xp op één plek met slaan wordt een xp-farm");
+        var ef2 = new Effects(); Effects.Found fo2 = null;
+        for (int k = 0; k < 30; k++) { var rr = ef2.add(new Effects.Sample("minecraft:overworld", k * .3, 64, 0, 0, 0, "staan", 100 + k * 2, Map.of(), 0, 0, false), 1000L * k); if (rr != null) fo2 = rr; }
+        ok(fo2 == null, "farms: rondlopen telt niet");
+        var ef3 = new Effects(); Effects.Found fo3 = null;
+        for (int k = 0; k < 30; k++) { var rr = ef3.add(new Effects.Sample("minecraft:overworld", 0, 64, 0, 0, 0, "staan", 0, Map.of("minecraft:iron_ingot", k), 0, 0, false), 1000L * k); if (rr != null) fo3 = rr; }
+        ok(fo3 != null && fo3.effect().equals("item:minecraft:iron_ingot") && fo3.actie().equals("staan") && fo3.name().equals("iron ingot farm"), "farms: afk-plek die ijzer oplevert");
+        var f = World.faces(.5, 67.62, -1.5, 0, 66, 0);
+        ok(f.size() == 3 && Math.abs(f.get(0)[2] - .02) < 1e-9 && Math.abs(f.get(2)[0] - .5) < 1e-9, "mikpunten: zijkanten naar je toe, dichtstbij eerst, dan midden");
+        ok(Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, .5, 69.62, 5)) < 1e-6
+            && Math.abs(Skills.Mine.turnCost(.5, 69.62, .5, 0, 0, 5.5, 69.62, .5) - 90) < 1e-6, "draaikosten in graden");
+    }
+
+    static void quick() {
+        var c = ctx(false);
+        ok("xp farm".equals(Plan.quickGo("ga naar de xp farm")) && "nether portal".equals(Plan.quickGo("vlieg naar de nether portal")), "ga naar herkennen");
+        ok("basis".equals(Plan.quickGo("kan je naar mijn basis gaan?")) && Plan.quickGo("mine het gebied uit") == null, "ga naar met kan je, en niet bij minen");
+        ok(new Plan.Pos(100, 64, -20).equals(Plan.coords(Plan.quickGo("ga naar 100 64 -20"))) && Plan.coords("basis") == null, "ga naar coordinaten");
+        var sm = Plan.quickSmelt("smelt 192 sand en doe het glas in shulker 6");
+        ok(sm != null && sm.steps().size() == 2 && sm.steps().get(0) instanceof Plan.Verwerk v0 && v0.item().equals("sand") && v0.aantal() == 192
+            && sm.steps().get(1) instanceof Plan.Wegleggen w && w.items().equals(Map.of("glass", 192)) && w.label().equals("6") && w.shulkers(), "smelt zand naar shulker 6: " + (sm == null ? null : sm.steps()));
+        var sm2 = Plan.quickSmelt("smelt 64 raw iron");
+        ok(sm2 != null && sm2.steps().getFirst() instanceof Plan.Verwerk v && v.item().equals("raw_iron") && v.aantal() == 64, "smelt raw iron zonder bestemming");
+        ok(Plan.quickSmelt("smelt de shulker") == null && Plan.quickSmelt("ga naar de smelter") == null, "geen smeltopdracht");
+        ok(Machines.smeltInput("minecraft:sand") && !Machines.smeltInput("minecraft:shulker_box") && !Machines.smeltInput("minecraft:chest"), "shulker is geen smeltinvoer");
+        var lb = Plan.quickShulkerBack("leg shulker 19 terug in de kist bij -1776 64 -2987");
+        ok(lb != null && lb.item().equals("shulker#19") && "-1776 64 -2987".equals(lb.plek()), "shulker 19 terug in kist met coordinaten");
+        var lb2 = Plan.quickShulkerBack("leg shulker sh3 terug in de kist");
+        ok(lb2 != null && lb2.item().equals("shulker#sh3") && lb2.plek() == null, "shulker sh3 terug zonder plek");
+        var mk = Plan.quickCraft("kan je een diamond pickaxe maken", c);
+        ok(mk != null && mk.item().equals("diamond_pickaxe") && mk.aantal() == 1, "craft-opdracht herkennen");
+        var mk2 = Plan.quickCraft("craft 16 breads", c);
+        ok(mk2 != null && mk2.item().equals("bread") && mk2.aantal() == 16, "craft met aantal en meervoud");
+        ok(Plan.quickCraft("maak alle items van de schematic", c) == null && Plan.quickCraft("ga naar de basis", c) == null, "geen craft-opdracht");
+    }
+
+    static void xaero() throws Exception {
+        var w = Xaero.parse("waypoint:XP farm:X:120:64:-300:6:false:0:gui.xaero_default:false:0:0:false", "minecraft:overworld");
+        ok(w != null && w.name().equals("XP farm") && w.x() == 120 && w.y() == 64 && w.z() == -300, "xaero-waypoint lezen");
+        ok(Xaero.parse("waypoint:gui.xaero_deathpoint:D:1:2:3:0:false:1:gui.xaero_default:false:0:0:false", "x") == null, "sterfplek overslaan");
+        var h = Xaero.parse("waypoint:Basis§§1:B:5:~:6:0:false:0:gui.xaero_default:false:0:0:false", "minecraft:overworld");
+        ok(h != null && h.name().equals("Basis:1") && h.y() == null, "dubbele punt en onbekende hoogte");
+        ok("minecraft:the_nether".equals(Xaero.dim("dim%-1")) && Xaero.dim("cache") == null, "xaero-dimensie");
+        Path dir = Files.createTempDirectory("aispeler-xaero");
+        Path d = dir.resolve("xaero/minimap/Multiplayer_play.voorbeeld.nl/dim%0");
+        Files.createDirectories(d);
+        Files.writeString(d.resolve("mw$default_1.txt"), "#\nsets:gui.xaero_default\nwaypoint:Iron farm:I:10:70:20:1:false:0:gui.xaero_default:false:0:0:false\n");
+        Files.createDirectories(dir.resolve("xaero/minimap/Multiplayer_ander.nl/dim%0"));
+        var all = Xaero.read(dir, "play.voorbeeld.nl:25565");
+        ok(all.size() == 1 && Xaero.find(all, "de iron farm", "minecraft:overworld") != null && Xaero.find(all, "iron farm", "minecraft:the_nether") == null, "xaero-waypoints per server en dimensie");
+    }
+
+    static void layers() {
+        var l = new ArrayList<int[]>();
+        for (int y = 70; y > 58; y -= 2) for (int k = 0; k < 20; k++) { l.add(new int[]{k, y, 0}); l.add(new int[]{k, y - 1, 0}); }
+        int h = Approach.layer(l);
+        ok(h >= 2 && h <= 3, "laagdikte uit jouw breken (" + h + ")");
+        ok(Approach.layer(l.subList(0, 5)) == 0, "te weinig om laagdikte te leren");
+        ok(Skills.stripWidth(0, 19, 0, 11) == 1 && Skills.stripWidth(0, 5, 0, 30) == 1 && Skills.MAX_LAYER == 2, "rijen van 1 breed, lagen hooguit 2 hoog");
+        var all = new ArrayList<int[]>();
+        for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all.add(new int[]{x, y, z});
+        var s1 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
+        ok(!s1.isEmpty() && s1.stream().allMatch(b -> b[1] >= 67 && b[2] < 5), "eerst de bovenste laag, eerste strook");
+        all.removeIf(b -> b[1] >= 67);
+        var s2 = Skills.Mine.slice(all, b -> b[1], b -> b[0], b -> b[2], 3, 5, 0, 0, 20, 12, 69);
+        ok(s2.stream().allMatch(b -> b[1] >= 64 && b[1] <= 66 && b[2] >= 10), "volgende laag begint aan de andere kant (heen en terug)");
+        var all3 = new ArrayList<int[]>();
+        for (int y = 60; y <= 69; y++) for (int x = 0; x <= 19; x++) for (int z = 0; z <= 11; z++) all3.add(new int[]{x, y, z});
+        var r1 = Skills.Mine.slice(all3, b -> b[1], b -> b[0], b -> b[2], 2, 1, 0, 0, 20, 12, 69);
+        ok(r1.size() == 40 && r1.stream().allMatch(b -> b[1] >= 68 && b[2] == 0), "rij van 1 breed en 2 hoog over de lange kant");
+    }
+
+    static void schematicName() {
+        var m = Plan.materials("kan je alle materials voor de pumpkin-deispensing_variant schematic verzamelen voor me en ze in shulkerboxen doen");
+        ok(m.naam().equals("pumpkin-deispensing_variant") && m.shulkers(), "schematic bij naam en in shulkers (" + m.naam() + ")");
+        var m2 = Plan.materials("verzamel de materialen van de schematic");
+        ok(m2.naam().isEmpty() && !m2.shulkers(), "zonder naam: de geselecteerde schematic");
+        ok(Plan.materials("craft alles van schematic kasteel2.litematic").naam().equals("kasteel2"), "naam na het woord schematic");
+        ok(ClientMods.score(ClientMods.norm("pumpkin-deispensing_variant"), ClientMods.norm("pumpkin_dispensing_variant.litematic")) <= 3, "kleine tikfout in de naam mag");
+        ok(ClientMods.score("kasteel", "boerderij") > 4, "andere naam past niet");
+        ok(Plan.shulkerLabel("verzamel de materialen voor de pumpkin schematic in de shulkers met label pumpkin").equals("pumpkin"), "shulkers met label X");
+        ok(Plan.shulkerLabel("doe het in de shulkers genaamd farm spullen en zet ze hier").equals("farm spullen"), "shulkers genaamd X");
+        ok(Plan.shulkerLabel("stop het in de pumpkin shulkers").equals("pumpkin"), "in de X shulkers");
+        ok(Plan.shulkerLabel("doe ze in shulkerboxen").isEmpty() && Plan.shulkerLabel("in de lege shulkers").isEmpty(), "zonder label");
+        var ml = Plan.materials("verzamel alles voor de kasteel schematic in de shulkers met label kasteel");
+        ok(ml.shulkers() && ml.shulkerLabel().equals("kasteel"), "materialen met shulkerlabel");
+        ok(Memory.labelRange("sh 1 tot sh 5").size() == 5 && Memory.labelIn("sh1", "sh 1 tot sh 5") && Memory.labelIn("SH 5", "sh 1 tot sh 5") && !Memory.labelIn("sh6", "sh 1 tot sh 5"), "labelreeks sh 1 tot sh 5");
+        ok(Memory.labelIn("sh3", "sh1 t/m sh5") && Memory.labelIn("sh2", "sh1-sh3") && Memory.labelIn("sh2", "sh1, sh2 en sh3") && Memory.labelIn("iron-storage", "iron storage"), "labelreeks varianten");
+        var mz = Plan.materials("verzamel alle materialen voor de Pumpkin_Dispensing_Variant schematic en doe ze in de shulkers sh1 tot sh5");
+        ok(mz.shulkers() && mz.shulkerLabel().equals("sh1 tot sh5") && mz.naam().equals("Pumpkin_Dispensing_Variant"), "zin van timon 19:30: " + mz);
+        ok(Plan.shulkerLabel("doe ze in shulkers pumpkin en zet ze hier").equals("pumpkin") && Plan.shulkerLabel("doe ze in de shulkers en zet ze hier").isEmpty() && Plan.shulkerLabel("in de shulkers hier neerzetten").isEmpty(), "naam direct na shulkers");
+        var lm = new Memory();
+        for (int i = 1; i <= 5; i++) lm.label("minecraft:overworld", i * 2, 64, 0, "sh" + i);
+        lm.label("minecraft:overworld", 20, 64, 0, "sh6");
+        ok(lm.labelledAny("minecraft:overworld", mz.shulkerLabel()).size() == 5, "neergezette sh1..sh5 gevonden: " + lm.labelledAny("minecraft:overworld", mz.shulkerLabel()).size());
+        ok(Plan.shulkerLabel("in de shulkers met label sh1, sh2 en sh3 en zet ze hier").equals("sh1, sh2 en sh3"), "lijst van labels");
+        ok(Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen.").equals("sh 1 tot sh 5"), "tag met reeks: " + Plan.shulkerLabel("Alle materialen verzamelen en in de shulkers met tag sh 1 tot sh 5 stoppen."));
+        var sm = new Memory();
+        String p1 = Memory.shulkerPrint("minecraft:red_shulker_box", Map.of("minecraft:dirt", 5, "minecraft:dirt@shulker", 3));
+        sm.shulkerLabel(p1, "pumpkin", null);
+        String p2 = Memory.shulkerPrint("minecraft:red_shulker_box", Map.of("minecraft:dirt", 10));
+        sm.shulkerLabel(p2, "pumpkin", p1);
+        ok("pumpkin".equals(sm.shulkerLabel(p2)) && sm.shulkerLabel(p1) == null, "shulkerlabel volgt de inhoud");
+        ok(!Memory.shulkerPrint("minecraft:red_shulker_box", Map.of()).equals(Memory.shulkerPrint("minecraft:blue_shulker_box", Map.of())), "kleur telt mee");
+        ok(Memory.sameLabel("Pumpkin", "pumpkin") && Memory.sameLabel("pumpkin shulker", "pumpkin") && !Memory.sameLabel("iron", "pumpkin"), "shulkernaam = label");
+    }
+
+    static void leads() {
+        var a = Approach.parse("kijk je mee hoe ik deze minihud box uit mijn");
+        ok(a != null && a.soort().equals("minen") && a.selectie().equals("minihud"), "kijk je mee hoe ik ... is meekijken");
+        var b = Approach.parse("let even op hoe ik het water weghaal in de box");
+        ok(b != null && b.soort().equals("water weghalen"), "let op hoe ik ...");
+        ok(Approach.parse("kijk je mee") == null && Approach.parse("mine de minihud box uit") == null, "geen klus zonder 'ik'");
+        ok(Approach.watching("kijk je mee") && Approach.watching("kan je even meekijken?") && Approach.watching("let even op hoe ik dit doe")
+            && Approach.watching("volg me") && Approach.watching("kijk jij even goed mee"), "meekijken in allerlei woorden");
+        ok(!Approach.watching("mine de minihud box uit") && !Approach.watching("kijk in die kist"), "geen meekijken");
+        ok(Approach.watchTopic("kijk mee, ik ga hier wat bouwen").equals("hier wat bouwen") && Approach.watchTopic("kijk je mee").isEmpty(), "onderwerp van meekijken");
+    }
+
+    static void labels2() {
+        var m = new Memory();
+        ok(m.label("o", 1, 2, 3).equals("opslag"), "kist zonder label is opslag");
+        m.label("o", 1, 2, 3, "invoer");
+        var ch = new Memory.Chest("o", 1, 2, 3, "minecraft:chest", Map.of(), 0);
+        ok(m.label("o", 1, 2, 3).equals("invoer") && !m.mayTake(ch), "invoer: niet uit halen");
+        m.label("o", 1, 2, 3, "uitvoer");
+        ok(m.mayTake(ch), "uitvoer: wel uit halen");
+        m.label("o", 1, 2, 3, "opslag");
+        ok(m.data().labels.isEmpty(), "terug naar opslag wist het label");
+        ok(Memory.LABELS.get(0).equals("opslag"), "opslag is de standaard");
+        ok(Memory.accepts("iron storage", "minecraft:iron_ingot", null) && Memory.accepts("iron storage", "minecraft:raw_iron", null)
+            && !Memory.accepts("iron storage", "minecraft:cobblestone", null), "eigen label iron storage: alleen ijzer");
+        ok(Memory.accepts("ijzer", "minecraft:iron_block", null) && Memory.accepts("hout", "minecraft:oak_planks", null), "Nederlandse labels");
+        ok(Memory.accepts("bouwblokken", "minecraft:bricks", Map.of("minecraft:bricks", 3)) && !Memory.accepts("bouwblokken", "minecraft:dirt", Map.of()), "onbekend label: wat er al in ligt");
+        ok(!Memory.accepts("invoer", "minecraft:iron_ingot", null) && Memory.accepts("opslag", "minecraft:dirt", null), "vaste labels");
+        m.label("o", 5, 6, 7, "iron storage");
+        ok(m.labelled("o", "Iron Storage").size() == 1 && m.labelled("o", "gold storage").isEmpty(), "kisten vinden op label");
+    }
+
+    static void notes() throws Exception {
+        var m = new Memory();
+        m.note("in de kist bij de deur zitten mijn bouwblokken");
+        m.note("In de kist bij de deur zitten mijn bouwblokken");
+        m.note("gebruik nooit silk touch op netherrack");
+        ok(m.notes().size() == 2, "uitleg onthouden zonder dubbele");
+        ok(m.forgetNote(0) && m.notes().get(0).startsWith("gebruik nooit") && !m.forgetNote(5), "uitleg wissen per nummer");
+        Path dir = Files.createTempDirectory("aispeler-uitleg");
+        var f = dir.resolve("g.json");
+        var w = Memory.read(f); w.note("de iron farm staat achter de berg"); Memory.write(f, w.toJson());
+        ok(Memory.read(f).notes().contains("de iron farm staat achter de berg"), "uitleg blijft bewaard");
+        ok(Planner.SYSTEM.contains("\"onthoud\"") && Planner.SYSTEM.contains("\"antwoord\""), "taalmodel kan uitleg onthouden en antwoorden");
+    }
+
+    static void store() {
+        var ours = Set.of("minecraft:netherrack");
+        double has = Skills.Store.score(150, Map.of("minecraft:netherrack", 64), ours, 1);
+        double empty = Skills.Store.score(20, Map.of(), ours, 1);
+        double unknown = Skills.Store.score(5, null, ours, 1);
+        double other = Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 1);
+        ok(has < empty && empty < unknown, "kist met het item eerst, dan leeg, dan onbekend");
+        ok(Double.isNaN(other) && Skills.Store.score(3, Map.of("minecraft:nether_bricks", 3000), ours, 2) > unknown, "kist met andere spullen alleen als het niet anders kan");
+    }
+
+    static void route() {
+        ok(!Skills.useRoute(45, 160, true) && Skills.useRoute(200, 260, true), "vliegend: kort doel of grote omweg rechtstreeks");
+        ok(Skills.useRoute(45, 160, false), "lopend: jouw route ook met omweg");
+        var pts = new ArrayList<int[]>();
+        for (int k = 0; k < 40; k++) pts.add(new int[]{k, 64, 0, 1});
+        int i = Skills.pursue(pts, 0, 8.4, 64, 0.5, 3.5);
+        ok(i > 8 && i <= 12, "route: vooruit naar het punt na het dichtstbijzijnde, niet terug naar het begin (" + i + ")");
+        ok(Skills.pursue(pts, 20, 3.5, 64, 0.5, 3.5) >= 20, "route: nooit terug");
+    }
+
+    /** Alle vanilla-recepten uit het spel zelf, en plannen zoals bij Timons test (kist A en B, 19:43). */
+    static void recipes() throws Exception {
+        var rec = new HashMap<String, String>(); var tags = new HashMap<String, String>();
+        try (var z = new java.util.zip.ZipFile(".cache/minecraft.jar")) {
+            for (var e : Collections.list(z.entries())) {
+                String n = e.getName();
+                if (n.startsWith("data/minecraft/recipe/") && n.endsWith(".json")) rec.put(n, new String(z.getInputStream(e).readAllBytes()));
+                else if (n.startsWith("data/minecraft/tags/item/") && n.endsWith(".json")) tags.put("minecraft:" + n.substring(25, n.length() - 5), new String(z.getInputStream(e).readAllBytes()));
+            }
+        }
+        var all = Recipes.parse(rec, tags);
+        ok(all.size() > 1000, "meer dan 1000 items te maken: " + all.size());
+        ok(all.get("minecraft:barrel").getFirst().cells().get(0).contains("minecraft:oak_planks"), "tag #planks opgelost");
+        ok(all.get("minecraft:iron_ingot").stream().anyMatch(r -> r.kind().equals(Recipes.SMELT)) && all.get("minecraft:iron_ingot").getFirst().kind().equals(Recipes.CRAFT), "ijzer: werkbank eerst, ook smelten");
+        ok(all.get("minecraft:stone_bricks").stream().anyMatch(r -> r.kind().equals(Recipes.CUT)), "steenzaag");
+        ok(all.get("minecraft:stone").stream().anyMatch(r -> r.kind().equals(Recipes.SMELT) && r.cells().get(0).contains("minecraft:cobblestone")), "steen uit keien smelten");
+        ok(all.containsKey("minecraft:redstone_torch") && all.containsKey("minecraft:observer") && all.containsKey("minecraft:sticky_piston"), "redstone-onderdelen");
+        // Kist A + B uit de test van 19:43.
+        var have = new HashMap<String, Integer>(Map.of("minecraft:oak_planks", 6, "minecraft:oak_slab", 6, "minecraft:iron_ingot", 213, "minecraft:stick", 5,
+            "minecraft:redstone", 202, "minecraft:activator_rail", 5, "minecraft:cobblestone", 0, "minecraft:stone", 70, "minecraft:acacia_log", 3));
+        var p = Crafting.plan(Map.of("minecraft:barrel", 1), have, all);
+        ok(p.missing().isEmpty() && p.raw().getOrDefault("minecraft:oak_planks", 0) == 6 && p.raw().getOrDefault("minecraft:oak_slab", 0) == 2, "barrel uit planken en halve platen: " + p);
+        p = Crafting.plan(Map.of("minecraft:activator_rail", 10), have, all);
+        ok(p.missing().isEmpty() && p.raw().getOrDefault("minecraft:activator_rail", 0) == 5, "activator rail: 5 uit de kist, rest craften: " + p);
+        p = Crafting.plan(Map.of("minecraft:stone_bricks", 8), Map.of("minecraft:cobblestone", 10), all);
+        ok(p.missing().isEmpty() && p.steps().stream().anyMatch(s -> s.recipe().kind().equals(Recipes.SMELT)), "steenbakstenen via smelten: " + p.steps().stream().map(s -> s.recipe().kind() + ":" + s.recipe().result()).toList());
+        p = Crafting.plan(Map.of("minecraft:iron_ingot", 9), Map.of("minecraft:iron_block", 1, "minecraft:raw_iron", 20), all);
+        ok(p.missing().isEmpty() && p.raw().containsKey("minecraft:iron_block") && p.steps().getFirst().recipe().kind().equals(Recipes.CRAFT), "ijzerblok openbreken in plaats van smelten: " + p.raw());
+        // Alle maakbare items met een ruime basisvoorraad: geen fouten, en het meeste moet lukken.
+        var base = new HashMap<String, Integer>();
+        for (var id : List.of("oak_log", "cobblestone", "iron_block", "gold_block", "redstone_block", "diamond_block", "coal_block", "sand", "string", "leather", "slime_ball", "quartz_block",
+                "glowstone", "obsidian", "white_wool", "clay_ball", "netherrack", "stone", "blackstone", "copper_block", "emerald_block", "lapis_block", "ender_pearl", "blaze_rod", "gunpowder", "feather", "flint"))
+            base.put("minecraft:" + id, 100000);
+        long t0 = System.nanoTime(); int okCount = 0;
+        var fails = new TreeMap<String, Integer>();
+        for (var item : all.keySet()) { var q = Crafting.plan(Map.of(item, 64), base, all); if (q.missing().isEmpty()) okCount++; else q.missing().keySet().forEach(k -> fails.merge(k, 1, Integer::sum)); }
+        if (okCount <= 700) System.out.println("Ontbreekt het vaakst: " + fails.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(25).toList());
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        ok(okCount > 250 && ms < 20000, "alle recepten plannen: " + okCount + " van " + all.size() + " lukt, " + ms + " ms");
+        var f = Stations.fuelFor(20, Map.of("minecraft:coal", 5, "minecraft:oak_planks", 64));
+        ok(f != null && f.getKey().equals("minecraft:coal") && f.getValue() == 3, "brandstof: kolen voor 20 keer smelten");
+        f = Stations.fuelFor(20, Map.of("minecraft:oak_planks", 64));
+        ok(f != null && f.getKey().equals("minecraft:oak_planks") && f.getValue() == 14, "brandstof: planken als er geen kolen zijn");
+        ok(Stations.fuelFor(5, Map.of("minecraft:dirt", 64)) == null, "geen brandstof");
+        // Hele keten zonder werkbank/oven in de buurt: eerst werkbank, dan oven (uit keien), brandstof, dan het item.
+        var pw = Gather.planWith("minecraft:stone_bricks", 16, false, Map.of("minecraft:oak_log", 10, "minecraft:cobblestone", 40, "minecraft:coal", 10), all, false, false, false);
+        var kinds = pw.steps().stream().map(st -> st.recipe().result().replace("minecraft:", "")).toList();
+        ok(pw.missing().isEmpty() && kinds.indexOf("crafting_table") >= 0 && kinds.indexOf("furnace") > kinds.indexOf("crafting_table") && kinds.indexOf("stone") > kinds.indexOf("furnace") && kinds.getLast().equals("stone_bricks")
+            && pw.raw().getOrDefault("minecraft:coal", 0) >= 2, "werkbank → oven → steen → steenbakstenen, met kolen: " + kinds + " " + pw.raw());
+        pw = Gather.planWith("minecraft:barrel", 3, false, Map.of("minecraft:oak_planks", 6, "minecraft:oak_slab", 6, "minecraft:spruce_log", 8), all, true, true, true);
+        ok(pw.missing().isEmpty(), "3 barrels met planken uit een stam erbij: " + pw.missing());
+        // Labels: algemeen, niet alleen sh1..sh5.
+        var g1 = Plan.materials("verzamel de materialen van de kasteel schematic en doe ze in de kisten met label bouw");
+        ok(!g1.shulkers() && g1.shulkerLabel().equals("bouw"), "kisten met label bouw: " + g1);
+        ok(Plan.shulkerLabel("doe het in de grote kist").isEmpty() || !Plan.shulkerLabel("doe het in de grote kist").equals("grote kist"), "geen label uit 'de grote kist'");
+        ok(Plan.shulkerLabel("verzamel alles en stop het in de shulkers genaamd redstone spul").equals("redstone spul"), "label met spatie");
+        ok(Plan.shulkerLabel("doe ze in de vaten met label farm").equals("farm"), "vaten");
+        ok(Memory.labelIn("bouw 2", "bouw 1 tot bouw 3") && !Memory.labelIn("bouw 4", "bouw 1 tot bouw 3"), "reeks met woord");
+        ok(Memory.labelIn("gold", "iron, gold en redstone") && Memory.labelIn("redstone", "iron, gold en redstone") && !Memory.labelIn("copper", "iron, gold en redstone"), "lijst zonder nummers");
+        ok(Memory.labelIn("A3", "a1 t/m a5") && Memory.labelIn("kist 10", "kist 8 tot 12"), "hoofdletters en reeks tot 12");
+        p = Crafting.plan(Map.of("minecraft:hopper", 2), Map.of("minecraft:iron_block", 2, "minecraft:oak_log", 4), all);
+        ok(p.missing().isEmpty(), "hopper: ijzerblok → staven, stam → planken → kist: " + p.missing());
+        // 0.9.2: jouw smelter (labels), marge, zelf hout hakken en steen afgraven.
+        ok(Memory.role("smelter invoer").equals("invoer") && Memory.role("smelter uitvoer").equals("uitvoer") && Memory.role("Iron Storage").equals("eigen")
+            && Memory.role("invoer").equals("invoer") && Memory.role("opslag").equals("opslag") && Memory.role("input furnace").equals("invoer"), "eigen labels met invoer/uitvoer zijn machinekisten");
+        ok(Memory.machineName("smelter invoer").equals("smelter") && Memory.machineName("Smelter Uitvoer").equals("smelter") && Memory.machineName("invoer").isEmpty(), "machinenaam uit het label");
+        ok(!Memory.accepts("smelter invoer", "minecraft:raw_iron", Map.of("minecraft:raw_iron", 5)) && !Memory.accepts("smelter uitvoer", "minecraft:iron_ingot", Map.of("minecraft:iron_ingot", 5)), "opruimen niet in de smelterkisten");
+        var mm = new Memory(); String ow = "minecraft:overworld";
+        mm.label(ow, 0, 70, 0, "smelter invoer"); mm.label(ow, 0, 60, 0, "smelter uitvoer"); mm.label(ow, 100, 64, 0, "kelp invoer"); mm.label(ow, 3, 60, 0, "kelp uitvoer");
+        var pairs = mm.labelledMachines(ow);
+        ok(pairs.size() == 1 && pairs.getFirst()[4] == 60 && pairs.getFirst()[3] == 0, "smelter invoer hoort bij smelter uitvoer, niet bij kelp: " + pairs.size());
+        ok(!mm.mayTake(new Memory.Chest(ow, 0, 70, 0, "", Map.of(), 0)) && mm.mayTake(new Memory.Chest(ow, 0, 60, 0, "", Map.of(), 0)), "uit de smelterinvoer pakt hij niets, uit de uitvoer wel");
+        ok(Stations.margin(64) == 7 && Stations.margin(5) == 2 && Stations.margin(0) == 0, "marge voor de smelter");
+        var sm1 = new Stations.Machine(null, null, "smelter", "smelter");
+        ok(sm1.smelts("minecraft:cobblestone") && new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:raw_iron") && !new Stations.Machine(null, null, "hoogoven", "").smelts("minecraft:cobblestone"), "wat de machine kan smelten");
+        pw = Gather.planWith("minecraft:stone", 64, false, Map.of("minecraft:cobblestone", 64), all, true, true, true, true);
+        ok(pw.missing().isEmpty() && !pw.raw().containsKey("minecraft:coal") && pw.raw().size() == 1, "met jouw smelter geen brandstof nodig: " + pw.raw());
+        ok("minecraft:birch_log".equals(Resources.blockFor("minecraft:birch_log")) && "minecraft:stone".equals(Resources.blockFor("minecraft:cobblestone"))
+            && "minecraft:andesite".equals(Resources.blockFor("minecraft:andesite")) && Resources.blockFor("minecraft:iron_ingot") == null && Resources.blockFor("minecraft:stripped_oak_log") == null
+            && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
+        ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
+            && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
+        {   // Kaart: een muur in de weg, de vliegroute gaat eromheen.
+            long[] so = new long[64];
+            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) { int i = (y << 8) | (z << 4) | 8; so[i >> 6] |= 1L << (i & 63); }
+            WorldMap.map("test:muur").put(WorldMap.key(0, 0, 0), new WorldMap.Section(so, new long[64]));
+            int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            var r = WorldMap.plan("test:muur", a, b, 50_000, -64, 200);
+            boolean ok = r != null && !WorldMap.clear("test:muur", a, b);
+            var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:muur", prev, q); prev = q; }
+            ok(ok, "vliegroute om een muur heen op de kaart: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
+        }
+        {   // Kaart: een lavafall naast de lijn (één blok ernaast) telt als niet vrij; de route houdt afstand.
+            long[] dan = new long[64];
+            for (int y = 0; y < 16; y++) { int i = (y << 8) | (7 << 4) | 8; dan[i >> 6] |= 1L << (i & 63); }
+            WorldMap.map("test:lava").put(WorldMap.key(0, 0, 0), new WorldMap.Section(new long[64], dan));
+            for (int sx = -1; sx <= 1; sx++) for (int sy = -1; sy <= 1; sy++) for (int sz = -1; sz <= 1; sz++)
+                if (sx != 0 || sy != 0 || sz != 0) WorldMap.map("test:lava").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
+            int[] a = { 2, 4, 8 }, b = { 14, 4, 8 };
+            var r = WorldMap.plan("test:lava", a, b, 50_000, -64, 200);
+            boolean ok = !WorldMap.clear("test:lava", a, b) && r != null;
+            var prev = a; if (r != null) for (var q : r) { ok &= WorldMap.clear("test:lava", prev, q); prev = q; }
+            ok(ok, "vliegroute houdt een blok afstand van een lavafall: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
+        }
+        p = Crafting.plan(Map.of("minecraft:netherite_ingot", 1), Map.of("minecraft:gold_ingot", 4), all);
+        ok(p.missing().containsKey("minecraft:ancient_debris") && "minecraft:ancient_debris".equals(Resources.blockFor("minecraft:ancient_debris")), "netherite ingot: mist ancient debris (die gaat hij halen): " + p.missing() + " " + p.steps());
+        boolean noFire = Gear.WANT.values().stream().flatMap(List::stream).noneMatch(w -> "minecraft:fire_aspect".equals(w[0]));
+        ok(noFire && Gear.WANT.get("minecraft:diamond_shovel").size() == 2 && Gear.WANT.containsKey("minecraft:diamond_sword"), "extra enchants: shovel krijgt efficiency en unbreaking, nooit fire aspect");
+        ok(!Gear.Books.OK.get("sword").contains("minecraft:fire_aspect") && !Gear.Books.OK.get("sword").contains("minecraft:knockback") && Gear.Books.OK.get("boots").contains("minecraft:feather_falling")
+            && !Gear.Books.OK.get("chestplate").contains("minecraft:protection"), "books: nooit fire aspect of knockback op het sword, geen protection op de chestplate (fire protection)");
+        ok(Gear.Books.KEEP.contains("minecraft:sharpness") && Gear.Books.KEEP.contains("minecraft:feather_falling") && !Gear.Books.KEEP.contains("minecraft:fire_aspect"),
+            "books: sharpness en feather falling bewaren om samen te voegen, fire aspect niet");
+        ok(Gear.Books.applies("axe", "minecraft:sharpness") && !Gear.Books.applies("pickaxe", "minecraft:sharpness") && Gear.Books.applies("sword", "minecraft:fire_aspect")
+            && Gear.Books.conflicts(java.util.Map.of("minecraft:fire_protection", 4), "minecraft:protection") && !Gear.Books.conflicts(java.util.Map.of("minecraft:unbreaking", 3), "minecraft:protection"),
+            "books: sharpness past op de axe, niet op de pickaxe; protection botst met fire protection");
+        p = Crafting.plan(Map.of("minecraft:flint_and_steel", 1), Map.of("minecraft:iron_ingot", 1, "minecraft:flint", 1), all);
+        ok(p.missing().isEmpty() && !p.steps().isEmpty(), "flint and steel van iron ingot en flint: " + p.missing());
+        ok(Skills.silkNeeded("minecraft:packed_ice") && Skills.silkNeeded("ice") && !Skills.silkNeeded("minecraft:nether_quartz_ore")
+            && "minecraft:packed_ice".equals(Resources.blockFor("minecraft:packed_ice")), "ice alleen met silk touch, quartz ore juist zonder");
+        p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
+        ok(p.missing().containsKey("minecraft:birch_log") && Resources.log("minecraft:birch_log"), "berken spullen zonder berkenhout: hij mist berkenstammen (die gaat hij hakken): " + p.missing());
+        p = Crafting.plan(Map.of("minecraft:polished_andesite", 8), Map.of(), all);
+        // 0.9.3: shulkers met een eigen nummer.
+        var all2 = new LinkedHashMap<String, Shulkers.Rec>(); Shulkers.counter = 0;
+        String red = "red_shulker_box|stone=64", redDirt = "red_shulker_box|dirt=5", blue = "blue_shulker_box|sand=3", redEmpty = "red_shulker_box";
+        var k1 = Shulkers.observe(all2, "kist", ow, 1, 2, 3, List.of(red, red, blue, redEmpty), 1);
+        ok(k1.size() == 3 && all2.keySet().equals(Set.of("1", "2", "3")), "gebruikte shulkers in een kist krijgen nummers 1, 2, 3; de lege niet: " + all2.keySet());
+        Shulkers.observe(all2, "kist", ow, 1, 2, 3, List.of(red, blue), 2);
+        var inv = Shulkers.observe(all2, "inventaris", ow, 0, 0, 0, List.of(red), 3);
+        ok(inv.size() == 1 && all2.values().stream().filter(r -> r.plek().equals("inventaris")).count() == 1 && all2.size() == 3, "uit de kist gepakt: dezelfde shulker in je inventaris, geen nieuwe");
+        var placed = Shulkers.observe(all2, "neergezet", ow, 5, 64, 5, List.of(red), 4);
+        Shulkers.observe(all2, "inventaris", ow, 0, 0, 0, List.of(), 5);
+        var filled = Shulkers.observe(all2, "neergezet", ow, 5, 64, 5, List.of(redDirt), 6);
+        ok(placed.getFirst().id().equals(inv.getFirst().id()) && filled.getFirst().id().equals(placed.getFirst().id()) && all2.size() == 3, "neergezet en gevuld: nog steeds hetzelfde nummer");
+        var emptied = Shulkers.observe(all2, "neergezet", ow, 5, 64, 5, List.of(redEmpty), 7);
+        ok(emptied.size() == 1 && emptied.getFirst().id().equals(placed.getFirst().id()), "leeggehaald op dezelfde plek: houdt zijn nummer");
+        ok(!inv.getFirst().zeker() || all2.values().stream().anyMatch(r -> !r.zeker()), "twee gelijke: onzeker");
+        Shulkers.rename(all2, "3", "pumpkin");
+        var newEmpty = Shulkers.observe(all2, "neergezet", ow, 8, 64, 8, List.of(redEmpty), 8);
+        ok(newEmpty.isEmpty(), "een nieuwe lege shulker krijgt geen ID (ook al is er een lege rode met een nummer)");
+        var newFilled = Shulkers.observe(all2, "neergezet", ow, 8, 64, 8, List.of("red_shulker_box|oak_log=12"), 9);
+        ok(newFilled.size() == 1 && newFilled.getFirst().id().equals("4"), "pas als er iets in gaat: een nieuw nummer (4, want 3 komt niet terug): " + newFilled);
+        boolean dup = false; try { Shulkers.rename(all2, "4", "pumpkin"); } catch (IllegalArgumentException e) { dup = true; }
+        ok(dup, "een ID kan niet dubbel");
+        var sm3 = new Memory(); sm3.shulkerLabel(redEmpty, "sh1", null);
+        ok(sm3.observeShulkers("neergezet", ow, 1, 1, 1, List.of(redEmpty)).isEmpty() && sm3.shulkers().isEmpty(), "oud label sh1 op een lege rode geeft een nieuwe lege geen ID");
+        var gotx = sm3.observeShulkers("neergezet", ow, 1, 1, 1, List.of(redDirt));
+        ok(gotx.size() == 1 && Shulkers.auto(gotx.getFirst().id()), "en met items erin een nummer, niet sh1: " + gotx);
+        var mig = Memory.fromJson("{\"versie\":1,\"shulkers\":{\"sh1\":{\"id\":\"sh1\",\"kleur\":\"red\",\"print\":\"red_shulker_box\",\"plek\":\"inventaris\",\"dim\":\"\",\"x\":0,\"y\":0,\"z\":0,\"zeker\":true,\"gezien\":1},\"7\":{\"id\":\"7\",\"kleur\":\"red\",\"print\":\"red_shulker_box|dirt\u003d5\",\"plek\":\"inventaris\",\"dim\":\"\",\"x\":0,\"y\":0,\"z\":0,\"zeker\":true,\"gezien\":1}},\"shulkerLabels\":{\"red_shulker_box\":\"sh1\"},\"shulkerTeller\":7}");
+        ok(mig.shulkers().keySet().equals(Set.of("7")) && mig.shulkerLabel(redEmpty) == null, "opruimen: lege sh1 weg, shulker 7 met inhoud blijft: " + mig.shulkers().keySet());
+        var dst = Plan.destination("craft 64 chests en doe ze in shulker sh1");
+        ok(dst != null && dst.shulkers() && dst.label().equals("sh1"), "bestemming: in shulker sh1 " + dst);
+        var dst2 = Plan.destination("haal 32 iron ingots en stop ze in een shulker");
+        ok(dst2 != null && dst2.shulkers() && dst2.label().isEmpty(), "bestemming: in een shulker " + dst2);
+        ok(Plan.destination("craft 64 chests") == null && Plan.destination("verzamel alles voor de pumpkin schematic en doe ze in shulker sh1") == null, "geen bestemming zonder 'in shulker', en schematic doet het zelf");
+        var wd = Plan.withDestination(new Plan(List.of(new Plan.Maak("chest", 64)), "", null), "craft 64 chests en doe ze in shulker sh1");
+        ok(wd.steps().size() == 2 && wd.steps().get(1) instanceof Plan.Wegleggen w && w.items().equals(Map.of("chest", 64)) && w.label().equals("sh1"), "craft + wegleggen in sh1: " + wd.steps());
+        var wd2 = Plan.withDestination(new Plan(List.of(new Plan.Pak("oak_log", 10), new Plan.Maak("stick", 8)), "", null), "haal hout, maak sticks en doe ze in shulker 5 tot 7");
+        ok(wd2.steps().getLast() instanceof Plan.Wegleggen w2 && w2.label().equals("5 tot 7") && w2.items().size() == 2, "ook na halen: " + wd2.steps());
+        String[][] zinnen = {
+            {"haal en craft al deze items van deze schematic met de naam pumpkin stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag opslag2", "pumpkin", "", "opslag2"},
+            {"verzamel alle materialen voor de Pumpkin_Dispensing_Variant schematic, doe ze in shulker boxes en leg de shulkers in de kist met label bouw", "Pumpkin_Dispensing_Variant", "", "bouw"},
+            {"craft alle items van schematic farm in shulkers en zet ze daarna in kist schematics", "farm", "", "schematics"},
+            {"verzamel de materialen van de pumpkin schematic in shulker 5 tot 11", "pumpkin", "5 tot 11", ""},
+            {"verzamel de materialen van de pumpkin schematic in shulker 7 en stop de shulkers in de kist genaamd bouw", "pumpkin", "7", "bouw"},
+            {"verzamel de materialen van de pumpkin schematic en doe ze in shulkerboxen", "pumpkin", "", ""},
+            {"haal en craft al deze items van deze schemetic met de naam Pumpkin_Dispensing_Variant stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag schematics", "Pumpkin_Dispensing_Variant", "", "schematics"},
+            {"verzamel de materialen van de pumpkin schematic in shulker 3, 8 en 12", "pumpkin", "3, 8 en 12", ""},
+            // Rare bestandsnamen (spaties, punten, plus, cijfers), zoals timons schematics.
+            {"haal en craft al deze items van deze schematic met de naam 2025.11.23 cobblestone farm 128.2k stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag farm", "2025.11.23 cobblestone farm 128.2k", "", "farm"},
+            {"haal en craft al deze items van deze schematic met de naam Encryptd Dirt Farm 1.20.5+ stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag dirt", "Encryptd Dirt Farm 1.20.5+", "", "dirt"},
+            {"craft alles van de schematic met de naam MWWE 272 en doe het in shulkers", "MWWE 272", "", ""},
+            {"craft alles van de schematic genaamd \"simple world eater\", doe het in shulkerboxen en leg ze in de kist met tag eater", "simple world eater", "", "eater"},
+            {"verzamel alles van de schematic met de naam MH004_Sorting_precision_hybrid_box_loader.litematic in shulkers", "MH004_Sorting_precision_hybrid_box_loader", "", ""},
+        };
+        for (var z : zinnen) {
+            var mz = Plan.materials(z[0]);
+            ok(mz.naam().equals(z[1]) && mz.shulkers() && mz.shulkerLabel().equals(z[2]) && mz.kist().equals(z[3]), "zin \"" + z[0] + "\" → " + mz);
+        }
+        var wk = Plan.destination("craft 64 chests, doe ze in een shulker en leg die in de kist met tag opslag");
+        ok(wk != null && wk.shulkers() && wk.label().isEmpty() && wk.kist().equals("opslag"), "craft in een shulker en die in kist opslag: " + wk);
+        var w7 = Plan.destination("craft 64 chests en doe ze in shulker 7");
+        ok(w7 != null && w7.label().equals("7") && w7.kist().isEmpty(), "gewoon nummer 7 als bestemming: " + w7);
+        ok(Memory.labelIn("7", "shulker 5 tot 11") && Memory.labelIn("11", "shulker 5 tot 11") && !Memory.labelIn("12", "shulker 5 tot 11") && Memory.labelIn("5", "5 tot 11"), "shulker 5 tot 11 (met 11)");
+        ok(Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen").equals("5 tot 11") && Plan.materials("verzamel de materialen van de pumpkin schematic en doe ze in shulker 5 tot 11").shulkers(), "zin: in shulker 5 tot 11: " + Plan.shulkerLabel("je moet het in shulker 5 tot 11 doen"));
+        var sm2 = new Memory(); sm2.shulkerLabel(red + "|stone=3", "sh1", null);
+        var got = sm2.observeShulkers("kist", ow, 1, 1, 1, List.of(red + "|stone=3"));
+        ok(got.getFirst().id().equals("sh1") && "sh1".equals(sm2.shulkerLabel(red + "|stone=3")), "oud label sh1 wordt het ID");
+        ok(Gather.toObtain(p).equals(Map.of("minecraft:andesite", 8)), "gepolijst andesiet zonder andesiet en kwarts: andesiet afgraven, niet keien+kwarts: " + Gather.toObtain(p));
+        p = Crafting.plan(Map.of("minecraft:birch_slab", 12), Map.of(), all);
+        ok(Gather.toObtain(p).equals(Map.of("minecraft:birch_log", 2)), "berken platen: 2 berkenstammen hakken: " + Gather.toObtain(p) + " " + p.steps().stream().map(st -> st.crafts() + "x" + st.recipe().result() + st.chosen()).toList());
     }
 }

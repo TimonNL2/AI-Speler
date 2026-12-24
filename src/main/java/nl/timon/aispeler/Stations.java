@@ -1,0 +1,697 @@
+package nl.timon.aispeler;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.inventory.AbstractFurnaceMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.StonecutterMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.display.SlotDisplayContext;
+import java.util.*;
+
+/** Oven en steenzaag bedienen zoals jij: erheen (of er een neerzetten), openen, met de muis de spullen in de vakjes
+ * leggen, wachten of het recept aanklikken, en het resultaat eruit shift-klikken. */
+final class Stations {
+    /** De juiste taak voor een stap uit het craftplan. */
+    static Skills.Task step(Crafting.Step s) {
+        return switch (s.recipe().kind()) {
+            case Recipes.SMELT -> new Smelt(s);
+            case Recipes.CUT -> new Cut(s);
+            default -> new Workbench.Craft(s);
+        };
+    }
+
+    /** Brandstof voor de oven: id → hoeveel items één stuk smelt. Beste eerst. */
+    static final List<Map.Entry<String, Double>> FUELS = List.of(
+        Map.entry("minecraft:coal_block", 80.0), Map.entry("minecraft:coal", 8.0), Map.entry("minecraft:charcoal", 8.0),
+        Map.entry("minecraft:blaze_rod", 12.0), Map.entry("minecraft:dried_kelp_block", 20.0));
+    static double fuelValue(String id) {
+        for (var f : FUELS) if (f.getKey().equals(id)) return f.getValue();
+        if (id.endsWith("_log") || id.endsWith("_wood") || id.endsWith("_stem") || id.endsWith("_hyphae") || id.endsWith("_planks")) return 1.5;
+        return 0;
+    }
+    /** Welke brandstof en hoeveel voor n keer smelten, uit wat er is. Null als er niets geschikt is. */
+    static Map.Entry<String, Integer> fuelFor(int n, Map<String, Integer> have) {
+        Map.Entry<String, Integer> best = null;
+        for (var f : FUELS) {
+            int need = (int) Math.ceil(n / f.getValue());
+            if (have.getOrDefault(f.getKey(), 0) >= need) return Map.entry(f.getKey(), need);
+        }
+        for (var e : have.entrySet()) {
+            String id = e.getKey();
+            if (fuelValue(id) == 1.5 && !id.contains("crimson") && !id.contains("warped")) {
+                int need = (int) Math.ceil(n / 1.5);
+                if (e.getValue() >= need && (best == null || e.getValue() > have.get(best.getKey()))) best = Map.entry(id, need);
+            }
+        }
+        return best;
+    }
+
+    static BlockPos find(Minecraft c, String block, int r) {
+        var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
+        var m = new BlockPos.MutableBlockPos();
+        for (int dx = -r; dx <= r; dx++) for (int dy = -6; dy <= 6; dy++) for (int dz = -r; dz <= r; dz++) {
+            if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals(block)) continue;
+            double d = m.distSqr(p);
+            if (d < bd) { bd = d; best = m.immutable(); }
+        }
+        return best;
+    }
+
+    /** Gemeenschappelijk: het blok vinden of neerzetten en openen. */
+    private abstract static class Station implements Skills.Task {
+        final String block; final String nice; BlockPos at; Skills.Task sub; Skills.Open open; int ticks;
+        Station(String block, String nice) { this.block = block; this.nice = nice; }
+        public void reset() { sub = null; open = null; ticks = 0; }
+        /** null = menu is open en klaar om te bedienen; anders de status om terug te geven. */
+        Skills.Status reach(Minecraft c, Hands h, Class<?> menu) {
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) return s;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) return s;
+            }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && menu.isInstance(cs.getMenu())) return null;
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (at == null || !World.id(c.level.getBlockState(at)).equals(block)) {
+                at = find(c, block, 24); open = null;
+                if (at == null) {
+                    if (Skills.count(c, Skills.item(block)) == 0) return Skills.Status.fail("Geen " + nice + " in de buurt en ik heb er geen bij me.");
+                    var spot = Skills.freeSpot(c);
+                    if (spot == null) return Skills.Status.fail("Geen plek voor een " + nice + ".");
+                    sub = new Skills.PlaceAt(spot, Skills.item(block), nice);
+                    return Skills.Status.BUSY;
+                }
+            }
+            if (open == null) open = new Skills.Open(at);
+            var s = open.tick(c, h);
+            return s.state() == Skills.State.MISLUKT ? s : Skills.Status.BUSY;
+        }
+        static Slot invSlot(Minecraft c, AbstractContainerScreen<?> s, String id) {
+            Slot best = null;
+            for (var sl : s.getMenu().slots)
+                if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(id) && (best == null || sl.getItem().getCount() > best.getItem().getCount())) best = sl;
+            return best;
+        }
+    }
+
+    /** Smelten in een oven: ingrediënt en brandstof erin, wachten, resultaat eruit. Wat over is gaat terug. */
+    static final class Smelt extends Station {
+        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut; boolean finishing;
+        Smelt(Crafting.Step s) { super("minecraft:furnace", "oven"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
+        public String titel() { return "Smelten: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
+        public String doing() { return "oven: " + got + " van " + want + " klaar"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, AbstractFurnaceMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (AbstractFurnaceMenu) s.getMenu();
+            if (m.getStateId() == 0) return Skills.Status.BUSY; // inhoud nog niet binnen
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            if (startCount < 0) startCount = Skills.count(c, Skills.item(out));
+            got = Math.max(0, Skills.count(c, Skills.item(out)) - startCount);
+            var input = m.slots.get(0); var fuel = m.slots.get(1); var result = m.slots.get(2);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (!result.getItem().isEmpty()) { Hands.click(c, result, true); idle = 0; return Skills.Status.BUSY; }
+            if (got >= want || finishing) {
+                // Klaar (of niets meer te doen): wat over is terug in de inventaris.
+                if (!input.getItem().isEmpty()) { Hands.click(c, input, true); return Skills.Status.BUSY; }
+                Hands.closeScreen(c);
+                return got >= want ? Skills.Status.done("") : Skills.Status.fail("Smelten van " + out.replace("minecraft:", "") + " stopte bij " + got + " van " + want + ".");
+            }
+            int left = want - got - (input.getItem().isEmpty() ? 0 : input.getItem().getCount());
+            if (left > 0 && (input.getItem().isEmpty() || Workbench.id(input.getItem()).equals(in) && input.getItem().getCount() < input.getItem().getMaxStackSize())) {
+                var from = invSlot(c, s, in);
+                if (from != null) { Hands.click(c, from, false); Hands.click(c, input, false); idle = 0; return Skills.Status.BUSY; }
+            }
+            boolean burning = m.isLit();
+            int queued = input.getItem().isEmpty() ? 0 : input.getItem().getCount();
+            if (!burning && fuel.getItem().isEmpty() && queued > 0) {
+                // Brandstof: precies genoeg (rechtsklik = één stuk), uit de inventaris.
+                String best = null; double v = 0;
+                for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && fuelValue(Workbench.id(sl.getItem())) > v) { v = fuelValue(Workbench.id(sl.getItem())); best = Workbench.id(sl.getItem()); }
+                if (best == null) { finishing = true; return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout)."); }
+                int need = Math.max(1, (int) Math.ceil(queued / v));
+                var from = invSlot(c, s, best);
+                Hands.click(c, from, false);
+                for (int i = 0; i < need && i < 64; i++) Hands.click(c, fuel, 1, false);
+                return Skills.Status.BUSY;
+            }
+            if (queued == 0 && !burning && invSlot(c, s, in) == null) { finishing = true; return Skills.Status.BUSY; }
+            if (++idle > 20 * 15 / 4) { finishing = true; Brain.note("Oven deed 15 s niets (" + titel() + ")."); }
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** De steenzaag: steen erin, het juiste recept aanklikken, resultaat eruit. */
+    static final class Cut extends Station {
+        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, scrolled, tries;
+        Cut(Crafting.Step s) { super("minecraft:stonecutter", "steenzaag"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
+        public String titel() { return "Steenzaag: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, StonecutterMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (StonecutterMenu) s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            if (startCount < 0) startCount = Skills.count(c, Skills.item(out));
+            got = Math.max(0, Skills.count(c, Skills.item(out)) - startCount);
+            var input = m.slots.get(StonecutterMenu.INPUT_SLOT); var result = m.slots.get(StonecutterMenu.RESULT_SLOT);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (got >= want || ++tries > 200) {
+                if (!input.getItem().isEmpty()) { Hands.click(c, input, true); return Skills.Status.BUSY; }
+                Hands.closeScreen(c);
+                return got >= want ? Skills.Status.done("") : Skills.Status.fail("Steenzaag: " + got + " van " + want + " " + out.replace("minecraft:", "") + ".");
+            }
+            if (input.getItem().isEmpty() || !Workbench.id(input.getItem()).equals(in)) {
+                if (!input.getItem().isEmpty()) { Hands.click(c, input, true); return Skills.Status.BUSY; }
+                var from = invSlot(c, s, in);
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Ik heb geen " + in.replace("minecraft:", "") + " meer voor de steenzaag."); }
+                Hands.click(c, from, false); Hands.click(c, input, false); scrolled = 0;
+                return Skills.Status.BUSY;
+            }
+            if (!result.getItem().isEmpty() && Workbench.id(result.getItem()).equals(out)) { Hands.click(c, result, true); return Skills.Status.BUSY; }
+            // Het recept in de lijst aanklikken (4 per rij, 3 rijen zichtbaar; verder: scrollen).
+            var ctx = SlotDisplayContext.fromLevel(c.level);
+            var list = m.getVisibleRecipes().entries();
+            int idx = -1;
+            for (int i = 0; i < list.size(); i++) {
+                ItemStack st = list.get(i).recipe().optionDisplay().resolveForFirstStack(ctx);
+                if (!st.isEmpty() && Workbench.id(st).equals(out)) { idx = i; break; }
+            }
+            if (idx < 0) { Hands.closeScreen(c); return Skills.Status.fail("De steenzaag kent geen recept voor " + out.replace("minecraft:", "") + " uit " + in.replace("minecraft:", "") + "."); }
+            int row = idx / 4, left = Access.left(s), top = Access.top(s);
+            int needScroll = Math.max(0, row - 2);
+            if (scrolled < needScroll) { Hands.scroll(c, left + 60, top + 30, -1); scrolled++; return Skills.Status.BUSY; }
+            Hands.clickAt(c, left + 52 + (idx % 4) * 16 + 8, top + 14 + (row - scrolled) * 18 + 9);
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Een smeltmachine van jou: invoerkist en uitvoerkist (met labels zoals "smelter invoer" / "smelter uitvoer", of zelf
+     * afgeleid uit wat jij erin en eruit haalde). soort: smelter (ovens), hoogoven (ertsen) of roker (eten). */
+    record Machine(BlockPos in, BlockPos out, String soort, String naam) {
+        boolean smelts(String input) {
+            String i = input.replace("minecraft:", "");
+            return switch (soort) {
+                case "hoogoven" -> i.startsWith("raw_") || i.endsWith("_ore") || i.equals("ancient_debris");
+                case "roker" -> !i.contains("_ore") && !i.startsWith("raw_") && (i.startsWith("raw") || i.endsWith("beef") || i.endsWith("chicken") || i.endsWith("porkchop") || i.endsWith("mutton") || i.endsWith("rabbit") || i.endsWith("cod") || i.endsWith("salmon") || i.equals("potato") || i.equals("kelp"));
+                default -> true;
+            };
+        }
+    }
+    /** Hoeveel extra ik erin doe: jouw smelter houdt soms items vast (in trechters en ovens), dus precies genoeg is te weinig. */
+    static int margin(int n) { return n <= 0 ? 0 : Math.max(2, (int) Math.ceil(n * .1)); }
+
+    /** Smelten met jouw machine: invoer in de invoerkist (met marge), dan bij de uitvoerkist steeds het resultaat ophalen
+     * en echt tellen. Komt er te weinig uit en heb ik nog invoer: bijvullen. Komt er lang niets meer: melden hoeveel het werd. */
+    static final class MachineSmelt implements Skills.Task {
+        final Machine m; final String in, out; final int want; private int start = -1, got, lastGot, idle, puts, polls, putFails, outFails, invBefore = -1; private Skills.Task sub; private boolean put, putting, checked;
+        /** Wat ik in een smelter deed en er nog niet uit haalde (per uitvoerkist), met de tijd. Een nieuwe poging na een fout
+         * vult dan niet opnieuw bij (gezien: 128 zand in de smelter voor een opdracht van 32, omdat de uitvoerkist niet open ging). */
+        static final Map<net.minecraft.core.BlockPos, long[]> PENDING = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Smelter + invoer die het laatst te traag ging: 20 minuten de gewone oven gebruiken (gezien op Stonehaven: 5 van 10
+         * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
+        static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
+        static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 20 * 60_000L; }
+        private long lastGain; private int flushes;
+        /** Iets dat smelt om vastzittende items door de smelter te spoelen (timon 23-12: "5 stacks cobblestone erin, dat spoelt
+         * de rest weg"). Brandstof hoeft niet: dat doen zijn tapijt-dupers. */
+        private Skills.Task flush(Minecraft c) {
+            var mem = Memory.current; if (mem == null) return null;
+            String dim = c.level.dimension().identifier().toString(); var me = c.player.blockPosition();
+            int have = Skills.count(c, Skills.item("cobblestone"));
+            var steps = new ArrayList<Skills.Task>();
+            if (have < 320) {
+                Memory.Chest best = null; double bd = Double.MAX_VALUE;
+                for (var ch : mem.chests()) {
+                    if (!ch.dim().equals(dim) || ch.items().getOrDefault("minecraft:cobblestone", 0) < 64 || !mem.mayTake(ch)) continue;
+                    var q = new net.minecraft.core.BlockPos(ch.x(), ch.y(), ch.z());
+                    if (q.equals(m.in()) || q.equals(m.out()) || World.hot(c.level, q)) continue;
+                    double d = q.distSqr(me); if (d < bd) { bd = d; best = ch; }
+                }
+                if (best == null && have == 0) return null;
+                if (best != null) steps.add(new Skills.Chest(new net.minecraft.core.BlockPos(best.x(), best.y(), best.z()), true, Skills.item("cobblestone"), 320 - have, "Keien halen om de smelter door te spoelen"));
+            }
+            steps.add(new Skills.Later("Smelter doorspoelen", () -> { int n = Math.min(320, Skills.count(Minecraft.getInstance(), Skills.item("cobblestone")));
+                return n <= 0 ? new Skills.Fail("geen keien om door te spoelen") : new Skills.Chest(m.in(), false, Skills.item("cobblestone"), n, "Smelter doorspoelen: " + n + "x cobblestone"); }));
+            return new Skills.Seq(steps);
+        }
+        MachineSmelt(Crafting.Step s, Machine m) { this.m = m; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
+        public String titel() { return "Smelter" + (m.naam().isEmpty() ? "" : " " + m.naam()) + ": " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
+        public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
+        public void reset() { if (sub != null) sub.reset(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (start < 0) start = Skills.count(c, Skills.item(out));
+            int before = got;
+            got = Math.max(0, Skills.count(c, Skills.item(out)) - start);
+            if (got > before) { int dlt = got - before; PENDING.computeIfPresent(m.out(), (k, v) -> v[0] - dlt <= 0 ? null : new long[] { v[0] - dlt, v[1] }); }
+            if (!checked) {
+                checked = true;
+                var p = PENDING.get(m.out());
+                if (p != null && System.currentTimeMillis() - p[1] > 20 * 60_000L) { PENDING.remove(m.out()); p = null; }
+                if (p != null && p[0] >= want) { put = true; Log.d("SMELTER", "er zit nog " + p[0] + "x van eerder in de smelter: niet opnieuw vullen"); }
+            }
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+                sub = null;
+                // De invoer moet er echt in: lukte dat niet, opnieuw (en na twee keer mislukt). Anders telt oud resultaat
+                // uit de uitvoerkist als "gesmolten" (gezien op Stonehaven: hij kwam niet bij de invoerkist en meldde 32/32).
+                if (putting) {
+                    putting = false;
+                    int done = invBefore - Skills.count(c, Skills.item(in));
+                    if (done > 0) PENDING.merge(m.out(), new long[] { done, System.currentTimeMillis() }, (a, b) -> new long[] { a[0] + b[0], b[1] });
+                    if (done <= 0) {
+                        put = false;
+                        Log.d("SMELTER", "invoer lukte niet: " + s.info());
+                        if (++putFails >= 2) return Skills.Status.fail("Ik kreeg het " + in.replace("minecraft:", "") + " niet in de smelter: " + s.info());
+                    }
+                    return Skills.Status.BUSY;
+                }
+                if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) {
+                    Log.d("SMELTER", "stap mislukt: " + s.info());
+                    if (s.info() != null && s.info().contains("niet zien of bereiken") && ++outFails >= 3)
+                        return Skills.Status.fail("Ik kan niet bij de uitvoerkist van de smelter (" + m.out().toShortString() + "). Wat ik erin deed, zit er nog in.");
+                    if (++idle > 6) return Skills.Status.fail("De smelter lukte niet: " + s.info());
+                }
+                return Skills.Status.BUSY;
+            }
+            if (got >= want) { Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
+            int inInv = Skills.count(c, Skills.item(in));
+            if (!put) {
+                // Eerste keer: wat nodig is plus de marge erin (wat ik heb).
+                put = true; puts++;
+                int n = Math.min(inInv, want - got + margin(want - got));
+                var pend = PENDING.get(m.out()); if (pend != null) n = Math.max(0, n - (int) pend[0]);
+                if (n <= 0 && pend != null) { Log.d("SMELTER", "er zit al " + pend[0] + "x in de smelter"); return Skills.Status.BUSY; }
+                if (n <= 0) return Skills.Status.fail("Ik heb geen " + in.replace("minecraft:", "") + " om te smelten.");
+                Log.d("SMELTER", "invoer " + n + "x " + in + " (nodig " + (want - got) + ", marge " + margin(want - got) + ") in " + m.in().toShortString());
+                invBefore = inInv; putting = true;
+                sub = new Skills.Chest(m.in(), false, Skills.item(in), n, "In de smelter: " + n + "x " + in.replace("minecraft:", ""));
+                return Skills.Status.BUSY;
+            }
+            long now = System.currentTimeMillis();
+            if (lastGain == 0) lastGain = now;
+            if (got > lastGot) { lastGot = got; idle = 0; lastGain = now; }
+            else if (polls > 0) idle++;
+            // Lang niets nieuws (1 minuut na de eerste uitvoer, 2 minuten zonder): bijvullen als ik nog invoer heb en er
+            // nog niets kwam, anders stoppen met wat er is en de rest in een gewone oven.
+            // Er kwam wel iets, maar de rest blijft hangen: eerst doorspoelen met keien (ongeveer 5 stacks), dan nog een minuut.
+            if (got > 0 && flushes == 0 && outFails == 0 && now - lastGain > 30_000) {
+                var f = flush(c);
+                if (f != null) { flushes++; lastGain = now; Log.d("SMELTER", "uitvoer blijft hangen (" + got + "/" + want + "): ik spoel de smelter door met keien"); sub = f; return Skills.Status.BUSY; }
+            }
+            if (now - lastGain > (got > 0 ? 60_000 : 120_000)) {
+                if (got == 0 && inInv > 0 && puts < 2 && outFails == 0) {
+                    lastGain = now;
+                    int n = Math.min(inInv, want - got + margin(want - got));
+                    puts++; idle = 0;
+                    Log.d("SMELTER", "te weinig uit de smelter (" + got + "/" + want + "), bijvullen met " + n);
+                    sub = new Skills.Chest(m.in(), false, Skills.item(in), n, "Smelter bijvullen: " + n + "x " + in.replace("minecraft:", ""));
+                    return Skills.Status.BUSY;
+                }
+                Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
+                SLOW.put(m.out() + "|" + in, now); PENDING.remove(m.out());
+                return got > 0 ? Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + ".")
+                    : Skills.Status.fail("Er kwam niets uit de smelter (" + out.replace("minecraft:", "") + "). Heeft hij brandstof?");
+            }
+            // Om de paar seconden de uitvoer leeghalen.
+            polls++;
+            // Niet elke 6 s: steeds iets langer wachten (4, 7, 10 ... tot 20 s), zodat hij je kisten niet blijft openklikken.
+            sub = new Skills.Seq(List.of(new Skills.Wait(Math.min(20, 1 + 3 * polls)),
+                new Skills.Chest(m.out(), true, Skills.item(out), want - got, "Uit de smelter: " + out.replace("minecraft:", "") + " (" + got + "/" + want + ")")));
+            return Skills.Status.BUSY;
+        }
+    }
+
+    // ------------------------------------------------------------------ enchanten (timon 23-12: "full gear, fully enchanted")
+    /** Enchant-niveau van een item (of van een boek) voor een enchant-id als "minecraft:mending". */
+    static int level(ItemStack s, String ench) {
+        int best = 0;
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) if (en.getKey().getRegisteredName().equals(ench)) best = Math.max(best, en.getIntValue());
+        }
+        return best;
+    }
+    static Map<String, Integer> enchantsOf(ItemStack s) {
+        var out = new java.util.LinkedHashMap<String, Integer>();
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) out.merge(en.getKey().getRegisteredName(), en.getIntValue(), Math::max);
+        }
+        return out;
+    }
+    static String enchants(ItemStack s) {
+        var out = new ArrayList<String>();
+        for (var comp : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) {
+            var e = s.get(comp); if (e == null) continue;
+            for (var en : e.entrySet()) out.add(en.getKey().getRegisteredName().replace("minecraft:", "") + " " + en.getIntValue());
+        }
+        return String.join(", ", out);
+    }
+    static Slot invMatch(Minecraft c, AbstractContainerScreen<?> s, java.util.function.Predicate<ItemStack> what) {
+        for (var sl : s.getMenu().slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && what.test(sl.getItem())) return sl;
+        return null;
+    }
+
+    /** Enchantment table: het item erin, lapis erbij, de bovenste (duurste) optie aanklikken, item eruit. */
+    static final class Enchant extends Station {
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited, clicks; boolean clicked;
+        Enchant(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:enchanting_table", "enchantment table"); this.what = what; this.nice = nice; }
+        /** Alleen de onderste optie (30 levels): voor books, de rest is zonde van het book. */
+        boolean onlyTop;
+        public String titel() { return "Enchanten: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.EnchantmentMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (net.minecraft.world.inventory.EnchantmentMenu) s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var item = m.slots.get(0); var lapis = m.slots.get(1);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (!item.getItem().isEmpty() && (item.getItem().isEnchanted() || item.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK))) {
+                String got = enchants(item.getItem());
+                Hands.click(c, item, true);
+                if (!lapis.getItem().isEmpty()) Hands.click(c, lapis, true);
+                Hands.closeScreen(c);
+                Log.d("ENCHANT", nice + ": " + got);
+                return Skills.Status.done(nice + " enchant: " + got);
+            }
+            if (item.getItem().isEmpty()) {
+                var from = invMatch(c, s, st -> what.test(st) && !st.isEnchanted());
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " zonder enchants bij me."); }
+                Hands.click(c, from, true); return Skills.Status.BUSY; // shift-klik: gaat in het item-vak
+            }
+            if (lapis.getItem().getCount() < 3) {
+                var from = invSlot(c, s, "minecraft:lapis_lazuli");
+                if (from == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen lapis lazuli bij me."); }
+                Hands.click(c, from, true); return Skills.Status.BUSY;
+            }
+            // Duurste optie die ik kan betalen (meestal de onderste, 30 levels met 15 boekenkasten).
+            int pick = -1;
+            for (int k = 2; k >= 0; k--) if (m.costs[k] > 0 && c.player.experienceLevel >= m.costs[k]) { pick = k; break; }
+            if (pick < 0 || m.costs[2] > 0 && pick < 2 && c.player.experienceLevel < m.costs[2]) {
+                if (++waited > 40) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor de enchantment table (" + c.player.experienceLevel + ", nodig " + m.costs[2] + ")."); }
+                return Skills.Status.BUSY;
+            }
+            if (m.costs[pick] < 20 && waited++ < 10) return Skills.Status.BUSY; // eerst even wachten tot de opties binnen zijn
+            if (onlyTop && (pick != 2 || m.costs[2] < 30)) { if (++waited > 40) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Geen optie van 30 levels."); } return Skills.Status.BUSY; }
+            if (++clicks > 6) { Hands.click(c, item, true); Hands.closeScreen(c); return Skills.Status.fail("Enchanten lukte niet."); }
+            Log.d("ENCHANT", nice + ": optie " + (pick + 1) + " voor " + m.costs[pick] + " levels");
+            Hands.clickAt(c, Access.left(s) + 60 + 54, Access.top(s) + 14 + 19 * pick + 9);
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Aambeeld: item links, boek (of tweede item) rechts, resultaat eruit als ik de levels heb. */
+    static final class Anvil extends Station {
+        final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited; int maxCost = 40;
+        Anvil(java.util.function.Predicate<ItemStack> what, java.util.function.Predicate<ItemStack> book, String nice) { super("minecraft:anvil", "anvil"); this.what = what; this.book = book; this.nice = nice; }
+        public String titel() { return "Anvil: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (at == null) for (var b : List.of("minecraft:chipped_anvil", "minecraft:damaged_anvil")) { var f = find(c, b, 24); if (f != null && find(c, block, 24) == null) { at = f; break; } }
+            var r = reachAny(c, h);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = (net.minecraft.world.inventory.AnvilMenu) s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var a = m.slots.get(0); var b = m.slots.get(1); var out = m.slots.get(2);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            if (b.getItem().isEmpty()) { var f = invMatch(c, s, book); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            int cost = m.getCost();
+            if (out.getItem().isEmpty() || cost <= 0) {
+                if (++waited > 15) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil geeft niets voor " + nice + "."); }
+                return Skills.Status.BUSY;
+            }
+            // Raakt het resultaat iets kwijt wat het stuk al had (bv. een conflicterende enchant)? Dan niet.
+            var before = enchantsOf(a.getItem()); var after = enchantsOf(out.getItem());
+            for (var e : before.entrySet()) if (after.getOrDefault(e.getKey(), 0) < e.getValue()) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil zou " + e.getKey().replace("minecraft:", "") + " weghalen."); }
+            if (!after.entrySet().stream().anyMatch(e -> before.getOrDefault(e.getKey(), 0) < e.getValue()) && !a.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil voegt niets toe."); }
+            if (cost >= maxCost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
+            if (c.player.experienceLevel < cost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor het anvil (" + c.player.experienceLevel + " van " + cost + ")."); }
+            String got = enchants(out.getItem());
+            Hands.click(c, out, true);
+            Hands.closeScreen(c);
+            if (at != null) GOOD.put(at.immutable(), c.player.position());
+            Log.d("ENCHANT", nice + " op het anvil (" + cost + " levels): " + got);
+            return Skills.Status.done(nice + ": " + got);
+        }
+        private int closer;
+        /** Waar ik stond toen het anvil lukte (per anvil), zodat ik daar de volgende keer meteen heen kan. */
+        static final Map<BlockPos, net.minecraft.world.phys.Vec3> GOOD = new java.util.concurrent.ConcurrentHashMap<>();
+        private Skills.Status reachAny(Minecraft c, Hands h) {
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.AnvilMenu) return null;
+            if (at != null && World.id(c.level.getBlockState(at)).endsWith("anvil")) {
+                if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; if (st.state() == Skills.State.MISLUKT && closer >= 3) return st; }
+                if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+                if (open == null) open = new Skills.Open(at);
+                var st = open.tick(c, h);
+                if (st.state() == Skills.State.MISLUKT && closer++ < 3) { // gezien: vanaf de kill-plek niet te zien en "geen pad"; vanaf de hoek bij de tafel wel
+                    open = null; var g = GOOD.get(at);
+                    if (g != null && closer == 1) { Log.d("ANVIL", "niet te bereiken, naar de plek waar het vorige keer lukte"); sub = Skills.Fly.to(c, (int) Math.floor(g.x), (int) Math.floor(g.y), (int) Math.floor(g.z), "Naar het anvil").precise(.3); }
+                    else { Log.d("ANVIL", "niet te bereiken, dichterbij gaan staan"); sub = new Skills.Walk(at, 1.3, null); }
+                    return Skills.Status.BUSY;
+                }
+                return st.state() == Skills.State.MISLUKT ? st : Skills.Status.BUSY;
+            }
+            return reach(c, h, net.minecraft.world.inventory.AnvilMenu.class);
+        }
+    }
+
+    /** Grindstone: alle enchants eraf (bv. Fire Aspect op het zwaard, dat wil timon niet). */
+    static final class Grind extends Station {
+        final java.util.function.Predicate<ItemStack> what; final String nice; int waited;
+        Grind(java.util.function.Predicate<ItemStack> what, String nice) { super("minecraft:grindstone", "grindstone"); this.what = what; this.nice = nice; }
+        public String titel() { return "Grindstone: " + nice; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.GrindstoneMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            var a = m.slots.get(0); var out = m.slots.get(2);
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY; }
+            if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("De grindstone geeft niets."); } return Skills.Status.BUSY; }
+            Hands.click(c, out, true); Hands.closeScreen(c);
+            return Skills.Status.done(nice + ": enchants eraf.");
+        }
+    }
+
+    /** Smithing table: template, diamond item en netherite ingot erin, netherite item eruit (enchants blijven). */
+    static class Smith extends Station {
+        final String piece; final String nice; int waited;
+        Smith(String piece) { super("minecraft:smithing_table", "smithing table"); this.piece = piece; nice = piece.replace("minecraft:", "").replace('_', ' '); }
+        public String titel() { return "Smithing: " + nice + " naar netherite"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var r = reach(c, h, net.minecraft.world.inventory.SmithingMenu.class);
+            if (r != null) return r;
+            var s = (AbstractContainerScreen<?>) c.gui.screen(); var m = s.getMenu();
+            if (++ticks % 4 != 0) return Skills.Status.BUSY;
+            if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+            var t = m.slots.get(0); var base = m.slots.get(1); var add = m.slots.get(2); var out = m.slots.get(3);
+            if (t.getItem().isEmpty()) { var f = invSlot(c, s, "minecraft:netherite_upgrade_smithing_template"); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen netherite upgrade template bij me."); } Hands.click(c, f, false); Hands.click(c, t, 1, false); putBack(c, m); return Skills.Status.BUSY; }
+            if (base.getItem().isEmpty()) {
+                // Het beste exemplaar: met de meeste enchants (de gear die ik net maakte, niet een kaal reserve-item).
+                Slot best = null;
+                for (var sl : m.slots) if (sl.container == c.player.getInventory() && !sl.getItem().isEmpty() && Workbench.id(sl.getItem()).equals(piece)
+                    && (best == null || enchants(sl.getItem()).length() > enchants(best.getItem()).length())) best = sl;
+                if (best == null) { Hands.click(c, t, true); Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); }
+                Hands.click(c, best, false); Hands.click(c, base, false); return Skills.Status.BUSY;
+            }
+            if (add.getItem().isEmpty()) { var f = invSlot(c, s, "minecraft:netherite_ingot"); if (f == null) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.closeScreen(c); return Skills.Status.fail("Geen netherite ingot bij me."); } Hands.click(c, f, false); Hands.click(c, add, 1, false); putBack(c, m); return Skills.Status.BUSY; }
+            if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, t, true); Hands.click(c, base, true); Hands.click(c, add, true); Hands.closeScreen(c); return Skills.Status.fail("De smithing table geeft niets."); } return Skills.Status.BUSY; }
+            String got = Workbench.id(out.getItem()) + " [" + enchants(out.getItem()) + "]";
+            Hands.click(c, out, true); Hands.closeScreen(c);
+            Log.d("GEAR", "smithing: " + got);
+            return Skills.Status.done(got);
+        }
+    }
+
+    /** Ruilen met een villager: de librarian zoeken die dit boek verkoopt, de ruil aanklikken en het boek pakken. */
+    static final class Trade implements Skills.Task {
+        final String ench; final int want; final BlockPos hall; int got, start = -1, ticks, clicks, scrolled, waitT, aimT, aimTries; Skills.Task sub;
+        net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
+        int minLv = 1, reroutes;
+        /** Wat elke librarian verkoopt (enchant#level), per villager: na één keer kijken weet hij waar hij heen moet. */
+        static final Map<java.util.UUID, List<String>> OFFERS = new java.util.concurrent.ConcurrentHashMap<>();
+        Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
+        Trade(String ench, int minLv, int want, BlockPos hall) { this(ench, want, hall); this.minLv = minLv; }
+        /** Een gewoon item kopen (bows bij de fletcher): bij elke villager met een beroep, niet alleen librarians. */
+        boolean itemMode;
+        static Trade item(String id, int want, BlockPos hall) { var t = new Trade(id.contains(":") ? id : "minecraft:" + id, want, hall); t.itemMode = true; return t; }
+        boolean matches(ItemStack st) { return itemMode ? Workbench.id(st).equals(ench) : level(st, ench) >= minLv; }
+        public String titel() { return "Ruilen: " + want + "x " + (itemMode ? "" : "boek ") + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
+        public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
+        public void reset() { sub = null; target = null; }
+        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return sells(o, ench, 1); }
+        static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench, int lv) { return !o.isOutOfStock() && level(o.getResult(), ench) >= lv; }
+        int books(Minecraft c) { return itemMode ? Skills.count(c, Skills.item(ench)) : Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) >= minLv); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (start < 0) start = books(c);
+            got = books(c) - start;
+            if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
+            if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
+                if (++ticks % 4 != 0) return Skills.Status.BUSY;
+                // Welke villager staat er echt open? Die in mijn richtkruis (gezien: hij opende de buurman en strepen de
+                // bedoelde af, zodat hij de Mending-librarian oversloeg).
+                if (opened == null) opened = c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh0 && eh0.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager v0 ? v0 : target;
+                var offers = m.getOffers();
+                // De ruilen komen pas na het openen binnen (gezien: na 0,5 s afgewezen terwijl hij Mending wél verkoopt).
+                // Altijd minstens 1,5 s wachten, en tot 4 s als de lijst nog leeg is.
+                if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
+                if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) if (!o.isOutOfStock()) lst.add(en.getKey() + "#" + en.getValue()); OFFERS.put(opened.getUUID(), lst); }
+                if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
+                int idx = -1;
+                for (int i = 0; i < offers.size(); i++) if (itemMode ? !offers.get(i).isOutOfStock() && matches(offers.get(i).getResult()) : sells(offers.get(i), ench, minLv)) { idx = i; break; }
+                if (waitT == 10 && itemMode && idx >= 0) Log.d("RUILEN", "prijs " + ench.replace("minecraft:", "") + ": " + offers.get(idx).getCostA().getCount() + "x " + Workbench.id(offers.get(idx).getCostA()).replace("minecraft:", ""));
+                var result = m.slots.get(2);
+                // Eén tegelijk: shift-klik koopt er zoveel als de emeralds toelaten (gezien: 1 gevraagd, 3 gekocht). Gewoon
+                // pakken en in een leeg vak leggen.
+                if (!m.getCarried().isEmpty()) {
+                    for (int k = 3; k < m.slots.size(); k++) if (m.slots.get(k).getItem().isEmpty()) { Hands.click(c, m.slots.get(k), false); return Skills.Status.BUSY; }
+                    Hands.closeScreen(c); return Skills.Status.fail("Geen vrij vak voor het boek.");
+                }
+                if (!result.getItem().isEmpty() && matches(result.getItem())) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
+                if (idx < 0 || ++clicks > 8) {
+                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (Skills.count(c, Skills.item("minecraft:book")) == 0 ? " (ik heb geen book)" : " (of ik kan het niet betalen)") : "")); }
+                    if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
+                }
+                int left = Access.left(cs), top = Access.top(cs);
+                int need = Math.max(0, idx - 6);
+                if (scrolled < need) { Hands.scroll(c, left + 50, top + 60, -1); scrolled++; return Skills.Status.BUSY; }
+                Hands.clickAt(c, left + 5 + 44, top + 18 + (idx - scrolled) * 20 + 10);
+                return Skills.Status.BUSY;
+            }
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            scrolled = 0; waitT = 0; clicks = 0; opened = null;
+            var p = c.player;
+            if (target == null || !target.isAlive() || checked.contains(target.getId())) {
+                target = null;
+                double bd = 1e9;
+                var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
+                if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
+                        v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId()) && (itemMode
+                            ? !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE) && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT)
+                            : v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)))) {
+                    // Al eerder bekeken? Dan weet ik wat hij verkoopt (gezien: 85 s zoeken naar Unbreaking).
+                    var known = itemMode ? null : OFFERS.get(v.getUUID()); boolean has = false;
+                    if (known != null) { for (var k : known) { var kk = k.split("#"); if (kk[0].equals(ench) && Integer.parseInt(kk[1]) >= minLv) has = true; } if (!has) continue; }
+                    double d = v.distanceToSqr(p) - (has ? 1e6 : 0); if (d < bd) { bd = d; target = v; }
+                }
+                // Niet bij de hal (bv. de trap op de route ging mis)? Dan eerst opnieuw erheen, niet meteen "niet te koop".
+                if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { Log.d("RUILEN", "niet bij de librarians, opnieuw naar de hal"); sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                if (target == null) return Skills.Status.fail("Geen librarian (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
+                ticks = 0;
+            }
+            var eye = target.getEyePosition();
+            if (p.getEyePosition().distanceTo(eye) > Skills.REACH - .7) {
+                if (++ticks > 20 * 40) { checked.add(target.getId()); target = null; return Skills.Status.BUSY; }
+                if (sub == null) sub = new Skills.Walk(target.blockPosition(), 2.2, null);
+                return Skills.Status.BUSY;
+            }
+            Skills.Walk.stop(c, h);
+            boolean on = Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
+            if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; onBefore = false; } // twee tikken achter elkaar op de goede villager
+            else if (on) onBefore = true;
+            else if (!on && (onBefore = false) == false && ++aimT > 20 * 4) {
+                // Er zit iets tussen (muur, werkblok): dichterbij, recht ervoor. Na 3 keer: deze villager laten.
+                aimT = 0;
+                if (++aimTries > 3) { Log.d("RUILEN", "ik kan de librarian niet aanklikken; volgende"); checked.add(target.getId()); target = null; aimTries = 0; return Skills.Status.BUSY; }
+                sub = new Skills.Walk(target.blockPosition(), 1.2, null);
+            }
+            return Skills.Status.BUSY;
+        }
+    }
+
+    /** Iets verkopen voor emeralds (iron, coal): bij elke villager die het koopt behalve librarians, tot ik er genoeg heb. */
+    static final class Sell implements Skills.Task {
+        final String item; final int wantEm; final BlockPos hall; int startEm = -1, ticks, waitT, aimT, scrolled, clicks, reroutes; Skills.Task sub;
+        net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
+        Sell(String item, int wantEm, BlockPos hall) { this.item = item.contains(":") ? item : "minecraft:" + item; this.wantEm = wantEm; this.hall = hall; }
+        public String titel() { return "Verkopen: " + item.replace("minecraft:", "") + " voor " + wantEm + " emeralds"; }
+        public String doing() { return target == null ? "villager zoeken (" + checked.size() + " bekeken)" : "ruilen"; }
+        public void reset() { sub = null; target = null; }
+        int em(Minecraft c) { return Skills.count(c, Skills.item("minecraft:emerald")); }
+        int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        boolean buys(net.minecraft.world.item.trading.MerchantOffer o) {
+            var a = o.getCostA();
+            return !o.isOutOfStock() && Workbench.id(a).equals(item) && a.getCount() <= 10 && o.getCostB().isEmpty() && o.getResult().is(net.minecraft.world.item.Items.EMERALD);
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (startEm < 0) startEm = em(c);
+            int got = em(c) - startEm;
+            boolean carrying = c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty();
+            if ((got >= wantEm || have(c) == 0) && !carrying) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " emeralds verdiend" + (have(c) == 0 ? " (geen " + item.replace("minecraft:", "") + " meer)" : "") + "."); }
+            if (sub != null) { var st = sub.tick(c, h); if (st.state() == Skills.State.BEZIG) return st; sub = null; }
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> cs && cs.getMenu() instanceof net.minecraft.world.inventory.MerchantMenu m) {
+                if (++ticks % 4 != 0) return Skills.Status.BUSY;
+                if (opened == null) opened = c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh0 && eh0.getEntity() instanceof net.minecraft.world.entity.npc.villager.Villager v0 ? v0 : target;
+                var offers = m.getOffers();
+                if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
+                if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
+                int idx = -1; for (int i = 0; i < offers.size(); i++) if (buys(offers.get(i))) { idx = i; break; }
+                var result = m.slots.get(2);
+                if (result.getItem().is(net.minecraft.world.item.Items.EMERALD)) {
+                    int before = em(c);
+                    Hands.click(c, result, true); clicks = 0;
+                    Log.d("RUILEN", "verkocht: " + item.replace("minecraft:", "") + " -> emerald bij " + (opened == null ? "?" : opened.getVillagerData().profession().unwrapKey().map(k -> k.identifier().getPath()).orElse("?")) + (idx >= 0 ? ", prijs " + offers.get(idx).getCostA().getCount() : "") + " (had " + before + ")");
+                    return Skills.Status.BUSY;
+                }
+                if (idx < 0 || ++clicks > 8) {
+                    if (opened != null) checked.add(opened.getId());
+                    if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
+                }
+                int left = Access.left(cs), top = Access.top(cs);
+                int need = Math.max(0, idx - 6);
+                if (scrolled < need) { Hands.scroll(c, left + 50, top + 60, -1); scrolled++; return Skills.Status.BUSY; }
+                Hands.clickAt(c, left + 5 + 44, top + 18 + (idx - scrolled) * 20 + 10);
+                return Skills.Status.BUSY;
+            }
+            if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            scrolled = 0; waitT = 0; clicks = 0; opened = null;
+            var p = c.player;
+            if (target == null || !target.isAlive() || checked.contains(target.getId())) {
+                target = null; double bd = 1e9;
+                var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
+                if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area, v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId())
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE)
+                        && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT))) {
+                    double d = v.distanceToSqr(p); if (d < bd) { bd = d; target = v; }
+                }
+                if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                if (target == null) return got > 0 ? Skills.Status.done("Alle villagers bekeken: " + got + " emeralds verdiend.") : Skills.Status.fail("Geen villager gevonden die " + item.replace("minecraft:", "") + " koopt.");
+                ticks = 0;
+            }
+            var eye = target.getEyePosition();
+            if (p.getEyePosition().distanceTo(eye) > Skills.REACH - .7) {
+                if (++ticks > 20 * 40) { checked.add(target.getId()); target = null; return Skills.Status.BUSY; }
+                if (sub == null) sub = new Skills.Walk(target.blockPosition(), 2.2, null);
+                return Skills.Status.BUSY;
+            }
+            Skills.Walk.stop(c, h);
+            boolean on = Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
+            if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; onBefore = false; }
+            else if (on) onBefore = true;
+            else { onBefore = false; if (++aimT > 20 * 4) { aimT = 0; checked.add(target.getId()); target = null; } }
+            return Skills.Status.BUSY;
+        }
+    }
+
+    static void putBack(Minecraft c, net.minecraft.world.inventory.AbstractContainerMenu m) {
+        var carried = m.getCarried(); Slot empty = null;
+        for (var s : m.slots) {
+            if (s.container != c.player.getInventory() || s.getContainerSlot() >= 36 || !s.mayPlace(carried)) continue;
+            if (!s.getItem().isEmpty() && ItemStack.isSameItemSameComponents(s.getItem(), carried) && s.getItem().getCount() < s.getItem().getMaxStackSize()) { Hands.click(c, s, false); return; }
+            if (s.getItem().isEmpty() && empty == null) empty = s;
+        }
+        if (empty != null) Hands.click(c, empty, false);
+    }
+}

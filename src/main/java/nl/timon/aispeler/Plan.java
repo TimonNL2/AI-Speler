@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop {
         String titel();
         default boolean risico() { return false; }
     }
@@ -38,11 +38,179 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Eet() implements Step {
         public String titel() { return "Eten"; }
     }
+    record Repareer() implements Step {
+        public String titel() { return "Gereedschap repareren in de xp-farm"; }
+    }
+    record Verwerk(String item, int aantal) implements Step {
+        public String titel() { return aantal + "x " + item + " verwerken in een machine (bijvoorbeeld je smelter)"; }
+    }
+    record GebruikFarm(String naam, int minuten) implements Step {
+        public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
+    }
+    /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
+    record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist) implements Step {
+        Materialen() { this("", false, "", ""); }
+        Materialen(String naam, boolean shulkers) { this(naam, shulkers, "", ""); }
+        Materialen(String naam, boolean shulkers, String shulkerLabel) { this(naam, shulkers, shulkerLabel, ""); }
+        public String titel() { return "Materialen van " + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
+            + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : "")
+            + (!kist.isEmpty() ? ", daarna de gevulde shulkers in de kist \"" + kist + "\"" : ""); }
+        @Override public boolean risico() { return true; }
+    }
+    /** "craft alle items van deze schematic" */
+    static boolean quickMaterials(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        return t.matches(".*\\b(craft\\w*|maak|maken|verzamel\\w*|haal|halen|regel)\\b.*") && t.matches(".*\\b(sch[ae]m[ae]?t?i[ck]\\w*|litemati[ck]\\w*|bouwwerk|materialenlijst|materiaallijst)\\b.*");
+    }
+    /** "... in de shulkers met label pumpkin" / "in de shulkers genaamd pumpkin" / "in de pumpkin shulkers" → "pumpkin". */
+    static String shulkerLabel(String t) {
+        var m = java.util.regex.Pattern.compile("(?i)(?:shulker\\w*|kist(?:en)?|vat(?:en)?|barrels?|containers?)\\s+(?:met\\s+(?:het\\s+|de\\s+)?(?:label|naam|tag)|genaamd|die\\s+(?:heten|heet)|met\\s+als\\s+naam|label)\\s+[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b))").matcher(t);
+        if (m.find()) return m.group(1).strip();
+        // "in de shulkers sh1 tot sh5" / "in shulkers pumpkin": de naam staat direct na het woord shulkers.
+        m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de\\s+|mijn\\s+)?(?:shulker\\w*|kist(?:en)?|vat(?:en)?|barrels?)\\s+(?!(?:met|die|genaamd|en|voor|hier|daar|van|bij|in|op|neer|zetten|doen|stoppen|leggen)\\b)[\"']?([\\w\\-/, ]+?)[\"']?\\s*(?:$|[.!]|\\s+(?:en\\s+(?![a-z]{0,6}\\s*\\d)|voor\\b|doen\\b|stoppen\\b|zetten\\b|leggen\\b|hier\\b|daar\\b|neer\\b))").matcher(t);
+        if (m.find()) return m.group(1).strip();
+        m = java.util.regex.Pattern.compile("(?i)\\b(?:in|naar)\\s+(?:de|mijn)\\s+[\"']?([\\w\\-]+)[\"']?\\s+shulker").matcher(t);
+        if (m.find() && !m.group(1).matches("(?i)lege|nieuwe|eigen|alle|de")) return m.group(1);
+        return "";
+    }
+    /** "shulker boxes", "shulker-boxen" → "shulkerboxes", zodat "boxes" geen label wordt. */
+    static String norm(String text) {
+        return text.replaceAll("(?i)\\bshulker[\\s\\-]+(box(?:es|en)?|doos|dozen)\\b", "shulker$1");
+    }
+    /** "... en stop alle shulkers in de kist met tag opslag" → {"opslag", tekst zonder dat stuk}. Alleen als het over shulkers
+     * gaat en die kist na het eerste "shulker" komt. Anders {"", tekst}. */
+    static String[] storeChest(String text) {
+        String t = norm(text);
+        int sh = t.toLowerCase(Locale.ROOT).indexOf("shulker");
+        var m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?(?:[\"']([^\"']+)[\"']|([\\w\\-]+(?:\\s+(?!(?:en|daarna|dan|voor|hier|daar)\\b)[\\w\\-]+){0,4}))(?=\\s*(?:$|[.!,]|en\\b|daarna\\b|dan\\b))\\s*[.!]?").matcher(t);
+        // Een label van meer woorden ("ai test", met of zonder aanhalingstekens) blijft heel; gezien: "kist met tag ai test" werd kist "ai" + shulkers "test".
+        while (m.find()) {
+            if (sh < 0 || m.start() < sh) continue;
+            String name = (m.group(1) != null ? m.group(1) : m.group(2)).strip();
+            if (name.matches("(?i)met|die|genaamd|en|in|hier|daar|ernaast|van|bij|leggen|stoppen|zetten|doen")) continue;
+            return new String[] { name, (t.substring(0, m.start()) + " " + t.substring(m.end())).strip() };
+        }
+        m = java.util.regex.Pattern.compile("(?i)\\s*(?:,\\s*|\\s+en\\s+)?(?:(?:stop|doe|leg|zet|breng)\\s+(?:alle\\s+|de\\s+|die\\s+|ze\\s+)*(?:shulker\\w*\\s+|ze\\s+|die\\s+)?(?:daarna\\s+|dan\\s+|allemaal\\s+)?)?\\b(?:in|naar)\\s+(?:de\\s+|een\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?|chests?)\\s+(?:met\\s+(?:het\\s+|de\\s+|als\\s+)?(?:label|naam|tag)\\s+|genaamd\\s+|die\\s+heet\\s+|label\\s+|tag\\s+)?[\"']?([\\w\\-]+(?:\\s+tot\\s+[\\w\\-]+)?)[\"']?\\s*[.!]?").matcher(t);
+        while (m.find()) {
+            if (sh < 0 || m.start() < sh) continue;
+            String name = m.group(1);
+            if (name.matches("(?i)met|die|genaamd|en|in|hier|daar|ernaast|van|bij|leggen|stoppen|zetten|doen")) continue;
+            return new String[] { name, (t.substring(0, m.start()) + " " + t.substring(m.end())).strip() };
+        }
+        return new String[] { "", t };
+    }
+    /** "verzamel alle materials voor de pumpkin-dispenser schematic en doe ze in shulkerboxen" → naam en shulkers. */
+    static Materialen materials(String text) {
+        var sc = storeChest(text); String kist = sc[0];
+        String t = sc[1].trim();
+        String naam = "";
+        t = t.replaceAll("(?i)\\bsch[ae]m[ae]?t?i[ck]\\w*", "schematic").replaceAll("(?i)\\blitemati[ck]\\b", "litematic");
+        // "met de naam X": X mag spaties, punten en plussen hebben ("2025.11.23 cobblestone farm 128.2k"); het loopt tot
+        // het volgende stukje opdracht (stop/doe/leg alles in ..., en daarna ...) of het einde. Tussen aanhalingstekens kan ook.
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic|bouwwerk)\\s+(?:met\\s+(?:de\\s+|als\\s+)?naam|genaamd|die\\s+heet|named|called)\\s+(?:[\"'“]([^\"'”]+)[\"'”]|(.+?)(?=\\s+(?:en\\s+)?(?:stop|doe|leg|zet|stopt|daarna|dan|in\\s+(?:de\\s+|een\\s+|mijn\\s+)?shulker\\w*|in\\s+(?:de\\s+)?kist)\\b|\\s*[,;!?]|\\s*$))").matcher(t);
+        if (m.find()) naam = (m.group(1) != null ? m.group(1) : m.group(2)).strip();
+        else if ((m = java.util.regex.Pattern.compile("(?i)\\b(?:voor|van)\\s+(?:de|het|die|deze|mijn)?\\s*([\\w.\\-]+)\\s+(?:schematic|litematic|bouwwerk)").matcher(t)).find()) naam = m.group(1);
+        else { m = java.util.regex.Pattern.compile("(?i)\\b(?:schematic|litematic)\\s+([\\w.\\-]+)").matcher(t); if (m.find()) naam = m.group(1); }
+        if (naam.matches("(?i)de|het|deze|die|mijn|in|en|voor|van|me|mij|ook")) naam = "";
+        String sl = shulkerLabel(t);
+        if (sl.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)?")) sl = "";
+        return new Materialen(naam.replaceAll("(?i)\\.litematic$", ""), t.toLowerCase(Locale.ROOT).contains("shulker") || !kist.isEmpty(), sl, kist);
+    }
+    /** Na de opdracht: de items in de shulkers (of kisten) die jij noemde leggen. Lege map = niets bekend om weg te leggen. */
+    record Wegleggen(Map<String, Integer> items, boolean shulkers, String label, String kist) implements Step {
+        public String titel() {
+            String wat = items.isEmpty() ? "alles wat ik net haalde" : String.join(", ", items.entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList());
+            return "Leg " + wat + " in " + (label.isEmpty() ? (shulkers ? "shulkerboxen hier" : "een kist") : (shulkers ? "shulker " : "kist ") + label)
+                + (kist.isEmpty() ? "" : ", daarna de shulkers in de kist \"" + kist + "\"");
+        }
+    }
+    /** De bestemming in een opdracht: "doe ze in shulker sh1", "in shulker 5 tot 11", "in een shulker", "in kist ijzer". Of null. */
+    static Wegleggen destination(String text) {
+        if (quickMaterials(text)) return null;
+        var sc = storeChest(text); String kist = sc[0];
+        String t = sc[1].toLowerCase(Locale.ROOT);
+        String label = shulkerLabel(t);
+        if (label.matches("(?i)(?:shulker)?(?:box|boxes|boxen|doos|dozen)")) label = "";
+        boolean sh = t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:lege\\s+|nieuwe\\s+)?shulker\\w*\\b.*");
+        boolean chest = !sh && t.matches("(?s).*\\b(?:in|naar)\\s+(?:een\\s+|de\\s+|mijn\\s+|het\\s+)?(?:kist(?:en)?|vat(?:en)?|barrels?)\\b.*");
+        if (!sh && !(chest && !label.isEmpty())) return null;
+        if (!kist.isEmpty()) sh = true;
+        return new Wegleggen(Map.of(), sh, label, kist);
+    }
+    /** Hangt de bestemming uit de opdracht achter het plan, met de items die het plan maakt of haalt. */
+    static Plan withDestination(Plan p, String text) {
+        var d = destination(text);
+        if (d == null || p.vraag() != null || p.steps().stream().anyMatch(x -> x instanceof Wegleggen || x instanceof Materialen || x instanceof Leg)) return p;
+        var items = new LinkedHashMap<String, Integer>();
+        for (var x : p.steps()) {
+            if (x instanceof Maak m) items.merge(m.item(), m.aantal(), Integer::sum);
+            else if (x instanceof Pak m) items.merge(m.item(), m.aantal(), Integer::sum);
+            else if (x instanceof Verwerk m) items.merge(SMELT.getOrDefault(m.item().replace("minecraft:", ""), m.item()), m.aantal(), Integer::sum);
+        }
+        if (items.isEmpty()) return p;
+        var steps = new ArrayList<>(p.steps()); steps.add(new Wegleggen(items, d.shulkers(), d.label(), d.kist()));
+        return new Plan(steps, p.uitleg(), null);
+    }
+    // Kleine bouwstenen waarmee het taalmodel zelf speelt (stap voor stap, met terugkoppeling).
+    record Breek(Pos pos) implements Step {
+        public String titel() { return "Breek het blok op " + pos; }
+        @Override public boolean risico() { return true; }
+    }
+    record Plaats(String item, Pos pos) implements Step {
+        public String titel() { return "Zet " + item + " op " + pos; }
+    }
+    record Maak(String item, int aantal) implements Step {
+        public String titel() { return "Craft " + aantal + "x " + item; }
+    }
+    /** Complete set gear maken, enchanten, Mending erop en aantrekken (timon 23-12). */
+    record Uitrusting() implements Step {
+        public String titel() { return "Gear maken: diamond set enchanten, Mending erop en aantrekken"; }
+    }
+    /** Gear naar netherite (ingots maken, zo nodig ancient debris halen) en weer aantrekken (timon 23-12). */
+    /** Door een te lopen gang (trap, nooit naast lava) naar een punt; niet vliegen (in de nether, terug naar het portaal). */
+    record Gang(int x, int y, int z) implements Step {
+        public String titel() { return "Door een gang naar " + x + " " + y + " " + z; }
+    }
+    /** Books enchanten op de table en nuttige enchants met het anvil op de netherite gear zetten. */
+    record Boeken(boolean alleenOpZetten) implements Step {
+        public String titel() { return alleenOpZetten ? "Books op de gear zetten" : "Books enchanten en op de gear zetten"; }
+    }
+    /** Iets verkopen voor emeralds bij de villagers (geen librarians). */
+    record Verkoop(int emeralds, String item) implements Step {
+        public String titel() { return "Verkopen: " + item + " voor " + emeralds + " emeralds"; }
+    }
+    /** Een enchanted book kopen bij een librarian. */
+    record Koop(int aantal, String enchant, int level) implements Step {
+        public String titel() { return "Kopen: " + aantal + "x " + enchant + (level > 0 ? " " + level : ""); }
+    }
+    record Netherite() implements Step {
+        public String titel() { return "Gear naar netherite: ingots maken (zo nodig ancient debris halen) en upgraden"; }
+    }
+    record GebruikBlok(Pos pos) implements Step {
+        public String titel() { return "Rechtsklik op het blok op " + pos; }
+    }
+    record Opruimen() implements Step {
+        public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
+    }
     record Onthoud(String naam) implements Step {
         public String titel() { return "Onthoud deze plek als " + naam; }
     }
     record Vraag(String vraag) implements Step {
         public String titel() { return "Vraag: " + vraag; }
+    }
+    /** Verplaatsen ten opzichte van waar de speler op dat moment is. oost = +x, zuid = +z (noord is -z). */
+    record Beweeg(int oost, int omhoog, int zuid, boolean vliegen) implements Step {
+        public String titel() {
+            var parts = new ArrayList<String>();
+            if (zuid != 0) parts.add(Math.abs(zuid) + (zuid < 0 ? " noord" : " zuid"));
+            if (oost != 0) parts.add(Math.abs(oost) + (oost > 0 ? " oost" : " west"));
+            if (omhoog != 0) parts.add(Math.abs(omhoog) + (omhoog > 0 ? " omhoog" : " omlaag"));
+            return (vliegen ? "Vlieg " : "Loop ") + (parts.isEmpty() ? "nergens heen" : String.join(", ", parts));
+        }
+    }
+    /** Eén toets indrukken en loslaten, zoals jij een sneltoets van een mod gebruikt (bijvoorbeeld V voor Meteor Flight). */
+    record Toets(String toets) implements Step {
+        public String titel() { return "Druk op " + toets.toUpperCase(Locale.ROOT); }
     }
     record Wacht(int seconden) implements Step {
         public String titel() { return "Wacht " + seconden + " s"; }
@@ -51,12 +219,103 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** Wat de controle over de wereld moet weten. */
     interface Context {
         Pos place(String name);
-        /** Hoek A en B die je met "@ai hoek" hebt aangewezen, of null. */
-        Pos[] marked();
+        /** Twee hoeken (inclusief) van een gebied: "markering" (met "@ai hoek" aangewezen), "minihud" (een box-vorm van MiniHUD)
+         * of "litematica" (de huidige selectie). Gooit een uitleg als het gebied er niet is. */
+        Pos[] area(String source);
         boolean block(String id);
         boolean item(String id);
         int minY();
         int maxY();
+        /** De stappen (JSON-array) van een eigen vaardigheid die eerder lukte, of null. */
+        default String skill(String name) { return null; }
+    }
+
+    /** Herkent "graaf/mine het gebied in de minihud box (of litematica-selectie, markering) uit" zonder taalmodel. */
+    static String quickArea(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(mine|minen|graaf|graven|uitgraven|leeg|dig|uithakken|weghalen)\\b.*")) return null;
+        if (t.contains("minihud") || t.contains("mini hud") || t.contains("box") && !t.contains("litematica")) return "minihud";
+        if (t.contains("litematica") || t.contains("selectie")) return "litematica";
+        if (t.contains("markering") || t.contains("hoeken")) return "markering";
+        return null;
+    }
+    /** "ga naar de xp farm", "vlieg naar de nether portal", "ga naar 100 64 -20": de plek (naam of "x y z"), of null. */
+    static String quickGo(String text) {
+        var m = java.util.regex.Pattern.compile("(?i)^(?:@?ai\\s+)?(?:kan je |wil je |kun je )?(?:(?:ga|vlieg|loop|reis|breng me)\\s+)?(?:eens |even |nu |terug )*naar\\s+(.+?)(?:\\s+(?:gaan|vliegen|lopen|toe|reizen))?\\s*[.!?]*$").matcher(text.strip());
+        if (!m.matches()) return null;
+        String p = m.group(1).toLowerCase(Locale.ROOT).replaceAll("^(de|het|mijn|een)\\s+", "").strip();
+        return p.isEmpty() || p.split("\\s+").length > 5 ? null : p;
+    }
+    /** "ga naar 100 64 -20": een positie, of null. */
+    static Pos coords(String p) {
+        var m = java.util.regex.Pattern.compile("^(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(p.strip());
+        return m.matches() ? new Pos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))) : null;
+    }
+    /** "maak een iron pickaxe", "craft 16 torches", "kan je een stone axe maken": direct craften, of null. */
+    static Maak quickCraft(String text, Context ctx) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(craft\\w*|maak|maken|maakt)\\b.*") || quickMaterials(text)) return null;
+        String[] w = t.replaceAll("[^a-z0-9_ ]", " ").strip().split("\\s+");
+        int n = 1;
+        for (var x : w) if (x.matches("\\d{1,4}x?")) { n = Integer.parseInt(x.replace("x", "")); break; }
+        for (int len = 4; len >= 1; len--)
+            for (int i = 0; i + len <= w.length; i++) {
+                String id = String.join("_", java.util.Arrays.copyOfRange(w, i, i + len));
+                if (id.matches(".*\\d.*")) continue;
+                for (var cand : new String[] { id, id.replaceAll("es$", ""), id.replaceAll("s$", "") })
+                    if (cand.length() > 2 && ctx.item(cand)) return new Maak(cand, Math.max(1, Math.min(n, 64 * 36)));
+            }
+        return null;
+    }
+    /** Wat er uit de oven komt (de gewone dingen). */
+    static final Map<String, String> SMELT = Map.ofEntries(Map.entry("sand", "glass"), Map.entry("red_sand", "glass"), Map.entry("cobblestone", "stone"),
+        Map.entry("stone", "smooth_stone"), Map.entry("raw_iron", "iron_ingot"), Map.entry("raw_gold", "gold_ingot"), Map.entry("raw_copper", "copper_ingot"),
+        Map.entry("clay_ball", "brick"), Map.entry("netherrack", "nether_brick"), Map.entry("cactus", "green_dye"), Map.entry("kelp", "dried_kelp"),
+        Map.entry("wet_sponge", "sponge"), Map.entry("sandstone", "smooth_sandstone"), Map.entry("quartz_block", "smooth_quartz"), Map.entry("oak_log", "charcoal"),
+        Map.entry("cobbled_deepslate", "deepslate"), Map.entry("clay", "terracotta"), Map.entry("stone_bricks", "cracked_stone_bricks"), Map.entry("basalt", "smooth_basalt"));
+    static final Map<String, String> SMELT_NL = Map.ofEntries(Map.entry("zand", "sand"), Map.entry("rood_zand", "red_sand"), Map.entry("rode_zand", "red_sand"),
+        Map.entry("keien", "cobblestone"), Map.entry("kei", "cobblestone"), Map.entry("steen", "stone"), Map.entry("ruw_ijzer", "raw_iron"), Map.entry("ijzer", "raw_iron"),
+        Map.entry("ijzererts", "raw_iron"), Map.entry("ruw_goud", "raw_gold"), Map.entry("goud", "raw_gold"), Map.entry("gouderts", "raw_gold"), Map.entry("ruw_koper", "raw_copper"),
+        Map.entry("koper", "raw_copper"), Map.entry("kopererts", "raw_copper"), Map.entry("klei", "clay_ball"), Map.entry("kleiballen", "clay_ball"), Map.entry("cactussen", "cactus"),
+        Map.entry("kelp", "kelp"), Map.entry("zandsteen", "sandstone"), Map.entry("eikenhout", "oak_log"), Map.entry("stenen_bakstenen", "stone_bricks"));
+    /** "smelt 192 sand (en doe het in shulker 6)": met bestemming haalt Gather het zand, smelt het in jouw smelter en legt
+     * het glas weg; zonder bestemming alleen smelten. Of null. */
+    static Plan quickSmelt(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        var m = java.util.regex.Pattern.compile("\\b(?:smelt\\w*|bak|bakken)\\s+(?:(\\d{1,5})x?\\s+)?(?:stuks?\\s+)?([a-z_ ]+?)(?=$|[.,!]|\\s+(?:en|in|naar|tot|om|doe|leg|zet|stop)\\b)").matcher(t);
+        if (!m.find()) return null;
+        int n = m.group(1) == null ? 64 : Integer.parseInt(m.group(1));
+        String in = m.group(2).strip().replace(' ', '_');
+        in = SMELT_NL.getOrDefault(in, in); // "smelt 32 zand" (gezien: dat ging naar het taalmodel, dat het zand niet vond)
+        if (!SMELT.containsKey(in) && in.endsWith("s") && SMELT.containsKey(in.substring(0, in.length() - 1))) in = in.substring(0, in.length() - 1);
+        String out = SMELT.get(in);
+        if (out == null) return null;
+        var d = destination(text);
+        if (d == null) return new Plan(List.of(new Verwerk(in, n)), "", null);
+        // Eerst echt smelten, dan het resultaat wegleggen (anders pakt hij glas dat al in je kisten lag).
+        return new Plan(List.of(new Verwerk(in, n), new Wegleggen(Map.of(out, n), d.shulkers(), d.label(), d.kist())), "", null);
+    }
+    /** "leg shulker 19 (terug) in de kist (bij -1776 64 -2987)": één shulker op ID wegleggen. Of null. */
+    static Leg quickShulkerBack(String text) {
+        var m = java.util.regex.Pattern.compile("(?i)\\b(?:leg|doe|stop|zet)\\s+shulker\\s+([a-z]*\\d+)\\s+(?:weer\\s+)?(?:terug\\s+)?in\\s+(?:de\\s+|een\\s+|zijn\\s+)?(?:kist|vat)(?:\\s+(?:bij|op)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+))?").matcher(text);
+        if (!m.find()) return null;
+        return new Leg("shulker#" + m.group(1).toLowerCase(Locale.ROOT), m.group(2) == null ? null : m.group(2) + " " + m.group(3) + " " + m.group(4));
+    }
+    /** "haal het water weg in de minihud box": "water", "lava" of null. */
+    static String fluidIn(String text) {
+        String t = text.toLowerCase(Locale.ROOT);
+        if (!t.matches(".*\\b(water|lava)\\b.*") || !t.matches(".*\\b(weg\\w*|leeg\\w*|droog\\w*|dicht\\w*|eruit)\\b.*")) return null;
+        return t.matches(".*\\blava\\b.*") && !t.matches(".*\\bwater\\b.*") ? "lava" : "water";
+    }
+    static Plan area(String source, Context ctx) { return area(source, "alles", ctx); }
+    static Plan area(String source, String blok, Context ctx) {
+        var o = new JsonObject();
+        String where = source.equals("minihud") ? "de MiniHUD-box" : source.equals("litematica") ? "de Litematica-selectie" : "de markering";
+        o.addProperty("uitleg", blok.equals("alles") ? "Het gebied uit " + where + " uitgraven." : "Het " + blok + " uit " + where + " weghalen.");
+        var st = new JsonArray(); var g = new JsonObject();
+        g.addProperty("actie", "graaf_gebied"); g.addProperty("selectie", source); g.addProperty("blok", blok); st.add(g);
+        o.add("stappen", st);
+        return parse(o.toString(), ctx);
     }
 
     boolean risico() { return steps.stream().anyMatch(Step::risico); }
@@ -94,8 +353,19 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         List<Step> steps = new ArrayList<>();
         for (JsonElement e : arr) {
             if (!e.isJsonObject()) throw new IllegalArgumentException("Ongeldige stap.");
-            steps.add(step(e.getAsJsonObject(), ctx));
+            var so = e.getAsJsonObject();
+            // Een eigen vaardigheid: de stappen die eerder lukten, hier ingevoegd.
+            if (so.has("actie") && so.get("actie").isJsonPrimitive() && so.get("actie").getAsString().equals("vaardigheid")) {
+                String naam = string(so, "naam", 60, false);
+                String json = ctx.skill(naam);
+                if (json == null) throw new IllegalArgumentException("Ik ken geen vaardigheid \"" + naam + "\".");
+                for (var se : JsonParser.parseString(json).getAsJsonArray())
+                    if (se.isJsonObject() && !"vaardigheid".equals(se.getAsJsonObject().has("actie") ? se.getAsJsonObject().get("actie").getAsString() : "")) steps.add(step(se.getAsJsonObject(), ctx));
+                continue;
+            }
+            steps.add(step(so, ctx));
         }
+        if (steps.size() > 40) throw new IllegalArgumentException("Te veel stappen.");
         return new Plan(List.copyOf(steps), uitleg, null);
     }
 
@@ -106,6 +376,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "ga_naar" -> {
                 if (s.has("plek")) {
                     String naam = name(string(s, "plek", 28, false));
+                    if (Set.of("hier", "here", "huidige positie").contains(naam)) throw new IllegalArgumentException("Je bent al hier. Bedoel je een richting, zeg dan bijvoorbeeld \"20 blokken naar het noorden\".");
                     Pos p = ctx.place(naam);
                     if (p == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + naam + ".");
                     yield new GaNaar(naam, p);
@@ -115,15 +386,17 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             case "graaf_gebied" -> {
                 Pos a, b;
                 if (s.has("selectie")) {
-                    Pos[] m = ctx.marked();
-                    if (m == null) throw new IllegalArgumentException("Wijs eerst twee hoeken aan met " + "\"@ai hoek\".");
+                    String bron = string(s, "selectie", 20, false).toLowerCase(Locale.ROOT);
+                    if (!Set.of("markering", "minihud", "litematica").contains(bron)) bron = "markering";
+                    Pos[] m = ctx.area(bron);
                     a = m[0]; b = m[1];
                 } else { a = pos(s, "van", ctx); b = pos(s, "tot", ctx); }
                 String blok = s.has("blok") ? string(s, "blok", 40, false).replace("minecraft:", "") : "alles";
                 if (blok.equals("terrain") || blok.equals("terrein")) blok = "alles";
                 if (!blok.equals("alles") && !ctx.block(blok)) throw new IllegalArgumentException("Onbekend blok: " + blok + ".");
                 long w = 1L + Math.abs(a.x - b.x), h = 1L + Math.abs(a.y - b.y), d = 1L + Math.abs(a.z - b.z);
-                if (Math.max(w, Math.max(h, d)) > 64 || w * h * d > 32768) throw new IllegalArgumentException("Maximaal 32.768 blokken en 64 per as.");
+                // Grote gebieden deelt de AI zelf op in stukken (Skills.sections).
+                if (Math.max(w, d) > 1024 || h > 400 || w * h * d > 50_000_000L) throw new IllegalArgumentException("Maximaal 1024 blokken breed en 400 hoog.");
                 yield new Graaf(a, b, blok);
             }
             case "hak_bomen" -> new Hak(integer(s, "aantal", 1, 2304), s.has("straal") ? integer(s, "straal", 4, 48) : 24);
@@ -136,12 +409,53 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 String item = s.has("item") ? string(s, "item", 48, false).replace("minecraft:", "") : "alles";
                 if (!item.equals("alles") && !ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
                 String plek = s.has("plek") ? name(string(s, "plek", 28, false)) : null;
-                if (plek != null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
+                if (plek != null && coords(plek) == null && ctx.place(plek) == null) throw new IllegalArgumentException("Ik ken geen plek met de naam " + plek + ".");
                 yield new Leg(item.equals("alles") ? null : item, plek);
             }
             case "eet" -> new Eet();
+            case "repareer", "repareren" -> new Repareer();
+            case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "");
+            case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));
+            case "plaats_blok", "plaats" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                yield new Plaats(item, pos(s, "pos", ctx));
+            }
+            case "craft", "maak" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                yield new Maak(item, s.has("aantal") ? integer(s, "aantal", 1, 2304) : 1);
+            }
+            case "gebruik_blok", "rechtsklik" -> new GebruikBlok(pos(s, "pos", ctx));
+            case "gebruik_farm", "farm" -> {
+                String naam = name(string(s, "naam", 28, false));
+                if (ctx.place(naam) == null) throw new IllegalArgumentException("Ik ken geen farm met de naam " + naam + ".");
+                int m = s.has("minuten") ? s.get("minuten").getAsInt() : 5;
+                if (m < 1 || m > 120) throw new IllegalArgumentException("Minuten moet tussen 1 en 120 liggen.");
+                yield new GebruikFarm(naam, m);
+            }
+            case "verwerk", "smelt", "smelten" -> {
+                String item = string(s, "item", 48, false).replace("minecraft:", "");
+                if (!ctx.item(item)) throw new IllegalArgumentException("Onbekend item: " + item + ".");
+                int n = s.has("aantal") ? s.get("aantal").getAsInt() : 64;
+                if (n < 1 || n > 2304) throw new IllegalArgumentException("Aantal moet tussen 1 en 2304 liggen.");
+                yield new Verwerk(item, n);
+            }
+            case "opruimen", "sorteer", "inventaris_opruimen" -> new Opruimen();
             case "onthoud_plek" -> new Onthoud(name(string(s, "naam", 28, false)));
             case "vraag_gebruiker" -> new Vraag(string(s, "vraag", 200, false));
+            case "beweeg", "vlieg" -> {
+                int noord = opt(s, "noord"), zuid = opt(s, "zuid"), oost = opt(s, "oost"), west = opt(s, "west"), op = opt(s, "omhoog"), neer = opt(s, "omlaag");
+                int dz = zuid - noord, dx = oost - west, dy = op - neer;
+                if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) == 0) throw new IllegalArgumentException("Zeg hoeveel blokken en welke kant op.");
+                boolean fly = actie.equals("vlieg") || s.has("vliegen") && s.get("vliegen").isJsonPrimitive() && s.get("vliegen").getAsBoolean();
+                yield new Beweeg(dx, dy, dz, fly);
+            }
+            case "druk_toets", "toets" -> {
+                String t = string(s, "toets", 12, false).toLowerCase(Locale.ROOT).replace("key.keyboard.", "");
+                if (!t.matches("[a-z0-9]|f([1-9]|1[0-2])")) throw new IllegalArgumentException("Ik druk alleen letters, cijfers en F1 tot F12 in.");
+                yield new Toets(t);
+            }
             case "wacht" -> {
                 int sec = integer(s, "seconden", 1, 3600);
                 yield new Wacht(sec);
@@ -172,6 +486,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         if (d != Math.rint(d) || d < lo || d > hi) throw new IllegalArgumentException(k + " moet een geheel getal tussen " + lo + " en " + hi + " zijn.");
         return (int) d;
     }
+    private static int opt(JsonObject s, String k) { return s.has(k) ? integer(s, k, 0, 256) : 0; }
     private static Pos pos(JsonObject s, String k, Context ctx) {
         if (!s.has(k) || !s.get(k).isJsonArray() || s.getAsJsonArray(k).size() != 3) throw new IllegalArgumentException("Stap mist " + k + " als [x, y, z].");
         var tmp = new JsonObject();

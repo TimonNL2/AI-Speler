@@ -22,27 +22,77 @@ public final class Brain {
     private int step;
     private Skills.Task task;
     private final Deque<Skills.Task> extra = new ArrayDeque<>();
+    private int defendWait, sleepCheck; private long lastSleep, foodFetch;
     private boolean paused;
     private String info = "";
     private Memory memory;
     private String dim = "";
     private int idle;
 
-    Brain(Consumer<String> say) { this.say = say; }
+    Brain(Consumer<String> say) { this.say = s -> { Log.d("ZEGT", s); say.accept(s); }; }
+
+    /** Laat het taalmodel meedenken als een stap mislukt: krijgt de stap en de reden, true als het gaat nadenken. */
+    java.util.function.BiPredicate<String, String> helper;
+    private boolean waitingHelp; private int rethinks, recovering; private String failedMsg;
+    boolean waitingHelp() { return waitingHelp; }
+    /** Het taalmodel had een oplossing: die stappen eerst, daarna de rest van het plan na de mislukte stap. */
+    void helped(Plan p) {
+        if (plan == null || !waitingHelp) return;
+        waitingHelp = false;
+        var steps = new ArrayList<>(p.steps());
+        // Geen vragen tijdens een opdracht (timon wil dat hij doorloopt): een vraag uit de nieuwe aanpak laat ik weg.
+        steps.removeIf(st -> st instanceof Plan.Vraag);
+        if (steps.isEmpty()) { waitingHelp = true; unhelped(""); return; }
+        // De mislukte stap daarna opnieuw: anders zei hij "Klaar" terwijl het eigenlijke werk nooit gebeurde.
+        steps.addAll(plan.steps().subList(Math.min(step, plan.steps().size()), plan.steps().size()));
+        recovering = p.steps().size();
+        plan = new Plan(steps, plan.uitleg(), null); step = 0; task = null; extra.clear(); hands.settle();
+        say.accept("Nieuwe aanpak: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse("")
+            + (p.uitleg() == null || p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")"));
+    }
+    /** Geen oplossing: pauzeren zoals vroeger, met de reden. */
+    void unhelped(String extraInfo) {
+        if (!waitingHelp) return;
+        waitingHelp = false;
+        // Niet pauzeren maar doorgaan (timon 23-12): deze stap overslaan, de rest van het plan wel doen.
+        partial = true; task = null; extra.clear(); step++; stepRetries = 0; hands.settle();
+        say.accept(failedMsg.replaceAll(" Zeg \".*$", "") + (extraInfo == null || extraInfo.isBlank() ? "" : " " + extraInfo) + (plan != null && step < plan.steps().size() ? " Ik ga door met de volgende stap." : ""));
+    }
 
     boolean active() { return plan != null; }
     boolean paused() { return paused; }
     String status() {
         if (plan == null) return "";
         String t = !extra.isEmpty() ? extra.peek().titel() : task != null ? task.titel() : "";
-        return (paused ? "gepauzeerd • " : "") + "stap " + Math.min(step + 1, plan.steps().size()) + "/" + plan.steps().size() + (t.isEmpty() ? "" : " • " + t);
+        return (paused ? "gepauzeerd • " : waitingHelp ? "denkt na • " : "") + "stap " + Math.min(step + 1, plan.steps().size()) + "/" + plan.steps().size() + (t.isEmpty() ? "" : " • " + t);
     }
     String info() { return info; }
     Plan plan() { return plan; }
+    int step() { return step; }
 
+    // Verbinding weggevallen midden in een opdracht: onthouden, zodat "verder" (of F10) na opnieuw verbinden doorgaat.
+    private Plan lostPlan; private Skills.Task lostTask; private int lostStep; private String lostWhere = ""; private long lostAt;
+    void interrupted(String where) {
+        if (plan == null) return;
+        lostPlan = plan; lostTask = task; lostStep = step; lostWhere = where; lostAt = System.currentTimeMillis();
+    }
+    /** De opdracht die wegviel op deze server/wereld (binnen een uur), of null. */
+    String lost(String where) {
+        if (lostPlan == null || !where.equals(lostWhere) || System.currentTimeMillis() - lostAt > 3_600_000L) return null;
+        return lostTask != null ? lostTask.titel() : lostPlan.steps().isEmpty() ? "opdracht" : lostPlan.steps().get(Math.min(lostStep, lostPlan.steps().size() - 1)).titel();
+    }
+    boolean resumeLost(String where, Memory m) {
+        if (lost(where) == null || plan != null) return false;
+        plan = lostPlan; step = lostStep; task = lostTask; memory = m; paused = false; idle = 0; extra.clear(); hands.settle();
+        if (task instanceof Gather g) g.reconnected(m); else if (task != null) task.reset();
+        lostPlan = null; lostTask = null;
+        say.accept("Ik ga verder waar ik was voordat de verbinding wegviel.");
+        return true;
+    }
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
-        plan = p; step = 0; task = null; paused = false; memory = m; info = "";
+        lostPlan = null; lostTask = null;
+        plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
     void pause(String why) {
@@ -52,19 +102,117 @@ public final class Brain {
     }
     void resume() {
         if (plan == null) { say.accept("Er is geen taak om te hervatten."); return; }
-        paused = false; idle = 0;
+        paused = false; idle = 0; hands.settle();
         if (task != null) task.reset();
         for (var t : extra) t.reset();
         say.accept("Ik ga verder.");
     }
     void skip() {
         if (plan == null) return;
-        extra.clear(); task = null; step++; paused = false;
+        extra.clear(); task = null; step++; paused = false; hands.settle();
         say.accept("Stap overgeslagen.");
     }
+    private boolean rescuing;
+    /** Houdt de springtoets vast zolang je onder water bent met minder dan driekwart lucht; laat hem los zodra je boven bent. */
+    private long lavaSince;
+    /** Uit de lava: naar de dichtstbijzijnde droge plek kijken, springen en vooruit (in lava zwem je zo omhoog en eruit).
+     * Gaat voor alles, ook zonder opdracht en ook als de opdracht net stopte (gezien: noodstop in lava, daarna weigerde
+     * alles en bleef hij erin staan). Niet als je zelf een looptoets indrukt. */
+    private Skills.Task escape;
+    private BlockPos lastSafe; private String lastSafeDim = "";
+    private static String dimKey(Minecraft c) { return c.level.dimension().toString(); }
+    /** Onthoud waar ik het laatst veilig op de grond stond (om bij lava naartoe te vliegen). */
+    private void markSafe(Minecraft c) {
+        var p = c.player;
+        if (p == null || !p.onGround() || p.isInLava() || p.isOnFire() || p.isInWater() || nearLava(c)) return;
+        lastSafe = p.blockPosition(); lastSafeDim = dimKey(c);
+    }
+    private boolean lavaEscape(Minecraft c) {
+        var p = c.player;
+        markSafe(c);
+        boolean in = p != null && p.isAlive() && (p.isInLava() || lavaSince != 0 && p.isOnFire() && System.currentTimeMillis() - lavaSince < 20_000 && nearLava(c));
+        if (!in || Hands.physicalMoveKey(c)) {
+            if (lavaSince != 0) { lavaSince = 0; escape = null; hands.releaseAll(c); Log.d("VEILIG", "uit de lava"); }
+            return false;
+        }
+        if (lavaSince == 0) { lavaSince = System.currentTimeMillis(); escape = null; Log.d("VEILIG", "in de lava" + hazard(c) + ": ik ga eruit"); }
+        if (c.gui.screen() != null) Hands.closeScreen(c);
+        var safe = dry(c);
+        // Geen droge plek vlakbij (gezien 23-12: midden in het lavameer van de nether, alleen springen hield hem drijvend):
+        // vliegen naar de laatste plek waar ik veilig stond, of anders recht omhoog.
+        if (safe == null && Skills.Fly.canFly(c)) {
+            if (escape == null) {
+                var me = p.blockPosition();
+                // Opzij naar de kant, niet omhoog: brandend in de nether zak je elke tik, ook als je snel omhoog gaat (timon 23-12).
+                var shore = dry(c, 24);
+                var to = shore != null ? shore.above(1)
+                    : lastSafe != null && lastSafe.distSqr(me) < 64 * 64 && lastSafeDim.equals(dimKey(c)) ? lastSafe.above(1) : me.above(8);
+                var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen"); f.escaping = true; escape = f;
+                Log.d("VEILIG", "geen droge plek vlakbij: ik vlieg eruit naar " + (shore != null ? "de kant" : to.equals(me.above(8)) ? "boven" : "waar ik net veilig stond"));
+            }
+            var st = escape.tick(c, hands);
+            if (st.state() != Skills.State.BEZIG) escape = null;
+            return true;
+        }
+        escape = null;
+        if (safe != null) Skills.look(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(safe).add(0, 1, 0), 8);
+        hands.hold(c, Hands.Key.SPRING, true);
+        hands.hold(c, Hands.Key.VOORUIT, safe != null);
+        hands.hold(c, Hands.Key.SPRINT, safe != null);
+        return true;
+    }
+    private static boolean nearLava(Minecraft c) {
+        var b = c.player.blockPosition();
+        for (var q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 1, 1))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+        return false;
+    }
+    /** Dichtstbijzijnde plek binnen 6 blokken om op te staan: vaste grond, twee blokken vrij, geen lava of vuur. */
+    private static BlockPos dry(Minecraft c) { return dry(c, 6); }
+    private static BlockPos dry(Minecraft c, int r) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
+        for (var q : BlockPos.betweenClosed(me.offset(-r, -1, -r), me.offset(r, Math.max(3, r / 3), r))) {
+            var lv = c.level;
+            if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) || lv.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            if (!lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() || !lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty()) continue;
+            var below = q.below(); var bs = lv.getBlockState(below);
+            if (bs.getCollisionShape(lv, below).isEmpty() || lv.getFluidState(below).is(net.minecraft.tags.FluidTags.LAVA)) continue;
+            String id = World.id(lv.getBlockState(q));
+            if (id.endsWith("fire") || World.id(bs).endsWith("magma_block")) continue;
+            double d = q.distSqr(me);
+            if (d < bd) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
+    private int fallKey;
+    /** Ik val diep (niet vliegend, geen elytra): meteen vliegen aanzetten met de vliegtoets. */
+    private boolean fallCatch(Minecraft c) {
+        var p = c.player; String key = ClientMods.flightKey();
+        if (p == null || key == null) return false;
+        if (fallKey > 0) { if (++fallKey == 3) Hands.pressRaw(c, key, false); if (fallKey > 6) fallKey = 0; return true; }
+        if (p.getDeltaMovement().y < -.8 && !Skills.Fly.flying(c) && !p.isFallFlying() && !p.isInWater()) {
+            int air = 0; var q = p.blockPosition().mutable();
+            while (air < 8 && c.level.getBlockState(q.move(0, -1, 0)).getCollisionShape(c.level, q).isEmpty() && c.level.getFluidState(q).isEmpty()) air++;
+            if (air > 6) { Log.d("VEILIG", "ik val (" + String.format(java.util.Locale.ROOT, "%.1f", p.getDeltaMovement().y) + "): vliegen aan"); hands.releaseAll(c); Hands.pressRaw(c, key, true); fallKey = 1; return true; }
+        }
+        return false;
+    }
+    private boolean lifeguard(Minecraft c) {
+        var p = c.player;
+        boolean need = p != null && p.isAlive() && c.gui.screen() == null && p.isUnderWater()
+            && p.getAirSupply() < (rescuing ? p.getMaxAirSupply() - 10 : p.getMaxAirSupply() * 3 / 4) && !Hands.physicalMoveKey(c);
+        if (need) {
+            if (!rescuing) { rescuing = true; Log.d("VEILIG", "onder water met weinig lucht (" + p.getAirSupply() + "): ik zwem omhoog"); }
+            hands.hold(c, Hands.Key.SPRING, true);
+            return true;
+        }
+        if (rescuing) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht (" + (p == null ? "?" : p.getAirSupply()) + ")"); }
+        return false;
+    }
     void stop(String why) { if (plan != null) { stopQuiet(Minecraft.getInstance()); say.accept(why); } }
+    /** Zonder melding stoppen (de AI die zelf speelt kiest zelf wat hij nu doet). */
+    void abandon() { stopQuiet(Minecraft.getInstance()); }
     private void stopQuiet(Minecraft c) {
-        plan = null; task = null; extra.clear(); paused = false; release();
+        plan = null; task = null; extra.clear(); paused = false; waitingHelp = false; rethinks = 0; recovering = 0; release();
     }
     void release() {
         var c = Minecraft.getInstance();
@@ -72,70 +220,474 @@ public final class Brain {
         playing = false; Recorder.botActive = false;
     }
 
+    private boolean pauseFocusOff;
+    private net.minecraft.world.phys.Vec3 lastPos; private int lastInv = -1, stillTicks; private String lastTitle = "", stillDoing = "", stillTitle = "";
+    private long stillStart;
+    /** Pauzelogboek: elke stilstand van 1 seconde of langer tijdens een taak (tijd, duur, plek, taak, waar hij op wachtte). */
+    static final java.util.Deque<String> pauses = new java.util.ArrayDeque<>();
+    /** Meet voortgang (bewegen, inventaris, taaktitel met tellers, menu). Geeft true als hij nu stilstaat. */
+    private Float lastYaw; private double spinYaw; private int spinTicks; private net.minecraft.world.phys.Vec3 spinFrom;
+    private net.minecraft.world.phys.Vec3 anchor; private long anchorT; private int anchorInv; private String anchorTitle;
+    private BlockPos lastStuckAt; private long lastStuckT;
+    /** Al 10 s binnen 2 blokken van hetzelfde punt, zonder iets erbij in de inventaris en zonder voortgang in de titel. */
+    /** Taken waarbij ik juist stil hoor te staan (xp-farm, enchanten, anvil, ruilen), ook als ze in een grotere taak zitten
+     * (gezien 23-12: in de xp-farm tilde "loskomen" hem elke 10 s 4 blokken omhoog, weg van de mobs). */
+    static boolean stationary(Skills.Task run) {
+        String t = run.titel();
+        return t.contains("xp-farm") || t.contains("Enchanten") || t.contains("Anvil") || t.contains("Ruilen") || t.contains("Smithing") || t.contains("Grindstone") || t.contains("Op de plek gaan staan");
+    }
+    private long lastMoveKeyT;
+    private boolean boxed(Minecraft c, Skills.Task run) {
+        var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+        String t = run.titel() + "|" + run.doing();
+        long now = System.currentTimeMillis();
+        // Alleen "vast" als ik ook echt probeer te bewegen. Gezien: een toets indrukken op de xp-farm-plek (1 block ruimte)
+        // gaf na 10 s "Los komen" en een omgedraaide camera.
+        if (hands.moving()) lastMoveKeyT = now;
+        if (now - lastMoveKeyT > 2000) { anchor = null; return false; }
+        if (anchor == null || p.position().distanceToSqr(anchor) > 2 * 2 || inv != anchorInv || !t.equals(anchorTitle)) {
+            anchor = p.position(); anchorT = now; anchorInv = inv; anchorTitle = t; return false;
+        }
+        return now - anchorT > 10_000;
+    }
+    private boolean progress(Minecraft c, Skills.Task run) {
+        var p = c.player;
+        int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+        String title = run.titel() + "|" + (c.gui.screen() == null ? "" : c.gui.screen().getClass().getSimpleName());
+        boolean moved = lastPos == null || p.position().distanceToSqr(lastPos) > .0025 || inv != lastInv || !title.equals(lastTitle);
+        // Rondjes draaien zonder op te schieten (gezien in een test): melden met wat hij toen deed.
+        if (lastYaw != null) spinYaw += Math.abs(net.minecraft.util.Mth.wrapDegrees(p.getYRot() - lastYaw));
+        lastYaw = p.getYRot();
+        if (spinFrom == null) spinFrom = p.position();
+        if (++spinTicks >= 200) {
+            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3) note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing()));
+            spinTicks = 0; spinYaw = 0; spinFrom = p.position();
+        }
+        lastPos = p.position(); lastInv = inv; lastTitle = title;
+        if (moved) {
+            if (stillTicks >= 20) logPause(c, stillTicks);
+            stillTicks = 0; return false;
+        }
+        if (stillTicks == 0) { stillStart = System.currentTimeMillis(); stillTitle = run.titel(); }
+        if (stillTicks == 10) stillDoing = run.doing();
+        stillTicks++;
+        return true;
+    }
+    /** Een losse melding in het pauzelogboek (webinterface en aispeler/pauzes.log), voor dingen die stil mislukken. */
+    static void note(String text) {
+        String line = java.time.LocalTime.now().withNano(0) + "  MELDING  " + text;
+        synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
+        AiSpeler.LOG.info("Melding: {}", text);
+        Log.d("MELDING", text);
+        writeLog(line);
+    }
+    private static void writeLog(String line) {
+        try {
+            var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("pauzes.log");
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, java.time.LocalDate.now() + " " + line + System.lineSeparator(), java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException | RuntimeException e) { }
+    }
+    private void logPause(Minecraft c, int ticks) {
+        var b = c.player.blockPosition();
+        String line = java.time.LocalTime.ofInstant(java.time.Instant.ofEpochMilli(stillStart), java.time.ZoneId.systemDefault()).withNano(0)
+            + "  " + String.format(java.util.Locale.ROOT, "%.1f s", ticks / 20.0) + "  " + b.getX() + " " + b.getY() + " " + b.getZ()
+            + "  " + stillTitle + (stillDoing.isEmpty() ? "" : "  — " + stillDoing);
+        synchronized (pauses) { pauses.addLast(line); while (pauses.size() > 200) pauses.removeFirst(); }
+        AiSpeler.LOG.info("Pauze: {}", line);
+        Log.d("PAUZE", line);
+        // Ook in een vast bestand: <instance>/minecraft/aispeler/pauzes.log (nieuwste onderaan).
+        try {
+            var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("pauzes.log");
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Files.writeString(f, java.time.LocalDate.now() + " " + line + System.lineSeparator(), java.nio.charset.StandardCharsets.UTF_8,
+                java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (java.io.IOException | RuntimeException e) { }
+    }
+    /** Mag ik hieruit pakken: jouw regels, en geen lava of vuur vlakbij. */
+    private boolean takeOk(Memory.Chest ch) { return memory.mayTake(ch) && !World.hot(Minecraft.getInstance().level, new BlockPos(ch.x(), ch.y(), ch.z())); }
+    private long burnSince; private float burnHealth;
+    /** Het dichtstbijzijnde vuur-, lava- of magmablok binnen 3 blokken, of null. */
+    static BlockPos hazardAt(Minecraft c) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (var q : BlockPos.betweenClosed(me.offset(-3, -2, -3), me.offset(3, 2, 3))) {
+            String id = World.id(c.level.getBlockState(q));
+            if (!(id.endsWith("fire") || id.endsWith("lava") || id.endsWith("magma_block") || id.endsWith("campfire"))) continue;
+            double d = q.distSqr(me); if (d < bd) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
+    /** Voor de melding: welk blok en waar. */
+    static String hazard(Minecraft c) {
+        var q = hazardAt(c);
+        return q == null ? " (geen vuur of lava gezien binnen 3 blokken)" : " (" + World.id(c.level.getBlockState(q)).replace("minecraft:", "") + " bij " + q.toShortString() + ")";
+    }
+    private boolean buried;
+    /** Stikken in een block (gezien: gravel viel in de gang op zijn hoofd, van 19 naar 6 levens zonder dat er iets
+     * gebeurde): altijd eerst, ook zonder opdracht. Schep in de hand voor gravel en zand, aanval vasthouden tot hoofd en
+     * voeten vrij zijn; de kolom erboven valt na, dus gewoon doorgaan. */
+    private boolean unbury(Minecraft c) {
+        var p = c.player;
+        if (p == null || !p.isAlive() || c.gui.screen() != null) { if (buried) { hands.hold(c, Hands.Key.AANVAL, false); buried = false; } return false; }
+        if (!p.isInWall()) { if (buried) { hands.hold(c, Hands.Key.AANVAL, false); buried = false; Log.d("VEILIG", "weer vrij"); } return false; }
+        var head = BlockPos.containing(p.getEyePosition());
+        var target = !c.level.getBlockState(head).isAir() ? head : p.blockPosition();
+        var st = c.level.getBlockState(target);
+        if (!buried) { buried = true; Log.d("VEILIG", "ik stik in " + World.id(st).replace("minecraft:", "") + " bij " + target.toShortString() + ": weghakken"); }
+        int tool = Skills.bestTool(c, st);
+        if (tool >= 0 && tool < 9 && p.getInventory().getSelectedSlot() != tool) hands.hotbar(c, tool);
+        Skills.look(c, net.minecraft.world.phys.Vec3.atCenterOf(target), 30);
+        hands.hold(c, Hands.Key.AANVAL, true);
+        return true;
+    }
     void tick(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
-        if (plan == null || paused) { if (playing) release(); return; }
+        // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
+        boolean busy = plan != null && !paused && !waitingHelp;
+        if (busy && c.options.pauseOnLostFocus) { c.options.pauseOnLostFocus = false; pauseFocusOff = true; }
+        else if (!busy && pauseFocusOff) { c.options.pauseOnLostFocus = true; pauseFocusOff = false; }
+        if (busy && !c.isWindowActive() && c.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) Hands.closeScreen(c);
+        // Redder in nood, ook zonder opdracht: onder water en weinig lucht → springtoets vasthouden (omhoog zwemmen).
+        // Gezien (23-12): het personage stond stil onder water terwijl de client openstond, en verdronk bijna.
+        if (lavaEscape(c)) {
+            if (plan != null && System.currentTimeMillis() - lavaSince > 20_000) stop("Noodstop: ik kom al 20 seconden niet uit de lava" + hazard(c) + ". Neem het over.");
+            return;
+        }
+        if (unbury(c)) return;
+        if (plan != null && !paused && fallCatch(c)) return;
+        if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
+        // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
+        if (plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
+            && c.player != null && c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40) {
+            boolean was = rescuing; rescuing = true; if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
+            hands.hold(c, Hands.Key.SPRING, true); return;
+        }
+        if (rescuing && plan != null && !paused && !waitingHelp) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht"); }
+        if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
-        if (p.getHealth() <= 6) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
-        if (p.isInLava() || p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) { stop("Noodstop: vuur of lava."); return; }
+        // Weinig levens: stoppen, behalve als ik nog word aangevallen. Dan verdedig ik me eerst, want stilstaan is erger.
+        if (p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.attackers(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
+
+        // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
+        // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
+        if (p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) {
+            long now = System.currentTimeMillis();
+            if (burnSince == 0) {
+                burnSince = now; burnHealth = p.getHealth();
+                var hz = hazardAt(c); Log.d("VEILIG", "in brand" + hazard(c) + ", ik ga er weg");
+                if (hz != null) {
+                    // Een veilige plek kiezen: vaste grond, geen lava binnen 3, zo ver mogelijk van het vuur. Geen? Dan blijven
+                    // staan (gezien: "weg van het vuur" liep zo de lava in).
+                    var me = p.blockPosition(); BlockPos best = null; double bd = -1;
+                    for (int dx = -4; dx <= 4; dx += 2) for (int dz = -4; dz <= 4; dz += 2) for (int dy = -1; dy <= 1; dy++) {
+                        var q = me.offset(dx, dy, dz);
+                        if (!c.level.getBlockState(q).isAir() || !c.level.getBlockState(q.above()).isAir() || c.level.getBlockState(q.below()).isAir()) continue;
+                        if (Resources.Dig.hotNear(c.level, q, 3) || Resources.Dig.fireNear(c.level, q, 1)) continue;
+                        double d = q.distSqr(hz); if (d > bd) { bd = d; best = q; }
+                    }
+                    if (best != null) extra.push(new Skills.Walk(best, 1.0, "weg van het vuur"));
+                    else Log.d("VEILIG", "geen veilige plek om heen te gaan, ik blijf staan");
+                }
+            } else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
+        } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
         if (p.isUnderWater() && p.getAirSupply() < 90) { stop("Noodstop: bijna geen lucht meer."); return; }
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
-        if (screen == null && hands.humanInput(c)) { pause("Je nam het over, dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
+        if (screen != null) hands.settle();
+        if (screen == null && hands.humanInput(c)) { pause("Je nam het over (" + hands.reason + "), dus ik pauzeer. Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); return; }
         boolean ownScreen = screen instanceof AbstractContainerScreen<?>;
+        // In bed (de chat staat dan open): het slapen gewoon laten doorlopen tot het ochtend is.
+        if (screen instanceof net.minecraft.client.gui.screens.InBedChatScreen && extra.peek() instanceof Skills.Sleep sl) {
+            var st = sl.tick(c, hands);
+            if (st.state() != Skills.State.BEZIG) { extra.pop(); hands.releaseAll(c); }
+            return;
+        }
         if (screen != null && !ownScreen) {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
             hands.releaseAll(c); playing = false; Recorder.botActive = false;
             if (screen instanceof ChatScreen) return;
-            if (++idle > 20 * 60) pause("Er staat al een minuut een menu open. Ik pauzeer.");
+            if (++idle > 20 * 60) { Hands.closeScreen(c); idle = 0; Log.d("BRAIN", "menu stond een minuut open, ik sluit het en ga door"); }
             return;
         }
         idle = 0;
         playing = true; Recorder.botActive = true;
         Hands.fallback(c);
 
+        // Bijzaken: mobs die mij aanvallen eerst verjagen (timon 23-12: hij werd aangevallen en deed niets terug).
+        if (!(extra.peek() instanceof Skills.Defend) && defendWait-- <= 0) {
+            defendWait = 5;
+            var a = Skills.attackers(c, 5);
+            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend()); }
+        }
+        // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
+        if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
+            var b = Skills.bed(c, 48, q -> memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
+            if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c);
+                // Daarna te voet terug naar waar ik buiten stond (gezien: na het slapen vliegen aan in het huisje en tegen
+                // het plafond duwen tot alles mislukte).
+                var out = p.blockPosition().mutable(); for (int k = 0; k < 40 && c.level.getBlockState(out.below()).getCollisionShape(c.level, out.below()).isEmpty(); k++) out.move(0, -1, 0);
+                extra.push(new Skills.Walk(out.immutable(), 2, "waar ik voor het slapen stond"));
+                extra.push(new Skills.Sleep(b)); }
+        }
         // Bijzaken: eten.
         int food = p.getFoodData().getFoodLevel();
-        if (extra.isEmpty() && (food <= 6 || food <= 14 && p.getHealth() < 14) && Skills.count(c, Skills::food) > 0 && !(task instanceof Skills.Eat))
-            extra.push(new Skills.Eat());
+        // timon 23-12: "zorg dat hij blijft eten als de hunger low is". Bij 14 of minder (7 drumsticks) eten, steeds weer tot
+        // het weer vol genoeg is; bij 6 of minder ook midden in een bijzaak.
+        boolean hungry = food <= 14 || p.getHealth() < 18 && food < 20;
+        if (hungry && (extra.isEmpty() || food <= 6 && !(extra.peek() instanceof Skills.Eat)) && !(task instanceof Skills.Eat)) {
+            if (Skills.count(c, Skills::food) > 0) extra.push(new Skills.Eat());
+            else if (memory != null && System.currentTimeMillis() - foodFetch > 120_000) {
+                // Geen eten bij me: uit de dichtstbijzijnde kist die ik ken met eten erin.
+                foodFetch = System.currentTimeMillis();
+                Memory.Chest best = null; double bd = 1e18; var me = p.blockPosition();
+                for (var ch : memory.chests()) {
+                    if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+                    boolean has = ch.items().entrySet().stream().anyMatch(e -> e.getValue() > 0 && Skills.foodId(e.getKey()));
+                    double d = me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()));
+                    if (has && d < bd && d < 300 * 300) { bd = d; best = ch; }
+                }
+                if (best != null) {
+                    Log.d("ETEN", "honger en geen eten bij me: eten halen uit de kist bij " + best.x() + " " + best.y() + " " + best.z());
+                    extra.push(new Skills.Chest(new BlockPos(best.x(), best.y(), best.z()), true, Skills::food, 32, "Eten ophalen"));
+                } else if (food <= 6) say.accept("Ik heb honger en geen eten bij me, en ik ken geen kist met eten.");
+            }
+        }
+
+        // Bijzaken: gereedschap bijna op en er is een xp-farm bekend: eerst repareren, daarna terug en verder.
+        if (extra.isEmpty() && repairWait-- <= 0) { repairWait = 100; repair(c, false); }
 
         Skills.Task run = !extra.isEmpty() ? extra.peek() : current(c);
         if (run == null) return;
+        if (++logTick % 10 == 0) {
+            var v = p.getDeltaMovement();
+            Log.d("BEWEGING", String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f  v %.2f %.2f %.2f  kijk %.0f/%.0f  toetsen %s%s%s%s  | %s | %s",
+                p.getX(), p.getY(), p.getZ(), v.x, v.y, v.z, p.getYRot(), p.getXRot(), hands.heldKeys(),
+                p.onGround() ? " grond" : "", Skills.Fly.flying(c) ? " vliegt" : "", p.horizontalCollision ? " muur" : "",
+                run.titel(), run.doing()));
+        }
         Skills.Status s;
         try { s = run.tick(c, hands); }
         catch (RuntimeException e) { AiSpeler.LOG.error("Vaardigheid mislukt", e); stop("Er ging iets mis: " + e.getClass().getSimpleName() + ". Zie logs/latest.log."); return; }
+        // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
+        // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
+        if (s.state() == Skills.State.BEZIG && progress(c, run)) {
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep || stationary(run);
+            if (!exempt && stillTicks > 20 * 25) {
+                String why = run.doing();
+                stillTicks = 0;
+                if (run.unstick("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".")) { hands.releaseAll(c); return; }
+                s = Skills.Status.fail("Ik kom al 25 seconden niet verder" + (why.isEmpty() ? "" : " (" + why + ")") + ".");
+            }
+        }
+        // Vast op één plek (binnen 2 blokken, niets erbij, de taak meldt geen voortgang) terwijl ik wel beweeg: heen en weer,
+        // tegen een plafond, tegen een wandje springen. Na 10 s: los komen en dan opnieuw. Nog eens op dezelfde plek binnen
+        // 90 s: dan pas opgeven (zoals na 25 s stilstand).
+        if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && boxed(c, run)) {
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+            if (!exempt) {
+                var here = c.player.blockPosition();
+                boolean again = lastStuckAt != null && lastStuckAt.distSqr(here) < 4 * 4 && System.currentTimeMillis() - lastStuckT < 90_000;
+                lastStuckAt = here; lastStuckT = System.currentTimeMillis(); anchor = null;
+                String why = "Ik hang al 10 seconden op dezelfde plek" + (run.doing().isEmpty() ? "" : " (" + run.doing() + ")") + ".";
+                note(why + " " + run.titel());
+                if (!again) { hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); return; }
+                if (run.unstick(why)) { hands.releaseAll(c); return; }
+                s = Skills.Status.fail(why);
+            }
+        }
+        if (s.state() == Skills.State.KLAAR && s.info() != null && (s.info().startsWith("Deels") || s.info().contains("Ik stop"))) partial = true;
+        if (s.state() != Skills.State.BEZIG) Log.d("TAAK", s.state() + " " + run.titel() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()));
         switch (s.state()) {
             case BEZIG -> {}
             case KLAAR -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) extra.pop();
-                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; }
+                else { if (!s.info().isEmpty()) say.accept(s.info()); task = null; step++; stepRetries = 0; if (recovering > 0) recovering--; else rethinks = 0; }
             }
             case MISLUKT -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) { extra.pop(); if (!s.info().isEmpty()) say.accept(s.info()); }
-                else pause("Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
-                    + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".");
+                else {
+                    failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
+                        + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
+                    // Eerst zelf nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
+                    // Niet in de nether (gezien: het taalmodel stuurde hem naar een fortress en daarna naar het lavameer).
+                    boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
+                    if (!nether && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
+                        rethinks++; waitingHelp = true; release();
+                        say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
+                    } else if (stepRetries < 1 && !s.info().startsWith("Ik stop:")) {
+                        // Niet pauzeren (timon 23-12: "zorg dat hij doorloopt en niet stopt, het maakt niet uit hoe lang hij
+                        // erover doet"): eerst dezelfde stap nog een keer, opnieuw opgebouwd vanaf waar ik nu sta.
+                        stepRetries++; task = null; partial = true;
+                        say.accept("Dat lukte niet (" + s.info() + "). Ik probeer het nog een keer.");
+                    } else if (step + 1 < plan.steps().size()) {
+                        stepRetries = 0; task = null; step++; partial = true;
+                        say.accept("Dit lukte niet: " + s.info() + " Ik sla deze stap over en ga door met de volgende.");
+                    } else {
+                        partial = true; task = null; step++;
+                        say.accept("Dit lukte niet: " + s.info());
+                    }
+                }
             }
             case OPSLAG_NODIG -> storage(c);
         }
     }
 
-    /** Inventaris vol: wegbrengen naar de kist bij "opslag" (of de dichtstbijzijnde bekende kist) en terugkeren. */
+    private int repairWait, logTick;
+    private final Set<String> warnedWorn = new HashSet<>();
+    /** Versleten gereedschap met Mending en een bekende xp-farm: erheen, mobs slaan tot het weer heel is, terug.
+     * Met asked=true (opdracht "repareer") ook zonder dat het bijna op is, en met uitleg als het niet kan. */
+    boolean repair(Minecraft c, boolean asked) {
+        if (memory == null) return false;
+        var inv = c.player.getInventory();
+        net.minecraft.world.item.ItemStack worst = null;
+        for (int i = 0; i < 36; i++) {
+            var s = inv.getItem(i);
+            if (s.isEmpty() || !s.isDamageableItem() || s.getDamageValue() == 0) continue;
+            boolean need = asked ? !Skills.repaired(s.getMaxDamage(), s.getDamageValue()) : Skills.worn(s.getMaxDamage(), s.getDamageValue());
+            if (!need) continue;
+            if (!Skills.mending(s)) {
+                if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren.");
+                continue;
+            }
+            if (worst == null || (double) s.getDamageValue() / s.getMaxDamage() > (double) worst.getDamageValue() / worst.getMaxDamage()) worst = s;
+        }
+        // Ook je armor (timon 23-12: "mijn armor was low"). Mending verdeelt de xp over wat je draagt en vasthoudt.
+        net.minecraft.world.entity.EquipmentSlot worstArmor = null;
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[] { net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET }) {
+            var s = c.player.getItemBySlot(slot);
+            if (s.isEmpty() || !s.isDamageableItem() || s.getDamageValue() == 0) continue;
+            boolean need = asked ? !Skills.repaired(s.getMaxDamage(), s.getDamageValue()) : Skills.worn(s.getMaxDamage(), s.getDamageValue());
+            if (!need) continue;
+            if (!Skills.mending(s)) { if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren."); continue; }
+            if (worstArmor == null || (double) s.getDamageValue() / s.getMaxDamage() > (double) c.player.getItemBySlot(worstArmor).getDamageValue() / c.player.getItemBySlot(worstArmor).getMaxDamage()) worstArmor = slot;
+        }
+        if (worst == null && worstArmor != null) worst = c.player.getItemBySlot(worstArmor);
+        if (worst == null) { if (asked) say.accept("Niets te repareren: geen beschadigd gereedschap of armor met Mending."); return false; }
+        Memory.Place farm = null; String farmName = null;
+        for (var e : memory.places().entrySet())
+            if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
+        if (farm == null) { // een plek waar je xp krijgt (zelf ontdekt of meegekeken), ook als hij anders heet
+            String n = memory.spotFor("xp", dim);
+            if (n != null && memory.place(n) != null) { farm = memory.place(n); farmName = n; }
+        }
+        if (farm == null) {
+            if (asked || warnedWorn.add("farm")) say.accept(worst.getHoverName().getString() + " is bijna op. Ga in je xp-farm staan en zeg \"" + AiSpeler.prefix() + " onthoud xp farm\", dan ga ik daar voortaan zelf repareren.");
+            return false;
+        }
+        hands.releaseAll(c);
+        var back = c.player.blockPosition();
+        if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        var spot = memory.spot(farmName);
+        extra.push(worstArmor != null && c.player.getItemBySlot(worstArmor) == worst ? new Skills.Repair(worstArmor, spot) : new Skills.Repair(worst.getItem(), spot));
+        if (spot != null && spot.dim().equals(dim)) extra.push(new Skills.Assume(spot));
+        extra.push(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
+        say.accept(worst.getHoverName().getString() + " is bijna op. Ik ga naar " + farmName + " om te repareren" + (asked ? "." : " en kom daarna terug."));
+        return true;
+    }
+
+    /** Inventaris vol: alles gesorteerd wegbrengen (elk item naar een kist waar het al in zit, de rest naar "opslag")
+     * en terugkeren. */
     private void storage(Minecraft c) {
         hands.releaseAll(c);
-        BlockPos box = chestNear(c, "opslag");
-        if (box == null) { pause("Mijn inventaris is vol. Zeg \"" + AiSpeler.prefix() + " onthoud opslag\" bij je kist en open hem een keer, dan breng ik spullen daar voortaan zelf heen."); return; }
         var back = c.player.blockPosition();
-        extra.push(new Skills.Walk(back, 1, "terug naar het werk"));
-        extra.push(new Skills.Chest(box, false, s -> true, Integer.MAX_VALUE, "Spullen wegbrengen"));
-        say.accept("Inventaris vol. Ik breng spullen weg en kom terug.");
+        // Kisten binnen 200 blokken: eerst waar het al in zit, dan lege of onbekende, dan met ruimte. Anders shulker of nieuwe kist.
+        if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol, maar er is niets dat ik weg kan leggen (alleen gereedschap en eten)."); return; }
+        say.accept("Inventaris vol. Ik leg alles weg in kisten in de buurt (binnen 200 blokken) en kom terug.");
+    }
+    /** Geen kist in de buurt: een shulker met ruimte neerzetten, vullen en weer oppakken, of een kist uit je inventaris
+     * neerzetten en vullen (die onthoudt hij dan). */
+    boolean stashHere(Minecraft c, boolean returnAfter) {
+        var back = c.player.blockPosition();
+        var t = stashTask(c);
+        if (t == null) return false;
+        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        extra.push(t);
+        return true;
+    }
+    /** De taken voor "shulker of nieuwe kist hier neerzetten en vullen", in volgorde, of null als het niet kan. */
+    Skills.Task stashTask(Minecraft c) {
+        var p = c.player; var inv = p.getInventory();
+        var spot = Skills.freeSpot(c);
+        if (spot == null) return null;
+        var keep = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s);
+        boolean hasShulker = false, hasChest = false;
+        for (int i = 0; i < 36; i++) {
+            var s = inv.getItem(i);
+            if (s.isEmpty()) continue;
+            if (Skills.shulker(s) && Skills.shulkerRoom(s) > 0) hasShulker = true;
+            if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
+        }
+        if (!hasShulker && !hasChest) return null;
+        if (hasShulker) {
+            say.accept("Geen kist met ruimte in de buurt: ik stop alles in een shulker en neem hem weer mee.");
+            return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"),
+                new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"),
+                // Weer oppakken: kapotmaken en het item oprapen.
+                Skills.pickUpShulker(spot, "Shulker weer oppakken")));
+        }
+        say.accept("Geen kist met ruimte in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
+        return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
+            new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen")));
+    }
+    /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
+    Gather withStore(Minecraft c, Gather g) {
+        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
+        return g;
+    }
+    /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
+    Skills.Task storeTask(Minecraft c) { return storeTask(c, s -> true); }
+    Skills.Task storeTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> also) {
+        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && also.test(s), 200, pos -> {
+            if (memory == null) return null;
+            for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
+            return null;
+        }, () -> stashTask(c));
+        // Alleen in kisten met het label "opslag" (de standaard); bij een dubbele kist telt het label van beide helften.
+        st.labelOf = pos -> memory == null ? "opslag" : label(c, pos);
+        return st;
+    }
+    String label(Minecraft c, BlockPos pos) {
+        String l = memory.label(dim, pos.getX(), pos.getY(), pos.getZ());
+        if (!l.equals("opslag")) return l;
+        var bs = c.level.getBlockState(pos);
+        if (bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {
+            var o = net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, bs);
+            return memory.label(dim, o.getX(), o.getY(), o.getZ());
+        }
+        return l;
+    }
+    /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
+    boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
+        boolean any = false;
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) { any = true; break; }
+        if (!any) return false;
+        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        extra.push(storeTask(c));
+        return true;
+    }
+    /** Per kist welke items erin gaan: naar een kist waar dat item al in zit, anders naar de opslagkist (als die er is). */
+    static <K> Map<K, Set<String>> sortPlan(List<String> items, java.util.function.Function<String, K> chestWith, K fallback) {
+        var out = new LinkedHashMap<K, Set<String>>();
+        for (String id : items) {
+            K box = chestWith.apply(id);
+            if (box == null) box = fallback;
+            if (box != null) out.computeIfAbsent(box, k -> new LinkedHashSet<>()).add(id);
+        }
+        return out;
     }
 
     BlockPos chestNear(Minecraft c, String placeName) {
         if (memory == null) return null;
+        if (placeName != null && !placeName.equals("opslag")) {
+            var lab = memory.labelled(dim, placeName).stream().min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
+            if (lab != null) return new BlockPos(lab.x(), lab.y(), lab.z());
+        }
         var place = placeName == null ? null : memory.place(placeName);
         int x, z;
         if (place != null && place.dim().equals(dim)) { x = place.x(); z = place.z(); }
@@ -147,23 +699,129 @@ public final class Brain {
         } else { x = c.player.getBlockX(); z = c.player.getBlockZ(); }
         return nearest(x, z, place != null ? 16 : 64, null);
     }
+    // ------------------------------------------------------------------ hulp voor Gear (timon 23-12: nieuwe gear)
+    void sayGear(String m) { say.accept(m); }
+    Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
+    /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
+    Skills.Task fetchTask(Minecraft c, String id, int n) { return fetchTask(c, id, n, 3000); }
+    Skills.Task fetchTask(Minecraft c, String id, int n, int within) {
+        var tasks = new ArrayList<Skills.Task>(); int left = n;
+        for (var src : sources(c, id, within)) {
+            if (left <= 0) break;
+            int take = Math.min(left, src.getValue());
+            tasks.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, Skills.item(id), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));
+            left -= take;
+        }
+        return tasks.isEmpty() ? null : new Skills.Seq(tasks);
+    }
+    /** Naar de xp-farm en daar slaan tot ik dit level heb; null als ik geen xp-farm ken. */
+    Skills.Task levelsTask(Minecraft c, int lv) {
+        Memory.Place farm = null; String farmName = null;
+        for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
+        if (farm == null) return null;
+        var spot = memory.spot(farmName);
+        var tasks = new ArrayList<Skills.Task>();
+        // De ingang (bv. "onthoud farm ingang op x y z"): eerst daarheen, dan naar binnen (gezien: anders onder de vloer
+        // of achter het trapdoor). Op de ingang aankomen van boven: eerst erboven, dan omlaag.
+        // De ingang ("farm ingang", "farm ingang 2" ...) regelt Go zelf (Skills.chainFor).
+        var farmPos = new BlockPos(farm.x(), farm.y(), farm.z());
+        tasks.add(Skills.travel(c, farmPos, farmName));
+        if (spot != null && spot.dim().equals(dim)) {
+            // Eerst (via de ingang) naar de plek van de houding, dan pas precies gaan staan.
+            var sp = BlockPos.containing(spot.x(), spot.y(), spot.z());
+            tasks.add(new Skills.Later("Naar de plek", () -> { var mc = Minecraft.getInstance(); return mc.player.blockPosition().distSqr(sp) <= 1 ? new Skills.Wait(0) : Skills.travel(mc, sp, "de plek in de farm"); }));
+            tasks.add(new Skills.Assume(spot));
+        }
+        else { // geen opgenomen houding: dan precies op de plek zelf (gezien: hij hing 0,6 blok ernaast en sloeg niets)
+            Log.d("GEAR", "geen houding voor " + farmName + " bekend; ik ga precies op de plek staan");
+            tasks.add(new Skills.Later("Op de plek", () -> Skills.Fly.to(Minecraft.getInstance(), farmPos.getX(), farmPos.getY(), farmPos.getZ(), "Op de plek in de xp farm").precise(.2)));
+        }
+        tasks.add(Skills.Repair.levels(lv, spot));
+        return new Skills.Seq(tasks);
+    }
+    /** De dichtstbijzijnde kist die ik ken binnen r blokken waar ik in mag (om rommel in te leggen). */
+    BlockPos chestNear(Minecraft c, int r) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = (double) r * r;
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
+            var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me);
+            if (d >= bd) continue;
+            String bid = World.id(c.level.getBlockState(q)); // geen hopper (gezien: een volle hopper als "kist")
+            if (c.level.hasChunkAt(q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
+            bd = d; best = q;
+        }
+        return best;
+    }
+    /** Hoeveel ik van dit item ken in mijn kisten (deze dimensie of niet). */
+    int known(String id) { int n = 0; if (memory != null) for (var ch : memory.chests()) n += ch.items().getOrDefault(id, 0); return n; }
+    BlockPos xpFarm() {
+        for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+        return null;
+    }
+    /** Een plek uit het geheugen waarvan de naam een van deze woorden bevat (bv. "villagers"). */
+    BlockPos placeLike(String... words) {
+        for (var e : memory.places().entrySet()) {
+            String n = e.getKey().toLowerCase(Locale.ROOT);
+            if (!e.getValue().dim().equals(dim)) continue;
+            for (var w : words) if (n.contains(w)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+        }
+        return null;
+    }
+    record Source(BlockPos getKey, int getValue, boolean shulker) {}
+    /** Kisten (en shulkers in kisten) met dit item, dichtstbijzijnde eerst. Losse items vóór die in een shulker. */
+    private List<Source> sources(Minecraft c, String item, int within) {
+        var me = c.player.blockPosition(); var out = new ArrayList<Source>();
+        for (boolean sh : new boolean[]{false, true}) {
+            var here = new ArrayList<Source>();
+            for (var ch : memory.chests()) {
+                if (!ch.dim().equals(dim) || !takeOk(ch)) continue;
+                int n = sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0);
+                var at = new BlockPos(ch.x(), ch.y(), ch.z());
+                if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
+            }
+            here.sort(Comparator.comparingDouble(s -> s.getKey().distSqr(me)));
+            out.addAll(here);
+        }
+        // Dubbele kist: beide helften kunnen nog in het geheugen staan. Alleen de eerste nemen (anders telt hij dubbel).
+        var seen = new HashSet<BlockPos>(); var dedup = new ArrayList<Source>();
+        for (var src : out) {
+            var st = c.level.getBlockState(src.getKey());
+            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
+                && seen.contains(src.getKey().relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st))) && !src.shulker()) continue;
+            seen.add(src.getKey()); dedup.add(src);
+        }
+        return dedup;
+    }
     private BlockPos nearest(int x, int z, int within, String item) {
         Memory.Chest best = null; long bd = (long) within * within;
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             if (item != null && ch.items().getOrDefault(item, 0) <= 0) continue;
+            if (item != null ? !takeOk(ch) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }
         return best == null ? null : new BlockPos(best.x(), best.y(), best.z());
     }
 
+    /** Plekken waar ik niet zelf graaf: je kisten en gelabelde plekken. */
+    private List<BlockPos> baseSpots() {
+        var out = new ArrayList<BlockPos>();
+        if (memory == null) return out;
+        for (var ch : memory.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        for (var xyz : memory.labelledSpots(dim)) out.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
+        return out;
+    }
+    private boolean partial; private int stepRetries;
     private Skills.Task current(Minecraft c) {
         while (task == null) {
             if (step >= plan.steps().size()) {
                 String u = plan.uitleg();
                 stopQuiet(c);
-                say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
+                // Na "Deels gelukt" of "Ik stop" geen los "Klaar." erachter (dat leek alsof alles gelukt was).
+                if (!partial) say.accept("Klaar." + (u == null || u.isBlank() ? "" : " (" + u + ")"));
+                else say.accept("Klaar, maar niet alles lukte (zie hierboven).");
+                partial = false;
                 return null;
             }
             var st = plan.steps().get(step);
@@ -176,22 +834,282 @@ public final class Brain {
 
     private Skills.Task make(Minecraft c, Plan.Step st) {
         return switch (st) {
-            case Plan.GaNaar g -> new Skills.Walk(new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()), 1.5, g.plek());
-            case Plan.Graaf g -> Skills.area(new BlockPos(g.van().x(), g.van().y(), g.van().z()), new BlockPos(g.tot().x(), g.tot().y(), g.tot().z()),
-                g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
-            case Plan.Hak h -> new Skills.Chop(h.aantal(), h.straal());
+            // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
+            case Plan.GaNaar g -> {
+                // Vliegend aankomen bleef soms 27 blokken boven de plek hangen: dan nog omlaag vliegen en pas landen vlak boven de grond.
+                var stand = Skills.standNear(c, new BlockPos(g.doel().x(), g.doel().y(), g.doel().z()));
+                yield new Skills.Seq(List.of(new Skills.Go(stand, g.plek()), new Skills.Later("Omlaag naar " + (g.plek() == null ? "de plek" : g.plek()), () -> {
+                    var mc = Minecraft.getInstance();
+                    if (!Skills.Fly.flying(mc) || mc.player.getY() - stand.getY() < 3) return Skills.Land.groundBelow(mc) ? new Skills.Land() : new Skills.Wait(0);
+                    return new Skills.Seq(List.of(Skills.Fly.to(mc, stand.getX(), stand.getY() + 1, stand.getZ(), "Omlaag"),
+                        new Skills.Later("Landen", () -> Skills.Land.groundBelow(Minecraft.getInstance()) ? new Skills.Land() : new Skills.Wait(0))));
+                })));
+            }
+            case Plan.Graaf g -> {
+                var a = new BlockPos(g.van().x(), g.van().y(), g.van().z()); var b = new BlockPos(g.tot().x(), g.tot().y(), g.tot().z());
+                if (g.blok().equals("water") || g.blok().equals("lava")) {
+                    var how = memory.approach(g.blok() + " weghalen");
+                    if (how != null) say.accept("Zoals jij het doet: " + how.text() + ".");
+                    var drain = new Skills.Drain(a, b, g.blok().equals("lava"), Approach.mostPlaced(how));
+                    var top = new BlockPos((a.getX() + b.getX()) / 2, Math.max(a.getY(), b.getY()) + 2, (a.getZ() + b.getZ()) / 2);
+                    yield c.player.blockPosition().distSqr(top) > 64 ? new Skills.Seq(List.of(new Skills.Go(top, "het water"), drain)) : drain;
+                }
+                { var how0 = memory.approach("minen"); Skills.layer = how0 == null ? 0 : how0.laag(); }
+                if (Skills.big(a, b)) {
+                    var big = new Skills.BigMine(a, b, g.blok().equals("alles") ? bs -> !bs.isAir() && bs.getFluidState().isEmpty() : bs -> World.id(bs).equals("minecraft:" + g.blok()), g.titel(), say);
+                    say.accept("Groot gebied: ik deel het op in " + big.count() + " stukken van hooguit 32 bij 32 en 16 hoog, van boven naar beneden, en doe ze een voor een.");
+                    var how = memory.approach("minen");
+                    if (how != null && how.keer() > 0) say.accept("Jouw aanpak bij minen: " + how.text() + ".");
+                    yield big;
+                }
+                var mine = Skills.area(a, b, g.blok().equals("alles") ? s -> !s.isAir() && s.getFluidState().isEmpty() : s -> World.id(s).equals("minecraft:" + g.blok()), g.titel());
+                // Eerst het terrein bekijken en naar de beste beginplek gaan (vliegend of lopend), dan van boven naar beneden.
+                var r = Terrain.survey(c, a, b);
+                say.accept(r.text());
+                var how = memory.approach("minen");
+                if (how != null && how.keer() > 0) say.accept("Jouw aanpak bij minen: " + how.text() + ".");
+                yield c.player.blockPosition().distSqr(r.stand()) > 9 ? new Skills.Seq(List.of(new Skills.Go(r.stand(), "de beginplek"), mine)) : mine;
+            }
+            case Plan.Hak h -> {
+                // Eerst kijken wat er al is: hout bij me of in een kist of shulker die ik ken (elke houtsoort). Pas hakken als het er niet is.
+                int have = Skills.count(c, q -> q.is(net.minecraft.tags.ItemTags.LOGS));
+                if (have >= h.aantal()) { say.accept("Ik heb al " + have + " stammen bij me, dus ik hak niet."); Log.d("HAK", "overgeslagen: " + have + " bij me"); yield new Skills.Wait(0); }
+                int need = h.aantal() - have;
+                var tasks = new ArrayList<Skills.Task>();
+                var me = c.player.blockPosition();
+                var srcs = new ArrayList<Memory.Chest>(memory.chests());
+                srcs.sort(Comparator.comparingDouble(ch -> me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()))));
+                for (var ch : srcs) {
+                    if (need <= 0) break;
+                    if (!ch.dim().equals(dim) || !takeOk(ch) || me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) > 256 * 256) continue;
+                    for (var e : ch.items().entrySet()) {
+                        if (need <= 0) break;
+                        String k = e.getKey(); boolean inSh = k.endsWith("@shulker"); String id = inSh ? k.substring(0, k.length() - 8) : k;
+                        if (!Resources.log(id) || e.getValue() <= 0) continue;
+                        int take = Math.min(need, e.getValue()); var at = new BlockPos(ch.x(), ch.y(), ch.z());
+                        tasks.add(inSh ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id.replace("minecraft:", "")), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));
+                        need -= take;
+                    }
+                }
+                Log.d("HAK", h.aantal() + " stammen: " + have + " bij me, " + (h.aantal() - have - Math.max(0, need)) + " uit kisten, " + Math.max(0, need) + " hakken");
+                if (!tasks.isEmpty()) say.accept("Ik haal het hout uit je kisten" + (need > 0 ? " en hak de rest (" + need + ")." : " in plaats van te hakken."));
+                if (need > 0) tasks.add(new Skills.Chop(h.aantal(), h.straal()));
+                yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
+            }
             case Plan.Pak p -> {
                 var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
-                if (box == null) { pause("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit."); yield null; }
+                var inShulker = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item() + "@shulker") : null;
+                if (inShulker != null) yield Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
+                if (box == null) {
+                    // Geen kist, wel een farm die dit oplevert (zelf ontdekt of meegekeken)? Dan daar halen.
+                    String farm = memory.spotFor("item:minecraft:" + p.item(), dim);
+                    if (farm != null) {
+                        var spot = memory.spot(farm);
+                        say.accept("Geen kist met " + p.item() + ", maar " + farm + " levert het op. Ik ga het daar halen.");
+                        yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), farm), new Skills.Assume(spot), new Skills.UseSpot(spot, farm, 5 * 60)));
+                    }
+                    yield Skills.failing("Ik weet geen kist met " + p.item() + ". Open je kisten een keer, dan onthoud ik wat erin zit.");
+                }
                 yield new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel());
             }
+            case Plan.Leg l when l.item() == null && l.plek() == null -> {
+                // "In de dichtstbijzijnde kist": gesorteerd in kisten binnen 48 blokken, anders een shulker of nieuwe kist hier.
+                var here = c.player.blockPosition();
+                yield storeTask(c);
+            }
+            case Plan.Leg l when l.item() != null && l.plek() != null && memory.shulkers().values().stream().anyMatch(r -> Memory.labelIn(r.id(), l.plek())) -> {
+                // "leg de chests in shulker sh1": de shulker met dat ID (ook als hij in een kist zit).
+                String id = l.item().contains(":") ? l.item() : "minecraft:" + l.item();
+                int n = 0;
+                for (var q : c.player.getInventory().getNonEquipmentItems()) if (!q.isEmpty() && Workbench.id(q).equals(id)) n += q.getCount();
+                if (n == 0) yield Skills.failing("Ik heb geen " + l.item() + " bij me om in shulker " + l.plek() + " te doen.");
+                yield withStore(c, new Gather("opdracht", Map.of(id, n), memory, dim, say, true, l.plek()));
+            }
+            case Plan.Leg l when l.item() != null && l.item().startsWith("shulker#") -> {
+                // Eén shulker op ID terug in een kist: de kist met coördinaten, anders de kist waar hij het laatst lag, anders opslag.
+                String sid = l.item().substring(8);
+                var pos = l.plek() == null ? null : Plan.coords(l.plek());
+                BlockPos box = pos != null ? new BlockPos(pos.x(), pos.y(), pos.z()) : null;
+                if (box == null) {
+                    var rec = memory.shulkers().get(sid);
+                    if (rec != null && rec.plek().equals("kist") && rec.dim().equals(dim)) box = new BlockPos(rec.x(), rec.y(), rec.z());
+                }
+                if (box == null) box = chestNear(c, "opslag");
+                if (box == null) yield Skills.failing("Ik weet geen kist voor shulker " + sid + ".");
+                var put = new Skills.Chest(box, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + box.toShortString()).strict();
+                // Staat hij neergezet en heb ik hem niet bij me: eerst oppakken (gezien: "Ik had niets om weg te leggen" bij shulker 94).
+                var rec = memory.shulkers().get(sid);
+                boolean carrying = false;
+                for (var q : c.player.getInventory().getNonEquipmentItems()) carrying |= Skills.shulker(q) && Memory.labelIn(Skills.shulkerLabel(q, memory), sid);
+                if (!carrying && rec != null && rec.plek().equals("neergezet") && rec.dim().equals(dim)) {
+                    var at = new BlockPos(rec.x(), rec.y(), rec.z());
+                    yield new Skills.Seq(List.of(Skills.pickUpShulker(at, "Shulker " + sid + " oppakken"), new Skills.Later("Shulker in de kist", () -> put)));
+                }
+                yield put;
+            }
             case Plan.Leg l -> {
-                var box = l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
-                if (box == null) { pause("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken."); yield null; }
+                var pos0 = l.plek() == null ? null : Plan.coords(l.plek());
+                var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
+                if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
                 yield new Skills.Chest(box, false, l.item() == null ? s -> true : Skills.item(l.item()), l.item() == null ? Integer.MAX_VALUE : 2304, l.titel());
             }
             case Plan.Eet e -> new Skills.Eat();
+            case Plan.Breek b -> { var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z()); yield Skills.area(at, at, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), b.titel()); }
+            case Plan.Plaats pl -> {
+                var at = new BlockPos(pl.pos().x(), pl.pos().y(), pl.pos().z());
+                var place = new Skills.PlaceAt(at, Skills.item(pl.item()), pl.item().replace('_', ' '));
+                yield c.player.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(at)) < Skills.REACH - .5 ? place : new Skills.Seq(List.of(new Skills.Walk(at, 3.0, null), place));
+            }
+            case Plan.Maak mk -> {
+                // Eerst wat ontbreekt uit de kisten halen die ik ken, dan craften (met de werkbank in de buurt of in je inventaris).
+                String id = "minecraft:" + mk.item();
+                var tasks = new ArrayList<Skills.Task>(); var lacking = new ArrayList<String>();
+                // Plannen met wat ik bij me heb plus wat in de kisten ligt die ik ken: dan pakt hij planken uit een kist in plaats
+                // van stammen die er niet zijn ("craft 4 chests" vroeg om 8 oak_log terwijl er planken in een kist lagen).
+                var inv = new HashMap<String, Integer>();
+                for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) inv.merge(itemId(s), s.getCount(), Integer::sum);
+                inv.remove(id);
+                var all = new HashMap<>(inv);
+                var me0 = c.player.blockPosition();
+                for (var ch : memory.chests()) {
+                    if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > 2000.0 * 2000) continue; // ook je tree farm (750 blokken; gezien: sticks van bamboo)
+                    for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
+                }
+                var pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c));
+                var fetch = new LinkedHashMap<String, Integer>();
+                for (var r : pl.raw().entrySet()) { int need = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (need > 0) fetch.put(r.getKey(), need); }
+                pl.missing().forEach((k, v) -> fetch.merge(k, v, Integer::sum));
+                for (var e : fetch.entrySet()) {
+                    // Ligt er in één kist te weinig, dan de rest uit de volgende (gezien: 65 van 80 cobblestone, toch craften).
+                    String it = e.getKey().replace("minecraft:", "");
+                    int left = e.getValue();
+                    var srcs = new ArrayList<>(sources(c, e.getKey(), 2000));
+                    // Eén kist (of shulker) waar genoeg in zit en die niet veel verder is: die eerst (niet 1 plank uit 4 kisten).
+                    if (!srcs.isEmpty()) {
+                        double near = Math.sqrt(srcs.getFirst().getKey().distSqr(c.player.blockPosition()));
+                        for (int i = 0; i < srcs.size(); i++) if (srcs.get(i).getValue() >= left && Math.sqrt(srcs.get(i).getKey().distSqr(c.player.blockPosition())) <= near + 16) { srcs.addFirst(srcs.remove(i)); break; }
+                    }
+                    for (var src : srcs) {
+                        if (left <= 0) break;
+                        int take = Math.min(left, src.getValue());
+                        var at = src.getKey();
+                        if (src.shulker()) tasks.add(Skills.fromShulker(at, e.getKey(), take));
+                        else tasks.add(new Skills.Chest(at, true, Skills.item(it), take, "Haal " + take + "x " + it + " uit een kist").strict());
+                        left -= take;
+                    }
+                    if (left > 0) {
+                        // Zelf halen (hout hakken, steen): als dat mag, of binnen je MiniHUD-box (timon 23-12).
+                        var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
+                        Skills.Task get = AiSpeler.digAllowed() || box != null ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
+                        if (get != null) {
+                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : " in je MiniHUD-box (" + box.text() + ")") + ".");
+                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() ? " in box " + box.text() : ""));
+                            tasks.add(get);
+                        } else lacking.add(left + "x " + it);
+                    }
+                }
+                if (!lacking.isEmpty()) {
+                    // Niet pauzeren: als mislukte stap melden, dan gaat het plan door (en slaat deze stap over).
+                    yield Skills.failing("Om " + mk.aantal() + "x " + mk.item() + " te craften mis ik " + String.join(", ", lacking) + ", en ik ken geen kist waar dat in zit.");
+                }
+                tasks.add(new Skills.Later(mk.titel(), () -> Skills.craft(c, id, mk.aantal())));
+                // Na het craften nakijken of ze er echt bij zijn gekomen; zo niet, één keer de rest craften.
+                int start = Skills.count(c, Skills.item(mk.item())), target = start + mk.aantal();
+                tasks.add(new Skills.Later("Nakijken: " + mk.aantal() + "x " + mk.item(), () -> {
+                    int have = Skills.count(c, Skills.item(mk.item()));
+                    Log.d("MAAK", mk.item() + ": " + (have - start) + " van " + mk.aantal() + " erbij (nu " + have + ")");
+                    if (have >= target) return new Skills.Wait(0);
+                    say.accept("Ik heb er pas " + (have - start) + " van de " + mk.aantal() + " " + mk.item() + " bij; ik craft de rest nog een keer.");
+                    return new Skills.Seq(List.of(Skills.craft(c, id, target - have), new Skills.Later("Nakijken", () -> {
+                        int h2 = Skills.count(c, Skills.item(mk.item()));
+                        return h2 >= target ? new Skills.Wait(0) : Skills.failing("Na craften heb ik er " + (h2 - start) + " van de " + mk.aantal() + " " + mk.item() + " bij.");
+                    })));
+                }));
+                yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
+            }
+            case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
+            case Plan.Materialen m -> {
+                if (m.kist() != null && !m.kist().isBlank()) memory.target(m.kist());
+                var list = ClientMods.litematicaMaterials(m.naam());
+                if (list == null && !m.naam().isEmpty()) yield Skills.failing("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam.");
+                if (list == null) yield Skills.failing("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\".");
+                if (list.counting()) yield Skills.failing("De materialenlijst van " + list.name() + " is leeg: ik vind geen blokken in die schematic. Selecteer de goede plaatsing en zeg \"" + AiSpeler.prefix() + " verder\".");
+                int total = list.items().values().stream().mapToInt(Integer::intValue).sum();
+                say.accept("Materialen van " + list.name() + ": " + list.items().size() + " soorten, " + total + " items. Ik haal ze uit je kisten (ook uit shulkers daarin), craft, smelt of zaag wat ontbreekt en "
+                    + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
+                       : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt.")
+                    + (m.kist().isEmpty() ? "" : " Daarna leg ik de gevulde shulkers in de kist \"" + m.kist() + "\"."));
+                yield withStore(c, new Gather(list.name(), list.items(), memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
+            }
+            case Plan.Wegleggen w -> {
+                if (w.kist() != null && !w.kist().isBlank()) memory.target(w.kist());
+                var want = new LinkedHashMap<String, Integer>();
+                w.items().forEach((k, v) -> want.merge(k.contains(":") ? k : "minecraft:" + k, v, Integer::sum));
+                say.accept("Nu leg ik " + String.join(", ", w.items().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey()).toList()) + " in "
+                    + (w.label().isEmpty() ? "shulkerboxen hier in de buurt" : (w.shulkers() ? "shulker " : "kist ") + w.label()) + ".");
+                yield withStore(c, new Gather("opdracht", want, memory, dim, say, w.shulkers(), w.label(), w.kist()));
+            }
+            case Plan.GebruikFarm g -> {
+                var spot = memory.spot(g.naam());
+                if (spot == null || !spot.dim().equals(dim)) yield Skills.failing("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\".");
+                yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), g.naam()), new Skills.Assume(spot), new Skills.UseSpot(spot, g.naam(), g.minuten() * 60)));
+            }
+            case Plan.Verwerk v -> {
+                var link = Machines.forItem(memory.machines(), dim, v.item());
+                // Kent geen machine dit recept, dan eerst jouw kisten met label "smelter invoer"/"smelter uitvoer" (de dichtstbijzijnde).
+                String vid = v.item().contains(":") ? v.item() : "minecraft:" + v.item();
+                if (link == null || !link.recepten().containsKey(vid)) {
+                    var me = c.player.blockPosition(); double bd = 256.0 * 256;
+                    for (var mm : memory.labelledMachines(dim)) {
+                        var in = new BlockPos(mm[0], mm[1], mm[2]);
+                        if (in.distSqr(me) >= bd) continue;
+                        bd = in.distSqr(me);
+                        link = new Machines.Link(dim, mm[0], mm[1], mm[2], mm[3], mm[4], mm[5], Memory.machineName(memory.label(dim, mm[0], mm[1], mm[2])), Map.of(), 0, 0);
+                    }
+                }
+                if (link == null) yield Skills.failing("Ik ken nog geen machine voor " + v.item() + ". Stop het een keer zelf in de invoerkist en haal het resultaat uit de uitvoerkist, dan leg ik het verband.");
+                String id = "minecraft:" + v.item();
+                String product = link.recepten().get(id);
+                if (product == null && Plan.SMELT.containsKey(v.item().replace("minecraft:", ""))) product = "minecraft:" + Plan.SMELT.get(v.item().replace("minecraft:", ""));
+                var products = product != null ? Set.of(product) : new HashSet<>(link.recepten().values());
+                int wait = Math.max(10, Math.min(120, (int) (v.aantal() * 1.5)));
+                say.accept("Ik gebruik " + link.soort() + " (" + link.text() + ").");
+                // Eerst ophalen wat ik niet bij me heb ("smelt 16 sand" haalde geen zand en meldde toch "Klaar").
+                var vt = new ArrayList<Skills.Task>();
+                int vleft = v.aantal() - Skills.count(c, s -> itemId(s).equals(id));
+                for (var src : vleft > 0 ? sources(c, id, 256) : List.<Source>of()) {
+                    if (vleft <= 0) break;
+                    int take = Math.min(vleft, src.getValue());
+                    vt.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, s -> itemId(s).equals(id), take, "Haal " + take + "x " + v.item() + " uit een kist").strict());
+                    vleft -= take;
+                }
+                if (vleft > 0) yield Skills.failing("Om " + v.aantal() + "x " + v.item() + " te smelten mis ik er " + vleft + ", en ik ken geen kist waar het in ligt.");
+                String outName = products.isEmpty() ? "het resultaat" : String.join(", ", products.stream().map(x -> x.replace("minecraft:", "")).toList());
+                if (product != null) {
+                    // Zoals bij schematics: erin, wachten tot het eruit komt (bijvullen als het tegenvalt), ophalen.
+                    var rec = new Crafting.Recipe(product, 1, 1, 1, List.of(List.of(id)), Recipes.SMELT);
+                    vt.add(new Stations.MachineSmelt(new Crafting.Step(rec, v.aantal(), List.of(id)), new Stations.Machine(new BlockPos(link.ix(), link.iy(), link.iz()), new BlockPos(link.ox(), link.oy(), link.oz()), link.soort(), link.soort())));
+                    yield new Skills.Seq(vt);
+                }
+                vt.add(new Skills.Chest(new BlockPos(link.ix(), link.iy(), link.iz()), false, s -> itemId(s).equals(id), v.aantal(), "In de invoer: " + v.aantal() + "x " + v.item()).strict());
+                vt.add(new Skills.Wait(wait));
+                vt.add(products.isEmpty() ? new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> !s.isEmpty(), v.aantal(), "Uit de uitvoer: " + outName).strict()
+                    : new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + outName).strict());
+                yield new Skills.Seq(vt);
+            }
+            case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
+            case Plan.Uitrusting u -> new Gear(this);
+            case Plan.Netherite u -> new Gear.Netherite(this);
+            case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
+            case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));
+            case Plan.Koop kp when kp.level() <= 0 -> Stations.Trade.item(kp.enchant(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));
+            case Plan.Koop kp -> new Stations.Trade("minecraft:" + kp.enchant(), kp.level(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));
+            case Plan.Gang g -> new Resources.TunnelTo(new BlockPos(g.x(), g.y(), g.z()));
+            case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
+            case Plan.Toets t -> new Skills.Press(t.toets());
+            case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())
+                : new Skills.Go(c.player.blockPosition().offset(m.oost(), m.omhoog(), m.zuid()), null);
             case Plan.Onthoud o -> {
                 var p = c.player.blockPosition();
                 try { memory.remember(o.naam(), dim, p.getX(), p.getY(), p.getZ(), System.currentTimeMillis()); say.accept("Onthouden: " + o.naam() + "."); }

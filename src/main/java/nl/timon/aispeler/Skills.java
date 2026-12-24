@@ -10,7 +10,9 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.*;
 import java.util.*;
@@ -29,9 +31,13 @@ final class Skills {
     }
     interface Task {
         String titel();
+        /** Waar hij nu mee bezig is of op wacht (voor het pauzelogboek). */
+        default String doing() { return ""; }
         Status tick(Minecraft c, Hands h);
         /** Na een pauze of onderbreking opnieuw beginnen vanaf de huidige toestand. */
         default void reset() {}
+        /** Vastgelopen (25 s geen voortgang): kan de taak zelf verder (alleen het huidige onderdeel opgeven)? */
+        default boolean unstick(String why) { return false; }
     }
 
     // ------------------------------------------------------------------ kijken
@@ -39,8 +45,11 @@ final class Skills {
     static boolean look(Minecraft c, Vec3 point, double tolerance) {
         var p = c.player;
         Vec3 d = point.subtract(p.getEyePosition());
-        double yaw = Math.toDegrees(Math.atan2(-d.x, d.z));
-        double pitch = Math.toDegrees(-Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        // Recht boven of onder het mikpunt: de richting springt dan bij elke kleine beweging rond ("draait rondjes",
+        // 740 graden in 10 s bij een kist onder je). Dan alleen omhoog/omlaag kijken.
+        double flat = Math.hypot(d.x, d.z);
+        double yaw = flat < 0.35 ? p.getYRot() : Math.toDegrees(Math.atan2(-d.x, d.z));
+        double pitch = Math.toDegrees(-Math.atan2(d.y, flat));
         return turn(c, yaw, pitch, tolerance);
     }
     static boolean turn(Minecraft c, double yaw, double pitch, double tolerance) {
@@ -48,11 +57,13 @@ final class Skills {
         double dy = wrap(yaw - p.getYRot()), dp = Math.max(-90, Math.min(90, pitch)) - p.getXRot();
         double err = Math.hypot(dy, dp);
         if (err <= tolerance) return true;
-        // Snel bij een grote draai, afremmen bij het doel, net als een hand op een muis.
-        double step = Math.min(err, Math.max(1.2, err * .42));
-        step = Math.min(step, 38);
+        // Snel bij een grote draai, afremmen bij het doel, zoals jij: de verhouding komt uit je opnames (Style).
+        double[] st = Style.current().step(err);
+        double step = st[0], side = st[1];
+        double ux = dy / err, uy = dp / err; // richting naar het doel; opzij is (uy, -ux)
+        double mx = ux * step + uy * side, my = uy * step - ux * side;
         double sx = c.options.invertMouseX().get() ? -1 : 1, sy = c.options.invertMouseY().get() ? -1 : 1;
-        Hands.move(Hands.pixels(c, dy * step / err) * sx, Hands.pixels(c, dp * step / err) * sy);
+        Hands.move(Hands.pixels(c, mx) * sx, Hands.pixels(c, my) * sy);
         return false;
     }
     static double wrap(double a) { a %= 360; if (a > 180) a -= 360; if (a < -180) a += 360; return a; }
@@ -74,7 +85,16 @@ final class Skills {
         String full = id.contains(":") ? id : "minecraft:" + id;
         return s -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(full);
     }
-    static boolean food(ItemStack s) { return s.has(DataComponents.FOOD); }
+    /** Eten dat je gewoon kunt eten (geen rotten flesh, spider eye, rauwe kip of andere vergiftiging). */
+    static boolean food(ItemStack s) {
+        if (!s.has(DataComponents.FOOD)) return false;
+        String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        return !(id.equals("rotten_flesh") || id.equals("spider_eye") || id.equals("poisonous_potato") || id.equals("pufferfish")
+            || id.equals("chicken") || id.equals("suspicious_stew") || id.equals("chorus_fruit"));
+    }
+    static boolean foodId(String id) {
+        try { return food(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(id)))); } catch (RuntimeException e) { return false; }
+    }
     static boolean tool(ItemStack s) { return s.isDamageableItem() || s.has(DataComponents.TOOL); }
 
     /** Kiest het beste gereedschap. Staat het in de hotbar, dan drukt hij de cijfertoets. Zo niet, dan geeft hij de
@@ -89,9 +109,19 @@ final class Skills {
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
+            // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
+            if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             if (right && score > bestScore) { bestScore = score; best = i; }
         }
         return best;
+    }
+    static boolean silk(ItemStack s) {
+        for (var e : s.getEnchantments().keySet()) if (e.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) return true;
+        return false;
+    }
+    /** Blokken die je alleen heel krijgt met silk touch. */
+    static boolean silkNeeded(String id) {
+        return switch (id.replace("minecraft:", "")) { case "ice", "packed_ice", "blue_ice", "glass" -> true; default -> false; }; // grass_block niet: voor dirt juist de shovel (silk touch gaf grass_block)
     }
     static boolean needsTool(BlockState state) { return state.requiresCorrectToolForDrops(); }
 
@@ -107,7 +137,13 @@ final class Skills {
             if (c.gui.screen() instanceof AbstractContainerScreen<?> s && s.getMenu() instanceof InventoryMenu menu) {
                 // Inventarisplek 9..35 staat in het menu op dezelfde index.
                 Slot slot = menu.slots.get(from);
-                Hands.click(c, slot, true);
+                // Met een cijfertoets naar de hotbar wisselen: werkt ook als de hotbar vol is (shift-klik doet dan niets,
+                // en dan bleef hij eindeloos proberen, gezien met 80 slime blocks in een volle inventaris).
+                var inv = c.player.getInventory(); int to = -1;
+                for (int i = 0; i < 9 && to < 0; i++) if (inv.getItem(i).isEmpty()) to = i;
+                for (int i = 8; i >= 0 && to < 0; i--) if (!tool(inv.getItem(i)) && !food(inv.getItem(i)) && !shulker(inv.getItem(i))) to = i;
+                if (to < 0) to = inv.getSelectedSlot();
+                Hands.swap(c, slot, to);
                 Hands.closeScreen(c);
                 return Status.done("");
             }
@@ -122,27 +158,124 @@ final class Skills {
         private Vec3 last;
         Walk(BlockPos target, double within, String naam) { this.target = target; this.within = within; this.naam = naam; }
         public String titel() { return "Lopen naar " + (naam != null ? naam : target.toShortString()); }
+        /** Is dit een goede plek om te staan? */
+        boolean goal(Pathfinder.Node n) {
+            return Math.hypot(n.x() - target.getX(), n.z() - target.getZ()) <= within && Math.abs(n.y() - target.getY()) <= Math.max(2, within);
+        }
         public void reset() { path = null; stuck = 0; replans = 0; }
         boolean arrived(Minecraft c) {
             var p = c.player;
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
+        private Fly hop; private int hops;
+        /** Een vrije plek (2 hoog) waar ik mag staan, zo dicht mogelijk bij mij. */
+        private BlockPos hopCell(Minecraft c) {
+            var l = c.level; var me = c.player.blockPosition(); int r = (int) Math.ceil(Math.max(1, within)); BlockPos best = null; double bd = 1e9;
+            for (int dx = -r; dx <= r; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -r; dz <= r; dz++) {
+                var q = target.offset(dx, dy, dz);
+                if (Math.hypot(dx, dz) > within || !l.getBlockState(q).getCollisionShape(l, q).isEmpty() || !l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty()
+                    || !l.getFluidState(q).isEmpty() || World.hot(l, q)) continue;
+                double d = q.distSqr(me); if (d < bd) { bd = d; best = q; }
+            }
+            return best;
+        }
+        private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (arrived(c)) { stop(c, h); return Status.done(""); }
+            if (hop != null) {
+                var hs = hop.tick(c, h);
+                if (hs.state() == State.BEZIG && !arrived(c)) return hs;
+                hop = null; path = null; replans = 0; cooldown = 0;
+                if (arrived(c)) { stop(c, h); return Status.done(""); }
+                return Status.BUSY;
+            }
+            if (arrived(c)) { if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; } stop(c, h); return Status.done(""); }
+            // Vlak bij het doel en nog vliegend in de lucht: zakken tot ik sta. Gezien: hing 2x 10 s zonder toetsen een block
+            // boven de plek in de xp farm.
+            if (Fly.flying(c) && !p.onGround() && Math.hypot(p.getX() - (target.getX() + .5), p.getZ() - (target.getZ() + .5)) < 2.5 && p.getY() >= target.getY() - .2) {
+                h.hold(c, Hands.Key.SNEAK, true); sinking = true;
+                if (++airT > 20 * 6) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; airT = 0; return Status.fail("Ik kom niet omlaag."); }
+                return Status.BUSY;
+            }
+            // Lopen terwijl vliegen aanstaat gaat mis: met vliegsnelheid schiet hij elk punt van het pad voorbij en pendelt
+            // hij heen en weer (gezien in een test). Eerst landen, dan lopen.
+            if (land != null) {
+                var s = land.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                land = null;
+                return Status.BUSY;
+            }
+            if (Fly.flying(c) && landTries < 3) { stop(c, h); landTries++; land = new Land(); return Status.BUSY; }
+            if (!p.onGround() && !p.isInWater() && path == null) { // eerst neerkomen
+                // Nog aan het vliegen (landen lukte niet, bv. vlak boven de grond in de farm): zakken met sneak. Gezien: 10 s
+                // stil zweven op 1 block boven het doel zonder dat er een toets werd ingedrukt.
+                if (Fly.flying(c)) { h.hold(c, Hands.Key.SNEAK, true); sinking = true; }
+                if (++airT > 20 * 6) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; airT = 0; return Status.fail("Ik kom niet omlaag."); }
+                return Status.BUSY;
+            }
+            airT = 0;
+            if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; }
             if (path == null || index >= path.size()) {
+                // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
+                if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }
                 if (cooldown-- > 0) return Status.BUSY;
                 var world = new World(c.level);
                 var goal = World.node(target);
-                var r = Pathfinder.find(world, World.feet(c), n -> Math.hypot(n.x() - goal.x(), n.z() - goal.z()) <= within && Math.abs(n.y() - goal.y()) <= Math.max(2, within), goal, 30000);
+                var r = Pathfinder.find(world, World.feet(c), this::goal, goal, 30000);
+                Log.d("LOPEN", "pad naar " + target.toShortString() + " vanaf " + p.blockPosition().toShortString() + ": " + (r.path().isEmpty() ? "geen pad" : r.path().size() + " stappen") + " (poging " + (replans + 1) + ")");
+                // Al op een goede plek volgens het padzoeken (vanaf het midden van dit blok), maar vanaf waar ik precies sta
+                // niet: naar het midden van het blok stappen. Anders stond hij hier eindeloos stil ("geen pad").
+                if (r.path().isEmpty() && r.complete() && Math.hypot(p.getX() - (Math.floor(p.getX()) + .5), p.getZ() - (Math.floor(p.getZ()) + .5)) > .2) {
+                    path = List.of(World.feet(c)); index = 0; last = p.position(); stuck = 0;
+                    return Status.BUSY;
+                }
                 if (r.path().isEmpty()) {
+                    // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
+                    if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
+                        var q = hopCell(c);
+                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); hop = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Kort vliegen naar " + titel().substring(11)).precise(.3); return Status.BUSY; }
+                    }
                     if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;
                 }
                 path = r.path(); index = 0; last = p.position(); stuck = 0;
             }
             var n = path.get(index);
+            // Een dichte deur of hek op het pad (bv. een huis in een dorp met een kist erin): opendoen, zoals jij.
+            for (int k = index; k < Math.min(path.size(), index + 3); k++) {
+                var q = path.get(k);
+                for (int dy = 0; dy <= 1; dy++) {
+                    var dp = new BlockPos(q.x(), q.y() + dy, q.z());
+                    if (!World.closedDoor(c.level.getBlockState(dp))) continue;
+                    Vec3 da = World.aimUse(c, dp, REACH);
+                    if (da == null) break;
+                    h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); h.hold(c, Hands.Key.SPRING, false);
+                    look(c, da, 2);
+                    if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(dp) && doorWait++ % 8 == 0) { h.tap(c, Hands.Key.GEBRUIK); opened = dp; }
+                    if (doorWait > 80) { stop(c, h); return Status.fail("De deur bij " + dp.toShortString() + " ging niet open."); }
+                    return Status.BUSY;
+                }
+            }
+            doorWait = 0;
+            // Door de deur heen: weer dichtdoen (anders lopen er mobs je basis in).
+            if (opened != null) {
+                var st = c.level.getBlockState(opened);
+                boolean onPath = false;
+                for (int k = Math.max(0, index - 1); k < Math.min(path.size(), index + 2); k++) onPath |= path.get(k).x() == opened.getX() && path.get(k).z() == opened.getZ();
+                if (!World.door(st) || World.closedDoor(st)) opened = null;
+                else if (!onPath && p.position().distanceTo(Vec3.atCenterOf(opened)) > 1.6) {
+                    Vec3 da = World.aimUse(c, opened, REACH);
+                    if (da == null) opened = null;
+                    else {
+                        h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false);
+                        look(c, da, 2);
+                        if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(opened)) { h.tap(c, Hands.Key.GEBRUIK); opened = null; }
+                        else if (++closeWait > 30) { opened = null; closeWait = 0; }
+                        return Status.BUSY;
+                    }
+                }
+            }
             Vec3 center = new Vec3(n.x() + .5, n.y(), n.z() + .5);
             double dist = Math.hypot(center.x - p.getX(), center.z - p.getZ());
             if (dist < .45 && Math.abs(p.getY() - n.y()) < 1.2) { index++; return Status.BUSY; }
@@ -151,11 +284,11 @@ final class Skills {
             double err = Math.abs(wrap(yaw - p.getYRot()));
             h.hold(c, Hands.Key.VOORUIT, err < 40);
             int ahead = path.size() - index;
-            h.hold(c, Hands.Key.SPRINT, err < 15 && ahead > 4 && !p.isInWater());
+            h.hold(c, Hands.Key.SPRINT, err < 20 && ahead > 2 && !p.isInWater());
             boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() >= p.getY();
             h.hold(c, Hands.Key.SPRING, up);
             if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
-            else if (++stuck > 50) { path = null; stuck = 0; if (++replans > 6) { stop(c, h); return Status.fail("Vast komen te zitten."); } }
+            else if (++stuck > 50) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > (Fly.canFly(c) ? 2 : 6)) { stop(c, h); return Status.fail("Vast komen te zitten."); } } // kan ik vliegen, dan vliegt Go daarna
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
@@ -166,25 +299,43 @@ final class Skills {
     // ------------------------------------------------------------------ graven
     /** Breekt een reeks blokken. Het blok wordt eerst echt in het vizier genomen; daarna houdt hij de aanvaltoets vast. */
     static class Mine implements Task {
-        private final Deque<BlockPos> todo;
+        private final List<BlockPos> todo;
+        List<BlockPos> targets() { return todo.isEmpty() ? List.of(current != null ? current : BlockPos.ZERO) : todo; }
         private final Predicate<BlockState> wanted;
         private final String titel;
-        private BlockPos current; private Walk walk; private ToHotbar fetch;
-        private int ticks, skipped, broken, unreachable;
+        private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;
+        private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged; private BlockPos flownFor;
+        private int ticks, skipped, broken, unreachable, empty, skipRun;
         private final List<String> notes = new ArrayList<>();
         private AABB area;
         private int pickup = -1;
+        /** Laag voor laag: zo hoog is een laag, en zo breed een strook binnen de laag (0 = de hele breedte). */
+        int layerH = 0, layerW = 0;
         Mine(List<BlockPos> targets, Predicate<BlockState> wanted, String titel, AABB area) {
-            this.todo = new ArrayDeque<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
+            this.todo = new ArrayList<>(targets); this.wanted = wanted; this.titel = titel; this.area = area;
         }
+        /** Blokken die ik ook moet breken om ergens bij te komen (een gangetje naar quartz in een muur), wat ze ook zijn. */
+        final Set<BlockPos> tunnel = new HashSet<>();
+        private boolean want(BlockPos p, BlockState st) { return wanted.test(st) || tunnel.contains(p) && !st.isAir() && st.getFluidState().isEmpty(); }
         public String titel() { return titel + " (" + broken + " gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" : "") + ")"; }
-        public void reset() { walk = null; fetch = null; ticks = 0; }
+        public String doing() {
+            if (fetch != null) return "gereedschap pakken";
+            if (plug != null) return "lava/water dichtmaken";
+            if (land != null) return "landen (vliegen uit)";
+            if (collectT > 0) return "spullen oprapen";
+            if (fly != null) return "vliegen naar blok " + (current == null ? "" : current.toShortString());
+            if (walk != null) return "lopen naar blok " + (current == null ? "" : current.toShortString());
+            if (current != null) return "hakken/mikken op " + current.toShortString() + " " + World.id(Minecraft.getInstance().level.getBlockState(current)).replace("minecraft:", "");
+            return "volgende blok kiezen (" + todo.size() + " te gaan, " + later.size() + " voor later)";
+        }
+        public void reset() { walk = null; fly = null; fetch = null; ticks = 0; }
         int broken() { return broken; }
         boolean empty() { return todo.isEmpty() && current == null; }
 
         private boolean safe(Minecraft c, BlockPos pos) {
             var lvl = c.level;
-            for (var d : Direction.values()) if (World.lava(lvl.getBlockState(pos.relative(d)))) { note("lava naast " + pos.toShortString()); return false; }
+            boolean canPlug = filler(c) >= 0 && !Style.current().solutions().choice("lava", "dichtmaken").equals("weglopen");
+            for (var d : Direction.values()) if (World.lava(lvl.getBlockState(pos.relative(d))) && !canPlug) { note("lava naast " + pos.toShortString() + (filler(c) < 0 ? " en geen blokken om dicht te maken" : "")); return false; }
             var s = lvl.getBlockState(pos);
             if (s.getDestroySpeed(lvl, pos) < 0) return false;
             // Het blok onder je voeten: niet als je daarna diep valt of in iets gevaarlijks landt.
@@ -205,56 +356,314 @@ final class Skills {
                 fetch = null;
                 if (s.state() == State.MISLUKT) return s;
             }
+            if (plug != null) {
+                var s = plug.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                plug = null;
+                if (s.state() == State.KLAAR) plugged++; else note(s.info());
+                return Status.BUSY;
+            }
+            if (!leaks.isEmpty()) {
+                var f = leaks.poll();
+                if (!c.level.getBlockState(f).getFluidState().isEmpty()) { release(c, h); plug = new Plug(f); }
+                return Status.BUSY;
+            }
             if (free(c) == 0) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
+            // Tussendoor de spullen oprapen die bij het hakken vielen, zodat ze niet blijven liggen of verdwijnen.
+            if (current == null && collect(c, h)) return Status.BUSY;
             if (current == null) {
                 current = nextTarget(c);
-                ticks = 0; walk = null;
+                ticks = 0; walk = null; fly = null;
                 if (current == null) return pickup(c, h);
             }
             var lvl = c.level;
             var state = lvl.getBlockState(current);
-            if (state.isAir() || !wanted.test(state)) { current = null; broken++; release(c, h); return Status.BUSY; }
+            if (state.isAir() || !want(current, state)) {
+                // Kwam er lava of water vrij? Dan dichtmaken zoals jij dat doet, voor hij verder hakt.
+                boolean water = Style.current().solutions().choice("water", "dichtmaken").equals("dichtmaken");
+                for (var q : List.of(current, current.above(), current.below(), current.north(), current.south(), current.east(), current.west())) {
+                    var fs = c.level.getBlockState(q).getFluidState();
+                    if (fs.isEmpty() || leaks.contains(q)) continue;
+                    boolean isLava = World.lava(c.level.getBlockState(q));
+                    if (isLava || water && fs.isSource()) { if (isLava) leaks.addFirst(q); else leaks.addLast(q); }
+                }
+                current = null; broken++; skipRun = 0;
+                // Meteen door naar het volgende blok, met de aanvalstoets nog ingedrukt: vloeiend, zonder tussenpauze.
+                if (chain++ < 2) { var st2 = tick(c, h); chain = 0; return st2; }
+                chain = 0; return Status.BUSY;
+            }
             if (!safe(c, current)) { skipped++; current = null; release(c, h); return Status.BUSY; }
-            if (++ticks > 20 * 40) { skipped++; note("te lang bezig met " + current.toShortString()); current = null; release(c, h); return Status.BUSY; }
+            if (++ticks > 20 * 12) {
+                skipped++; note("te lang bezig met " + current.toShortString());
+                // Het blokje ernaast lukt dan meestal ook niet (plafond, geen pad): die ook laten (gezien: elk blok van een
+                // quartz-ader 12 s tegen een plafond duwen). Drie keer achter elkaar niets: deze hele plek laten.
+                final var cur = current; int before = todo.size();
+                todo.removeIf(q -> q.distSqr(cur) <= 2 * 2);
+                skipped += before - todo.size();
+                current = null; release(c, h);
+                if (++skipRun >= 3) return Status.fail("Hier kom ik niet bij de blokken (plafond of geen pad); ik zoek een andere plek.");
+                return Status.BUSY;
+            }
 
-            if (!World.reachable(c, current, REACH)) {
-                h.hold(c, Hands.Key.AANVAL, false);
+            Vec3 aim = World.aim(c, current, REACH);
+            // Vallend grind of zand boven het blok en jij staat eronder: eerst opzij, anders val je erin vast.
+            boolean under = underFalling(c, current);
+            if (aim == null || under) {
+                release(c, h);
+                if (fly != null) {
+                    var s = fly.tick(c, h);
+                    if (s.state() != State.BEZIG) fly = null;
+                    return Status.BUSY;
+                }
+                // Zelf kiezen: vliegend erheen als je al vliegt en het verder is dan een paar blokken, als het ver is,
+                // of als het blok hoger ligt dan je staand kunt raken. Anders lopen.
+                double far = c.player.position().distanceTo(Vec3.atCenterOf(current));
+                boolean high = current.getY() - c.player.getBlockY() > 3;
+                if (walk == null && !noFly && Fly.canFly(c) && (Fly.flying(c) && far > 6 || far > 14 || high)) {
+                    var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
+                    var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
+                    dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
+                    fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
+                    return Status.BUSY;
+                }
                 if (walk == null) {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
-                        @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH); }
+                        @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH) && !underFalling(c2, t); }
+                        // Staan waar je met je ogen binnen bereik van het blok bent, niet alleen ergens in de buurt.
+                        @Override boolean goal(Pathfinder.Node n) {
+                            double ex = n.x() + .5, ey = n.y() + 1.62, ez = n.z() + .5;
+                            double dx = Math.max(t.getX() - ex, Math.max(0, ex - (t.getX() + 1))), dy = Math.max(t.getY() - ey, Math.max(0, ey - (t.getY() + 1))),
+                                dz = Math.max(t.getZ() - ez, Math.max(0, ez - (t.getZ() + 1)));
+                            if (under && n.x() == t.getX() && n.z() == t.getZ()) return false;
+                            return Math.sqrt(dx * dx + dy * dy + dz * dz) <= REACH - .6;
+                        }
                     };
                 }
                 var s = walk.tick(c, h);
-                if (s.state() == State.MISLUKT) { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); current = null; walk = null; }
+                // Wel dichtbij, maar het blok zit achter een ander blok (geen kant te zien): niet blijven staan, eerst iets anders.
+                if (s.state() == State.KLAAR && aim == null && !under) {
+                    walk = null; Walk.stop(c, h);
+                    if (!retried) later.add(current); else { skipped++; note("niet te zien " + current.toShortString()); }
+                    current = null; return Status.BUSY;
+                }
+                if (s.state() == State.MISLUKT) {
+                    walk = null;
+                    // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
+                    if (!noFly && Fly.canFly(c) && flownFor != current) {
+                        flownFor = current;
+                        var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
+                        var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
+                        dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
+                        fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
+                        return Status.BUSY;
+                    }
+                    // Later nog een keer: vaak zit er eerst een ander blok uit het gebied in de weg.
+                    if (!retried) later.add(current); else { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); }
+                    current = null;
+                }
                 return Status.BUSY;
             }
             if (walk != null) { Walk.stop(c, h); walk = null; }
+            if (fly != null) { Fly.stop(c, h); fly = null; }
+            // Binnen bereik en er is grond onder je: vliegen uit en staan, want in de lucht hak je vijf keer zo traag.
+            // Om verder te komen zet hij vliegen vanzelf weer aan (hierboven).
+            if (land != null) {
+                var s = land.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                land = null;
+                if (s.state() == State.MISLUKT) landFailed++;
+                return Status.BUSY;
+            }
+            if (Fly.flying(c) && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
             int tool = bestTool(c, state);
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
             if (tool >= 0 && c.player.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Status.BUSY; }
-            boolean aimed = look(c, World.aimPoint(c.player.getEyePosition(), current), 2.5);
+            // Draaien en meteen slaan zodra het blok in het vizier zit, zoals jij: niet eerst stilstaan tot je precies mikt.
             boolean onTarget = c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(current);
-            h.hold(c, Hands.Key.AANVAL, onTarget);
-            if (!onTarget && aimed) look(c, Vec3.atCenterOf(current), .5);
+            if (!onTarget && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK) {
+                // Zit er onderweg al een ander blok uit de lijst in je vizier, sla dat dan eerst.
+                var other = b.getBlockPos();
+                int i = todo.indexOf(other);
+                if (i >= 0 && wanted.test(lvl.getBlockState(other)) && safe(c, other) && slice(todo).contains(other)) {
+                    todo.set(i, current); current = other; ticks = 0; onTarget = true;
+                    state = lvl.getBlockState(current);
+                    int t2 = bestTool(c, state);
+                    if (t2 >= 0 && t2 < 9 && c.player.getInventory().getSelectedSlot() != t2) { h.hotbar(c, t2); return Status.BUSY; }
+                }
+            }
+            if (!onTarget) {
+                // Mikpunt vlak naast mijn ogen (bv. een trap omlaag): look() houdt dan de oude richting aan en ik kijk de
+                // verkeerde kant op. Dan naar het midden van het blok draaien.
+                var eye = c.player.getEyePosition(); var mid = Vec3.atCenterOf(current);
+                if (Math.hypot(aim.x - eye.x, aim.z - eye.z) < .35 && Math.hypot(mid.x - eye.x, mid.z - eye.z) >= .35) look(c, mid, 1); else look(c, aim, 1);
+                if (++aimStuck > 20 * 4) { aimStuck = 0; look(c, mid, 1); }
+            } else aimStuck = 0;
+            // Gras of een bloem voor het blok: dat slaat de aanval eerst weg (zoals bij jou), daarna het blok zelf.
+            h.hold(c, Hands.Key.AANVAL, onTarget || World.softInWay(c, current));
+            // In de lucht hak je vijf keer zo traag. Vlieg je vlak boven de grond, zak dan even (sneaken) zodat je staat.
+            var pl = c.player;
+            boolean low = !pl.onGround() && Fly.flying(c) && !lvl.getBlockState(pl.blockPosition().below()).getCollisionShape(lvl, pl.blockPosition().below()).isEmpty()
+                && !pl.blockPosition().below().equals(current);
+            h.hold(c, Hands.Key.SNEAK, low);
             return Status.BUSY;
         }
-        protected BlockPos nextTarget(Minecraft c) {
-            while (!todo.isEmpty()) {
-                var p = todo.pollFirst();
-                var s = c.level.getBlockState(p);
-                if (!c.level.hasChunkAt(p)) { skipped++; continue; }
-                if (!s.isAir() && wanted.test(s)) return p;
+        private final List<BlockPos> later = new ArrayList<>();
+        private boolean retried;
+        private Land land; private int landFailed, aimStuck;
+        /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
+        boolean noFly;
+        /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */
+        boolean noPickup; java.util.function.Predicate<net.minecraft.world.item.ItemStack> pickOnly;
+        private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
+        /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
+        private boolean collect(Minecraft c, Hands h) {
+            if (area == null || free(c) == 0 || noPickup || pickOnly != null) return false;
+            if (collectT == 0 && broken - collectedAt < 20) return false;
+            var p = c.player;
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < 2.5 && e.onGround() && !skipItems.contains(e.getId()));
+            if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }
+            release(c, h);
+            var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+            if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) collectWalk = new Walk(near.blockPosition(), .6, null);
+            var s = collectWalk.tick(c, h);
+            // "Aangekomen" maar het ligt er nog (bv. een blok lager in een gat, buiten oppakbereik): niet blijven
+            // staan wachten (dat gaf pauzes van 4 seconden), dit item overslaan en door met het volgende of met minen.
+            if (s.state() != State.BEZIG) { collectWalk = null; if (near.isAlive()) skipItems.add(near.getId()); }
+            return true;
+        }
+        private int bandTop = Integer.MIN_VALUE; private final Map<BlockPos, Integer> rechecked = new HashMap<>();
+        /** Voor hij een laag verlaat (en aan het eind): de laag nog eens nalopen op blokken die er nog staan
+         * (vergeten, overgeslagen, of grind dat erin viel) en die eerst doen. Elk blok hooguit twee keer opnieuw. */
+        private void recheck(Minecraft c) {
+            if (layerH <= 0 || area == null) return;
+            int top = Integer.MIN_VALUE;
+            for (var b : todo) top = Math.max(top, b.getY());
+            if (bandTop == Integer.MIN_VALUE) { bandTop = top; return; }
+            if (!todo.isEmpty() && top > bandTop - layerH) return; // nog in dezelfde laag
+            int x0 = (int) area.minX, x1 = (int) area.maxX - 1, z0 = (int) area.minZ, z1 = (int) area.maxZ - 1, yTop = (int) area.maxY - 1;
+            int from = Math.max((int) area.minY, bandTop - layerH + 1);
+            int added = 0;
+            var have = new HashSet<>(todo);
+            for (int y = yTop; y >= from; y--) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                var q = new BlockPos(x, y, z);
+                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                var st = c.level.getBlockState(q);
+                if (st.isAir() || !wanted.test(st)) continue;
+                if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
+                todo.add(q); added++;
             }
-            return null;
+            if (added == 0) bandTop = todo.isEmpty() ? Integer.MIN_VALUE : top;
+        }
+        protected BlockPos nextTarget(Minecraft c) {
+            if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
+            todo.removeIf(p -> {
+                if (!c.level.hasChunkAt(p)) { skipped++; return true; }
+                var s = c.level.getBlockState(p);
+                if (s.isAir()) { empty++; return true; }
+                return !want(p, s);
+            });
+            recheck(c);
+            if (todo.isEmpty()) return null;
+            // Eerst het gangetje, van buiten naar binnen: anders staat hij voor een ore die hij niet kan zien.
+            for (var t : todo) if (tunnel.contains(t)) { todo.remove(t); return t; }
+            var p = c.player; Vec3 eye = p.getEyePosition();
+            var slice = slice(todo);
+            if (rowCheck(c, slice)) slice = slice(todo);
+            int i = choose(slice, BlockPos::getY, b -> eye.distanceToSqr(Vec3.atCenterOf(b)),
+                b -> eye.distanceToSqr(Vec3.atCenterOf(b)) <= (REACH + 1) * (REACH + 1) && World.reachable(c, b, REACH),
+                b -> turnCost(eye.x, eye.y, eye.z, p.getYRot(), p.getXRot(), b.getX() + .5, b.getY() + .5, b.getZ() + .5));
+            var b = slice.get(i);
+            todo.remove(b);
+            return b;
+        }
+        private long rowKey = Long.MIN_VALUE; private int rowTop, rowLine;
+        /** Gaat hij naar een nieuwe rij? Dan eerst de vorige rij (laaghoogte x rijlengte) nalopen op blokken die er nog
+         * staan; die komen terug in de lijst en gaan vóór (de vorige rij ligt aan de kant waar hij vandaan komt). */
+        private boolean rowCheck(Minecraft c, List<BlockPos> slice) {
+            if (layerH <= 0 || layerW <= 0 || area == null || slice.isEmpty()) return false;
+            boolean alongX = area.getXsize() >= area.getZsize();
+            var b0 = slice.get(0);
+            int top = Integer.MIN_VALUE; for (var b : slice) top = Math.max(top, b.getY());
+            int line = alongX ? b0.getZ() : b0.getX();
+            long key = ((long) top << 32) ^ (line & 0xffffffffL);
+            if (key == rowKey) return false;
+            long old = rowKey; int oTop = rowTop, oLine = rowLine;
+            rowKey = key; rowTop = top; rowLine = line;
+            if (old == Long.MIN_VALUE) return false;
+            var have = new HashSet<>(todo); int added = 0;
+            for (var q : rowCells(area, alongX, oTop, layerH, oLine)) {
+                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                var st = c.level.getBlockState(q);
+                if (st.isAir() || !wanted.test(st) || !safe(c, q)) continue;
+                if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
+                todo.add(q); added++;
+            }
+            if (added > 0) { rowKey = old; rowTop = oTop; rowLine = oLine; }
+            return added > 0;
+        }
+        /** Alle blokken van één rij: laaghoogte hoog, 1 breed, over de hele lengte van het gebied. */
+        static List<BlockPos> rowCells(AABB area, boolean alongX, int top, int layerH, int line) {
+            var out = new ArrayList<BlockPos>();
+            int from = Math.max((int) Math.floor(area.minY), top - layerH + 1);
+            int a0 = (int) Math.floor(alongX ? area.minX : area.minZ), a1 = (int) Math.ceil(alongX ? area.maxX : area.maxZ) - 1;
+            for (int y = top; y >= from; y--) for (int a = a0; a <= a1; a++) out.add(alongX ? new BlockPos(a, y, line) : new BlockPos(line, y, a));
+            return out;
+        }
+        /** Alleen de bovenste laag (layerH hoog), en daarin de strook waar hij nu is: netjes laag voor laag, strook voor strook. */
+        List<BlockPos> slice(List<BlockPos> all) {
+            if (layerH <= 0 || area == null) return all;
+            return slice(all, BlockPos::getY, BlockPos::getX, BlockPos::getZ, layerH, layerW,
+                (int) Math.floor(area.minX), (int) Math.floor(area.minZ), (int) area.getXsize(), (int) area.getZsize(), (int) area.maxY - 1);
+        }
+        static <T> List<T> slice(List<T> all, java.util.function.ToIntFunction<T> y, java.util.function.ToIntFunction<T> x, java.util.function.ToIntFunction<T> z,
+                int layerH, int layerW, int minX, int minZ, int xSize, int zSize, int topY) {
+            int top = Integer.MIN_VALUE;
+            for (var b : all) top = Math.max(top, y.applyAsInt(b));
+            int t = top;
+            var band = all.stream().filter(b -> y.applyAsInt(b) > t - layerH).toList();
+            if (layerW <= 0 || band.isEmpty()) return band;
+            boolean alongX = xSize >= zSize; // stroken lopen langs de lange kant
+            int min = alongX ? minZ : minX;
+            int layerNo = (topY - top) / layerH;
+            java.util.function.ToIntFunction<T> strip = b -> ((alongX ? z.applyAsInt(b) : x.applyAsInt(b)) - min) / layerW;
+            int cur = layerNo % 2 == 0 ? band.stream().mapToInt(strip).min().getAsInt() : band.stream().mapToInt(strip).max().getAsInt();
+            return band.stream().filter(b -> strip.applyAsInt(b) == cur).toList();
+        }
+        /** Kiest het volgende blok: eerst wat je van hier kunt raken (hoogste laag eerst, dan wat het minst draaien kost),
+         * anders het dichtstbijzijnde blok van de hoogste laag, zodat hij niet heen en weer loopt. */
+        static <T> int choose(List<T> todo, java.util.function.ToIntFunction<T> y, java.util.function.ToDoubleFunction<T> dist2,
+                Predicate<T> reachable, java.util.function.ToDoubleFunction<T> turn) {
+            int top = Integer.MIN_VALUE;
+            for (var b : todo) top = Math.max(top, y.applyAsInt(b));
+            int best = -1; double score = Double.MAX_VALUE;
+            for (int i = 0; i < todo.size(); i++) {
+                var b = todo.get(i);
+                if (!reachable.test(b)) continue;
+                double s = turn.applyAsDouble(b) + 40 * (top - y.applyAsInt(b));
+                if (s < score) { score = s; best = i; }
+            }
+            if (best >= 0) return best;
+            for (int i = 0; i < todo.size(); i++) {
+                var b = todo.get(i);
+                double s = dist2.applyAsDouble(b) + 100 * (top - y.applyAsInt(b));
+                if (s < score) { score = s; best = i; }
+            }
+            return best;
+        }
+        /** Hoeveel graden je moet draaien om naar een punt te kijken. */
+        static double turnCost(double ex, double ey, double ez, float yRot, float xRot, double px, double py, double pz) {
+            double dx = px - ex, dy = py - ey, dz = pz - ez;
+            double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
+            return Math.hypot(wrap(yaw - yRot), pitch - xRot);
         }
         private Status pickup(Minecraft c, Hands h) {
             release(c, h);
-            if (area == null) return Status.done(summary());
+            if (area == null || noPickup) return Status.done(summary()); // gangstap: netherrack laten liggen
             if (pickup < 0) pickup = 0;
-            if (++pickup > 20 * 25) { Walk.stop(c, h); return Status.done(summary()); }
-            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> true);
+            if (++pickup > (pickOnly != null ? 20 * 6 : 20 * 25)) { Walk.stop(c, h); return Status.done(summary()); }
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> pickOnly == null || pickOnly.test(e.getItem()));
             if (items.isEmpty()) { Walk.stop(c, h); return Status.done(summary()); }
             var p = c.player;
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
@@ -264,9 +673,205 @@ final class Skills {
             return Status.BUSY;
         }
         String summary() {
-            return broken + " blokken gebroken" + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
+            return broken + " blokken gebroken" + (plugged > 0 ? ", " + plugged + "x lava of water dichtgemaakt" : "") + (empty > 0 ? " (" + empty + " waren al lucht)" : "") + (skipped > 0 ? ", " + skipped + " overgeslagen" + (notes.isEmpty() ? "" : " (" + String.join("; ", notes) + ")") : "") + ".";
         }
-        static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); }
+        static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.SNEAK, false); }
+    }
+
+    /** Sta je onder dit blok terwijl er grind of zand op ligt? Breken laat het op je hoofd vallen. */
+    static boolean underFalling(Minecraft c, BlockPos b) {
+        var feet = c.player.blockPosition();
+        return b.getX() == feet.getX() && b.getZ() == feet.getZ() && b.getY() >= feet.getY() + 1
+            && Solutions.gravity(World.id(c.level.getBlockState(b.above())));
+    }
+    /** Een blok om lava of water mee dicht te maken: jouw vaste blok eerst (uit je opnames), anders gewone steen of aarde. */
+    static final List<String> FILLERS = List.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:netherrack", "minecraft:dirt",
+        "minecraft:stone", "minecraft:deepslate", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff", "minecraft:blackstone",
+        "minecraft:basalt", "minecraft:end_stone", "minecraft:sandstone");
+    static int filler(Minecraft c) { return filler(c, null); }
+    /** Met een voorkeur (bijvoorbeeld het blok dat jij gebruikt bij water weghalen) vooraan. */
+    static int filler(Minecraft c, String prefer) {
+        var inv = c.player.getInventory();
+        var order = new ArrayList<String>();
+        if (prefer != null) order.add(prefer);
+        order.addAll(Style.current().solutions().fillerOrder());
+        for (var f : FILLERS) if (!order.contains(f)) order.add(f);
+        for (String id : order)
+            for (int i = 0; i < 36; i++) {
+                var s = inv.getItem(i);
+                if (!s.isEmpty() && s.getItem() instanceof net.minecraft.world.item.BlockItem && BuiltInRegistries.ITEM.getKey(s.getItem()).toString().equals(id)) return i;
+            }
+        return -1;
+    }
+    /** Waar je moet mikken om een blok in deze plek (lava, water, lucht) te zetten: op de zijkant van een blok ernaast. */
+    static boolean softAt(Minecraft c, BlockPos at) { var st = c.level.getBlockState(at); return !st.isAir() && st.canBeReplaced() && st.getFluidState().isEmpty(); }
+    static Vec3 placeAim(Minecraft c, BlockPos at) {
+        var p = c.player; Vec3 eye = p.getEyePosition();
+        for (Vec3 v : World.candidates(eye, at)) {
+            Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            // Ook gras, bloemen of sneeuw op de plek zelf: daar klik je gewoon op, het blok vervangt het.
+            // Niet op een werkbank, kist of hopper klikken: dan gaat dat menu open in plaats van dat het blok neergezet wordt
+            // (gezien: shulker neerzetten naast een werkbank opende steeds de werkbank).
+            if (hit.getType() == HitResult.Type.BLOCK && !hit.getBlockPos().equals(at) && (c.level.getBlockEntity(hit.getBlockPos()) != null || World.usable(c.level.getBlockState(hit.getBlockPos())))) continue;
+            if (hit.getType() == HitResult.Type.BLOCK && (hit.getBlockPos().relative(hit.getDirection()).equals(at) || hit.getBlockPos().equals(at) && softAt(c, at))
+                && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
+        }
+        return null;
+    }
+    /** Zet een blok in een plek met lava of water, zoals jij een lek dichtmaakt. */
+    static final class Plug implements Task {
+        final BlockPos at; private final String prefer; private int t, moving; private ToHotbar fetch; private Task move;
+        Plug(BlockPos at) { this(at, null); }
+        Plug(BlockPos at, String prefer) { this.at = at; this.prefer = prefer; }
+        public String titel() { return "Dichtmaken bij " + at.toShortString(); }
+        public void reset() { t = 0; fetch = null; move = null; moving = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            if (c.level.getBlockState(at).getFluidState().isEmpty()) return Status.done("");
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            int slot = filler(c, prefer);
+            if (slot < 0) return Status.fail("geen blokken om " + at.toShortString() + " dicht te maken");
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (c.player.getInventory().getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            Vec3 aim = placeAim(c, at);
+            if (aim == null) {
+                // Buiten bereik: eerst dichterbij gaan (lopend, anders vliegend boven de plek), dan pas plaatsen.
+                if (++moving > 20 * 20) return Status.fail(at.toShortString() + " is niet te bereiken om dicht te maken");
+                if (move == null) move = reach(c, at);
+                var s = move.tick(c, h);
+                if (s.state() != State.BEZIG) move = s.state() == State.MISLUKT && !(move instanceof Fly) && Fly.canFly(c) ? Fly.to(c, at.getX(), at.getY() + 2, at.getZ(), "Naar de lava") : null;
+                return Status.BUSY;
+            }
+            if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
+            if (++t > 60) return Status.fail("kon " + at.toShortString() + " niet dichtmaken");
+            look(c, aim, 1.5);
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().relative(b.getDirection()).equals(at) && t % 4 == 0)
+                h.tap(c, Hands.Key.GEBRUIK);
+            return Status.BUSY;
+        }
+    }
+
+    /** Lopend naar een plek waar je ogen binnen bereik van dit blok zijn (niet erin of erop staan). */
+    static Walk reach(Minecraft c, BlockPos t) {
+        return new Walk(t, 3, null) {
+            @Override boolean arrived(Minecraft c2) { return placeAim(c2, t) != null || World.reachable(c2, t, REACH - .3); }
+            @Override boolean goal(Pathfinder.Node n) {
+                if (n.x() == t.getX() && n.z() == t.getZ()) return false;
+                double ex = n.x() + .5, ey = n.y() + 1.62, ez = n.z() + .5;
+                double dx = Math.max(t.getX() - ex, Math.max(0, ex - (t.getX() + 1))), dy = Math.max(t.getY() - ey, Math.max(0, ey - (t.getY() + 1))),
+                    dz = Math.max(t.getZ() - ez, Math.max(0, ez - (t.getZ() + 1)));
+                return Math.sqrt(dx * dx + dy * dy + dz * dz) <= REACH - .8;
+            }
+        };
+    }
+    /** Water (of lava) uit een gebied halen zoals je dat met de hand doet: laag voor laag van boven naar beneden elk
+     * waterblok dichtzetten met een blok (jouw blok als je dat vaak gebruikt), en die laag daarna weer weghakken. Wat
+     * eronder ligt komt zo vrij, zonder dat het water terugstroomt. */
+    static final class Drain implements Task {
+        private final int x0, y0, z0, x1, y1, z1; private final boolean lava; private final String prefer;
+        private int y; private Task sub; private BlockPos subAt; private final List<BlockPos> layer = new ArrayList<>();
+        private final Set<BlockPos> skip = new HashSet<>(); private final Map<BlockPos, Integer> tries = new HashMap<>();
+        private Mine clean; private int filled, cleared;
+        Drain(BlockPos a, BlockPos b, boolean lava, String prefer) {
+            x0 = Math.min(a.getX(), b.getX()); x1 = Math.max(a.getX(), b.getX()); y0 = Math.min(a.getY(), b.getY()); y1 = Math.max(a.getY(), b.getY());
+            z0 = Math.min(a.getZ(), b.getZ()); z1 = Math.max(a.getZ(), b.getZ()); this.lava = lava; this.prefer = prefer; y = y1;
+        }
+        public String titel() { return (lava ? "Lava" : "Water") + " weghalen, laag " + y + " (" + filled + " dichtgezet, " + cleared + " weer weggehakt)"; }
+        public void reset() { if (sub != null) sub.reset(); if (clean != null) clean.reset(); }
+        private boolean fluid(BlockState st) { var f = st.getFluidState(); return !f.isEmpty() && (lava ? World.lava(st) : !World.lava(st)); }
+        public Status tick(Minecraft c, Hands h) {
+            if (clean != null) {
+                var s = clean.tick(c, h);
+                if (s.state() == State.BEZIG || s.state() == State.OPSLAG_NODIG) return s;
+                cleared += clean.broken(); clean = null; layer.clear(); y--;
+                return Status.BUSY;
+            }
+            if (y < y0) return Status.done((lava ? "Lava" : "Water") + " weggehaald: " + filled + " blokken dichtgezet en " + cleared + " weer weggehakt.");
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                var done = sub; sub = null;
+                if (done instanceof Plug) {
+                    if (!fluid(c.level.getBlockState(subAt))) { layer.add(subAt); filled++; skip.clear(); tries.clear(); } // nieuwe rand: overgeslagen blokken kunnen nu wel
+                    else if (tries.merge(subAt, 1, Integer::sum) >= 3) skip.add(subAt);
+                    if (s.state() == State.MISLUKT && s.info().startsWith("geen blokken")) return Status.fail("Ik heb geen blokken meer om het " + (lava ? "lava" : "water") + " dicht te zetten.");
+                } else if (tries.merge(subAt, 1, Integer::sum) >= 3) skip.add(subAt); // er heen gegaan maar nog steeds niet te raken
+                return Status.BUSY;
+            }
+            // Het dichtstbijzijnde waterblok in deze laag.
+            var p = c.player; Vec3 eye = p.getEyePosition();
+            BlockPos best = null; double bd = Double.MAX_VALUE;
+            var m = new BlockPos.MutableBlockPos();
+            for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+                if (!fluid(c.level.getBlockState(m.set(x, y, z))) || skip.contains(m)) continue;
+                double d = eye.distanceToSqr(x + .5, y + .5, z + .5);
+                if (d < bd) { bd = d; best = m.immutable(); }
+            }
+            if (best == null) {
+                // Laag droog: de blokken die ik neerzette weer weghakken, dan de volgende laag.
+                if (layer.isEmpty()) { y--; return Status.BUSY; }
+                clean = new Mine(new ArrayList<>(layer), st -> !st.isAir() && st.getFluidState().isEmpty(), "Opvulblokken weghakken",
+                    new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+                return Status.BUSY;
+            }
+            subAt = best;
+            if (Math.sqrt(bd) <= REACH && placeAim(c, best) != null) { sub = new Plug(best, prefer); return Status.BUSY; }
+            sub = new Go(best.above(2), "het " + (lava ? "lava" : "water") + " bij " + best.toShortString());
+            return Status.BUSY;
+        }
+    }
+
+    /** Een groot gebied opdelen: plakken van hooguit {@code slab} hoog van boven naar beneden, en binnen een plak stukken
+     * van {@code size} bij {@code size}, heen en terug (slangenpatroon), zodat hij nooit diepe putten naast hoge wanden
+     * achterlaat en elk stuk dicht bij het vorige ligt. Elk stuk is [x1 y1 z1 x2 y2 z2]. */
+    static List<int[]> sections(int x0, int y0, int z0, int x1, int y1, int z1, int size, int slab) {
+        var out = new ArrayList<int[]>();
+        int row = 0;
+        for (int top = y1; top >= y0; top -= slab) {
+            int bottom = Math.max(y0, top - slab + 1);
+            for (int z = z0; z <= z1; z += size, row++) {
+                var line = new ArrayList<int[]>();
+                for (int x = x0; x <= x1; x += size) line.add(new int[] { x, bottom, z, Math.min(x1, x + size - 1), top, Math.min(z1, z + size - 1) });
+                if (row % 2 == 1) Collections.reverse(line);
+                out.addAll(line);
+            }
+        }
+        return out;
+    }
+    static boolean big(BlockPos a, BlockPos b) {
+        long w = 1L + Math.abs(a.getX() - b.getX()), h = 1L + Math.abs(a.getY() - b.getY()), d = 1L + Math.abs(a.getZ() - b.getZ());
+        return Math.max(w, Math.max(h, d)) > 64 || w * h * d > 32768;
+    }
+    /** Een groot gebied stuk voor stuk: per stuk eerst het terrein bekijken en naar de beste beginplek, dan uitgraven.
+     * Opslag, repareren en gevaren gaan per stuk zoals altijd. */
+    static final class BigMine implements Task {
+        private final List<int[]> parts; private final Predicate<BlockState> wanted; private final String titel;
+        private final java.util.function.Consumer<String> say;
+        private int i; private Task cur; private int broken;
+        BigMine(BlockPos a, BlockPos b, Predicate<BlockState> wanted, String titel, java.util.function.Consumer<String> say) {
+            parts = sections(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+                Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()), 32, 16);
+            this.wanted = wanted; this.titel = titel; this.say = say;
+        }
+        int count() { return parts.size(); }
+        public String titel() { return titel + " — stuk " + Math.min(i + 1, parts.size()) + " van " + parts.size() + (cur != null ? ": " + cur.titel() : ""); }
+        public void reset() { if (cur != null) cur.reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            if (i >= parts.size()) return Status.done(titel + " klaar: " + parts.size() + " stukken" + (broken > 0 ? ", " + broken + " blokken gebroken" : "") + ".");
+            if (cur == null) {
+                int[] p = parts.get(i);
+                var a = new BlockPos(p[0], p[1], p[2]); var b = new BlockPos(p[3], p[4], p[5]);
+                var mine = area(a, b, wanted, "Stuk " + (i + 1));
+                var r = Terrain.survey(c, a, b);
+                if (i == 0) say.accept(r.text());
+                cur = c.player.blockPosition().distSqr(r.stand()) > 9 ? new Seq(List.of(new Go(r.stand(), "stuk " + (i + 1)), mine)) : mine;
+                minesOf = mine;
+            }
+            var s = cur.tick(c, h);
+            if (s.state() == State.KLAAR) { broken += minesOf.broken(); cur = null; i++; return Status.BUSY; }
+            return s;
+        }
+        private Mine minesOf;
     }
 
     /** Graaft een gebied laag voor laag van boven naar beneden, binnen een laag rij voor rij heen en terug. */
@@ -282,15 +887,34 @@ final class Skills {
                 else for (int x = x1; x >= x0; x--) list.add(new BlockPos(x, y, z));
             }
         }
-        return new Mine(list, wanted, titel, new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+        var m = new Mine(list, wanted, titel, new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+        // Lagen: jouw laagdikte uit wat hij je zag doen, anders 3 (wat je staand raakt zonder te bukken of te springen).
+        // Timon (22-12): lagen hooguit 2 hoog, rijen van 1 blok breed, en per rij nakijken of er iets bleef staan.
+        m.layerH = Math.min(MAX_LAYER, layer > 0 ? layer : MAX_LAYER);
+        m.layerW = stripWidth(x0, x1, z0, z1);
+        return m;
     }
+    static final int MAX_LAYER = 2;
+    static int stripWidth(int x0, int x1, int z0, int z1) { return 1; }
+    /** Laagdikte die hij van jou leerde bij minen (0 = nog niet bekend). */
+    static volatile int layer;
 
     // ------------------------------------------------------------------ bomen hakken
     static final class Chop implements Task {
         final int goal, radius; private int start = -1; private Mine tree; private int searches;
-        Chop(int goal, int radius) { this.goal = goal; this.radius = radius; }
-        static int logs(Minecraft c) { return count(c, s -> s.is(ItemTags.LOGS)); }
-        public String titel() { return "Bomen hakken (" + Math.max(0, logs(Minecraft.getInstance()) - Math.max(start, 0)) + "/" + goal + " stammen)"; }
+        /** Alleen deze soort (bv. "minecraft:birch_log"), of null voor elke boom. */
+        final String logId;
+        /** Afgekeurde stammen, voor alle hak-taken samen (gezien: elke nieuwe hak-taak koos dezelfde boom weer, 18 keer). */
+        static final Set<BlockPos> rejected = Collections.synchronizedSet(new HashSet<>());
+        Chop(int goal, int radius) { this(goal, radius, null); }
+        Chop(int goal, int radius, String logId) { this.goal = goal; this.radius = radius; this.logId = logId; }
+        /** Alleen bomen waarvan de stam in dit gebied staat (bijvoorbeeld je MiniHUD-box), of null. */
+        ClientMods.Area area;
+        Chop in(ClientMods.Area a) { area = a; return this; }
+        int logs(Minecraft c) { return logId == null ? count(c, s -> s.is(ItemTags.LOGS)) : count(c, item(logId)); }
+        String kind() { return logId == null ? "" : " " + logId.replace("minecraft:", "").replace("_log", "").replace("_stem", ""); }
+        public String titel() { return "Bomen hakken" + kind() + " (" + Math.max(0, logs(Minecraft.getInstance()) - Math.max(start, 0)) + "/" + goal + " stammen)"; }
+        public String doing() { return tree == null ? "boom zoeken" : tree.doing(); }
         public void reset() { if (tree != null) tree.reset(); }
         public Status tick(Minecraft c, Hands h) {
             if (start < 0) start = logs(c);
@@ -299,47 +923,106 @@ final class Skills {
             if (tree == null || tree.empty()) {
                 var found = findTree(c);
                 if (found.isEmpty()) {
-                    if (++searches > 3) return Status.fail("Geen bereikbare bomen binnen " + radius + " blokken. " + have + " van " + goal + " gehakt.");
+                    // Eerst de losse stammen oprapen die nog liggen (gezien: "2 van 4 gehakt" terwijl er nog 2 op de grond lagen).
+                    var drops = c.level.getEntitiesOfClass(ItemEntity.class, c.player.getBoundingBox().inflate(12), e -> logId == null ? e.getItem().is(ItemTags.LOGS) : Workbench.id(e.getItem()).equals(logId));
+                    if (!drops.isEmpty() && pickups < 20 * 15) {
+                        pickups++;
+                        var d = drops.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(c.player))).get();
+                        if (pickWalk == null || pickWalk.target.distSqr(d.blockPosition()) > 1) pickWalk = new Walk(d.blockPosition(), .2, null);
+                        if (pickWalk.tick(c, h).state() != State.BEZIG) pickWalk = null;
+                        return Status.BUSY;
+                    }
+                    if (++searches > 3) return Status.fail("Geen" + kind() + " boom binnen " + radius + " blokken. " + have + " van " + goal + " gehakt.");
                     return Status.BUSY;
                 }
                 searches = 0;
-                tree = new Mine(found, World::log, "Boom", null);
+                // In een toegestaan gebied alleen de stammen die er zelf in liggen (gezien: een acacia steekt boven je box uit).
+                if (area != null) {
+                    found = new ArrayList<>(found);
+                    found.removeIf(q -> q.getX() < area.x1() || q.getX() > area.x2() || q.getY() < area.y1() || q.getY() > area.y2() || q.getZ() < area.z1() || q.getZ() > area.z2());
+                    if (found.isEmpty()) return Status.BUSY;
+                }
+                // Onderaan beginnen, vanaf de grond naast de stam (niet op de bladeren landen: daar vond hij "geen pad").
+                var foot = found.getFirst();
+                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeStart = logs(c); treeBlocks = found;
+                int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
+                for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
+                Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
+                final String want = logId;
+                // Eerst de leaves rond de stammen weg (timon 23-12: "eerst de leaves hakken"), dan kan hij overal bij.
+                // Geen leaves die iemand zelf neerzette (persistent): die horen bij iets gebouwds.
+                var all = new ArrayList<BlockPos>();
+                var seen = new HashSet<BlockPos>(found);
+                for (var q : found) for (var d : Direction.values()) {
+                    var n = q.relative(d);
+                    if (seen.add(n) && naturalLeaves(c.level.getBlockState(n))) all.add(n);
+                }
+                all.addAll(found);
+                java.util.function.Predicate<BlockState> isLog = want == null ? World::log : st -> World.id(st).equals(want);
+                tree = new Mine(all, st -> isLog.test(st) || naturalLeaves(st), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
             }
+            if (approach != null) { var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a; approach = null; }
+            // 15 s geen stam erbij: deze boom laten en een andere zoeken.
+            if (logs(c) > treeLogs) { treeLogs = logs(c); treeT = 0; }
+            else if (++treeT > 20 * 30) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejectTree(); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
             var s = tree.tick(c, h);
             if (s.state() == State.OPSLAG_NODIG) return s;
-            if (s.state() != State.BEZIG) tree = null;
+            if (s.state() != State.BEZIG) {
+                // Klaar of mislukt zonder dat er een stam bij kwam: deze boom niet meteen weer kiezen
+                // (gezien op Stonehaven: elke 3 s dezelfde 2 stammen, zwevend ernaast).
+                if (logs(c) <= treeStart && treeMisses.merge(treeBlocks.getFirst().immutable(), 1, Integer::sum) >= 2) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " levert niets op, ik zoek een andere"); rejectTree(); }
+                tree = null;
+            }
             return Status.BUSY;
         }
+        /** De hele boom afkeuren, ook de stammen erboven (anders koos hij de bovenste 2 stammen steeds als "nieuwe" boom). */
+        private void rejectTree() {
+            for (var q : treeBlocks) for (int dy = -6; dy <= 30; dy++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) rejected.add(q.offset(dx, dy, dz));
+        }
+        static boolean naturalLeaves(BlockState st) {
+            return st.is(net.minecraft.tags.BlockTags.LEAVES) && !(st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));
+        }
+        private int treeStart; private static final Map<BlockPos, Integer> treeMisses = new java.util.concurrent.ConcurrentHashMap<>();
+        private Walk pickWalk; private int pickups;
+        private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
+        private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
         private List<BlockPos> findTree(Minecraft c) {
             var feet = c.player.blockPosition();
-            BlockPos best = null; double bd = Double.MAX_VALUE;
             var mp = new BlockPos.MutableBlockPos();
-            for (int y = -6; y <= 10; y++) for (int z = -radius; z <= radius; z++) for (int x = -radius; x <= radius; x++) {
-                mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
+            var bottoms = new ArrayList<BlockPos>();
+            for (int y = -12; y <= 24; y++) for (int z = -radius; z <= radius; z++) for (int x = -radius; x <= radius; x++) {
+                if (area != null) { if (x + radius > area.x2() - area.x1() || z + radius > area.z2() - area.z1() || y + 12 > area.y2() - area.y1()) continue; mp.set(area.x1() + x + radius, area.y1() + y + 12, area.z1() + z + radius); }
+                else mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!c.level.hasChunkAt(mp)) continue;
                 var s = c.level.getBlockState(mp);
-                if (!World.log(s)) continue;
+                if (!match(s) || rejected.contains(mp)) continue;
                 // De onderste stam van een boom staat op aarde of gras.
-                var below = c.level.getBlockState(mp.below());
-                if (World.log(below)) continue;
-                double d = x * x + z * z + y * y * 2;
-                if (d < bd) { bd = d; best = mp.immutable(); }
+                if (match(c.level.getBlockState(mp.below()))) continue;
+                bottoms.add(mp.immutable());
             }
-            if (best == null) return List.of();
-            // Alle stammen van deze boom, van onder naar boven, die vanaf de grond te bereiken zijn.
-            var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
-            q.add(best); seen.add(best);
-            while (!q.isEmpty() && out.size() < 48) {
-                var p = q.poll();
-                out.add(p);
-                for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
-                    var n = p.offset(dx, dy, dz);
-                    if (n.getY() - best.getY() > 6) continue;
-                    if (seen.add(n) && World.log(c.level.getBlockState(n))) q.add(n);
+            bottoms.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + Math.pow(b.getY() - feet.getY(), 2)));
+            for (var best : bottoms.subList(0, Math.min(12, bottoms.size()))) {
+                // Alle stammen van deze boom, van onder naar boven.
+                var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
+                q.add(best); seen.add(best);
+                boolean leaves = false;
+                while (!q.isEmpty() && out.size() < 48) {
+                    var p = q.poll();
+                    out.add(p);
+                    for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                        var n = p.offset(dx, dy, dz);
+                        var ns = c.level.getBlockState(n);
+                        // Een echte boom heeft bladeren die vanzelf groeiden (niet door jou neergezet): zo hakt hij geen stammen uit je huis.
+                        if (ns.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !ns.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) leaves = true;
+                        if (n.getY() < best.getY() || n.getY() - best.getY() > 30) continue;
+                        if (seen.add(n) && match(ns)) q.add(n);
+                    }
                 }
+                if (!leaves) { rejected.addAll(out); continue; }
+                out.sort(Comparator.comparingInt(BlockPos::getY));
+                return out;
             }
-            out.sort(Comparator.comparingInt(BlockPos::getY));
-            return out;
+            return List.of();
         }
     }
 
@@ -347,53 +1030,393 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Walk walk; private int opened = -1, moved, clicks, wait;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.what = what; this.amount = amount; this.titel = titel;
         }
+        /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
+        Chest strict() { strict = true; return this; }
         public String titel() { return titel; }
-        public void reset() { walk = null; opened = -1; }
+        public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
+            // Lava of vuur bij de kist, nu het stuk wereld geladen is: niet heen (gezien op Stonehaven: hij vloog voor iron
+            // ingots de put van je iron farm in, met lava naast de kist). Deze kist slaat hij daarna over.
+            if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && World.hot(c.level, box)) {
+                Open.UNREACHABLE.add(box.immutable());
+                Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
+                return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
+            }
             if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu)) {
                 if (opened < 0) opened = 0;
                 if (++opened < 6 || opened % 3 != 0) return Status.BUSY; // menu laten vullen en menselijk tempo
                 var menu = s.getMenu();
+                // Op een server komt de inhoud los na het openen: tot die er is (stateId > 0) lijkt de kist leeg. Max 5 s wachten.
+                if (menu.getStateId() == 0 && opened < 100) return Status.BUSY;
+                if (base < 0) base = count(c, what); // echt verplaatst = verschil in je inventaris, niet het aantal klikken
                 for (Slot slot : menu.slots) {
                     boolean mine = slot.container == c.player.getInventory();
                     if (mine == take || slot.getItem().isEmpty() || !what.test(slot.getItem())) continue;
+                    if (!take && menu instanceof net.minecraft.world.inventory.ShulkerBoxMenu && shulker(slot.getItem())) continue; // shulker in shulker kan niet
                     if (!take && tool(slot.getItem()) && amount == Integer.MAX_VALUE) continue; // "alles" laat gereedschap zitten
                     if (!take && food(slot.getItem()) && amount == Integer.MAX_VALUE) continue;
                     if (moved >= amount) break;
-                    moved += slot.getItem().getCount();
-                    Hands.click(c, slot, true);
-                    if (++clicks > 64) break;
+                    // Lag hetzelfde vak er na de vorige klik nog precies zo? Dan kwam de muisklik niet aan: zelfde actie direct.
+                    if (slot.index == lastSlot && slot.getItem().getCount() == lastCount) {
+                        if (++dead == 2 && !direct) { Brain.note("Shift-klik in de kist deed niets: " + Hands.clickInfo(c, slot) + ". Ik verplaats nu direct."); direct = true; }
+                        if (dead > 6) { dead = 0; lastSlot = -1; continue; }
+                    } else dead = 0;
+                    lastSlot = slot.index; lastCount = slot.getItem().getCount();
+                    // Pakken met een vast aantal: niet een hele stapel als je er maar een paar nodig hebt (zoals jij: stapel
+                    // oppakken, met rechtsklik het aantal in een leeg vak leggen, de rest terug).
+                    int rest = amount - moved;
+                    // Ook bij wegleggen: niet 8 zwart glas als er 3 gevraagd zijn.
+                    if (!direct && amount < Integer.MAX_VALUE - 1 && rest < slot.getItem().getCount() && menu.getCarried().isEmpty()) {
+                        Slot empty = null;
+                        for (Slot q : menu.slots) if ((q.container == c.player.getInventory()) == take && q.getItem().isEmpty() && (take || q.mayPlace(slot.getItem()))) { empty = q; break; }
+                        int back = slot.getItem().getCount() - rest;
+                        if (empty != null && back < rest) {
+                            // Meer dan de helft nodig (46 van 64): hele stapel pakken, het overschot terug, de rest in een leeg vak.
+                            Hands.click(c, slot, false);
+                            for (int i = 0; i < back; i++) Hands.click(c, slot, 1, false);
+                            Hands.click(c, empty, false);
+                            moved += rest; clicks += 2; lastSlot = -1;
+                            return Status.BUSY;
+                        }
+                        if (empty != null) {
+                            Hands.click(c, slot, false);
+                            for (int i = 0; i < rest; i++) Hands.click(c, empty, 1, false);
+                            Hands.click(c, slot, false);
+                            moved += rest; clicks += 2; lastSlot = -1;
+                            return Status.BUSY;
+                        }
+                    }
+                    if (dead == 0 || !direct) moved += slot.getItem().getCount();
+                    if (direct) Hands.quickMove(c, slot); else Hands.click(c, slot, true);
+                    if (++clicks > 96) break;
                     return Status.BUSY;
                 }
+                int real = Math.abs(count(c, what) - base);
+                // Niets gevonden om te pakken: de inhoud kan nog onderweg zijn van de server (gezien: "geklikt 0", en daarna
+                // lag het er gewoon). Eén keer een seconde wachten en opnieuw kijken.
+                if (take && real == 0 && moved == 0 && clicks == 0 && !rescanned) { rescanned = true; opened = Math.max(6, opened - 20); return Status.BUSY; }
+                // Geteld als verplaatst maar er kwam niets aan: nog één keer, nu direct (zoals een shift-klik zelf doet).
+                if (real == 0 && moved > 0 && !direct && clicks < 90) { direct = true; moved = 0; Brain.note("Kist " + box.toShortString() + ": klik deed niets, ik probeer het direct (" + titel + ")."); return Status.BUSY; }
                 Hands.closeScreen(c);
-                return Status.done((take ? "Gepakt: " : "Weggelegd: ") + Math.min(moved, amount == Integer.MAX_VALUE ? moved : amount) + " items.");
+                Log.d("KIST", (take ? "pakken" : "wegleggen") + " bij " + box.toShortString() + ": gevraagd " + (amount >= Integer.MAX_VALUE - 1 ? "alles" : amount) + ", geklikt " + moved + ", echt " + real + " (in inventaris " + base + " → " + count(c, what) + ", " + clicks + " klikken" + (direct ? ", direct" : "") + ") — " + titel);
+                if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
+                // Niets om te pakken terwijl ik dacht dat het er lag: vergeten (gezien: vier keer "4x spruce planks ophalen" uit
+                // een kist waar ze niet meer lagen, en dan stoppen).
+                if (take && real == 0 && moved == 0 && Memory.current != null) {
+                    Memory.current.forget(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ(), k -> {
+                        try { return what.test(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(k)))); } catch (RuntimeException e) { return false; } });
+                }
+                if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
+                return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
             if (opened >= 0) return Status.fail("Kist ging dicht voordat ik klaar was.");
-            if (!World.reachable(c, box, REACH)) {
-                if (walk == null) walk = new Walk(box, 3, null) { @Override boolean arrived(Minecraft c2) { return World.reachable(c2, box, REACH); } };
-                var s = walk.tick(c, h);
-                return s.state() == State.MISLUKT ? Status.fail("Kist niet bereikbaar: " + s.info()) : Status.BUSY;
+            if (open == null) open = new Open(box);
+            return open.tick(c, h);
+        }
+    }
+
+    /** Een plek om te staan bij dit blok: het blok zelf als het vrij is, anders de dichtstbijzijnde vrije plek (2 hoog)
+     * ernaast of erboven. "Ga naar" een kist of muur liep anders eindeloos tegen het blok aan. */
+    static BlockPos standNear(Minecraft c, BlockPos t) {
+        var lvl = c.level;
+        java.util.function.Predicate<BlockPos> free = q -> lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && lvl.getBlockState(q).getFluidState().isEmpty();
+        if (!lvl.hasChunkAt(t) || free.test(t) && free.test(t.above())) return t;
+        BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (int dy = -1; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            var q = t.offset(dx, dy, dz);
+            if (!free.test(q) || !free.test(q.above())) continue;
+            double d = q.distSqr(t) * 4 + q.distSqr(c.player.blockPosition()) * .01;
+            if (d < bd) { bd = d; best = q; }
+        }
+        return best != null ? best : t.above();
+    }
+    /** Lopen (via een bestaande weg: het padzoeken gaat om muren heen) naar een plek vanwaar je het blok echt ziet en kunt raken. */
+    static Walk toSee(BlockPos box) {
+        return new Walk(box, 5, null) {
+            @Override boolean arrived(Minecraft c2) { return World.aim(c2, box, REACH) != null; }
+            @Override boolean goal(Pathfinder.Node n) {
+                var eye = new Vec3(n.x() + .5, n.y() + 1.62, n.z() + .5);
+                if (eye.distanceTo(Vec3.atCenterOf(box)) > REACH + .5) return false;
+                return World.aimFrom(Minecraft.getInstance(), eye, box, REACH - .2) != null;
             }
-            if (walk != null) { Walk.stop(c, h); walk = null; }
-            boolean aimed = look(c, Vec3.atCenterOf(box), 3);
-            if (aimed && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(box)) {
+        };
+    }
+    /** Dichterbij gaan (binnen 3 blokken) tot een plek waar de kist recht te zien is: als mikken van verder weg niet lukt
+     * (iets ervoor, zoals hoppers naast de uitvoerkist van een smelter). */
+    static Walk closer(BlockPos box) {
+        return new Walk(box, 3, null) {
+            @Override boolean arrived(Minecraft c2) { return c2.player.getEyePosition().distanceTo(Vec3.atCenterOf(box)) <= 3.2 && World.aim(c2, box, 3.5) != null; }
+            @Override boolean goal(Pathfinder.Node n) {
+                var eye = new Vec3(n.x() + .5, n.y() + 1.62, n.z() + .5);
+                if (eye.distanceTo(Vec3.atCenterOf(box)) > 3.2) return false;
+                return World.aimFrom(Minecraft.getInstance(), eye, box, 3.5) != null;
+            }
+        };
+    }
+    /** Hetzelfde blok, of de andere helft van dezelfde dubbele kist. */
+    static boolean sameBox(Minecraft c, BlockPos hit, BlockPos box) {
+        if (hit.equals(box)) return true;
+        var st = c.level.getBlockState(box);
+        if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE)
+            return hit.equals(box.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)));
+        return false;
+    }
+    /** Een kist (of ander blok met een menu) openen zoals jij: erheen (ver weg: vliegend of jouw route), dan lopend naar
+     * een plek waar je hem ziet, ernaar kijken en rechtsklikken. Ziet hij hem niet of zit er iets tussen: andere plek. */
+    static final class Open {
+        /** Kisten waar hij deze klus niet bij kon komen: niet steeds opnieuw proberen (Gather slaat ze over). */
+        static final Set<BlockPos> UNREACHABLE = Collections.synchronizedSet(new HashSet<>());
+        final BlockPos box; private Task move, forced; private int wait, miss, moves, total;
+        Open(BlockPos box) { this.box = box; }
+        void reset() { move = null; forced = null; wait = 0; miss = 0; }
+        Status tick(Minecraft c, Hands h) {
+            var st = tick0(c, h);
+            if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
+            return st;
+        }
+        /** Vliegend een plek met zicht op de kist: erboven als daar ruimte is, anders schuin ernaast (gezien: de uitvoerkist
+         * van je smelter ligt recht onder de invoerkist; erboven hangen gaf 12 keer "niet zien of bereiken"). */
+        static Task overBox(Minecraft c, BlockPos box) {
+            var lvl = c.level;
+            java.util.function.Predicate<BlockPos> open = q -> lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && lvl.getBlockState(q.above()).getCollisionShape(lvl, q.above()).isEmpty();
+            if (open.test(box.above()) && open.test(box.above(2))) return Fly.to(c, box.getX(), box.getY() + 2, box.getZ(), "Boven de kist");
+            BlockPos best = null; double bd = Double.MAX_VALUE;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dist = 1; dist <= 2; dist++) for (int dy = 0; dy <= 1; dy++) {
+                var q = box.relative(d, dist).above(dy);
+                if (!open.test(q) || !open.test(box.relative(d))) continue;
+                double s = q.distSqr(c.player.blockPosition()) + dist * 2;
+                if (s < bd) { bd = s; best = q; }
+            }
+            if (best != null) { Log.d("OPENEN", "boven " + box.toShortString() + " is geen ruimte, ik ga ernaast hangen op " + best.toShortString()); return Fly.to(c, best.getX(), best.getY(), best.getZ(), "Naast de kist"); }
+            return toSee(box);
+        }
+        private Status tick0(Minecraft c, Hands h) {
+            // Dichtbij (binnen 24 blokken) en na 30 s nog niet open: niet blijven duwen, deze kist overslaan.
+            // Alleen de tijd dichtbij telt (eerst 200 blokken lopen duurt zelf al langer dan 30 s).
+            if (box.distSqr(c.player.blockPosition()) < 24 * 24) total++;
+            if (total > 20 * 30 && box.distSqr(c.player.blockPosition()) < 24 * 24 && c.gui.screen() == null)
+                return Status.fail("Ik kom na 30 s nog niet bij de kist bij " + box.toShortString() + ".");
+            // Mikken lukte niet: eerst dichterbij lopen, ook al "ziet" hij hem van hier.
+            if (forced != null) {
+                var s = forced.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                if (s.state() == State.MISLUKT && !(forced instanceof Fly) && Fly.canFly(c)) { Walk.stop(c, h); moves++; forced = overBox(c, box); return Status.BUSY; }
+                forced = null;
+            }
+            Vec3 aim = World.aimUse(c, box, REACH);
+            if (aim == null) {
+                if (move == null) {
+                    if (++moves > 4) return Status.fail("Ik kan de kist bij " + box.toShortString() + " niet zien of bereiken.");
+                    double d = Math.sqrt(box.distSqr(c.player.blockPosition()));
+                    // Vliegt hij al (Meteor): eerst landen en lopen zakte hij onder de verhoging van je smelter en sprong hij
+                    // 30 s rondjes. Dan direct boven de kist gaan hangen.
+                    move = d > 24 ? new Go(box.above(), "de kist", true) : Fly.flying(c) ? overBox(c, box) : toSee(box);
+                }
+                var s = move.tick(c, h);
+                if (s.state() == State.MISLUKT) {
+                    if (move instanceof Go) { move = toSee(box); moves++; }
+                    else return Status.fail("Geen weg naar de kist bij " + box.toShortString() + ": " + s.info());
+                } else if (s.state() == State.KLAAR) move = null;
+                return Status.BUSY;
+            }
+            if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
+            look(c, aim, 2);
+            if (World.softInWay(c, box)) { if (wait++ % 4 == 0) h.tap(c, Hands.Key.AANVAL); return Status.BUSY; } // gras ervoor: wegslaan
+            if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && sameBox(c, b.getBlockPos(), box)) {
+                miss = 0;
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
                 if (wait > 100) return Status.fail("Kist ging niet open.");
+            } else if (++miss > 40) {
+                // Iets in de weg: dichterbij of een andere plek.
+                miss = 0; moves++;
+                Log.d("OPENEN", "mikken op " + box.toShortString() + " lukt niet (" + why(c, box) + "), ik ga dichterbij");
+                if (moves > 6) return Status.fail("Ik krijg de kist bij " + box.toShortString() + " niet in het vizier.");
+                Walk.stop(c, h);
+                // Kan hij vliegen (Meteor) en lukte lopen al een keer niet: boven de kist gaan hangen en van bovenaf openen
+                // (gezien: invoerkist van de smelter op een verhoging, lopend sprong hij eronder rondjes).
+                forced = Fly.canFly(c) && moves >= 2 ? overBox(c, box) : closer(box);
             }
+            return Status.BUSY;
+        }
+    }
+
+    // ------------------------------------------------------------------ wegleggen
+    /** Je inventaris wegleggen in kisten binnen een straal (standaard 200 blokken), zoals jij dat doet: eerst kisten
+     * waar het item al in zit, dan lege of nog onbekende kisten (openen en kijken), pas daarna een kist met ruimte maar
+     * andere spullen. Een volle kist slaat hij over. Is er nergens ruimte: de reserve (shulker of nieuwe kist neerzetten). */
+    static final class Store implements Task {
+        final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
+        final java.util.function.Supplier<Task> fallback;
+        /** Het label van een kist (knop in het kistmenu): opslag, invoer, uitvoer, niet aanraken, of een eigen label. */
+        java.util.function.Function<BlockPos, String> labelOf = p -> "opslag";
+        private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
+        private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips; private boolean direct;
+        Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
+            this.what = what; this.radius = radius; this.known = known; this.fallback = fallback;
+        }
+        public String titel() { return reserve != null ? reserve.titel() : box == null ? "Wegleggen: kist zoeken" : "Wegleggen in de kist bij " + box.toShortString(); }
+        public String doing() { return box == null ? "kist zoeken" : opened >= 0 ? "items in de kist leggen" : "naar de kist en openen (" + full.size() + " vol/onbereikbaar)"; }
+        public void reset() { open = null; opened = -1; }
+        private Set<String> mine(Minecraft c) {
+            var ids = new LinkedHashSet<String>();
+            var inv = c.player.getInventory();
+            for (int i = 0; i < 36; i++) { var st = inv.getItem(i); if (!st.isEmpty() && what.test(st)) ids.add(BuiltInRegistries.ITEM.getKey(st.getItem()).toString()); }
+            return ids;
+        }
+        /** Hoe goed een kist is (lager is beter), of NaN als hij in deze ronde niet meedoet. */
+        static double score(double dist, Map<String, Integer> content, Set<String> ours, int phase) {
+            if (content == null) return dist + 64;                          // nog nooit open gehad: gaan kijken
+            boolean has = false; for (var id : ours) if (content.getOrDefault(id, 0) > 0) { has = true; break; }
+            if (has) return dist - 10000;                                   // het item zit er al in
+            if (content.values().stream().mapToInt(Integer::intValue).sum() == 0) return dist - 5000; // leeg
+            return phase >= 2 ? dist + 5000 : Double.NaN;                   // andere spullen: alleen als het niet anders kan
+        }
+        private BlockPos choose(Minecraft c, Set<String> ours) {
+            var p = c.player; int r2 = radius * radius;
+            BlockPos best = null; double bs = Double.MAX_VALUE;
+            int pcx = p.getBlockX() >> 4, pcz = p.getBlockZ() >> 4, rc = radius / 16 + 1;
+            for (int cx = pcx - rc; cx <= pcx + rc; cx++) for (int cz = pcz - rc; cz <= pcz + rc; cz++) {
+                var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+                if (ch == null) continue;
+                for (var be : ch.getBlockEntities().values()) {
+                    if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
+                    if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
+                    var pos = be.getBlockPos();
+                    if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
+                    // Nooit een kist met lava of vuur ernaast (gezien op Stonehaven: wegleggen in de kist van je iron farm,
+                    // en hij belandde in de lava).
+                    if (Open.UNREACHABLE.contains(pos) || World.hot(c.level, pos)) { full.add(pos.immutable()); continue; }
+                    double d2 = pos.distToCenterSqr(p.position());
+                    if (d2 > r2) continue;
+                    String lb = labelOf.apply(pos);
+                    double sc;
+                    if (lb.equals("opslag")) sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
+                    else if (Memory.preset(lb)) continue;
+                    else {
+                        var k = known.apply(pos); boolean fits = false;
+                        for (var id : ours) if (Memory.accepts(lb, id, k)) { fits = true; break; }
+                        if (!fits || visited.contains(pos)) continue;
+                        sc = Math.sqrt(d2) - 20000; // jouw eigen label waar dit bij hoort: eerst daar
+                    }
+                    if (!Double.isNaN(sc) && sc < bs) { bs = sc; best = pos; }
+                }
+            }
+            return best;
+        }
+        /** Ken ik binnen de straal een andere (niet volle) kist waar dit item al in zit? */
+        private boolean elsewhere(Minecraft c, String id) {
+            var p = c.player; int r2 = radius * radius;
+            int pcx = p.getBlockX() >> 4, pcz = p.getBlockZ() >> 4, rc = radius / 16 + 1;
+            for (int cx = pcx - rc; cx <= pcx + rc; cx++) for (int cz = pcz - rc; cz <= pcz + rc; cz++) {
+                var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+                if (ch == null) continue;
+                for (var be : ch.getBlockEntities().values()) {
+                    if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
+                    var pos = be.getBlockPos();
+                    if (pos.equals(box) || full.contains(pos) || pos.distToCenterSqr(p.position()) > r2) continue;
+                    String lb = labelOf.apply(pos);
+                    if (!lb.equals("opslag") && !Memory.preset(lb) && Memory.accepts(lb, id, known.apply(pos))) return true; // hoort in een kist met eigen label
+                    if (!lb.equals("opslag")) continue;
+                    var st = c.level.getBlockState(box);
+                    if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
+                        && net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(box, st).equals(pos)) continue;
+                    var k = known.apply(pos);
+                    if (k != null && k.getOrDefault(id, 0) > 0) return true;
+                }
+            }
+            return false;
+        }
+        /** Beide helften van een dubbele kist tellen als één kist. */
+        private void mark(Minecraft c, Set<BlockPos> set, BlockPos pos) {
+            set.add(pos);
+            var st = c.level.getBlockState(pos);
+            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE)
+                set.add(net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(pos, st));
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (reserve != null) return reserve.tick(c, h);
+            var ours = mine(c);
+            var screen = c.gui.screen();
+            if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu) && box != null) {
+                if (opened < 0) opened = 0;
+                if (++opened < 6 || opened % 3 != 0) return Status.BUSY;
+                var menu = s.getMenu();
+                var inChest = new HashMap<String, Integer>(); int empty = 0, chestSlots = 0;
+                for (Slot slot : menu.slots) {
+                    if (slot.container == c.player.getInventory()) continue;
+                    chestSlots++;
+                    if (slot.getItem().isEmpty()) empty++; else inChest.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()).toString(), slot.getItem().getCount(), Integer::sum);
+                }
+                boolean emptyChest = empty == chestSlots;
+                for (Slot slot : menu.slots) {
+                    if (slot.container != c.player.getInventory()) continue;
+                    var st = slot.getItem();
+                    if (st.isEmpty() || !what.test(st)) continue;
+                    String id = BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+                    // Vroeger alleen bij gelijke spullen of een lege kist, en anders eerst álle kisten binnen 200 blokken
+                    // aflopen: dan zag je hem kist na kist openen en weer dichtdoen zonder iets erin te leggen.
+                    // Nu: ruimte is goed genoeg, behalve als ik een andere kist ken waar dit item al in zit.
+                    String lb = labelOf.apply(box);
+                    boolean allowed = lb.equals("opslag")
+                        ? (inChest.containsKey(id) || emptyChest || phase >= 2 || !elseCache.computeIfAbsent(id, k -> elsewhere(c, k)))
+                        : Memory.accepts(lb, id, inChest);
+                    if (!allowed) continue;
+                    boolean room = empty > 0;
+                    if (!room) for (Slot cs : menu.slots) if (cs.container != c.player.getInventory() && ItemStack.isSameItemSameComponents(cs.getItem(), st) && cs.getItem().getCount() < cs.getItem().getMaxStackSize()) { room = true; break; }
+                    if (!room) continue;
+                    // Bewoog er na een klik niets? Eerst de klik direct proberen (misschien kwam de muisklik niet aan);
+                    // gebeurt er dan nog niets, dan is de kist vol voor dit item.
+                    if (slot.index == lastSlot && st.getCount() == lastCount) {
+                        if (++sameClicks == 2 && !direct) { Brain.note("Shift-klik bij wegleggen deed niets: " + Hands.clickInfo(c, slot) + ". Ik verplaats nu direct."); direct = true; sameClicks = 0; }
+                        else if (sameClicks >= 2) continue;
+                    } else sameClicks = 0;
+                    lastSlot = slot.index; lastCount = st.getCount();
+                    stored += st.getCount();
+                    if (direct) Hands.quickMove(c, slot); else Hands.click(c, slot, true);
+                    return Status.BUSY;
+                }
+                // Niets meer dat hier past: kist dicht. Nog spullen over en geen lege plek meer: deze kist is vol.
+                Hands.closeScreen(c);
+                mark(c, visited, box);
+                if (empty == 0) mark(c, full, box);
+                box = null; open = null; opened = -1; lastSlot = -1; sameClicks = 0; elseCache.clear();
+                return Status.BUSY;
+            }
+            if (screen != null) return Status.fail("Er staat een ander menu open.");
+            if (ours.isEmpty()) return Status.done(stored > 0 ? "Weggelegd in kisten." : "Niets om weg te leggen.");
+            if (box == null) {
+                box = choose(c, ours);
+                if (box == null && phase == 1) { phase = 2; box = choose(c, ours); }
+                if (box == null || ++trips > 40) {
+                    reserve = fallback == null ? null : fallback.get();
+                    if (reserve == null) return Status.fail("Geen kist met ruimte binnen " + radius + " blokken, en ik heb geen shulker of kist bij me om neer te zetten.");
+                    return Status.BUSY;
+                }
+                open = null;
+            }
+            if (open == null) open = new Open(box);
+            var st = open.tick(c, h);
+            if (st.state() == State.MISLUKT) { mark(c, full, box); box = null; open = null; } // niet te bereiken of te openen: volgende kist
             return Status.BUSY;
         }
     }
 
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
-        private int ticks, startFood = -1; private ToHotbar fetch;
+        private int ticks, startFood = -1, dodge; private ToHotbar fetch;
         public String titel() { return "Eten"; }
+        static boolean opens(Minecraft c, BlockPos pos) {
+            var st = c.level.getBlockState(pos);
+            if (c.level.getBlockEntity(pos) != null || World.usable(st)) return true;
+            String id = World.id(st);
+            return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron).*");
+        }
         public void reset() { ticks = 0; fetch = null; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
@@ -402,17 +1425,1277 @@ final class Skills {
             if (!food(p.getMainHandItem())) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
                 var inv = p.getInventory();
-                for (int i = 0; i < 36; i++) if (food(inv.getItem(i))) {
-                    if (i < 9) h.hotbar(c, i); else fetch = new ToHotbar(i);
-                    return Status.BUSY;
-                }
+                // Het beste eten eerst (gezien: potatoes terwijl er cooked porkchop was).
+                int bi = -1, bn = -1;
+                for (int i = 0; i < 36; i++) if (food(inv.getItem(i))) { var fp = inv.getItem(i).get(DataComponents.FOOD); int n = fp == null ? 0 : fp.nutrition(); if (n > bn) { bn = n; bi = i; } }
+                if (bi >= 0) { if (bi < 9) h.hotbar(c, bi); else fetch = new ToHotbar(bi); return Status.BUSY; }
                 return Status.fail("Geen eten bij me.");
+            }
+            // Niet naar een kist, deur of ander blok kijken dat opengaat: dan opent rechtsklikken dat in plaats van eten
+            // (gezien: 3 keer mislukt met een kist in het richtkruis).
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && opens(c, bh.getBlockPos())) {
+                h.hold(c, Hands.Key.GEBRUIK, false);
+                var e = p.getEyePosition(); var v = p.getLookAngle(); look(c, e.add(-v.x * 3, ++dodge % 80 < 40 ? 4 : -4, -v.z * 3), 4);
+                return Status.BUSY;
             }
             h.hold(c, Hands.Key.GEBRUIK, true);
             if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 80) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
                 return p.getFoodData().getFoodLevel() > startFood ? Status.done("Gegeten.") : Status.fail("Eten lukte niet.");
             }
+            return Status.BUSY;
+        }
+    }
+
+    /** Drukt een sneltoets in (bijvoorbeeld V voor Meteor Flight): een tick in, een tick later los, en dan even wachten op de mod. */
+    static final class Press implements Task {
+        private final String key; private int t;
+        Press(String key) { this.key = key; }
+        public String titel() { return "Druk op " + key.toUpperCase(Locale.ROOT); }
+        public void reset() { t = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Status.BUSY; }
+            t++;
+            if (t == 1) { String err = Hands.pressRaw(c, key, true); if (!err.isEmpty()) return Status.fail(err); }
+            if (t == 3) Hands.pressRaw(c, key, false);
+            return t >= 12 ? Status.done("") : Status.BUSY;
+        }
+    }
+
+    /** Vliegt (met creative-vliegen, Meteor Flight of iets dergelijks) naar een punt ten opzichte van het begin:
+     * zet zelf vliegen aan met jouw toets, kijkt waar hij heen wil, vooruit met sprint, springen om te stijgen en
+     * sneaken om te dalen, en remt op tijd af zodat hij uitkomt waar hij moet zijn. */
+    static final class Fly implements Task {
+        private final int dx, dy, dz; private final String title;
+        private Vec3 target; private int toggle, blockedUp, blockedDown, noProgress;
+        private double best = Double.MAX_VALUE;
+        Fly(int dx, int dy, int dz, String title) { this.dx = dx; this.dy = dy; this.dz = dz; this.title = title; }
+        /** Uit de lava vluchten: dan niet remmen voor lava (die is overal om me heen). */
+        boolean escaping;
+        /** Hoe precies (horizontaal) ik er moet zijn: standaard 0,6; in een schacht van één blok 0,15. */
+        double precision = .6;
+        Fly precise(double p) { precision = p; return this; }
+        /** Naar een vast punt. */
+        static Fly to(Minecraft c, int x, int y, int z, String title) {
+            var p = c.player;
+            return new Fly(x - (int) Math.floor(p.getX()), y - (int) Math.floor(p.getY()), z - (int) Math.floor(p.getZ()), title);
+        }
+        public String titel() { return title; }
+        public void reset() { toggle = 0; noProgress = 0; best = Double.MAX_VALUE; }
+        static boolean flying(Minecraft c) {
+            var p = c.player;
+            return p.getAbilities().flying || ClientMods.flying(ClientMods.active());
+        }
+        /** Kan hij zelf vliegen aanzetten? (creative, of er is een vliegtoets bekend) */
+        static boolean canFly(Minecraft c) {
+            return flying(c) || c.player.getAbilities().mayfly || ClientMods.flightKey() != null;
+        }
+        /** Remweg bij deze snelheid: creative-vliegen glijdt lang door, Meteor Flight stopt bijna meteen. */
+        static double brakeDistance(double speed, boolean creative) { return brakeDistance(speed, glide); }
+        /** Hoeveel snelheid er per tik overblijft als je loslaat (gemeten tijdens het vliegen). In een test met Meteor Flight
+         * gleed hij 5-7 blokken door (ongeveer 0,91 per tik); de oude schatting (2,5 tikken) liet hem steeds voorbij het
+         * doel schieten en heen en weer pendelen. */
+        static double glide = 0.91;
+        static double brakeDistance(double speed, double keep) { return speed * keep / Math.max(.05, 1 - keep); }
+        private Vec3 prevV; private boolean coasting;
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
+            if (!flying(c)) {
+                // Zelf vliegen aanzetten, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative).
+                stop(c, h);
+                toggle++;
+                String key = ClientMods.flightKey();
+                if (key != null) {
+                    if (toggle == 1) { String err = Hands.pressRaw(c, key, true); if (!err.isEmpty()) return Status.fail(err); }
+                    if (toggle == 3) Hands.pressRaw(c, key, false);
+                } else if (p.getAbilities().mayfly) {
+                    h.hold(c, Hands.Key.SPRING, toggle == 1 || toggle == 5);
+                } else return Status.fail("Ik kan vliegen niet aanzetten: ik ken je vliegtoets niet. Zet Flight één keer zelf aan met je toets, dan onthoud ik hem.");
+                if (toggle > 40) return Status.fail("Vliegen ging niet aan" + (key != null ? " met toets " + key.toUpperCase(Locale.ROOT) : "") + ".");
+                return Status.BUSY;
+            }
+            if (toggle > 0) { toggle = 0; h.hold(c, Hands.Key.SPRING, false); }
+            double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
+            // Vooruitkijken: lava of vuur op de weg (ook een lavafall)? Remmen en niet verder (gezien 23-12: dwars door een
+            // lavafall gevlogen, in het lavameer eronder gevallen en dood). Niet als ik er al in zit: dan moet ik er juist uit.
+            if (!p.isInLava() && !escaping) {
+                var hot = hotAhead(c, new Vec3(ex, ey, ez), Math.max(3, brakeDistance(p.getDeltaMovement().horizontalDistance(), glide) + 2.5));
+                if (hot != null) {
+                    stop(c, h);
+                    WorldMap.markDanger(c.level.dimension().identifier().toString(), hot.getX(), hot.getY(), hot.getZ());
+                    Log.d("VEILIG", "lava of vuur voor me bij " + hot.toShortString() + ": ik vlieg er niet door");
+                    return Status.fail("Lava of vuur op mijn vliegroute; ik zoek een andere weg.");
+                }
+            }
+            // Hoger of lager kan niet (plafond of grond): dan is de juiste plek horizontaal goed genoeg.
+            if (ey > .3 && p.verticalCollision && p.getDeltaMovement().y >= -0.01) blockedUp++; else if (ey <= .3) blockedUp = 0;
+            if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
+            boolean yOk = Math.abs(ey) < .4 || blockedUp > 10 || blockedDown > 10;
+            if (hd < precision && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
+            double dist = Math.hypot(hd, yOk ? 0 : ey);
+            if (dist < best - .3) { best = dist; noProgress = 0; }
+            else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
+            Vec3 v = p.getDeltaMovement();
+            boolean creative = p.getAbilities().flying;
+            // Uitglijden meten: geen beweegtoets ingedrukt en nog vaart → hoeveel blijft er per tik over.
+            double sp = Math.hypot(v.x, v.z);
+            if (coasting && prevV != null) {
+                double before = Math.hypot(prevV.x, prevV.z);
+                if (before > .08 && sp < before && !p.horizontalCollision) glide = Math.max(.3, Math.min(.98, glide * .8 + sp / before * .2));
+            }
+            prevV = v;
+            double brake = brakeDistance(sp, glide) + .3;
+            if (hd > 4) turn(c, Math.toDegrees(Math.atan2(-ex, ez)), 0, 3);
+            // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
+            double yr = Math.toRadians(p.getYRot());
+            double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
+            boolean go = hd > Math.max(Math.min(.35, precision), brake);
+            h.hold(c, Hands.Key.VOORUIT, go && fwd > .3 * hd && fwd > .25);
+            h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -.3 * hd && fwd < -.25);
+            h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
+            h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
+            h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
+            coasting = !go;
+            double vb = Math.abs(v.y) * (creative ? 2.5 : 1.5);
+            // Tegen een muur of heuvel: omhoog terwijl je doorvliegt, zoals jij eroverheen vliegt.
+            boolean wall = go && p.horizontalCollision;
+            h.hold(c, Hands.Key.SPRING, wall || !yOk && ey > Math.max(.3, v.y > 0 ? vb : 0));
+            h.hold(c, Hands.Key.SNEAK, !wall && !yOk && ey < -Math.max(.3, v.y < 0 ? vb : 0));
+            return Status.BUSY;
+        }
+        static void stop(Minecraft c, Hands h) {
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
+        }
+        /** Eerste lava of vuur op de lijn naar het doel (tot dist blokken ver), met een blok marge rond mijn lichaam. */
+        static BlockPos hotAhead(Minecraft c, Vec3 toTarget, double dist) {
+            double len = toTarget.length(); if (len < .5) return null;
+            var dir = toTarget.scale(1 / len); var p = c.player.position(); var lvl = c.level;
+            var mp = new BlockPos.MutableBlockPos();
+            for (double t = .5; t <= Math.min(dist, len + 1); t += .5) {
+                var q = p.add(dir.scale(t));
+                int bx = (int) Math.floor(q.x), by = (int) Math.floor(q.y), bz = (int) Math.floor(q.z);
+                for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++) {
+                    mp.set(bx + ox, by + oy, bz + oz);
+                    // Wat al naast me is, telt niet (anders kom ik nooit weg van een plek vlak boven lava): alleen wat vóór me ligt.
+                    if (Vec3.atCenterOf(mp).distanceToSqr(p.add(0, .9, 0)) < 2.2 * 2.2) continue;
+                    if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return mp.immutable();
+                    String id = World.id(lvl.getBlockState(mp));
+                    if (id.endsWith(":fire") || id.endsWith("soul_fire")) return mp.immutable();
+                }
+                // Lava tot 12 blokken onder dit punt, zonder vloer ertussen: daar niet overheen (Meteor Flight zet je soms omlaag).
+                if (t >= 2.2) for (int dy = 1; dy <= 12; dy++) {
+                    mp.set(bx, by - dy, bz);
+                    if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return mp.immutable();
+                    if (!lvl.getBlockState(mp).getCollisionShape(lvl, mp).isEmpty()) break;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** Vliegen uitzetten om te staan, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative). */
+    static final class Land implements Task {
+        private int t;
+        public String titel() { return "Landen"; }
+        /** Vaste grond vlak onder je (hooguit 1,5 blok vallen) en geen lava of vuur. */
+        static boolean groundBelow(Minecraft c) {
+            var p = c.player; var lvl = c.level;
+            for (int d = 1; d <= 2; d++) {
+                var q = BlockPos.containing(p.getX(), p.getY() - d + .4, p.getZ());
+                var st = lvl.getBlockState(q);
+                if (World.danger(st)) return false;
+                if (!st.getCollisionShape(lvl, q).isEmpty()) return p.getY() - (q.getY() + 1) < 1.5;
+            }
+            return false;
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (!Fly.flying(c)) { h.hold(c, Hands.Key.SPRING, false); return Status.done(""); }
+            t++;
+            String key = ClientMods.flightKey();
+            if (key != null && ClientMods.flying(ClientMods.active())) {
+                if (t == 1) Hands.pressRaw(c, key, true);
+                if (t == 3) Hands.pressRaw(c, key, false);
+            } else if (c.player.getAbilities().flying) {
+                // Creative: sneaken tot je de grond raakt zet vliegen uit; anders twee keer springen.
+                h.hold(c, Hands.Key.SNEAK, t < 15);
+                if (t >= 15) h.hold(c, Hands.Key.SPRING, t == 16 || t == 20);
+            }
+            if (t > 40) { h.hold(c, Hands.Key.SNEAK, false); h.hold(c, Hands.Key.SPRING, false); return Status.fail("Vliegen ging niet uit."); }
+            return Status.BUSY;
+        }
+    }
+
+    /** Gaat naar een punt en kiest zelf: vliegen of lopen. */
+    static Task travel(Minecraft c, BlockPos to, String title) { return new Go(to, title); }
+    /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),
+     * anders lopen. Vindt hij lopend geen pad, dan vliegt hij alsnog. */
+    /** Ingangen uit het geheugen: plekken met "ingang" of "entrance" in de naam, per naam zonder volgnummer, op volgorde. */
+    static Map<String, List<BlockPos>> chains(Minecraft c) {
+        var m = Memory.current; var out = new TreeMap<String, List<BlockPos>>();
+        if (m == null || c.level == null) return out;
+        String dim = c.level.dimension().identifier().toString();
+        var sorted = new TreeMap<String, Memory.Place>();
+        for (var e : m.places().entrySet()) { String n = e.getKey().toLowerCase(Locale.ROOT); if ((n.contains("ingang") || n.contains("entrance")) && e.getValue().dim().equals(dim)) sorted.put(n, e.getValue()); }
+        for (var e : sorted.entrySet()) {
+            String key = e.getKey().replaceAll("\\s*\\d+$", "");
+            out.computeIfAbsent(key, k -> new ArrayList<>()).add(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z()));
+        }
+        return out;
+    }
+    /** Eén stuk van een ingang: lukt het niet (gezien: op de trap van de hal tegen de muur), dan terug naar het vorige punt
+     * en nog eens, preciezer (tot 3 keer). */
+    static Task leg(BlockPos q, BlockPos prev, String title, double prec) {
+        return new Task() {
+            Task cur; int tries;
+            public String titel() { return title; }
+            public String doing() { return cur != null ? cur.doing() : title; }
+            public void reset() { cur = null; }
+            public Status tick(Minecraft c, Hands h) {
+                if (cur == null) cur = Fly.to(c, q.getX(), q.getY(), q.getZ(), title).precise(tries == 0 ? prec : .08);
+                var st = cur.tick(c, h);
+                if (st.state() != State.MISLUKT) return st;
+                if (++tries > 3) return st;
+                Log.d("ROUTE", title + ": vast, terug en opnieuw (" + tries + ")");
+                var back = prev != null ? Fly.to(c, prev.getX(), prev.getY(), prev.getZ(), title + " (terug)").precise(.1) : null;
+                var again = (Task) new Later(title, () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), title).precise(.08));
+                cur = back != null ? new Seq(new ArrayList<>(List.of(back, again))) : again;
+                return Status.BUSY;
+            }
+        };
+    }
+    /** Naar binnen of naar buiten via een ingang, of null als er geen past. Eerst naar buiten (uit de hal), dan pas
+     * ergens anders naar binnen (gezien: van de villager hall naar de farm vloog hij recht tegen de muur van de hal). */
+    static Task chainFor(Minecraft c, BlockPos from, BlockPos to) { return chainFor(c, from, to, null); }
+    static Task chainFor(Minecraft c, BlockPos from, BlockPos to, String skip) {
+        var all = chains(c);
+        for (var e : all.entrySet()) {
+            var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
+            var last = pts.getLast();
+            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
+            if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom, vanaf het dichtstbijzijnde punt
+                int k = 0; double bd = Double.MAX_VALUE;
+                for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
+                var tasks = new ArrayList<Task>();
+                var rev = new ArrayList<>(pts.subList(0, k + 1)); java.util.Collections.reverse(rev);
+                for (int qi = 0; qi < rev.size(); qi++) { var q = rev.get(qi); var prev = qi > 0 ? rev.get(qi - 1) : null; tasks.add(leg(q, prev, "Naar buiten: " + e.getKey(), .2)); }
+                String key = e.getKey();
+                tasks.add(new Later("Verder", () -> { var mc = Minecraft.getInstance(); var nx = chainFor(mc, mc.player.blockPosition(), to, key); if (nx != null) return nx; var g = new Go(to, null); g.noChain = true; return g; }));
+                Log.d("ROUTE", "naar buiten via " + e.getKey() + " vanaf punt " + (k + 1));
+                return new Seq(tasks);
+            }
+        }
+        for (var e : all.entrySet()) {
+            var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
+            var last = pts.getLast();
+            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
+            if (fromIn && toIn && to.distSqr(last) < 4 * 4 && from.distSqr(to) > 2 * 2) {
+                // Al binnen, maar nog niet op het eindpunt (bv. bij de tafel in de farm): vanaf het dichtstbijzijnde punt verder.
+                int k = 0; double bd = Double.MAX_VALUE;
+                for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
+                var tasks = new ArrayList<Task>();
+                for (int qi = k; qi < pts.size(); qi++) { var q = pts.get(qi); var prev = qi > k ? pts.get(qi - 1) : null; tasks.add(leg(q, prev, "Verder: " + e.getKey(), .15)); }
+                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
+                Log.d("ROUTE", "verder via " + e.getKey() + " vanaf punt " + (k + 1));
+                return new Seq(tasks);
+            }
+            if (toIn && !fromIn) { // naar binnen
+                var tasks = new ArrayList<Task>();
+                var g = new Go(pts.getFirst(), e.getKey()); g.noChain = true; tasks.add(g);
+                for (int qi = 0; qi < pts.size(); qi++) { var q = pts.get(qi); var prev = qi > 0 ? pts.get(qi - 1) : null; tasks.add(leg(q, prev, "Naar binnen: " + e.getKey(), .15)); }
+                var g2 = new Go(to, null); g2.noChain = true; tasks.add(g2);
+                Log.d("ROUTE", "naar binnen via " + e.getKey() + " (" + pts.size() + " punten)");
+                return new Seq(tasks);
+            }
+        }
+        return null;
+    }
+    static final class Go implements Task {
+        final BlockPos to; final String title; private Task inner; private boolean flew, triedRoute; boolean byRoute;
+        Go(BlockPos to, String title) { this.to = to; this.title = title; }
+        /** Naar een plek waar je zelf altijd via een vaste weg komt (kisten in je basis): jouw route heeft voorrang, ook als hij kan vliegen. */
+        Go(BlockPos to, String title, boolean byRoute) { this(to, title); this.byRoute = byRoute; }
+        public String titel() { return inner != null ? inner.titel() : (title != null ? "Naar " + title : "Naar " + to.toShortString()); }
+        public String doing() { return inner == null ? "route kiezen" : (inner instanceof Fly ? "vliegen" : inner instanceof Follow ? "jouw route volgen" : "lopen") + " naar " + to.toShortString(); }
+        public void reset() { if (inner != null) inner.reset(); }
+        boolean noChain;
+        public Status tick(Minecraft c, Hands h) {
+            if (inner == null) {
+                var feet = c.player.blockPosition();
+                // Een ingang die je onthield ("farm ingang", "farm ingang 2", "hal ingang 1" ...): precies langs die punten
+                // naar binnen, en andersom weer naar buiten (gezien: de villager hall en de xp farm zijn alleen zo te bereiken).
+                if (!noChain) { noChain = true; var ch = chainFor(c, feet, to); if (ch != null) { inner = ch; return Status.BUSY; } }
+                // Eerst: heb jij hier ooit een weg gelopen of gevlogen? Dan die volgen.
+                if (!triedRoute) {
+                    triedRoute = true;
+                    String dim = c.level.dimension().identifier().toString();
+                    var path = Routes.current().find(dim, new int[] { feet.getX(), feet.getY(), feet.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() });
+                    double straight = Math.sqrt(to.distSqr(feet));
+                    if (path != null && useRoute(straight, path.size(), Fly.canFly(c) && !byRoute)) { inner = new Follow(Routes.thin(path), title); return Status.BUSY; }
+                }
+                flew = Terrain.preferFly(Math.sqrt(to.distSqr(feet)), to.getY() - feet.getY(), Fly.canFly(c), Fly.flying(c));
+                inner = flew ? FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()))
+                    : new Walk(to, 1.2, title);
+            }
+            var s = inner.tick(c, h);
+            // Jouw route gevolgd: het laatste stukje naar het precieze doel, of bij vastlopen op de gewone manier.
+            if (inner instanceof Follow && s.state() != State.BEZIG) { inner = null; return Status.BUSY; }
+            if (s.state() == State.MISLUKT && !flew && Fly.canFly(c)) {
+                Walk.stop(c, h); flew = true;
+                inner = FlyRoute.of(c, to, "Vlieg naar " + (title != null ? title : to.toShortString()));
+                return Status.BUSY;
+            }
+            return s;
+        }
+    }
+    /** Vliegen met een route die vooraf op de kaart (WorldMap) is gepland: om plafonds, bomen en lava heen in plaats van
+     * rechtdoor ertegenaan. Is de rechte lijn vrij, dan gewoon rechtdoor. Mislukt een stuk, dan opnieuw plannen (3 keer). */
+    static final class FlyRoute implements Task {
+        final BlockPos to; final String title; private java.util.concurrent.CompletableFuture<List<BlockPos>> planning;
+        private List<BlockPos> legs; private int leg, replans; private Fly fly; private long planT;
+        private FlyRoute(BlockPos to, String title) { this.to = to; this.title = title; }
+        static Task of(Minecraft c, BlockPos to, String title) {
+            String dim = c.level.dimension().identifier().toString();
+            var from = c.player.blockPosition();
+            if (from.distSqr(to) < 12 * 12 || WorldMap.clear(dim, from, to)) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            return new FlyRoute(to, title);
+        }
+        public String titel() { return title; }
+        public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
+        public void reset() { fly = null; }
+        private void plan(Minecraft c) {
+            String dim = c.level.dimension().identifier().toString(); var from = c.player.blockPosition();
+            int minY = c.level.getMinY() + 1, maxY = dim.endsWith("the_nether") && from.getY() < 128 ? 125 : c.level.getMaxY() - 1;
+            planT = System.currentTimeMillis();
+            planning = java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.plan(dim, from, to, 150_000, minY, maxY));
+        }
+        public Status tick(Minecraft c, Hands h) {
+            if (legs == null && planning == null) plan(c);
+            if (planning != null) {
+                if (!planning.isDone()) {
+                    Walk.stop(c, h);
+                    if (System.currentTimeMillis() - planT > 4000) { planning.cancel(true); planning = null; legs = List.of(to); leg = 0; Log.d("VLIEGROUTE", "plannen duurde te lang, rechtdoor"); }
+                    return Status.BUSY;
+                }
+                List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
+                planning = null;
+                legs = r != null ? r : List.of(to); leg = 0; fly = null;
+                Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString());
+            }
+            if (leg >= legs.size()) return Status.done("");
+            var wp = legs.get(leg);
+            if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title);
+            boolean last = leg == legs.size() - 1;
+            // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
+            if (!last && c.player.position().distanceToSqr(Vec3.atBottomCenterOf(wp)) < 1.5 * 1.5) { leg++; fly = null; return Status.BUSY; }
+            var s = fly.tick(c, h);
+            if (s.state() == State.BEZIG) return s;
+            fly = null;
+            if (s.state() == State.MISLUKT) {
+                if (++replans > 3) return s;
+                Log.d("VLIEGROUTE", "stuk " + (leg + 1) + " lukte niet (" + s.info() + "), opnieuw plannen");
+                legs = null; return Status.BUSY;
+            }
+            leg++;
+            return last ? s : Status.BUSY;
+        }
+    }
+    /** Volgt jouw route langs waypoints, zoals jij liep of vloog: sturen, sprinten, springen bij een trede of muur,
+     * vliegen waar jij vloog (vliegen gaat zelf aan als dat moet). */
+    /** Jouw route volgen of rechtstreeks? Kan hij vliegen, dan alleen voor verre doelen en als je route niet veel omweg is
+     * (anders vliegt hij al jouw heen-en-weer-bewegingen na). Lopend mag de route langer zijn: die gaat om obstakels heen. */
+    static boolean useRoute(double straight, int pathLen, boolean canFly) {
+        if (straight <= 6) return false;
+        if (canFly) return straight > 48 && pathLen <= straight * 1.6 + 16;
+        return pathLen < straight * 4 + 20;
+    }
+    /** Welk punt van de route nu het doel is: vanaf i het dichtstbijzijnde van de volgende 10 (nooit terug), en daarna
+     * door naar het volgende punt zolang je al dichtbij bent. Zo vliegt hij niet heen en weer om elk punt precies te raken. */
+    static int pursue(List<int[]> pts, int i, double x, double y, double z, double near) {
+        int best = i; double bd = Double.MAX_VALUE;
+        for (int j = i; j < Math.min(pts.size(), i + 10); j++) {
+            var w = pts.get(j); double d = Math.hypot(Math.hypot(w[0] + .5 - x, w[2] + .5 - z), w[1] - y);
+            if (d <= bd) { bd = d; best = j; }
+        }
+        while (best < pts.size() - 1) {
+            var w = pts.get(best);
+            if (Math.hypot(Math.hypot(w[0] + .5 - x, w[2] + .5 - z), w[1] - y) >= near) break;
+            best++;
+        }
+        return best;
+    }
+    static final class Follow implements Task {
+        private final List<int[]> points; private final String title; private int i, stuck; private Vec3 last; private Fly enable;
+        Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
+        public String titel() { return "Jouw route naar " + (title != null ? title : "het doel") + " (" + Math.min(i + 1, points.size()) + "/" + points.size() + ")"; }
+        public void reset() { stuck = 0; last = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
+            i = pursue(points, i, p.getX(), p.getY(), p.getZ(), Fly.flying(c) ? 3.5 : 1.2);
+            int[] w = points.get(i);
+            boolean flyHere = w[3] == 1;
+            if (flyHere && !Fly.flying(c) && Fly.canFly(c)) {
+                if (enable == null) enable = new Fly(0, 0, 0, "Vliegen aan");
+                var s = enable.tick(c, h);
+                if (s.state() == State.MISLUKT) { Fly.stop(c, h); return s; }
+                if (!Fly.flying(c)) return Status.BUSY;
+                enable = null;
+            }
+            double ex = w[0] + .5 - p.getX(), ez = w[2] + .5 - p.getZ(), ey = w[1] - p.getY(), hd = Math.hypot(ex, ez);
+            boolean flying = Fly.flying(c);
+            if (hd < (i == points.size() - 1 ? .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
+            double yaw = Math.toDegrees(Math.atan2(-ex, ez));
+            turn(c, yaw, flying ? 0 : 8, 4);
+            double err = Math.abs(wrap(yaw - p.getYRot()));
+            h.hold(c, Hands.Key.VOORUIT, err < 45 && hd > .3);
+            h.hold(c, Hands.Key.SPRINT, err < 20 && (i < points.size() - 2) && !p.isInWater());
+            if (flying) {
+                h.hold(c, Hands.Key.SPRING, ey > .4 || p.horizontalCollision);
+                h.hold(c, Hands.Key.SNEAK, ey < -.4 && !p.horizontalCollision);
+            } else h.hold(c, Hands.Key.SPRING, ey > .5 && hd < 2.5 || p.horizontalCollision && p.onGround() || p.isInWater() && ey >= 0);
+            if (last == null || p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
+            else if (++stuck > 60) { Fly.stop(c, h); return Status.fail("Vast op jouw route."); }
+            return Status.BUSY;
+        }
+    }
+    /** Gaat precies op een vastgelegde plek staan zoals jij: zelfde blokdeel, houding (sneaken, in een minecart of boot)
+     * en kijkrichting. */
+    static final class Assume implements Task {
+        final Memory.Spot spot; private int t, noGain; private double bestD = 1e9; private boolean axis, zFirst;
+        Assume(Memory.Spot spot) { this.spot = spot; }
+        public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
+        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; fine = null; land = null; sinkT = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
+            String pose = spot.houding();
+            if (pose.startsWith("in ")) {
+                if (!p.isPassenger()) {
+                    // Instappen: naar het voertuig kijken en rechtsklikken.
+                    var cart = c.level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(spot.x() - 2, spot.y() - 1, spot.z() - 2, spot.x() + 2, spot.y() + 2, spot.z() + 2),
+                        e -> BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(pose.substring(3))).stream().findFirst().orElse(null);
+                    if (cart == null) return Status.fail("Ik zie hier geen " + pose.substring(3) + ".");
+                    if (p.distanceTo(cart) > 3) { steer(c, h, cart.getX(), cart.getZ()); return Status.BUSY; }
+                    stopAll(c, h);
+                    look(c, cart.getBoundingBox().getCenter(), 3);
+                    if (c.hitResult instanceof EntityHitResult eh && eh.getEntity() == cart && t % 10 == 0) h.tap(c, Hands.Key.GEBRUIK);
+                    return Status.BUSY;
+                }
+            } else {
+                // Te hoog (gezien: op een dichte trapdoor boven de plek in de xp farm): naar een opening ernaast en zakken.
+                if (p.getY() > spot.y() + .6 && Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ()) < 4) {
+                    if (gap == null) gap = gap(c);
+                    if (gap == null) { stopAll(c, h); return Status.fail("Ik sta te hoog en zie geen opening naar de plek."); }
+                    // Alleen vliegend omlaag: eerst vliegen aan, dan boven de opening en met sneak zakken. Nooit van een rand lopen.
+                    if (!Fly.flying(c)) {
+                        stopAll(c, h);
+                        if (flyOn == null) flyOn = Fly.to(c, p.getBlockX(), p.getBlockY(), p.getBlockZ(), "Vliegen aanzetten");
+                        var fs = flyOn.tick(c, h);
+                        if (fs.state() == State.MISLUKT) return Status.fail("Ik sta te hoog en kan niet vliegend zakken: " + fs.info());
+                        return Status.BUSY;
+                    }
+                    flyOn = null;
+                    double gd = Math.hypot(gap.getX() + .5 - p.getX(), gap.getZ() + .5 - p.getZ());
+                    if (gd > .2) steer(c, h, gap.getX() + .5, gap.getZ() + .5); else stopAll(c, h);
+                    h.hold(c, Hands.Key.SNEAK, gd < .3);
+                    return Status.BUSY;
+                }
+                gap = null;
+                // Op hoogte maar nog vliegend: zwevend zit mijn hoofd net te hoog (gezien: 163,009 tegen een plafond op 163, elke
+                // stap naar de plek stopte). Eerst zakken en vliegen uit, pas dan sturen.
+                if (Fly.flying(c) && landTries < 3) {
+                    stopAll(c, h);
+                    if (!p.onGround()) { h.hold(c, Hands.Key.SNEAK, true); if (++sinkT < 40) return Status.BUSY; }
+                    h.hold(c, Hands.Key.SNEAK, false); sinkT = 0;
+                    if (land == null) land = new Land();
+                    var ls = land.tick(c, h);
+                    if (ls.state() == State.BEZIG) return Status.BUSY;
+                    land = null; landTries++;
+                    return Status.BUSY;
+                }
+                double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
+                if (d > .2) {
+                    // Schuin op de plek af liep hij in de xp farm 30 s vast in een hek-hoek. Geen voortgang: één as tegelijk.
+                    if (d < bestD - .05) { bestD = d; noGain = 0; } else if (++noGain == 10) {
+                        // Vast tegen iets (hekpaal): een fijn pad zoeken met mijn echte breedte. Lukt dat niet, één as tegelijk.
+                        fine = finePath(c); fi = 0;
+                        if (fine == null) { axis = true; zFirst = !zFirst; } else Log.d("PLEK", "fijn pad: " + fine.size() + " punten");
+                    }
+                    double dx = spot.x() - p.getX(), dz = spot.z() - p.getZ();
+                    if (fine != null) {
+                        while (fi < fine.size() - 1 && Math.hypot(fine.get(fi)[0] - p.getX(), fine.get(fi)[1] - p.getZ()) < .15) fi++;
+                        var w = fine.get(fi); steer(c, h, w[0], w[1]); h.hold(c, Hands.Key.SNEAK, true);
+                        if (noGain > 100) { fine = null; noGain = 0; bestD = d; axis = true; }
+                        return Status.BUSY;
+                    }
+                    if (axis) {
+                        boolean doZ = zFirst ? Math.abs(dz) > .15 : Math.abs(dx) <= .15;
+                        if (doZ) steer(c, h, p.getX(), spot.z()); else steer(c, h, spot.x(), p.getZ());
+                        if (noGain > 40) { noGain = 0; bestD = d; zFirst = !zFirst; }
+                    } else steer(c, h, spot.x(), spot.z());
+                    h.hold(c, Hands.Key.SNEAK, d < 1.2 || pose.equals("sneaken")); return Status.BUSY;
+                }
+                stopAll(c, h);
+                h.hold(c, Hands.Key.SNEAK, pose.equals("sneaken"));
+            }
+            if (!pose.startsWith("in ") && Math.abs(p.getY() - spot.y()) > .6) {
+                if (p.getY() < spot.y() - .6) { stopAll(c, h); return Status.fail("Ik sta lager dan de plek (" + Math.round(spot.y() - p.getY()) + " blocks)."); }
+                return Status.BUSY; // nog aan het zakken
+            }
+            return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
+        }
+        private BlockPos gap; private Fly flyOn; private List<double[]> fine; private int fi, sinkT, landTries; private Land land;
+        /** Kleinste stapjes (0,1 block) met mijn echte hitbox rond de plek: om een hekpaal heen in plaats van ertegen. */
+        private List<double[]> finePath(Minecraft c) {
+            // Op de vloerhoogte van de plek, niet waar ik nu zweef.
+            var p = c.player; var box0 = p.getBoundingBox().deflate(.01, 0, .01); var box = box0.move(0, spot.y() - box0.minY + .01, 0);
+            final double st = .1; final int R = 30; // ±3 blocks rond de plek
+            double ox = spot.x(), oz = spot.z();
+            int sx = (int) Math.round((p.getX() - ox) / st), sz = (int) Math.round((p.getZ() - oz) / st);
+            if (Math.abs(sx) > R || Math.abs(sz) > R) return null;
+            int W = 2 * R + 1; int[] prev = new int[W * W]; java.util.Arrays.fill(prev, -2);
+            var q = new java.util.ArrayDeque<Integer>(); int start = (sx + R) * W + (sz + R), goal = R * W + R;
+            prev[start] = -1; q.add(start);
+            int[][] dirs = {{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+            while (!q.isEmpty() && prev[goal] == -2) {
+                int cur = q.poll(); int cx = cur / W - R, cz = cur % W - R;
+                for (var d : dirs) {
+                    int nx = cx + d[0], nz = cz + d[1]; if (Math.abs(nx) > R || Math.abs(nz) > R) continue;
+                    int ni = (nx + R) * W + (nz + R); if (prev[ni] != -2) continue;
+                    double wx = ox + nx * st, wz = oz + nz * st;
+                    if (!c.level.noCollision(p, box.move(wx - p.getX(), 0, wz - p.getZ()))) { prev[ni] = -3; continue; }
+                    prev[ni] = cur; q.add(ni);
+                }
+            }
+            if (prev[goal] < -1) return null;
+            var pts = new ArrayList<double[]>();
+            for (int k = goal; k != -1 && k != start; k = prev[k]) pts.add(0, new double[]{ox + (k / W - R) * st, oz + (k % W - R) * st});
+            // Alleen de knikken houden.
+            var out = new ArrayList<double[]>();
+            for (int k = 0; k < pts.size(); k++) {
+                if (k == 0 || k == pts.size() - 1) { out.add(pts.get(k)); continue; }
+                var a = pts.get(k - 1); var b = pts.get(k); var n = pts.get(k + 1);
+                if (Math.abs((b[0] - a[0]) - (n[0] - b[0])) > 1e-6 || Math.abs((b[1] - a[1]) - (n[1] - b[1])) > 1e-6) out.add(b);
+            }
+            return out.isEmpty() ? null : out;
+        }
+        /** Een open kolom vlak bij de plek, van mijn hoogte tot op de hoogte van de plek. */
+        private BlockPos gap(Minecraft c) {
+            var p = c.player; var l = c.level; int y0 = (int) Math.floor(spot.y() + .01), y1 = (int) Math.floor(p.getY() + .01);
+            BlockPos best = null; double bd = 1e9;
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int x = (int) Math.floor(spot.x()) + dx, z = (int) Math.floor(spot.z()) + dz;
+                // Van boven naar beneden: waar land ik? Dat moet op de hoogte van de plek zijn (gezien: een kolom zonder
+                // bodem, 115 blocks naar beneden de zee in).
+                double land = Double.NaN; boolean wet = false;
+                for (int y = y1 + 1; y >= y0 - 2; y--) {
+                    var q = new BlockPos(x, y, z);
+                    if (!l.getFluidState(q).isEmpty()) { wet = true; break; }
+                    var sh = l.getBlockState(q).getCollisionShape(l, q);
+                    if (!sh.isEmpty()) { land = y + sh.max(net.minecraft.core.Direction.Axis.Y); break; }
+                }
+                if (wet || Double.isNaN(land) || Math.abs(land - spot.y()) > .6 || land > p.getY() - .5) continue;
+                double d = Math.hypot(x + .5 - p.getX(), z + .5 - p.getZ());
+                if (d < bd) { bd = d; best = new BlockPos(x, y0, z); }
+            }
+            Log.d("PLEK", best == null ? "te hoog, geen opening" : "te hoog: via opening " + best.toShortString());
+            return best;
+        }
+        private static void steer(Minecraft c, Hands h, double x, double z) {
+            var p = c.player;
+            double ex = x - p.getX(), ez = z - p.getZ();
+            double yr = Math.toRadians(p.getYRot());
+            double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
+            h.hold(c, Hands.Key.VOORUIT, fwd > .1); h.hold(c, Hands.Key.ACHTERUIT, fwd < -.1);
+            h.hold(c, Hands.Key.RECHTS, right > .1); h.hold(c, Hands.Key.LINKS, right < -.1);
+        }
+        static void stopAll(Minecraft c, Hands h) {
+            for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS)) h.hold(c, k, false);
+        }
+    }
+    /** Een farm gebruiken zoals jij: op de plek, met jouw houding en kijkrichting, en dan doen wat jij daar deed
+     * (slaan als de aanval vol is en er een wezen in het vizier is, rechtsklikken, of wachten). */
+    static final class UseSpot implements Task {
+        final Memory.Spot spot; final String name; final int seconds; private int t;
+        UseSpot(Memory.Spot spot, String name, int seconds) { this.spot = spot; this.name = name; this.seconds = seconds; }
+        public String titel() { return name + " gebruiken (" + Math.max(0, seconds - t / 20) + " s)"; }
+        private Repair xp;
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > seconds * 20) { h.hold(c, Hands.Key.SNEAK, false); return Status.done(name + " gebruikt."); }
+            // De xp farm: slaan zoals bij levels halen (sword in de hand, ook zonder zicht). Gezien: hier stond hij 90 s
+            // met de pickaxe stil.
+            if (xpFarm(name)) { if (xp == null) xp = Repair.levels(1000, spot); var st = xp.tick(c, h); return st.state() == State.BEZIG ? Status.BUSY : st; }
+            h.hold(c, Hands.Key.SNEAK, spot.houding().equals("sneaken"));
+            turn(c, spot.yaw(), spot.pitch(), 1.5);
+            switch (spot.actie()) {
+                case "aanvallen" -> {
+                    if (c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof LivingEntity le && !(le instanceof net.minecraft.world.entity.player.Player)
+                        && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+                }
+                case "gebruiken" -> { if (t % 10 == 0) h.tap(c, Hands.Key.GEBRUIK); }
+                default -> {}
+            }
+            return Status.BUSY;
+        }
+    }
+    // ------------------------------------------------------------------ kisten en shulkers neerzetten
+    static boolean shulker(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().endsWith("shulker_box"); }
+    /** Hoeveel plekken er nog vrij zijn in een shulker in je inventaris (27 per shulker). */
+    /** De naam die je een item in een aambeeld gaf (leeg als het geen eigen naam heeft). */
+    static String customName(ItemStack s) { var n = s.get(DataComponents.CUSTOM_NAME); return n == null ? "" : n.getString(); }
+    /** Herkenning van een shulker-item: kleur + inhoud (zie Memory.shulkerPrint). */
+    static String shulkerPrint(ItemStack s) {
+        var m = new TreeMap<String, Integer>();
+        var cont = s.get(DataComponents.CONTAINER);
+        if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> m.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString(), x.getCount(), Integer::sum));
+        return Memory.shulkerPrint(BuiltInRegistries.ITEM.getKey(s.getItem()).toString(), m);
+    }
+    /** Het label van een shulker-item: de naam uit het aambeeld, of het label dat je in het shulkermenu gaf. */
+    static String shulkerLabel(ItemStack s, Memory memory) {
+        if (!shulker(s)) return "";
+        String n = customName(s);
+        if (!n.isBlank()) return n.strip();
+        String l = memory == null ? null : memory.shulkerLabel(shulkerPrint(s));
+        return l == null ? "" : l;
+    }
+    static int shulkerRoom(ItemStack s) {
+        var cont = s.get(DataComponents.CONTAINER);
+        return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
+    }
+    /** Een vrije plek naast je om iets neer te zetten: lucht met lucht erboven (om open te kunnen) en een vaste vloer. */
+    static BlockPos freeSpot(Minecraft c) { return freeSpot(c, Set.of()); }
+    static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) {
+        var lvl = c.level; var f = c.player.blockPosition();
+        // Vliegend of zwevend: zoeken vanaf de grond onder je (anders "geen vrije plek" boven je kisten).
+        if (!c.player.onGround()) for (int d = 1; d <= 6; d++) { var q = f.below(d); if (!lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty()) { f = q.above(); break; } }
+        int[][] near = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
+        // Daarna verder weg, ring voor ring tot 6 blokken (gezien: "geen vrije plek" tussen de kisten van je basis).
+        var list = new ArrayList<int[]>(java.util.Arrays.asList(near));
+        for (int r = 3; r <= 6; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
+            { final int fa = a, fb = b; if (Math.max(Math.abs(a), Math.abs(b)) == r && list.stream().noneMatch(o -> o[0] == fa && o[1] == fb)) list.add(new int[] { a, b }); }
+        int[][] offs = list.toArray(new int[0][]);
+        for (int dy : new int[] { 0, 1, -1 })
+            for (int[] o : offs) {
+                var p = f.offset(o[0], dy, o[1]);
+                if (skip.contains(p)) continue;
+                var s = lvl.getBlockState(p);
+                if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
+                if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty()) continue;
+                // Niet bovenop iets wat opengaat bij rechtsklikken (hopper, kist, oven, werkbank): dan opent het menu in plaats van neerzetten.
+                if (lvl.getBlockEntity(p.below()) != null || World.usable(lvl.getBlockState(p.below()))) continue;
+                // Niet pal naast een kist, hopper of oven: dan staat hij voor jouw kist (zag ik bij de uitvoerkist van een smelter).
+                boolean nextTo = false;
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) nextTo |= lvl.getBlockEntity(p.relative(d)) != null;
+                if (nextTo) continue;
+                if (!lvl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(p)).isEmpty()) continue;
+                return p;
+            }
+        return null;
+    }
+    /** Wat de mikstralen naar de plek raken (voor het logboek). */
+    static String clipInfo(Minecraft c, BlockPos at) {
+        var p = c.player; Vec3 eye = p.getEyePosition(); var sb = new StringBuilder();
+        int n = 0;
+        for (Vec3 v : World.candidates(eye, at)) {
+            if (n++ >= 3) break;
+            Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            sb.append(hit.getType()).append(' ').append(World.id(c.level.getBlockState(hit.getBlockPos()))).append(' ').append(hit.getBlockPos().toShortString()).append(' ').append(hit.getDirection())
+              .append(String.format(java.util.Locale.ROOT, " %.1f; ", eye.distanceTo(hit.getLocation())));
+        }
+        return sb.toString();
+    }
+    /** Waarom neerzetten niet lukt: voor het logboek. */
+    static String why(Minecraft c, BlockPos at) {
+        var p = c.player; String hit = c.hitResult instanceof BlockHitResult b ? World.id(c.level.getBlockState(b.getBlockPos())) + " " + b.getBlockPos().toShortString() + " " + b.getDirection() : String.valueOf(c.hitResult == null ? null : c.hitResult.getType());
+        return "lukt niet bij " + at.toShortString() + ": daar " + World.id(c.level.getBlockState(at)) + ", eronder " + World.id(c.level.getBlockState(at.below()))
+            + ", ik sta op " + p.blockPosition().toShortString() + " (oog " + String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", p.getEyePosition().x, p.getEyePosition().y, p.getEyePosition().z) + "), vast " + Workbench.id(p.getMainHandItem())
+            + ", mik " + hit + ", entiteiten op de plek " + c.level.getEntities(p, new AABB(at)).stream().map(e -> e.getType().toShortString()).toList() + ", menu " + (c.gui.screen() == null ? "-" : c.gui.screen().getClass().getSimpleName());
+    }
+    /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
+    static final class PlaceAt implements Task {
+        private int farSteps, offSteps; private Set<BlockPos> before; BlockPos elsewhere;
+        /** Bedoelde plek → waar het echt kwam (voor de opdracht die er daarna iets in wil leggen). */
+        static final Map<BlockPos, BlockPos> MOVED = new java.util.concurrent.ConcurrentHashMap<>();
+        final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
+        PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
+        public String titel() { return name + " neerzetten"; }
+        public void reset() { t = 0; fetch = null; move = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var st = c.level.getBlockState(at);
+            // Staat er nu het blok van het item dat ik vasthield (een shulker met inhoud past niet meer op "what", die kijkt ook naar de inhoud): gelukt.
+            if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) || held != null && st.getBlock().asItem() == held ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            if (move != null) { var s = move.tick(c, h); if (s.state() == State.BEZIG) return s; move = null; Walk.stop(c, h); }
+            if (c.gui.screen() != null) { Log.d("PLAATS", "menu " + c.gui.screen().getClass().getSimpleName() + " ging open bij neerzetten, ik sluit het"); Hands.closeScreen(c); return Status.BUSY; }
+            var inv = c.player.getInventory();
+            int slot = -1;
+            for (int i = 0; i < 36; i++) if (!inv.getItem(i).isEmpty() && what.test(inv.getItem(i))) { slot = i; if (i < 9) break; }
+            if (slot < 0) {
+                // Net nog vastgehouden en nu weg: dan staat hij vast ergens anders. Zoeken (alleen een blok dat er bij de start
+                // niet stond) en dat als gelukt melden, dan weet de opdracht waar hij staat.
+                if (held != null) {
+                    var near = c.player.blockPosition();
+                    for (var q : BlockPos.betweenClosed(near.offset(-6, -4, -6), near.offset(6, 4, 6))) {
+                        if (c.level.getBlockState(q).getBlock().asItem() != held || before.contains(q) || q.equals(at)) continue;
+                        elsewhere = q.immutable(); MOVED.put(at.immutable(), elsewhere);
+                        Log.d("PLAATS", name + " kwam op " + elsewhere.toShortString() + " terecht in plaats van " + at.toShortString());
+                        return Status.done("elders " + elsewhere.getX() + " " + elsewhere.getY() + " " + elsewhere.getZ());
+                    }
+                }
+                return Status.fail("Geen " + name + " bij me.");
+            }
+            if (before == null) {
+                before = new HashSet<>(); var it = inv.getItem(slot).getItem(); var near = c.player.blockPosition();
+                for (var q : BlockPos.betweenClosed(near.offset(-12, -6, -12), near.offset(12, 6, 12))) if (c.level.getBlockState(q).getBlock().asItem() == it) before.add(q.immutable());
+            }
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            held = inv.getItem(slot).getItem();
+            if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
+            Vec3 aim = placeAim(c, at);
+            if (aim == null) {
+                if (!World.reachable(c, at.below(), REACH)) {
+                    // Niet meteen opgeven: eerst één keer dichterbij (gezien: na "lopen" stond hij nog net te ver).
+                    if (farSteps++ < 1) { Log.d("PLAATS", "plek " + at.toShortString() + " niet te raken vanaf " + c.player.blockPosition().toShortString() + String.format(java.util.Locale.ROOT, " (%.1f blok), dichterbij: ", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(at))) + clipInfo(c, at)); move = new Walk(at, 1.8, null); return Status.BUSY; }
+                    Log.d("PLAATS", "te ver: " + why(c, at) + " | " + clipInfo(c, at));
+                    return Status.fail("De plek voor de " + name + " is te ver.");
+                }
+                if (++noAim > 60) { Log.d("PLAATS", why(c, at) + " | " + clipInfo(c, at)); return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken."); }
+                // Na een seconde nog geen goede mikplek: een stukje dichterbij lopen (naast de plek, niet erop).
+                if (noAim % 20 == 0 && steps++ < 2) { Log.d("PLAATS", "geen mikpunt naar " + at.toShortString() + ", dichterbij: " + clipInfo(c, at)); move = new Walk(at, 2.0, null); t = Math.max(0, t - 30); }
+                return Status.BUSY;
+            }
+            noAim = 0;
+            // Ik sta zelf op de plek (gezien: "lukt niet ... ik sta op" de plek zelf): eerst opzij stappen.
+            if (c.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(at)) && offSteps < 3) {
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    var q = at.relative(d, 2);
+                    if (c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty() && c.level.getBlockState(q.above()).getCollisionShape(c.level, q.above()).isEmpty()
+                        && !c.level.getBlockState(q.below()).getCollisionShape(c.level, q.below()).isEmpty()) {
+                        offSteps++; Log.d("PLAATS", "ik sta op de plek " + at.toShortString() + ", ik stap opzij naar " + q.toShortString());
+                        move = new Walk(q, 0.5, null); return Status.BUSY;
+                    }
+                }
+                offSteps = 3;
+            }
+            boolean settled = look(c, aim, 1.5);
+            // Alleen klikken als ik stilsta op het mikpunt: tijdens het draaien kwam de klik soms een tik later op een
+            // ander blok terecht, en stond de shulker ergens anders (gezien: 3 shulkers "kwijt", "Geen shulkerbox bij me").
+            if (settled && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
+                h.tap(c, Hands.Key.GEBRUIK);
+            return Status.BUSY;
+        }
+    }
+
+    /** Eén blok rechtsklikken (deur, knop, hendel, oven, bed...): erheen, ernaar kijken, gebruiktoets. */
+    static final class UseBlock implements Task {
+        final BlockPos at; private Walk walk; private int t; private boolean used;
+        UseBlock(BlockPos at) { this.at = at; }
+        public String titel() { return "Rechtsklik op " + World.id(Minecraft.getInstance().level.getBlockState(at)).replace("minecraft:", "") + " bij " + at.toShortString(); }
+        public void reset() { walk = null; t = 0; used = false; }
+        public Status tick(Minecraft c, Hands h) {
+            if (walk != null) { var s = walk.tick(c, h); if (s.state() == State.BEZIG) return s; walk = null; if (s.state() == State.MISLUKT) return s; }
+            Vec3 aim = World.aimUse(c, at, REACH);
+            if (aim == null) { if (t++ > 0 && t > 3) return Status.fail("Ik kan " + at.toShortString() + " niet bereiken."); walk = new Walk(at, 3.0, null); return Status.BUSY; }
+            look(c, aim, 2);
+            if (++t > 100) return Status.fail("Kon niet op " + at.toShortString() + " klikken.");
+            if (!used && World.softInWay(c, at) && t % 4 == 0) h.tap(c, Hands.Key.AANVAL);
+            if (!used && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(at)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 90; }
+            return used && t >= 98 ? Status.done("") : Status.BUSY;
+        }
+    }
+    /** Een taak die meteen mislukt met deze reden. */
+    static Task failing(String why) {
+        return new Task() { public String titel() { return why; } public Status tick(Minecraft c, Hands h) { return Status.fail(why); } };
+    }
+    /** Craft een item uit wat ik bij me heb (met tussenproducten). Mist er iets, dan zegt hij wat. */
+    static Task craft(Minecraft c, String item, int n) {
+        var have = new HashMap<String, Integer>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        have.remove(item); // n erbij maken: wat je al hebt telt niet mee ("craft 4 chests" met 4 op zak deed niets)
+        var plan = Crafting.plan(Map.of(item, n), have, Recipes.all(c));
+        if (!plan.missing().isEmpty()) {
+            String m = String.join(", ", plan.missing().entrySet().stream().map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList());
+            return new Task() {
+                public String titel() { return "Craften: " + item; }
+                public Status tick(Minecraft c2, Hands h) { return Status.fail("Om " + n + "x " + item.replace("minecraft:", "") + " te craften mis ik " + m + " (in mijn inventaris)."); }
+            };
+        }
+        var tasks = new ArrayList<Task>();
+        for (var st : plan.steps()) tasks.add(Stations.step(st));
+        if (tasks.isEmpty()) tasks.add(new Wait(0));
+        return new Seq(tasks);
+    }
+
+    /** Wat er voor n x item nog aan grondstoffen ontbreekt in de inventaris (leeg als alles er is). */
+    static Map<String, Integer> missing(Minecraft c, String item, int n) {
+        var have = new HashMap<String, Integer>();
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) have.merge(Workbench.id(s), s.getCount(), Integer::sum);
+        have.remove(item);
+        return Crafting.plan(Map.of(item, n), have, Recipes.all(c)).missing();
+    }
+
+    /** Maakt de taak pas als hij aan de beurt is (bijvoorbeeld craften nadat de grondstoffen uit kisten zijn gehaald). */
+    /** Zit dit item in een shulker? */
+    static boolean shulkerWith(ItemStack s, String id) {
+        if (!shulker(s)) return false;
+        var cont = s.get(DataComponents.CONTAINER);
+        if (cont == null) return false;
+        return cont.nonEmptyItemCopyStream().anyMatch(x -> BuiltInRegistries.ITEM.getKey(x.getItem()).toString().equals(id));
+    }
+    /** Een item uit een shulker die in een kist zit: shulker uit de kist pakken, hier neerzetten, eruit halen wat nodig is,
+     * shulker weer oppakken (kapotmaken en oprapen) en terug in dezelfde kist leggen. */
+    static Task fromShulker(BlockPos chest, String id, int amount) {
+        String nice = id.replace("minecraft:", "").replace('_', ' ');
+        BlockPos[] spot = new BlockPos[1];
+        // Welke shulkers had ik al (bv. jouw shulkers met wither roses)? Die blijven waar ze zijn; alleen de opgehaalde gaat terug.
+        Set<String> before = new HashSet<>(); String[] mine = new String[1];
+        // Mislukt er onderweg iets (neerzetten lukt niet), dan gaat de shulker toch terug in zijn kist: niet met jouw
+        // shulker (118 ijzerblokken) in de inventaris blijven zitten.
+        java.util.function.Supplier<Task> putBack = () -> {
+            // Staat de opgehaalde shulker nog neergezet (en heb ik hem niet bij me): eerst oppakken, dan terug.
+            var mc = Minecraft.getInstance();
+            boolean holding = false;
+            for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && mine[0] != null && shulkerPrint(st).equals(mine[0]);
+            if (!holding && spot[0] != null && BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(spot[0]).getBlock()).getPath().endsWith("shulker_box")) {
+                Log.d("SHULKER", "opruimen: shulker staat nog op " + spot[0].toShortString() + ", eerst oppakken");
+                final BlockPos at = spot[0];
+                return new Seq(List.of(pickUpShulker(at, "Shulker weer oppakken"), new Later("Shulker terug in de kist", () -> {
+                    var back = new HashSet<String>();
+                    for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+                    return back.isEmpty() ? new Wait(0) : new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+                })));
+            }
+            var back = new HashSet<String>();
+            for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+            if (back.isEmpty()) return new Wait(0);
+            return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+        };
+        return new OnFail(new Seq(List.of(
+            new Later("Shulker met " + nice + " uit de kist pakken", () -> {
+                before.clear();
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st)) before.add(shulkerPrint(st));
+                return new Chest(chest, true, st -> shulkerWith(st, id) && !Memory.packetItem(st), 1, "Shulker met " + nice + " uit de kist pakken").strict();
+            }),
+            new Later("Shulker neerzetten", () -> {
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && shulkerWith(st, id) && !before.contains(shulkerPrint(st))) mine[0] = shulkerPrint(st);
+                if (mine[0] == null) return new Fail("Ik kreeg geen shulker met " + nice + " uit de kist.");
+                // Tot drie plekken proberen: lukt de ene niet, dan de volgende (niet meteen de shulker terugleggen).
+                return new Task() {
+                    final Set<BlockPos> tried = new HashSet<>(); Task cur;
+                    public String titel() { return cur != null ? cur.titel() : "shulker neerzetten"; }
+                    public void reset() { if (cur != null) cur.reset(); }
+                    public Status tick(Minecraft c2, Hands h2) {
+                        if (cur == null) {
+                            spot[0] = freeSpot(c2, tried);
+                            if (spot[0] == null) return Status.fail("Geen vrije plek om de shulker neer te zetten.");
+                            tried.add(spot[0].immutable());
+                            Log.d("SHULKER", "plek " + spot[0].toShortString() + " (poging " + tried.size() + ")");
+                            cur = new PlaceAt(spot[0], st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker");
+                        }
+                        var s2 = cur.tick(c2, h2);
+                        if (s2.state() == State.MISLUKT && tried.size() < 3) { Walk.stop(c2, h2); cur = null; return Status.BUSY; }
+                        // Kwam hij een blok verderop terecht: vanaf nu die plek (openen, oppakken). Gezien: shulker 20 bleef staan.
+                        if (s2.state() == State.KLAAR && cur instanceof PlaceAt pa && pa.elsewhere != null) { PlaceAt.MOVED.remove(spot[0]); Log.d("SHULKER", "staat op " + pa.elsewhere.toShortString() + " in plaats van " + spot[0].toShortString()); spot[0] = pa.elsewhere; }
+                        return s2;
+                    }
+                };
+            }),
+            new Later("Uit de shulker halen", () -> new Chest(spot[0], true, item(id), amount, amount + "x " + nice + " uit de shulker halen")),
+            new Later("Shulker weer oppakken", () -> pickUpShulker(spot[0], "Shulker weer oppakken")),
+            new Later("Shulker terug in de kist", () -> {
+                var back = new HashSet<String>();
+                for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
+                if (back.isEmpty()) return new Wait(0);
+                return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+            }))), () -> new OnFail(putBack.get(), () -> {
+                // Terugleggen lukte niet (kist vol of onbereikbaar): de shulker hier neerzetten en het zeggen, niet meenemen.
+                var mc = Minecraft.getInstance(); boolean holding = false;
+                for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && mine[0] != null && shulkerPrint(st).equals(mine[0]);
+                if (!holding) return new Wait(0);
+                var at = freeSpot(mc, new HashSet<>());
+                if (at == null) return new Fail("Jouw shulker kon niet terug in de kist en ik vind geen plek om hem neer te zetten: hij zit in mijn inventaris.");
+                Log.d("SHULKER", "terugleggen mislukt: neergezet op " + at.toShortString());
+                return new Seq(List.of(new PlaceAt(at, st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker"),
+                    new Fail("Jouw shulker kon niet terug in de kist; ik heb hem bij de kist neergezet (" + at.toShortString() + ").")));
+            }));
+    }
+    /** Doet main; mislukt die, dan eerst opruimen (cleanup) en daarna toch de fout van main teruggeven. */
+    static final class OnFail implements Task {
+        final Task main; final java.util.function.Supplier<Task> cleanup; private Task clean; private Status failed;
+        OnFail(Task main, java.util.function.Supplier<Task> cleanup) { this.main = main; this.cleanup = cleanup; }
+        public String titel() { return clean != null ? clean.titel() : main.titel(); }
+        public void reset() { if (clean != null) clean.reset(); else main.reset(); }
+        @Override public boolean unstick(String why) { return clean == null && main.unstick(why); }
+        public Status tick(Minecraft c, Hands h) {
+            if (clean == null) {
+                var s = main.tick(c, h);
+                // Ook "inventaris vol" (OPSLAG_NODIG) en andere afbrekers: gezien dat hij met jouw shulker naar de farm vloog.
+                if (s.state() == State.BEZIG || s.state() == State.KLAAR) return s;
+                failed = s; Walk.stop(c, h); Hands.closeScreen(c); clean = cleanup.get();
+                Log.d("SHULKER", "mislukt (" + s.info() + "), shulker terug in de kist");
+                return Status.BUSY;
+            }
+            var s = clean.tick(c, h);
+            return s.state() == State.BEZIG ? s : failed;
+        }
+    }
+    /** Een neergezette shulker oppakken: breken, en dan echt wachten (en erheen lopen) tot hij in mijn inventaris zit.
+     * Het item verschijnt pas een paar tikken na het breken; zonder wachten bleef hij op de grond liggen. */
+    static Task pickUpShulker(BlockPos at, String titel) {
+        int[] before = { -1 };
+        return new Seq(List.of(
+            new Later(titel, () -> { before[0] = count(Minecraft.getInstance(), Skills::shulker); return area(at, at, st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), titel); }),
+            new Task() {
+                int t; Walk walk;
+                public String titel() { return titel + " (oprapen)"; }
+                public void reset() { t = 0; walk = null; }
+                public Status tick(Minecraft c, Hands h) {
+                    if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); return Status.done(""); }
+                    if (++t > 20 * 20) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
+                    var p = c.player;
+                    var items = c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(6), e -> shulker(e.getItem()));
+                    if (items.isEmpty()) return Status.BUSY;
+                    var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
+                    // Dichtbij en op dezelfde hoogte: even wachten tot hij opgeraapt is. Ligt hij lager (gezien: één blok lager
+                    // dan waar ik stond, nooit opgeraapt), dan erheen tot op het blok zelf.
+                    if (near.distanceToSqr(p) < 1.2 && Math.abs(near.getY() - p.getY()) < .6) return Status.BUSY;
+                    if (walk == null || walk.target.distSqr(near.blockPosition()) > 1) walk = new Walk(near.blockPosition(), .2, null);
+                    if (walk.tick(c, h).state() != State.BEZIG) walk = null;
+                    return Status.BUSY;
+                }
+            }));
+    }
+    static final class Fail implements Task {
+        final String why; Fail(String why) { this.why = why; }
+        public String titel() { return why; }
+        public void reset() {}
+        public Status tick(Minecraft c, Hands h) { return Status.fail(why); }
+    }
+    static final class Later implements Task {
+        private final java.util.function.Supplier<Task> make; private final String titel; private Task t;
+        Later(String titel, java.util.function.Supplier<Task> make) { this.titel = titel; this.make = make; }
+        public String titel() { return t == null ? titel : t.titel(); }
+        public String doing() { return t == null ? titel : t.doing(); }
+        @Override public boolean unstick(String why) { return t != null && t.unstick(why); }
+        public void reset() { if (t != null) t.reset(); }
+        public Status tick(Minecraft c, Hands h) { if (t == null) t = make.get(); return t.tick(c, h); }
+    }
+
+    /** Taken na elkaar. */
+    static final class Seq implements Task {
+        private final List<Task> tasks; private int i;
+        Seq(List<Task> tasks) { this.tasks = new ArrayList<>(tasks); }
+        public String titel() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).titel(); }
+        public String doing() { return tasks.isEmpty() ? "" : tasks.get(Math.min(i, tasks.size() - 1)).doing(); }
+        public void reset() { if (i < tasks.size()) tasks.get(i).reset(); }
+        private int logged = -1;
+        public Status tick(Minecraft c, Hands h) {
+            if (tasks.isEmpty() || i >= tasks.size()) return Status.done("");
+            if (logged != i) { logged = i; Log.d("STAP", (i + 1) + "/" + tasks.size() + " begint: " + tasks.get(i).titel()); }
+            var s = tasks.get(i).tick(c, h);
+            if (s.state() != State.BEZIG) Log.d("STAP", (i + 1) + "/" + tasks.get(i).getClass().getSimpleName() + " " + s.state() + (s.info() == null || s.info().isEmpty() ? "" : ": " + s.info()) + " (" + tasks.get(i).titel() + ")");
+            if (s.state() == State.KLAAR && i < tasks.size() - 1) { i++; return Status.BUSY; }
+            return s;
+        }
+    }
+
+    // ------------------------------------------------------------------ repareren in de xp-farm
+    /** Is dit gereedschap bijna op? (15% of minder over, of hooguit 40 keer gebruiken) */
+    static boolean worn(int max, int damage) { return max > 0 && (max - damage <= Math.max(40, max * .15)); }
+    /** Weer goed genoeg om verder te werken. */
+    static boolean repaired(int max, int damage) { return max > 0 && max - damage >= max * .95; }
+    static boolean mending(ItemStack s) {
+        return net.minecraft.world.item.enchantment.EnchantmentHelper.has(s, net.minecraft.world.item.enchantment.EnchantmentEffectComponents.REPAIR_WITH_XP);
+    }
+    /** Is deze plek een xp-farm? ("xp farm", "xpfarm", "ervaring", "mob farm") */
+    static boolean xpFarm(String name) {
+        String n = name.toLowerCase(Locale.ROOT);
+        return n.contains("xp") || n.contains("ervaring") || n.contains("exp") || n.contains("mob farm") || n.contains("mobfarm");
+    }
+    /** Staat in de xp-farm met het versleten gereedschap in de hand en slaat de mobs, zoals jij: richten, wachten tot de
+     * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
+    static final class Repair implements Task {
+        private final Item item; private final Memory.Spot spot; private int ticks, idle, blind; private ToHotbar fetch;
+        private final net.minecraft.world.entity.EquipmentSlot armor;
+        Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; this.armor = null; }
+        /** Armor repareren: hij draagt het al, en slaat met zijn wapen. */
+        Repair(net.minecraft.world.entity.EquipmentSlot armor, Memory.Spot spot) { this.item = null; this.spot = spot; this.armor = armor; }
+        /** Levels halen in de xp-farm (voor enchanten): slaan tot ik dit level heb. */
+        private int levels = -1;
+        static Repair levels(int lv, Memory.Spot spot) { var r = new Repair((Item) null, spot); r.levels = lv; return r; }
+        public String titel() { return levels > 0 ? "Levels halen in de xp-farm (" + Minecraft.getInstance().player.experienceLevel + "/" + levels + ")" : "Repareren in de xp-farm (" + (armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
+        public void reset() { fetch = null; idle = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
+            // Niet op de plek (gezien: na een val 115 blocks lager in zee bleef hij "levels halen"): meteen stoppen.
+            if (spot != null && (p.isInWater() || p.position().distanceTo(new Vec3(spot.x(), spot.y(), spot.z())) > 1.5)) {
+                h.hold(c, Hands.Key.AANVAL, false);
+                return Status.fail("Ik sta niet op de plek in de xp farm" + (p.isInWater() ? " (in het water)" : "") + ".");
+            }
+            var inv = p.getInventory();
+            int slot = -1;
+            if (levels > 0) {
+                if (p.experienceLevel >= levels) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Level " + p.experienceLevel + " gehaald in de xp-farm."); }
+                // Het zwaard uit de inventaris naar de hotbar (timon slaat de guardians met zijn diamond sword).
+                // Liefst het zwaard (gezien: hij sloeg met de axe terwijl het zwaard in de inventaris lag).
+                boolean swordInBar = false; for (int k = 0; k < 9; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) swordInBar = true;
+                if (!swordInBar) for (int k = 9; k < 36; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) { fetch = new ToHotbar(k); return Status.BUSY; }
+                // Weinig levens: niet blijven staan (gezien 23-12: van 20 naar 5).
+                if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
+                if (weapon(c) < 0) for (int k = 9; k < 36; k++) { var st = inv.getItem(k); String sid = BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); if (sid.endsWith("_sword") || sid.endsWith("_axe")) { fetch = new ToHotbar(k); return Status.BUSY; } }
+                int w = weapon(c);
+                if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
+                return hit(c, h);
+            }
+            if (armor != null) {
+                var a = p.getItemBySlot(armor);
+                if (a.isEmpty()) return Status.fail("De armor is weg.");
+                if (repaired(a.getMaxDamage(), a.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Armor gerepareerd in de xp-farm."); }
+                int w = weapon(c);
+                if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
+                return hit(c, h);
+            }
+            for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (s.is(item) && s.isDamageableItem() && (slot < 0 || s.getDamageValue() > inv.getItem(slot).getDamageValue())) slot = i; }
+            if (slot < 0) return Status.fail("Het gereedschap is weg.");
+            var stack = inv.getItem(slot);
+            if (repaired(stack.getMaxDamage(), stack.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Gereedschap gerepareerd in de xp-farm."); }
+            if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
+            return hit(c, h);
+        }
+        /** De dichtstbijzijnde mob in slagbereik slaan als de slag vol is. */
+        private Status hit(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++ticks > 20 * 60 * (levels > 0 ? 20 : 6)) return levels > 0 ? Status.fail("20 minuten in de xp-farm en nog geen level " + levels + ".") : Status.done("Zes minuten in de xp-farm gestaan; ik ga verder.");
+            // Dichtstbijzijnde vijandige mob binnen slagbereik.
+            LivingEntity best = null; double bd = 3.2 * 3.2;
+            // Ook zonder vrije zichtlijn meenemen (gezien: de guardians zitten achter een randje; door de kier raak je ze wel).
+            // Of de klap raakt, beslist het richtkruis hieronder. Met zichtlijn gaat voor.
+            for (var e : c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(4), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive())) {
+                double d = e.distanceToSqr(p.getEyePosition()) + (p.hasLineOfSight(e) ? 0 : 4);
+                if (d < bd + 4) { if (d < bd) { bd = d; best = e; } }
+            }
+            if (best == null && spot != null && c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && eh.getEntity() instanceof LivingEntity le) best = le;
+            if (best == null) {
+                h.hold(c, Hands.Key.AANVAL, false);
+                if (spot != null) turn(c, spot.yaw(), spot.pitch(), 1.5); // jouw kijkrichting in de farm
+                if (++idle > 20 * 60) return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
+                return Status.BUSY;
+            }
+            idle = 0;
+            // Elke mob in het richtkruis telt. Lukt richten op de dichtstbijzijnde 2 s niet (glas of een randje ertussen):
+            // dan een tijdje jouw kijkrichting uit de farm, door de kier waar jij slaat.
+            boolean onAny = c.hitResult instanceof EntityHitResult eh && eh.getEntity() instanceof net.minecraft.world.entity.monster.Enemy;
+            if (onAny) blind = 0; else blind++;
+            if (spot != null && blind % 120 > 40) turn(c, spot.yaw(), spot.pitch(), 1.5);
+            else look(c, best.getBoundingBox().getCenter(), 4);
+            if (onAny && p.getAttackStrengthScale(0) >= .95f) h.tap(c, Hands.Key.AANVAL);
+            return Status.BUSY;
+        }
+    }
+
+    // ------------------------------------------------------------------ verdedigen
+    /** Een vijandige mob die mij aanvalt of op mij afkomt: geen villagers, dieren, tamme dieren of mobs met een naam,
+     * en neutrale mobs (zombified piglins, endermen) alleen als ze mij al als doel hebben. */
+    static boolean attacker(net.minecraft.world.entity.player.Player p, net.minecraft.world.entity.Entity e) {
+        if (!(e instanceof LivingEntity le) || !le.isAlive() || !(e instanceof net.minecraft.world.entity.monster.Enemy)) return false;
+        if (e.hasCustomName()) return false;
+        if (e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerReference() != null) return false;
+        boolean targets = e instanceof net.minecraft.world.entity.Mob m && m.getTarget() == p;
+        return targets || p.getLastHurtByMob() == le;
+    }
+    static List<LivingEntity> attackers(Minecraft c, double r) {
+        var p = c.player;
+        return c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> attacker(p, e));
+    }
+    /** Beste wapen in de hotbar: zwaard, anders bijl, anders wat ik vasthoud. */
+    static int weapon(Minecraft c) {
+        var inv = c.player.getInventory(); int best = -1; double bs = 0;
+        for (int i = 0; i < 9; i++) {
+            var s = inv.getItem(i); if (s.isEmpty()) continue;
+            String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+            double sc = id.endsWith("_sword") ? 10 : id.endsWith("_axe") ? 8 : id.equals("trident") || id.equals("mace") ? 9 : 0;
+            if (sc == 0) continue;
+            sc += id.startsWith("netherite") ? .5 : id.startsWith("diamond") ? .4 : id.startsWith("iron") ? .3 : 0;
+            if (sc > bs) { bs = sc; best = i; }
+        }
+        return best;
+    }
+    /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
+     * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
+    static final class Defend implements Task {
+        private int ticks, calm, switched = -1;
+        public String titel() { return "Mobs verjagen die mij aanvallen"; }
+        public void reset() { ticks = 0; calm = 0; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++ticks > 20 * 40) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            LivingEntity best = null; double bd = 1e9;
+            for (var e : attackers(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
+            if (best == null) { if (++calm > 40) return Status.done(""); return Status.BUSY; }
+            calm = 0;
+            int w = weapon(c);
+            if (w >= 0 && w != switched && p.getInventory().getSelectedSlot() != w) { h.hotbar(c, w); switched = w; return Status.BUSY; }
+            look(c, best.getBoundingBox().getCenter(), 4);
+            if (bd > 3.0 * 3.0) return Status.BUSY; // wacht tot hij dichtbij is, niet achter hem aan rennen
+            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
+            if (onMob && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
+            return Status.BUSY;
+        }
+    }
+
+    // ------------------------------------------------------------------ slapen
+    /** Is het nacht (of onweer), zodat je in een bed kunt? */
+    static boolean night(Minecraft c) {
+        return c.level != null && c.level.dimension().identifier().toString().equals("minecraft:overworld") && (c.level.isDarkOutside() || c.level.isThundering());
+    }
+    /** Een vrij bed binnen r blokken waar ook een van je kisten vlakbij staat (je eigen bed bij de basis, geen villagerbed). */
+    static BlockPos bed(Minecraft c, int r, Predicate<BlockPos> ok) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e18;
+        for (var q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r))) {
+            var st = c.level.getBlockState(q);
+            if (!st.is(net.minecraft.tags.BlockTags.BEDS)) continue;
+            if (st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED) && st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OCCUPIED)) continue;
+            // Liefst een bed onder de open lucht: uit een hutje vliegt hij na het slapen tegen het dak (gezien bij base1).
+            double d = q.distSqr(me) + (c.level.canSeeSky(q.above()) ? 0 : 10_000);
+            if (d < bd && ok.test(q)) { bd = d; best = q.immutable(); }
+        }
+        return best;
+    }
+    /** Slapen tot het ochtend is (timon 23-12: 's nachts eerst slapen, dan hoeft hij niet zo veel mobs te killen).
+     * Lukt het niet (mobs in de buurt, andere spelers wakker), dan gewoon door; nooit blijven hangen. */
+    static final class Sleep implements Task {
+        final BlockPos bed; private Walk walk; private int ticks, inBed, clicks, bedStill; private double bedBest;
+        Sleep(BlockPos bed) { this.bed = bed; }
+        public String titel() { return "Slapen tot het ochtend is"; }
+        public void reset() { walk = null; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++ticks > 20 * 90) { wake(c); return Status.done(""); }
+            if (p.isSleeping()) {
+                // Op een server met meer spelers gaat de nacht alleen voorbij als genoeg anderen ook slapen.
+                if (++inBed > 20 * 20 && night(c)) { wake(c); Log.d("SLAPEN", "de nacht ging niet voorbij, ik ga door"); return Status.done(""); }
+                return Status.BUSY;
+            }
+            if (inBed > 0) { Log.d("SLAPEN", "wakker, het is ochtend"); return Status.done(""); }
+            if (!night(c)) return Status.done("");
+            if (c.player.blockPosition().distSqr(bed) > 2 * 2) {
+                if (walk == null) { walk = new Walk(bed, 1.8, "het bed"); bedBest = Double.MAX_VALUE; bedStill = 0; }
+                // Vast tegen een muur (gezien bij de uitgang van de hal): na 10 s zonder vooruitgang gewoon doorgaan.
+                double bd0 = c.player.blockPosition().distSqr(bed);
+                if (bd0 < bedBest - 1) { bedBest = bd0; bedStill = 0; } else if (++bedStill > 20 * 10) { Walk.stop(c, h); walk = null; Log.d("SLAPEN", "ik kom niet bij het bed, ik ga door"); return Status.done(""); }
+                var s = walk.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                walk = null;
+                if (s.state() == State.MISLUKT) return Status.done("");
+            }
+            look(c, Vec3.atCenterOf(bed), 3);
+            if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(bed) || c.level.getBlockState(bh.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))) {
+                if (ticks % 20 == 0) {
+                    if (++clicks > 3) { Log.d("SLAPEN", "slapen lukt niet (mobs in de buurt?), ik ga door"); return Status.done(""); }
+                    h.tap(c, Hands.Key.GEBRUIK);
+                }
+            } else if (ticks > 20 * 20) return Status.done("");
+            return Status.BUSY;
+        }
+        static void wake(Minecraft c) { if (c.gui.screen() instanceof net.minecraft.client.gui.screens.InBedChatScreen) Hands.closeScreen(c); }
+    }
+
+    /** Vuur uitslaan: erheen, laag op het vuur richten en slaan, zoals jij (timon 23-12: vuur in de nether gewoon weghakken). */
+    static final class Douse implements Task {
+        final List<BlockPos> fires; private int i, ticks, taps; private Walk walk;
+        Douse(List<BlockPos> fires) { this.fires = fires; }
+        public String titel() { return "Vuur uitslaan (" + (fires.size() - i) + " over)"; }
+        public void reset() { walk = null; }
+        public Status tick(Minecraft c, Hands h) {
+            while (i < fires.size()) {
+                var f = fires.get(i); String id = World.id(c.level.getBlockState(f));
+                if (!(id.endsWith(":fire") || id.endsWith("soul_fire")) || taps > 6) { i++; taps = 0; ticks = 0; walk = null; continue; }
+                break;
+            }
+            if (i >= fires.size()) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            var f = fires.get(i);
+            if (++ticks > 20 * 20) { i++; ticks = 0; taps = 0; walk = null; return Status.BUSY; }
+            if (c.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(f)) > 3.5 * 3.5) {
+                if (walk == null) walk = new Walk(f, 3.0, "naar het vuur");
+                var s = walk.tick(c, h);
+                if (s.state() == State.BEZIG) return s;
+                walk = null;
+                if (s.state() == State.MISLUKT) { i++; ticks = 0; return Status.BUSY; }
+            }
+            Walk.stop(c, h);
+            // Laag richten: het vuur zelf is een dun laagje onderin het blok.
+            look(c, new Vec3(f.getX() + .5, f.getY() + .05, f.getZ() + .5), 3);
+            if (ticks % 5 == 0 && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(f) || bh.getBlockPos().equals(f.below()))) { h.tap(c, Hands.Key.AANVAL); taps++; }
+            return Status.BUSY;
+        }
+    }
+
+    /** Een bijzaak: lukt het niet, dan gewoon door (niet de hele stap laten mislukken). */
+    static final class Optional implements Task {
+        final Task inner; final String title;
+        Optional(Task inner, String title) { this.inner = inner; this.title = title; }
+        public String titel() { return title + ": " + inner.titel(); }
+        public void reset() { inner.reset(); }
+        public Status tick(Minecraft c, Hands h) {
+            var s = inner.tick(c, h);
+            if (s.state() == State.MISLUKT) { Log.d("STAP", title + " lukte niet (" + s.info() + "), ik ga door"); return Status.done(""); }
+            return s;
+        }
+    }
+
+    /** Los komen als ik al een tijd op dezelfde plek hang (tegen een plafond duwen, heen en weer schuiven, tegen een wandje
+     * springen). Zit er iets boven me: opzij naar een plek met ruimte erboven. Anders: omhoog. Hooguit 5 seconden. */
+    static final class Unstuck implements Task {
+        private BlockPos to; private boolean up; private int ticks, back; private Vec3 from; private float yaw0, pitch0; private boolean restoring;
+        public String titel() { return "Los komen (ik hing vast)"; }
+        public void reset() { ticks = 0; to = null; }
+        /** Klaar met loskomen: eerst weer kijken zoals ervoor (de taak die doorgaat rekent daar soms op). */
+        private Status finish(Minecraft c, Hands h) { h.releaseAll(c); restoring = true; return Status.BUSY; }
+        static boolean free(Minecraft c, BlockPos q) {
+            var l = c.level;
+            return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty()
+                && l.getFluidState(q).isEmpty() && l.getFluidState(q.above()).isEmpty() && !World.hot(l, q);
+        }
+        static int headroom(Minecraft c, BlockPos q) { int n = 0; while (n < 6 && free(c, q.above(n))) n++; return n; }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player; var me = p.blockPosition();
+            if (restoring) {
+                if (turn(c, yaw0, pitch0, 2) || ++back > 40) return Status.done("");
+                return Status.BUSY;
+            }
+            if (from == null) {
+                from = p.position(); yaw0 = p.getYRot(); pitch0 = p.getXRot();
+                up = headroom(c, me) >= 4;
+                if (!up) {
+                    double bd = -1e9;
+                    for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = -2; dy <= 2; dy++) {
+                        if (dx * dx + dz * dz < 4) continue;
+                        var q = me.offset(dx, dy, dz);
+                        if (!free(c, q)) continue;
+                        double sc = headroom(c, q) * 3 - Math.sqrt(dx * dx + dz * dz) * .5 - Math.abs(dy);
+                        if (sc > bd) { bd = sc; to = q; }
+                    }
+                }
+                Log.d("LOSKOMEN", up ? "ruimte boven me: omhoog" : to == null ? "geen plek gevonden" : "opzij naar " + to.toShortString());
+            }
+            if (++ticks > 100 || !up && to == null) return finish(c, h);
+            if (up) {
+                h.hold(c, Hands.Key.SPRING, true);
+                if (p.getY() - from.y > 3) return finish(c, h);
+                return Status.BUSY;
+            }
+            var target = Vec3.atBottomCenterOf(to);
+            if (p.position().distanceToSqr(target) < .6 * .6) return finish(c, h);
+            look(c, target.add(0, p.getEyeHeight(), 0), 10);
+            h.hold(c, Hands.Key.VOORUIT, true);
+            h.hold(c, Hands.Key.SPRING, to.getY() > me.getY() || p.horizontalCollision);
+            h.hold(c, Hands.Key.SNEAK, to.getY() < me.getY() && Fly.flying(c));
             return Status.BUSY;
         }
     }

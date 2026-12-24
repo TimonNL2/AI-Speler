@@ -22,8 +22,14 @@ final class Bridge implements AutoCloseable {
     private final ExecutorService workers = Executors.newFixedThreadPool(2, Thread.ofPlatform().daemon().name("AiSpeler-koppeling-", 0).factory());
     private final ArrayBlockingQueue<Request> inbox = new ArrayBlockingQueue<>(256);
     private volatile byte[] snapshot = "{}".getBytes(StandardCharsets.UTF_8);
+    private final Map<String, byte[]> assets = new HashMap<>();
 
     Bridge(Path configDir) throws IOException {
+        for (String f : List.of("index.html", "app.js", "style.css")) {
+            try (var in = Bridge.class.getResourceAsStream("/assets/aispeler/web/" + f)) {
+                if (in != null) assets.put("/" + f, in.readAllBytes());
+            }
+        }
         InetAddress local = InetAddress.getByName("127.0.0.1");
         HttpServer bound = null;
         for (int p = 8790; p < 8800 && bound == null; p++) {
@@ -40,19 +46,38 @@ final class Bridge implements AutoCloseable {
         Files.writeString(configDir.resolve("koppeling.json"), JSON.toJson(Map.of("adres", "http://" + host, "sleutel", secret)), StandardCharsets.UTF_8);
     }
     String address() { return "http://" + host; }
+    /** Link naar de webinterface. De sleutel staat achter # en gaat dus nooit mee in een verzoek of de geschiedenis van de server. */
+    URI link() { return URI.create("http://" + host + "/#" + secret); }
     void publish(Object state) { snapshot = JSON.toJson(state).getBytes(StandardCharsets.UTF_8); }
     Request poll() { return inbox.poll(); }
 
     private void handle(HttpExchange ex) throws IOException {
         try (ex) {
             var h = ex.getRequestHeaders();
-            if (!host.equals(h.getFirst("Host")) || !ex.getRemoteAddress().getAddress().isLoopbackAddress() || h.getFirst("Origin") != null) {
-                reply(ex, 403, Map.of("fout", "Alleen lokaal en niet vanuit een browser.")); return;
-            }
-            if (!("Bearer " + secret).equals(h.getFirst("Authorization"))) { reply(ex, 401, Map.of("fout", "Sleutel ontbreekt of klopt niet.")); return; }
             String path = ex.getRequestURI().getPath();
-            if (ex.getRequestMethod().equals("GET") && path.equals("/toestand")) { send(ex, 200, snapshot); return; }
-            if (!ex.getRequestMethod().equals("POST") || !Set.of("/invoer", "/opdracht", "/plan", "/stop", "/pauze", "/verder").contains(path)) {
+            String origin = h.getFirst("Origin");
+            if (!host.equals(h.getFirst("Host")) || !ex.getRemoteAddress().getAddress().isLoopbackAddress()) {
+                reply(ex, 403, Map.of("fout", "Alleen lokaal.")); return;
+            }
+            boolean get = ex.getRequestMethod().equals("GET");
+            if (path.equals("/")) path = "/index.html";
+            // Webinterface: de pagina zelf mag zonder sleutel; de sleutel staat in de link achter #.
+            if (get && assets.containsKey(path) && origin == null) {
+                String type = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" : "text/html";
+                send(ex, 200, type, assets.get(path)); return;
+            }
+            boolean browser = path.startsWith("/api/");
+            // Een browser mag alleen vanaf onze eigen pagina; een extern programma stuurt geen Origin mee.
+            if (browser ? origin != null && !address().equals(origin) : origin != null) {
+                reply(ex, 403, Map.of("fout", "Niet vanaf een andere website.")); return;
+            }
+            if (!("Bearer " + secret).equals(h.getFirst("Authorization"))) { reply(ex, 401, Map.of("fout", "Sleutel ontbreekt of klopt niet. Open de webinterface opnieuw vanuit Minecraft.")); return; }
+            if (get && (path.equals("/toestand") || path.equals("/api/toestand"))) { send(ex, 200, "application/json", snapshot); return; }
+            if (browser && !address().equals(origin)) { reply(ex, 403, Map.of("fout", "Alleen vanaf de webinterface.")); return; }
+            if (ex.getRequestMethod().equals("POST") && !"application/json".equalsIgnoreCase(String.valueOf(h.getFirst("Content-Type")).split(";")[0].strip())) {
+                reply(ex, 415, Map.of("fout", "Stuur JSON.")); return;
+            }
+            if (!ex.getRequestMethod().equals("POST") || !Set.of("/invoer", "/opdracht", "/plan", "/stop", "/pauze", "/verder", "/api/actie").contains(path)) {
                 reply(ex, 404, Map.of("fout", "Onbekend verzoek.")); return;
             }
             byte[] data = ex.getRequestBody().readNBytes(16385);
@@ -67,14 +92,19 @@ final class Bridge implements AutoCloseable {
                 reply(ex, result.isEmpty() ? 200 : 409, result.isEmpty() ? Map.of("ok", true) : Map.of("fout", result));
             } catch (TimeoutException | ExecutionException | InterruptedException e) {
                 inbox.remove(req); req.result.cancel(false);
-                reply(ex, 503, Map.of("fout", "Minecraft reageert niet (menu open of wereld aan het laden?)."));
+                reply(ex, 503, Map.of("fout", "Minecraft reageert niet (wereld aan het laden of spel gepauzeerd?)."));
             }
         }
     }
-    private void reply(HttpExchange ex, int code, Object o) throws IOException { send(ex, code, JSON.toJson(o).getBytes(StandardCharsets.UTF_8)); }
-    private void send(HttpExchange ex, int code, byte[] b) throws IOException {
-        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-        ex.getResponseHeaders().set("Cache-Control", "no-store");
+    private void reply(HttpExchange ex, int code, Object o) throws IOException { send(ex, code, "application/json", JSON.toJson(o).getBytes(StandardCharsets.UTF_8)); }
+    private void send(HttpExchange ex, int code, byte[] b) throws IOException { send(ex, code, "application/json", b); }
+    private void send(HttpExchange ex, int code, String mime, byte[] b) throws IOException {
+        var r = ex.getResponseHeaders();
+        r.set("Content-Type", mime + "; charset=utf-8");
+        r.set("Cache-Control", "no-store");
+        r.set("Content-Security-Policy", "default-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'");
+        r.set("X-Content-Type-Options", "nosniff");
+        r.set("Referrer-Policy", "no-referrer");
         ex.sendResponseHeaders(code, b.length);
         ex.getResponseBody().write(b);
     }

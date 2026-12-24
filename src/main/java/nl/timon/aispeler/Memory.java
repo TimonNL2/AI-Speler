@@ -8,7 +8,7 @@ import java.util.*;
 /** Blijvend geheugen per server of singleplayerwereld. Alles is een aanwijzing: wat hier staat wordt ter plekke
  * opnieuw gecontroleerd, omdat andere spelers dingen kunnen veranderen. Zuiver Java, zodat het zonder Minecraft te testen is. */
 final class Memory {
-    static final int MAX_PLACES = 64, MAX_CHESTS = 2048, MAX_CHUNKS = 40000, MAX_CELLS = 40000, MAX_PORTALS = 64;
+    static final int MAX_PLACES = 64, MAX_CHESTS = 20000, MAX_CHUNKS = 40000, MAX_CELLS = 40000, MAX_PORTALS = 64;
     /** Na zoveel ticks (30 minuten) in één cel stelt de AI voor om de plek een naam te geven. */
     static final int FREQUENT = 36000;
     private static final Gson JSON = new GsonBuilder().disableHtmlEscaping().create();
@@ -27,6 +27,204 @@ final class Memory {
         Map<String, Integer> cellen = new LinkedHashMap<>();
         List<Portal> portalen = new ArrayList<>();
         Set<String> voorgesteld = new TreeSet<>();
+        /** Machines (invoer- en uitvoerkist) die de AI zelf afleidde uit wat jij erin stopte en eruit haalde. */
+        List<Machines.Link> machines = new ArrayList<>();
+        /** Precieze plekken (farms): positie, houding, kijkrichting, wat je daar doet en wat het oplevert. */
+        Map<String, Spot> spots = new TreeMap<>();
+        /** Wegen die je liep terwijl de AI meekeek ("ik ga naar de xp farm, kijk je mee"), per bestemming de laatste. */
+        Map<String, Trail> paden = new TreeMap<>();
+        /** Waarvoor een plek dient, in jouw woorden ("mijn tools repareren", "ijzer halen"). */
+        Map<String, String> doelen = new TreeMap<>();
+        /** Hoe jij een soort klus aanpakt (minen, water weghalen, bouwen...), geleerd door mee te kijken. */
+        Map<String, Approach.Aanpak> aanpak = new TreeMap<>();
+        /** Eigen vaardigheden: wat de AI zelf uitvond en wat lukte (doel → stappen), om later opnieuw te gebruiken. */
+        Map<String, Skill> vaardigheden = new TreeMap<>();
+        /** Wat je hem in gewone taal uitlegde ("in die kist zitten mijn bouwblokken", "nooit silk touch op netherrack"). */
+        List<String> uitleg = new ArrayList<>();
+        /** Waarvoor een kist is, ingesteld met de knop in het kistmenu. Niet ingesteld = opslag. */
+        Map<String, String> labels = new TreeMap<>();
+        /** Labels van shulkers die je in het shulkermenu gaf, op kleur + inhoud, zodat het label meegaat als je hem oppakt. */
+        Map<String, String> shulkerLabels = new LinkedHashMap<>();
+        /** Elke shulker met een eigen ID en waar hij nu is (zie Shulkers). */
+        Map<String, Shulkers.Rec> shulkers = new LinkedHashMap<>();
+        /** Shulkers (ID) waar de AI niet aan mag komen. */
+        Set<String> shulkerNiet = new TreeSet<>();
+        /** Shulkers (ID) die de AI als pakket voor een opdracht vulde: geen voorraad voor een volgende opdracht. */
+        Set<String> pakketten = new TreeSet<>();
+        /** Pakket-shulker (ID) → naam van de schematic waarvoor hij gevuld is (om een onafgemaakte opdracht te hervatten). */
+        Map<String, String> pakketVan = new TreeMap<>();
+        /** Labels van kisten waar ik resultaten in leg ("ai test"): daar haal ik voor een volgende opdracht niets uit. */
+        Set<String> doelLabels = new TreeSet<>();
+        /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
+        int shulkerTeller;
+        int shulkerVersie;
+    }
+    /** Herkenning van een shulker: kleur + wat erin zit. Twee lege shulkers van dezelfde kleur zijn niet uit elkaar te houden. */
+    static String shulkerPrint(String color, Map<String, Integer> contents) {
+        var sb = new StringBuilder(color.replace("minecraft:", ""));
+        new TreeMap<>(contents).forEach((k, v) -> { if (!k.contains("@") && !k.contains("#")) sb.append('|').append(k.replace("minecraft:", "")).append('=').append(v); });
+        return sb.toString();
+    }
+    String shulkerLabel(String print) { return data.shulkerLabels == null ? null : data.shulkerLabels.get(print); }
+    void shulkerLabel(String print, String label, String oldPrint) {
+        if (data.shulkerLabels == null) data.shulkerLabels = new LinkedHashMap<>();
+        if (oldPrint != null && label != null && label.equals(data.shulkerLabels.get(oldPrint))) data.shulkerLabels.remove(oldPrint);
+        if (label == null || preset(label)) data.shulkerLabels.remove(print); else data.shulkerLabels.put(print, label);
+        trim(data.shulkerLabels, 512);
+        dirty = true;
+    }
+    /** De labels die je met de knop in het kistmenu kiest, in deze volgorde. */
+    static final List<String> LABELS = List.of("opslag", "invoer", "uitvoer", "niet aanraken");
+    static boolean preset(String l) { return LABELS.contains(l); }
+    /** Wat een label betekent, ook bij een eigen naam: "smelter invoer" is de invoer van een machine en "smelter uitvoer"
+     * de uitvoer, net als de standaardlabels. Anders "opslag", "niet aanraken" of "eigen". */
+    static String role(String l) {
+        if (l == null || l.isBlank() || l.equals("opslag")) return "opslag";
+        String t = " " + l.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").strip() + " ";
+        if (l.equals("niet aanraken") || t.contains(" niet aanraken ") || t.contains(" do not touch ")) return "niet aanraken";
+        if (t.matches(".* (invoer|input|in) .*")) return "invoer";
+        if (t.matches(".* (uitvoer|output|uit|out) .*")) return "uitvoer";
+        return "eigen";
+    }
+    /** De naam van de machine bij een invoer- of uitvoerlabel: "smelter invoer" → "smelter", "invoer" → "". */
+    static String machineName(String l) {
+        return l.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", " ").replaceAll("\\b(invoer|input|in|uitvoer|output|uit|out)\\b", " ").replaceAll("\\s+", " ").strip();
+    }
+    /** Machines die je zelf labelde: een invoer- en een uitvoerkist met dezelfde naam ("smelter invoer" en "smelter uitvoer"),
+     * of zonder naam de dichtstbijzijnde uitvoer bij een invoer (hooguit 24 blokken). Elk paar: {ix,iy,iz,ox,oy,oz}. */
+    List<int[]> labelledMachines(String dim) {
+        var ins = new ArrayList<int[]>(); var outs = new ArrayList<int[]>();
+        for (var xyz : labelledSpots(dim)) {
+            String r = role(label(dim, xyz[0], xyz[1], xyz[2]));
+            if (r.equals("invoer")) ins.add(xyz); else if (r.equals("uitvoer")) outs.add(xyz);
+        }
+        var res = new ArrayList<int[]>();
+        for (var i : ins) {
+            String n = machineName(label(dim, i[0], i[1], i[2]));
+            int[] best = null; long bd = 24L * 24 * 3;
+            for (var o : outs) {
+                long d = (long) (o[0] - i[0]) * (o[0] - i[0]) + (long) (o[1] - i[1]) * (o[1] - i[1]) + (long) (o[2] - i[2]) * (o[2] - i[2]);
+                boolean same = machineName(label(dim, o[0], o[1], o[2])).equals(n);
+                if (!same && !n.isEmpty()) continue;
+                if (d < bd) { bd = d; best = o; }
+            }
+            if (best != null) res.add(new int[] { i[0], i[1], i[2], best[0], best[1], best[2] });
+        }
+        return res;
+    }
+    private static final Set<String> STOP = Set.of("storage", "opslag", "kist", "kisten", "chest", "chests", "box", "boxes", "barrel", "vat", "vaten",
+        "de", "het", "en", "voor", "van", "spullen", "items", "stuff", "dingen", "alles", "all", "my", "mijn", "and", "of", "voorraad");
+    private static final Map<String, List<String>> NL = Map.ofEntries(
+        Map.entry("ijzer", List.of("iron")), Map.entry("goud", List.of("gold")), Map.entry("koper", List.of("copper")),
+        Map.entry("diamant", List.of("diamond")), Map.entry("diamanten", List.of("diamond")), Map.entry("kolen", List.of("coal")),
+        Map.entry("steenkool", List.of("coal")), Map.entry("steen", List.of("stone")), Map.entry("hout", List.of("log", "planks", "wood")),
+        Map.entry("erts", List.of("ore")), Map.entry("ertsen", List.of("ore")), Map.entry("zand", List.of("sand")), Map.entry("grind", List.of("gravel")),
+        Map.entry("glas", List.of("glass")), Map.entry("wol", List.of("wool")), Map.entry("smaragd", List.of("emerald")), Map.entry("kwarts", List.of("quartz")),
+        Map.entry("aarde", List.of("dirt")), Map.entry("pompoen", List.of("pumpkin")), Map.entry("pompoenen", List.of("pumpkin")),
+        Map.entry("botten", List.of("bone")), Map.entry("bot", List.of("bone")), Map.entry("touw", List.of("string")), Map.entry("buskruit", List.of("gunpowder")),
+        Map.entry("bamboe", List.of("bamboo")), Map.entry("suikerriet", List.of("sugar_cane")), Map.entry("tarwe", List.of("wheat")), Map.entry("klei", List.of("clay")));
+    /** Het label in zoekwoorden voor item-ids: "iron storage" → [iron], "ijzer" → [iron], "hout" → [log, planks, wood]. */
+    static List<String> labelWords(String label) {
+        var out = new ArrayList<String>();
+        for (var w : label.toLowerCase(Locale.ROOT).split("[^a-z0-9_]+")) {
+            if (w.length() < 3 || STOP.contains(w)) continue;
+            if (NL.containsKey(w)) out.addAll(NL.get(w));
+            else { out.add(w); if (w.endsWith("s") && w.length() > 4) out.add(w.substring(0, w.length() - 1)); }
+        }
+        return out;
+    }
+    /** Hoort dit item in een kist met dit label? opslag: alles; invoer/uitvoer/niet aanraken: niets bij opruimen;
+     * eigen label: items waarvan de naam bij het label past, of die er al in liggen. */
+    static boolean accepts(String label, String itemId, Map<String, Integer> contents) {
+        if (label.equals("opslag")) return true;
+        if (preset(label) || !role(label).equals("eigen")) return false; // ook "smelter invoer": daar ruimt hij niets in op
+        String path = itemId.substring(itemId.indexOf(':') + 1);
+        for (var w : labelWords(label)) if (path.contains(w)) return true;
+        return contents != null && contents.getOrDefault(itemId, 0) > 0;
+    }
+    static boolean sameLabel(String a, String b) {
+        // "shulker 5", "nr 5" en "5" zijn hetzelfde (shulkers hebben een nummer als ID).
+        String x = a.toLowerCase(Locale.ROOT).replaceAll("^\\s*(shulkers?|nr\\.?|nummer)\\s*(?=\\d)", "").replaceAll("[^a-z0-9]", ""),
+               y = b.toLowerCase(Locale.ROOT).replaceAll("^\\s*(shulkers?|nr\\.?|nummer)\\s*(?=\\d)", "").replaceAll("[^a-z0-9]", "");
+        return !x.isEmpty() && (x.equals(y) || x.equals(y + "shulker") || x.equals(y + "shulkers") || y.equals(x + "shulker") || y.equals(x + "shulkers"));
+    }
+    /** Eén of meer labels uit wat je zei: "sh 1 tot sh 5", "sh1 t/m sh5", "sh1-sh5", "sh1, sh2 en sh3" of gewoon "pumpkin". */
+    static List<String> labelRange(String spec) {
+        var out = new ArrayList<String>();
+        if (spec == null || spec.isBlank()) return out;
+        String t = spec.strip().replaceAll("(?i)\\s*(?:\\btot en met\\b|\\bt/m\\b|\\btm\\b|\\btot\\b|\\bto\\b|\\bthrough\\b|-|\u2013)\\s*", " tot ");
+        for (var part : t.split("\\s*(?:,|;|\\s(?:en|of|and|&)\\s)\\s*")) {
+            var m = java.util.regex.Pattern.compile("^(.*?)\\s*(\\d+)\\s+tot\\s+(.*?)\\s*(\\d+)$").matcher(part.strip());
+            if (m.find()) {
+                String p1 = m.group(1), p2 = m.group(3);
+                int a = Integer.parseInt(m.group(2)), b = Integer.parseInt(m.group(4));
+                if ((p2.isBlank() || sameLabel(p1.isBlank() ? "x" : p1, p2.isBlank() ? (p1.isBlank() ? "x" : p1) : p2)) && b >= a && b - a < 64) {
+                    for (int i = a; i <= b; i++) out.add(p1.isBlank() ? String.valueOf(i) : p1 + " " + i);
+                    continue;
+                }
+            }
+            if (!part.isBlank()) out.add(part.replace(" tot ", " tot ").strip());
+        }
+        return out;
+    }
+    /** Past dit label bij wat je zei (ook bij een reeks zoals "sh 1 tot sh 5")? Spaties en hoofdletters maken niet uit. */
+    static boolean labelIn(String label, String spec) {
+        if (label == null || label.isBlank()) return false;
+        if (sameLabel(label, spec)) return true;
+        for (var l : labelRange(spec)) if (sameLabel(label, l)) return true;
+        return false;
+    }
+    /** Kisten (en neergezette shulkers) waarvan het label in de reeks valt. */
+    List<Chest> labelledAny(String dim, String spec) {
+        var out = new ArrayList<Chest>();
+        if (data.labels == null) return out;
+        for (var e : data.labels.entrySet()) {
+            if (!labelIn(e.getValue(), spec)) continue;
+            var ch = data.kisten.get(e.getKey());
+            if (ch != null && ch.dim().equals(dim)) out.add(ch);
+            else if (ch == null && e.getKey().startsWith(dim + "|")) {
+                var xyz = e.getKey().substring(dim.length() + 1).split(",");
+                out.add(new Chest(dim, Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]), "", Map.of(), 0));
+            }
+        }
+        return out;
+    }
+    /** Kisten met dit label (hoofdletters en spaties maken niet uit). */
+    List<Chest> labelled(String dim, String label) {
+        String n = label.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        var out = new ArrayList<Chest>();
+        if (data.labels == null || n.isEmpty()) return out;
+        for (var e : data.labels.entrySet()) {
+            if (!e.getValue().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "").equals(n)) continue;
+            var ch = data.kisten.get(e.getKey());
+            if (ch != null && ch.dim().equals(dim)) out.add(ch);
+            else if (ch == null && e.getKey().startsWith(dim + "|")) {
+                var xyz = e.getKey().substring(dim.length() + 1).split(",");
+                out.add(new Chest(dim, Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]), "", Map.of(), 0));
+            }
+        }
+        return out;
+    }
+    /** Wat elk label voor de AI betekent (ook voor de knop-uitleg). */
+    static String labelUitleg(String l) {
+        return switch (l) {
+            case "invoer" -> "invoer van een machine: hij legt hier niets in tijdens opruimen en haalt er niets uit";
+            case "uitvoer" -> "uitvoer van een machine: hij mag eruit halen, maar ruimt hier niets in op";
+            case "niet aanraken" -> "hij komt niet aan deze kist";
+            case "opslag" -> "opslag: hij mag hier spullen in leggen en uit halen";
+            default -> role(l).equals("invoer") ? "invoer van machine \"" + machineName(l) + "\": hier doet hij spullen in om ze te laten bewerken, nooit bij opruimen"
+                : role(l).equals("uitvoer") ? "uitvoer van machine \"" + machineName(l) + "\": hier haalt hij het resultaat uit, opruimen doet hij hier niet"
+                : role(l).equals("niet aanraken") ? "hij komt niet aan deze kist"
+                : "eigen label \"" + l + "\": hij legt hier alleen spullen in die daarbij horen" + (labelWords(l).isEmpty() ? "" : " (" + String.join(", ", labelWords(l)) + ")") + " en mag er uit halen";
+        };
+    }
+    record Skill(String doel, String stappen, int gelukt, int mislukt, long laatst) {}
+    record Trail(String dim, List<int[]> stappen) {}
+    record Spot(String dim, double x, double y, double z, float yaw, float pitch, String houding, String actie, String effect, int gezien, long laatst) {
+        String text() {
+            return String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f, kijkrichting %.0f/%.0f, %s%s%s", x, y, z, yaw, pitch, houding,
+                actie.isEmpty() ? "" : ", " + actie, effect.isEmpty() ? "" : " → " + effect.replace("item:", "").replace("minecraft:", ""));
+        }
     }
 
     private Data data = new Data();
@@ -41,7 +239,11 @@ final class Memory {
         data.plekken.put(name, new Place(dim, x, y, z, now));
         dirty = true;
     }
-    boolean forget(String name) { dirty = true; return data.plekken.remove(name) != null; }
+    boolean forget(String name) {
+        dirty = true;
+        boolean any = data.spots.remove(name) != null | data.paden.remove(name) != null | data.doelen.remove(name) != null;
+        return data.plekken.remove(name) != null || any;
+    }
     Place place(String name) { return data.plekken.get(name); }
     Map<String, Place> places() { return Collections.unmodifiableMap(data.plekken); }
     String nearestPlace(String dim, int x, int z, int within) {
@@ -64,7 +266,51 @@ final class Memory {
         trim(data.kisten, MAX_CHESTS);
         dirty = true;
     }
+    String label(String dim, int x, int y, int z) {
+        var l = data.labels == null ? null : data.labels.get(key(dim, x, y, z));
+        return l == null ? "opslag" : l;
+    }
+    void label(String dim, int x, int y, int z, String label) {
+        if (data.labels == null) data.labels = new TreeMap<>();
+        if (label == null || label.equals("opslag")) data.labels.remove(key(dim, x, y, z)); else data.labels.put(key(dim, x, y, z), label);
+        dirty = true;
+    }
+    /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
+    /** Onthoudt dat in kisten met dit label resultaten komen. */
+    void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
+    boolean mayTake(Chest ch) {
+        String lb = label(ch.dim(), ch.x(), ch.y(), ch.z());
+        // Een kist waar ik resultaten in leg is geen voorraad (gezien: de 32 acacia planks in "ai test" werden chests).
+        if (lb != null && !lb.isBlank() && data.doelLabels.contains(lb.strip().toLowerCase(Locale.ROOT))) return false;
+        var r = role(lb);
+        var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
+        return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()) && !packet(sh.id())); // ook een neergezet pakket blijft heel
+    }
     void chestGone(String dim, int x, int y, int z) { if (data.kisten.remove(key(dim, x, y, z)) != null) dirty = true; }
+    /** De kist of shulker is weg (kapot of opgepakt): inhoud en plaatslabel vergeten. Het label van een opgepakte
+     * shulker zit in shulkerLabels en gaat dus mee. */
+    void forgetAt(String dim, int x, int y, int z) {
+        String k = key(dim, x, y, z);
+        boolean a = data.kisten.remove(k) != null, b = data.labels != null && data.labels.remove(k) != null;
+        // Shulkers die daar lagen of stonden: waar ze nu zijn weet ik niet (tot ik ze weer zie).
+        for (var r : new ArrayList<>(data.shulkers.values()))
+            if (!r.plek().equals("inventaris") && !r.plek().equals("onbekend") && r.dim().equals(dim) && r.x() == x && r.y() == y && r.z() == z) { data.shulkers.put(r.id(), r.at("onbekend", dim, x, y, z, false, r.gezien())); a = true; }
+        if (a || b) dirty = true;
+    }
+    /** Ik keek in deze kist en dit lag er niet (meer): uit het geheugen halen, anders blijf ik het daar zoeken. */
+    void forget(String dim, int x, int y, int z, java.util.function.Predicate<String> id) {
+        var ch = data.kisten.get(key(dim, x, y, z)); if (ch == null) return;
+        var items = new java.util.TreeMap<>(ch.items());
+        if (items.keySet().removeIf(k -> !k.contains("@") && !k.contains("#") && !k.contains(":leeg") && id.test(k))) { data.kisten.put(key(dim, x, y, z), new Chest(ch.dim(), ch.x(), ch.y(), ch.z(), ch.type(), items, ch.seen())); dirty = true; }
+    }
+    Chest chestAt(String dim, int x, int y, int z) { return data.kisten.get(key(dim, x, y, z)); }
+    /** Alle plekken met een label in deze dimensie (ook zonder bekende inhoud). */
+    List<int[]> labelledSpots(String dim) {
+        var out = new ArrayList<int[]>();
+        if (data.labels == null) return out;
+        for (var k : data.labels.keySet()) if (k.startsWith(dim + "|")) { var xyz = k.substring(dim.length() + 1).split(","); out.add(new int[] { Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2]) }); }
+        return out;
+    }
     Collection<Chest> chests() { return Collections.unmodifiableCollection(data.kisten.values()); }
     /** Kisten waarin een item ligt, het meeste eerst. */
     List<Chest> find(String item) {
@@ -82,6 +328,7 @@ final class Memory {
     }
     Chunk chunk(String dim, int cx, int cz) { return data.chunks.get(dim + "|" + cx + "," + cz); }
     int chunkCount() { return data.chunks.size(); }
+    java.util.Collection<Chunk> chunkList() { return data.chunks.values(); }
 
     /** Telt een tick in de cel van 16x16 en geeft true als die cel net vaak genoeg bezocht is voor een voorstel. */
     boolean visit(String dim, int x, int z) {
@@ -108,6 +355,134 @@ final class Memory {
         dirty = true;
     }
     List<Portal> portals() { return Collections.unmodifiableList(data.portalen); }
+    void spot(String name, Spot s) { data.spots.put(name, s); while (data.spots.size() > 64) data.spots.remove(data.spots.keySet().iterator().next()); dirty = true; }
+    Spot spot(String name) { return data.spots.get(name); }
+    Map<String, Spot> spots() { return Collections.unmodifiableMap(data.spots); }
+    void skill(String name, Skill s) { data.vaardigheden.put(name, s); while (data.vaardigheden.size() > 200) data.vaardigheden.remove(data.vaardigheden.keySet().iterator().next()); dirty = true; }
+    Skill skill(String name) { return data.vaardigheden.get(name); }
+    Map<String, Skill> skills() { return Collections.unmodifiableMap(data.vaardigheden); }
+    /** Uitleg onthouden (dezelfde zin niet twee keer; hooguit 60, de oudste gaat eruit). */
+    void note(String s) {
+        String t = s.strip();
+        if (t.isEmpty()) return;
+        data.uitleg.removeIf(o -> o.equalsIgnoreCase(t));
+        data.uitleg.add(t.length() > 300 ? t.substring(0, 300) : t);
+        while (data.uitleg.size() > 60) data.uitleg.removeFirst();
+        dirty = true;
+    }
+    List<String> notes() { return Collections.unmodifiableList(data.uitleg); }
+    boolean forgetNote(int i) { if (i < 0 || i >= data.uitleg.size()) return false; data.uitleg.remove(i); dirty = true; return true; }
+    void forgetNotes() { data.uitleg.clear(); dirty = true; }
+    void approach(String soort, Approach.Aanpak a) { if (a == null) return; data.aanpak.put(soort, a); while (data.aanpak.size() > 32) data.aanpak.remove(data.aanpak.keySet().iterator().next()); dirty = true; }
+    Approach.Aanpak approach(String soort) { return data.aanpak.get(soort); }
+    Map<String, Approach.Aanpak> approaches() { return Collections.unmodifiableMap(data.aanpak); }
+    void trail(String name, Trail t) { data.paden.put(name, t); while (data.paden.size() > 32) data.paden.remove(data.paden.keySet().iterator().next()); dirty = true; }
+    Map<String, Trail> trails() { return Collections.unmodifiableMap(data.paden); }
+    void purpose(String name, String doel) { if (doel == null || doel.isBlank()) return; data.doelen.put(name, doel); while (data.doelen.size() > 64) data.doelen.remove(data.doelen.keySet().iterator().next()); dirty = true; }
+    String purpose(String name) { return data.doelen.get(name); }
+    /** Een farm die dit oplevert ("xp" of "item:minecraft:iron_ingot") in deze dimensie. */
+    String spotFor(String effect, String dim) {
+        for (var e : data.spots.entrySet()) if (e.getValue().dim().equals(dim) && e.getValue().effect().equals(effect)) return e.getKey();
+        return null;
+    }
+    // --- shulkers met ID ---
+    Map<String, Shulkers.Rec> shulkers() { return data.shulkers; }
+    List<Shulkers.Rec> observeShulkers(String plek, String dim, int x, int y, int z, List<String> prints) {
+        var before = new HashMap<>(data.shulkers);
+        Shulkers.counter = data.shulkerTeller;
+        var r = new ArrayList<>(Shulkers.observe(data.shulkers, plek, dim, x, y, z, prints, System.currentTimeMillis()));
+        if (Shulkers.counter != data.shulkerTeller) { data.shulkerTeller = Shulkers.counter; dirty = true; }
+        for (int i = 0; i < r.size(); i++) {
+            var rec = r.get(i);
+            // Een nieuwe shulker met een label dat je hem eerder gaf (sh1, pumpkin): dat label wordt zijn ID, uniek gemaakt.
+            // Alleen met inhoud: een leeg label hoort bij elke lege shulker van die kleur.
+            if (Shulkers.auto(rec.id()) && !Shulkers.empty(rec.print()) && isNew(before, rec)) {
+                String l = shulkerLabel(rec.print());
+                if ((l == null || l.isBlank() || Shulkers.auto(l)) && rec.plek().equals("neergezet")) { String pl = label(dim, x, y, z); if (!preset(pl) && !Shulkers.auto(pl)) l = pl; }
+                if (l != null && !l.isBlank() && !Shulkers.auto(l) && !preset(l)) rec = Shulkers.rename(data.shulkers, rec.id(), Shulkers.unique(data.shulkers, l));
+            }
+            r.set(i, rec);
+            syncShulker(rec);
+        }
+        if (!before.keySet().equals(data.shulkers.keySet()) || before.values().stream().anyMatch(o -> { var n = data.shulkers.get(o.id()); return n == null || !n.plek().equals(o.plek()) || n.x() != o.x() || n.y() != o.y() || n.z() != o.z() || !n.print().equals(o.print()); })) dirty = true;
+        return r;
+    }
+    private static boolean isNew(Map<String, Shulkers.Rec> before, Shulkers.Rec rec) { return !before.containsKey(rec.id()); }
+    /** Het ID is het label van de shulker: in de shulker (gaat mee als je hem oppakt) en op de plek waar hij staat.
+     * Niet voor een lege: die ziet er hetzelfde uit als elke lege van die kleur. */
+    private void syncShulker(Shulkers.Rec rec) {
+        if (data.shulkerLabels == null) data.shulkerLabels = new LinkedHashMap<>();
+        data.shulkerLabels.entrySet().removeIf(e -> e.getValue().equals(rec.id()) && !e.getKey().equals(rec.print()) || Shulkers.empty(e.getKey()));
+        if (!Shulkers.empty(rec.print()) && !rec.id().equals(data.shulkerLabels.get(rec.print()))) { data.shulkerLabels.put(rec.print(), rec.id()); dirty = true; }
+        if (rec.plek().equals("neergezet") && !rec.id().equals(label(rec.dim(), rec.x(), rec.y(), rec.z()))) label(rec.dim(), rec.x(), rec.y(), rec.z(), rec.id());
+    }
+    /** De shulker die hier neergezet staat (of null). */
+    Shulkers.Rec shulkerAt(String dim, int x, int y, int z) {
+        for (var r : data.shulkers.values()) if (r.here("neergezet", dim, x, y, z)) return r;
+        return null;
+    }
+    /** Ander ID voor een shulker (uniek). Het ID werkt ook als label: "doe het in de shulkers sh1 tot sh5". */
+    void renameShulker(String id, String naam) {
+        if (preset(naam.strip().toLowerCase(Locale.ROOT)) || !role(naam).equals("eigen") && !role(naam).equals("opslag")) throw new IllegalArgumentException("\"" + naam.strip() + "\" kan geen ID zijn (dat is een instelling).");
+        boolean off = data.shulkerNiet.remove(id);
+        var u = Shulkers.rename(data.shulkers, id, naam);
+        if (off) data.shulkerNiet.add(u.id());
+        syncShulker(u);
+        dirty = true;
+    }
+    /** Jij gaf een neergezette shulker zonder ID (een lege) een naam in het shulkermenu: alleen deze krijgt hem. */
+    Shulkers.Rec nameShulkerAt(String dim, int x, int y, int z, String print, String naam) {
+        var r = shulkerAt(dim, x, y, z);
+        if (r != null) { renameShulker(r.id(), naam); return data.shulkers.get(naam.strip()); }
+        if (preset(naam.strip().toLowerCase(Locale.ROOT)) || !role(naam).equals("eigen") && !role(naam).equals("opslag")) throw new IllegalArgumentException("\"" + naam.strip() + "\" kan geen ID zijn (dat is een instelling).");
+        String n = naam.strip();
+        if (n.isEmpty() || n.length() > 40) throw new IllegalArgumentException("Een naam van 1 tot 40 tekens.");
+        if (data.shulkers.containsKey(n)) throw new IllegalArgumentException("Er is al een shulker met de naam " + n + ".");
+        var rec = new Shulkers.Rec(n, Shulkers.color(print), print, "neergezet", dim, x, y, z, true, System.currentTimeMillis());
+        data.shulkers.put(n, rec); syncShulker(rec); dirty = true;
+        return rec;
+    }
+    /** "Niet aanraken" voor één shulker: een instelling, geen naam. */
+    boolean shulkerOff(String id) { return data.shulkerNiet.contains(id); }
+    /** De geheugen-instantie die nu in gebruik is (voor plekken zonder eigen verwijzing, zoals shulkers ophalen). */
+    static volatile Memory current;
+    boolean packet(String id) { return id != null && !id.isBlank() && data.pakketten.contains(id); }
+    void packet(String id, boolean on) { if (on ? data.pakketten.add(id) : data.pakketten.remove(id)) dirty = true; }
+    void packetOf(String id, String naam) { if (id == null || naam == null || naam.isBlank()) return; data.pakketten.add(id); if (!naam.equals(data.pakketVan.put(id, naam))) dirty = true; }
+    /** Pakketten die voor deze schematic gevuld zijn. */
+    List<Shulkers.Rec> packetsFor(String naam) {
+        var out = new ArrayList<Shulkers.Rec>();
+        for (var e : data.pakketVan.entrySet()) if (e.getValue().equalsIgnoreCase(naam) && data.pakketten.contains(e.getKey()) && data.shulkers.containsKey(e.getKey())) out.add(data.shulkers.get(e.getKey()));
+        return out;
+    }
+    /** Inhoud uit een print: "minecraft:x" → aantal. */
+    static Map<String, Integer> contents(String print) {
+        var m = new HashMap<String, Integer>();
+        var parts = print.split("\\|");
+        for (int i = 1; i < parts.length; i++) { int e = parts[i].lastIndexOf('='); if (e > 0) try { m.merge("minecraft:" + parts[i].substring(0, e), Integer.parseInt(parts[i].substring(e + 1)), Integer::sum); } catch (NumberFormatException ignored) {} }
+        return m;
+    }
+    /** Wat in pakket-shulkers in deze kist (of de andere helft) ligt, volgens wat ik van die shulkers weet: "minecraft:x" → aantal. */
+    Map<String, Integer> packetsIn(String dim, int x, int y, int z) {
+        var m = new HashMap<String, Integer>();
+        for (var r : data.shulkers.values()) {
+            if (!r.plek().equals("kist") || !r.dim().equals(dim) || r.y() != y || Math.abs(r.x() - x) + Math.abs(r.z() - z) > 1 || !packet(r.id())) continue;
+            var parts = r.print().split("\\|");
+            for (int i = 1; i < parts.length; i++) { int e = parts[i].lastIndexOf('='); if (e > 0) try { m.merge("minecraft:" + parts[i].substring(0, e), Integer.parseInt(parts[i].substring(e + 1)), Integer::sum); } catch (NumberFormatException ignored) {} }
+        }
+        return m;
+    }
+    /** Hoeveel van dit item in shulkers in deze kist ligt die geen pakket zijn (pakketten blijven heel). */
+    int shulkerStock(Chest ch, String id) {
+        int n = ch.items().getOrDefault(id + "@shulker", 0);
+        if (n <= 0 || data.pakketten.isEmpty()) return Math.max(0, n);
+        return Math.max(0, n - packetsIn(ch.dim(), ch.x(), ch.y(), ch.z()).getOrDefault(id, 0));
+    }
+    /** Is deze shulker (item) een pakket van een eerdere opdracht? */
+    static boolean packetItem(net.minecraft.world.item.ItemStack s) { var m = current; return m != null && Skills.shulker(s) && m.packet(Skills.shulkerLabel(s, m)); }
+    void shulkerOff(String id, boolean off) { if (off ? data.shulkerNiet.add(id) : data.shulkerNiet.remove(id)) dirty = true; }
+    void machine(Machines.Link l) { Machines.merge(data.machines, l); dirty = true; }
+    List<Machines.Link> machines() { return Collections.unmodifiableList(data.machines); }
 
     private static <V> void trim(Map<String, V> map, int max) {
         var it = map.keySet().iterator();
@@ -123,10 +498,34 @@ final class Memory {
             if (d != null && d.versie == 1) {
                 if (d.plekken != null) m.data.plekken.putAll(d.plekken);
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
+                if (d.labels != null) m.data.labels.putAll(d.labels);
+                if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);
+                if (d.shulkers != null) m.data.shulkers.putAll(d.shulkers);
+                if (d.shulkerNiet != null) m.data.shulkerNiet.addAll(d.shulkerNiet);
+                if (d.pakketten != null) m.data.pakketten.addAll(d.pakketten);
+                if (d.pakketVan != null) m.data.pakketVan.putAll(d.pakketVan);
+                if (d.doelLabels != null) m.data.doelLabels.addAll(d.doelLabels);
+                m.data.shulkerTeller = d.shulkerTeller;
+                // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
+                if (d.shulkerVersie < 2) {
+                    m.data.shulkers.values().removeIf(r -> Shulkers.empty(r.print()));
+                    if (m.data.shulkerLabels != null) m.data.shulkerLabels.keySet().removeIf(Shulkers::empty);
+                    if (m.data.labels != null) for (var e : new ArrayList<>(m.data.labels.entrySet()))
+                        if (m.data.kisten.get(e.getKey()) instanceof Chest ch && ch.type().endsWith("shulker_box") && ch.items().keySet().stream().allMatch(k -> k.contains("@") || k.contains("#") || k.contains(":leeg")))
+                            m.data.labels.remove(e.getKey()); // label op een lege neergezette shulker
+                }
+                m.data.shulkerVersie = 2;
                 if (d.chunks != null) m.data.chunks.putAll(d.chunks);
                 if (d.cellen != null) m.data.cellen.putAll(d.cellen);
                 if (d.portalen != null) m.data.portalen.addAll(d.portalen);
                 if (d.voorgesteld != null) m.data.voorgesteld.addAll(d.voorgesteld);
+                if (d.machines != null) m.data.machines.addAll(d.machines);
+                if (d.spots != null) m.data.spots.putAll(d.spots);
+                if (d.paden != null) m.data.paden.putAll(d.paden);
+                if (d.doelen != null) m.data.doelen.putAll(d.doelen);
+                if (d.aanpak != null) m.data.aanpak.putAll(d.aanpak);
+                if (d.vaardigheden != null) m.data.vaardigheden.putAll(d.vaardigheden);
+                if (d.uitleg != null) m.data.uitleg.addAll(d.uitleg);
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;
@@ -159,11 +558,37 @@ final class Memory {
         if (!near.isEmpty()) {
             sb.append("\nKisten in de buurt (laatst gezien):");
             for (var c : near) {
-                sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z()).append(": ");
+                sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z());
+                String lb = label(c.dim(), c.x(), c.y(), c.z());
+                sb.append(lb.equals("opslag") ? "" : " [label: " + lb + "]").append(": ");
                 var top = c.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
-                    .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "")).toList();
+                    .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "").replace("@shulker", " (in shulker)")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }
+        }
+        var portals = data.portalen.stream().filter(q -> q.fromDim().equals(dim))
+            .sorted(Comparator.comparingLong(q -> (long) (q.fx() - x) * (q.fx() - x) + (long) (q.fz() - z) * (q.fz() - z))).limit(5).toList();
+        if (!portals.isEmpty()) {
+            sb.append("\nPortalen (ga erheen met ga_naar plek \"nether portal\" of doel [x,y,z]):");
+            for (var q : portals) sb.append("\n- ").append(q.fx()).append(' ').append(q.fy()).append(' ').append(q.fz()).append(" (gaat naar de ").append(q.toDim().replace("minecraft:", "")).append(')');
+        }
+        var sp = data.spots.entrySet().stream().filter(e -> e.getValue().dim().equals(dim)).toList();
+        if (!sp.isEmpty()) {
+            sb.append("\nFarms en precieze plekken (gebruik_farm met de naam):");
+            for (var e : sp) {
+                sb.append("\n- ").append(e.getKey()).append(": ").append(e.getValue().text());
+                String doel = data.doelen.get(e.getKey());
+                if (doel != null) sb.append(" (jij gaat hierheen voor: ").append(doel).append(')');
+            }
+        }
+        if (!data.aanpak.isEmpty()) {
+            sb.append("\nHoe jij klussen aanpakt (geleerd door mee te kijken; doe het net zo):");
+            for (var a : data.aanpak.values()) sb.append("\n- ").append(a.text());
+        }
+        var ms = data.machines.stream().filter(l -> l.dim().equals(dim)).toList();
+        if (!ms.isEmpty()) {
+            sb.append("\nMachines (zelf afgeleid uit wat jij in kisten stopte en eruit haalde):");
+            for (var l : ms) sb.append("\n- ").append(l.text());
         }
         return sb.toString();
     }

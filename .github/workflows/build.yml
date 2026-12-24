@@ -1,12 +1,12 @@
 name: Bouwen en release
 
-# Bij elke pull request: bouwen en alle controles draaien.
-# Bij elke push naar main: bouwen, en als er voor de versie in Build.java nog geen release is,
-# een release v<versie> aanmaken met de JAR en de controlesom.
+# Bij elke push: bouwen en alle controles draaien.
+# Elke versie krijgt een eigen nummer en een eigen release; oudere releases blijven staan (versiegeschiedenis).
+# Push naar een werkbranch (claude/...): testversie (pre-release) v<versie>, alleen als dat nummer nog niet bestaat.
+# Push naar main: de echte release v<versie> (een testversie met hetzelfde nummer wordt daardoor vervangen).
 on:
-  pull_request:
   push:
-    branches: [main]
+    branches: [main, 'claude/**']
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,8 @@ jobs:
         id: versie
         run: |
           v=$(sed -n 's/.*VERSION="\([^"]*\)".*/\1/p' Build.java)
+          top=$(sed -n 's/^## \([0-9][^ ]*\).*/\1/p' CHANGELOG.md | head -1)
+          if [ "$top" != "$v" ]; then echo "::error::Bovenste stuk in CHANGELOG.md is $top, maar de versie is $v."; exit 1; fi
           echo "versie=$v" >> "$GITHUB_OUTPUT"
           (cd build && sha256sum AiSpeler-$v-mc26.3.jar > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -39,16 +41,24 @@ jobs:
           path: |
             build/AiSpeler-*.jar
             build/SHA256SUMS.txt
-      - name: Release aanmaken
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      - name: Release of testversie maken
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.versie.outputs.versie }}
-          if gh release view "v$v" >/dev/null 2>&1; then
-            echo "Release v$v bestaat al; niets te doen."
-            exit 0
-          fi
           notes=$(awk '/^## /{n++} n==1' CHANGELOG.md | tail -n +2)
-          gh release create "v$v" "build/AiSpeler-$v-mc26.3.jar" build/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --title "AI-speler $v" --notes "$notes"
+          files="build/AiSpeler-$v-mc26.3.jar build/SHA256SUMS.txt"
+          pre=$(gh release view "v$v" --json isPrerelease --jq .isPrerelease 2>/dev/null || echo geen)
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            if [ "$pre" = "false" ]; then echo "Release v$v bestaat al; niets te doen."; exit 0; fi
+            if [ "$pre" = "true" ]; then gh release delete "v$v" --yes --cleanup-tag; fi
+            gh release create "v$v" $files --target "$GITHUB_SHA" --title "AI-speler $v" --notes "$notes" --latest
+          else
+            if [ "$pre" != "geen" ]; then
+              echo "::warning::Versie $v heeft al een release. Verhoog de versie (drie plekken) en zet een stuk bovenaan CHANGELOG.md voor een nieuwe JAR."
+              exit 0
+            fi
+            gh release create "v$v" $files --target "$GITHUB_SHA" --prerelease --title "AI-speler $v (testversie)" \
+              --notes "$(printf 'Testversie van %s, nog niet in main.\n\n%s' "$GITHUB_REF_NAME" "$notes")"
+          fi

@@ -14,6 +14,10 @@ Bij het starten schrijft de mod `config/timon-aispeler/koppeling.json` met `adre
 
 Toetsnamen: `VOORUIT ACHTERUIT LINKS RECHTS SPRING SNEAK SPRINT AANVAL GEBRUIK GOOI WISSEL_HAND INVENTARIS`. De muis werkt in pixels met jouw gevoeligheid; positief is naar rechts en naar beneden kijken.
 
+## Webinterface
+
+Dezelfde koppeling serveert de webinterface op `/` (F12 in het spel). De link zet de sleutel achter `#`, zodat die nooit naar een server of in de browsergeschiedenis van een website gaat. De pagina gebruikt `GET /api/toestand` (de toestand hierboven plus gesprek, plan, opname, geheugen, opnames en instellingen) en `POST /api/actie` met bijvoorbeeld `{"actie":"opdracht","tekst":"hak 20 eiken"}`. Andere acties: `ja`, `nee`, `pauze`, `verder`, `overslaan`, `stop`, `status`, `opname_aan`, `opname_uit`, `opname_weg`, `vergeet`, `server_toestaan`, `server_weigeren`, `hoeken_wissen`, `instellingen`, `test_model`. `/api/*` werkt alleen vanaf de eigen pagina (Origin moet het eigen adres zijn) en met de sleutel; andere websites kunnen de pagina niet aanroepen.
+
 ## Veiligheid
 
 - Ingedrukte toetsen worden na `duur` ticks (standaard 40, dus 2 seconden) zonder nieuwe invoer losgelaten. Valt het programma weg, dan blijft de speler niet doorlopen.

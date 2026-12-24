@@ -115,6 +115,7 @@ public final class Recorder {
     }
     static void broke(BlockPos pos, BlockState state) {
         var r = active; var c = Minecraft.getInstance();
+        if (c.player != null) AiSpeler.observeBreak(pos, block(state), item(c.player.getMainHandItem()));
         if (r == null || c.player == null) return;
         String id = block(state);
         r.labeler.broke(Labeler.isLog(id));
@@ -124,6 +125,7 @@ public final class Recorder {
     public static void usedOn(InteractionHand hand, BlockHitResult hit, boolean ok) {
         AiSpeler.usedBlock(hit.getBlockPos());
         var r = active; var c = Minecraft.getInstance();
+        if (c.level != null && c.player != null) AiSpeler.observeUse(c, hit.getBlockPos(), hit.getBlockPos().relative(hit.getDirection()), item(c.player.getItemInHand(hand)));
         if (r == null || c.level == null || c.player == null) return;
         BlockPos p = hit.getBlockPos(), q = p.relative(hit.getDirection());
         String held = item(c.player.getItemInHand(hand));
@@ -131,13 +133,17 @@ public final class Recorder {
             "hand", hand.name(), "item", held, "blok", block(c.level.getBlockState(p)), "gelukt", ok, "ai", botActive));
         r.pending.add(new Pending(p, block(c.level.getBlockState(p)), q, block(c.level.getBlockState(q)), held, 3));
     }
+    /** Tellers voor oorzaak en gevolg (ook zonder opname). */
+    static volatile int attacks, uses;
     public static void used(InteractionHand hand, boolean ok) {
+        uses++;
         var r = active; var c = Minecraft.getInstance();
         if (r == null || c.player == null) return;
         r.write(Map.of("t", "gebruik_item", "ns", r.ns(), "n", r.tick, "hand", hand.name(),
             "item", item(c.player.getItemInHand(hand)), "gelukt", ok, "ai", botActive));
     }
     public static void attacked(Entity e) {
+        attacks++;
         var r = active;
         if (r == null) return;
         r.labeler.hit();
@@ -182,19 +188,102 @@ public final class Recorder {
     }
     public static void rawKey(int key, int action, int mods) {
         var r = active; var c = Minecraft.getInstance();
-        if (r == null || action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
+        if (action == 2 || typing(c)) return; // 2 = herhalen bij vasthouden
         String name = com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(key).getName();
+        if (action == 1 && screenName(c).isEmpty()) { lastKey = name.replace("key.keyboard.", ""); lastKeyAt = System.currentTimeMillis(); }
+        if (r == null) {
+            if (action == 1) {
+                var functions = keyFunctions(c, name);
+                for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label") + where(c));
+                watchInput = new Input(0, (screenName(c).isEmpty() ? "sneltoets " : "toets ") + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT)
+                    + (functions.isEmpty() ? "" : " (" + functions.get(0).get("label") + ")"));
+                watchInputAt = System.currentTimeMillis();
+            }
+            return;
+        }
         String screen = screenName(c);
-        r.write(Map.of("t", "toets", "ns", r.ns(), "n", r.tick, "toets", name, "code", key, "actie", action == 1 ? "in" : "uit", "mods", mods, "scherm", screen, "ai", botActive));
-        if (action == 1) r.lastInput = new Input(r.tick, screen.isEmpty() ? "sneltoets " + name : "toets " + name + " in " + screen);
+        var m = new LinkedHashMap<String, Object>();
+        m.put("t", "toets"); m.put("ns", r.ns()); m.put("n", r.tick); m.put("toets", name); m.put("code", key);
+        m.put("actie", action == 1 ? "in" : "uit"); m.put("mods", mods); m.put("scherm", screen); m.put("ai", botActive);
+        var functions = action == 1 ? keyFunctions(c, name) : List.<Map<String, String>>of();
+        if (!functions.isEmpty()) m.put("functies", functions);
+        r.write(m);
+        if (action == 1) {
+            String what = functions.isEmpty() ? name : name + " (" + functions.get(0).get("mod") + ": " + functions.get(0).get("label") + ")";
+            r.lastInput = new Input(r.tick, screen.isEmpty() ? "sneltoets " + what : "toets " + what + " in " + screen);
+            for (var f : functions) if (!f.get("mod").equals("minecraft")) modAction(f.get("mod"), "toets " + name.replace("key.keyboard.", "").toUpperCase(Locale.ROOT) + " → " + f.get("label") + where(c));
+        }
+    }
+    /** " in <scherm>" als er een menu open is, zodat je ziet in welk menu een toets die functie heeft. */
+    private static String where(Minecraft c) {
+        var s = c.gui.screen();
+        return s == null ? "" : " (in " + s.getClass().getSimpleName() + ")";
+    }
+    static volatile String lastKey = ""; static volatile long lastKeyAt;
+    /** Een vliegmodule ging aan of uit: kwam dat vlak na een toets, dan is dat jouw vliegtoets (die gebruikt de AI ook). */
+    static void flightChanged(Set<String> before, Set<String> now) {
+        if (ClientMods.flying(before) != ClientMods.flying(now) && System.currentTimeMillis() - lastKeyAt < 700 && !lastKey.isEmpty())
+            ClientMods.learnedFlightKey = lastKey;
+    }
+    /** De toetsfuncties die op deze toets echt reageren, met de mod waar ze bij horen. Veel mods delen toetsen, dus:
+     * debugfuncties (F3 + toets) alleen als F3 vastzit, en zonder open menu geen modfunctie die op een gewone
+     * speltoets van Minecraft zit (zoals Shift voor "Transfer on Hover", dat alleen in een inventaris werkt).
+     * In een menu juist geen speltoetsen. */
+    static List<Map<String, String>> keyFunctions(Minecraft c, String keyName) {
+        var all = new ArrayList<String[]>();
+        try {
+            for (KeyMapping k : c.options.keyMappings) {
+                if (!k.saveString().equals(keyName)) continue;
+                String ns = null;
+                try { ns = k.getCategory().id().getNamespace(); } catch (RuntimeException e) { }
+                String label;
+                try { label = net.minecraft.network.chat.Component.translatable(k.getName()).getString(); } catch (RuntimeException e) { label = k.getName(); }
+                all.add(new String[] { k.getName(), label, ClientMods.keyOwner(k.getName(), ns) });
+            }
+        } catch (RuntimeException e) { }
+        boolean f3 = false;
+        try { f3 = com.mojang.blaze3d.platform.InputConstants.isKeyDown(com.mojang.blaze3d.platform.InputConstants.KEY_F3); } catch (RuntimeException | LinkageError e) { }
+        var out = new ArrayList<Map<String, String>>();
+        var s = c.gui.screen();
+        String owner = s == null ? null : ClientMods.owner(s.getClass());
+        for (String[] f : ClientMods.inMenu(ClientMods.reacting(all, s != null, f3), owner)) out.add(Map.of("naam", f[0], "label", f[1], "mod", f[2]));
+        return out;
     }
     public static void rawButton(int button, int action, int mods) {
         var r = active; var c = Minecraft.getInstance();
-        if (r == null) return;
+        if (r == null) {
+            Map<String, String> w = action == 1 ? widgetAt(c) : null;
+            if (w != null && !w.get("mod").equals("minecraft") && !w.get("mod").equals("?"))
+                modAction(w.get("mod"), "klik op " + (w.get("tekst").isEmpty() ? w.get("soort") : "\"" + w.get("tekst") + "\""));
+            if (action == 1 && !screenName(c).isEmpty()) { watchInput = new Input(0, w != null && !w.get("tekst").isEmpty() ? "klik op \"" + w.get("tekst") + "\"" : "klik in " + screenName(c)); watchInputAt = System.currentTimeMillis(); }
+            return;
+        }
         String screen = screenName(c);
-        r.write(Map.of("t", "muisknop", "ns", r.ns(), "n", r.tick, "knop", button, "actie", action == 1 ? "in" : "uit", "mods", mods, "scherm", screen,
-            "cursor", List.of(c.mouseHandler.xpos(), c.mouseHandler.ypos()), "ai", botActive));
-        if (action == 1 && !screen.isEmpty()) r.lastInput = new Input(r.tick, "klik in " + screen);
+        var m = new LinkedHashMap<String, Object>();
+        m.put("t", "muisknop"); m.put("ns", r.ns()); m.put("n", r.tick); m.put("knop", button); m.put("actie", action == 1 ? "in" : "uit");
+        m.put("mods", mods); m.put("scherm", screen); m.put("cursor", List.of(c.mouseHandler.xpos(), c.mouseHandler.ypos())); m.put("ai", botActive);
+        Map<String, String> widget = action == 1 ? widgetAt(c) : null;
+        if (widget != null) m.put("element", widget);
+        r.write(m);
+        if (action == 1 && !screen.isEmpty()) r.lastInput = new Input(r.tick, widget != null && !widget.get("tekst").isEmpty()
+            ? "klik op \"" + widget.get("tekst") + "\" in " + screen : "klik in " + screen);
+        if (widget != null && !widget.get("mod").equals("minecraft") && !widget.get("mod").equals("?"))
+            modAction(widget.get("mod"), "klik op " + (widget.get("tekst").isEmpty() ? widget.get("soort") : "\"" + widget.get("tekst") + "\""));
+    }
+    /** Het element (knop, schuif, lijst) onder de muis in een geopend scherm, van Minecraft of van een mod. */
+    private static Map<String, String> widgetAt(Minecraft c) {
+        var s = c.gui.screen();
+        if (s == null) return null;
+        try {
+            var w = c.getWindow();
+            double x = c.mouseHandler.xpos() * w.getGuiScaledWidth() / Math.max(1, w.getScreenWidth());
+            double y = c.mouseHandler.ypos() * w.getGuiScaledHeight() / Math.max(1, w.getScreenHeight());
+            var child = s.getChildAt(x, y).orElse(null);
+            if (child == null) return null;
+            String text = child instanceof net.minecraft.client.gui.components.AbstractWidget aw ? aw.getMessage().getString().strip() : "";
+            if (text.length() > 60) text = text.substring(0, 60);
+            return Map.of("soort", child.getClass().getSimpleName(), "tekst", text, "mod", ClientMods.owner(child.getClass()));
+        } catch (RuntimeException | LinkageError e) { return null; }
     }
     /** Alleen je eigen commando's: "/"-commando's zonder argumenten (die kunnen privéberichten bevatten),
      * client-commando's zoals ".toggle flight" volledig. Gewone chat nooit. */
@@ -207,18 +296,92 @@ public final class Recorder {
         else if (t.startsWith("/")) rec = t.split("\\s+", 2)[0];
         else return;
         r.write(Map.of("t", "commando", "ns", r.ns(), "n", r.tick, "tekst", rec));
+        if (ClientMods.clientCommand(t)) modAction(t.startsWith(".") ? "meteor-client" : "client", "commando " + rec);
         r.lastInput = new Input(r.tick, "commando " + rec);
     }
     private void modules() {
         var now = ClientMods.active();
         if (now.equals(modules)) return;
         String how = tick - lastInput.tick() <= 20 ? lastInput.how() : "onbekend (zelf of door de mod)";
-        for (String m : now) if (!modules.contains(m)) write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", true, "hoe", how, "ai", botActive));
-        for (String m : modules) if (!now.contains(m)) write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", false, "hoe", how, "ai", botActive));
+        for (String m : now) if (!modules.contains(m)) { write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", true, "hoe", how, "ai", botActive)); modAction("meteor-client", m + " aan (" + how + ")"); }
+        for (String m : modules) if (!now.contains(m)) { write(Map.of("t", "module", "ns", ns(), "n", tick, "naam", m, "aan", false, "hoe", how, "ai", botActive)); modAction("meteor-client", m + " uit (" + how + ")"); }
+        flightChanged(modules, now);
         modules = now;
         moduleFlight = ClientMods.flying(now);
     }
     Set<String> activeModules() { return modules; }
+
+    // ---- recente acties met mods, voor de webinterface ----
+    record ModAction(long tijd, String mod, String tekst) {}
+    /** Ook zonder opname bijgehouden, zodat de webinterface altijd laat zien wat je met mods doet. */
+    private static final ArrayDeque<ModAction> modActions = new ArrayDeque<>();
+    static void modAction(String mod, String text) {
+        synchronized (modActions) {
+            modActions.addLast(new ModAction(System.currentTimeMillis(), mod, text));
+            while (modActions.size() > 30) modActions.removeFirst();
+        }
+    }
+    static List<ModAction> modActions() { synchronized (modActions) { return List.copyOf(modActions); } }
+
+    // ---- zonder opname: modules en schermen van mods toch bijhouden voor de webinterface ----
+    private static Input watchInput = new Input(0, "");
+    private static long watchInputAt;
+    private static Set<String> watchModules = null;
+    private static String watchScreen = "";
+    private static int watchTick;
+    static void watch(Minecraft c) {
+        if (++watchTick % 5 == 0) {
+            var now = ClientMods.active();
+            if (watchModules != null && !now.equals(watchModules)) {
+                String how = System.currentTimeMillis() - watchInputAt < 1500 ? watchInput.how() : "zelf of door de mod";
+                for (String m : now) if (!watchModules.contains(m)) modAction("meteor-client", m + " aan (" + how + ")");
+                for (String m : watchModules) if (!now.contains(m)) modAction("meteor-client", m + " uit (" + how + ")");
+                flightChanged(watchModules, now);
+            }
+            watchModules = now;
+        }
+        var s = c.gui.screen();
+        String name = s == null ? "" : s.getClass().getName();
+        if (!name.equals(watchScreen)) {
+            watchScreen = name;
+            if (s != null) { String mod = ClientMods.owner(s.getClass()); if (!mod.equals("minecraft")) modAction(mod, "scherm " + s.getClass().getSimpleName() + " geopend"); }
+        }
+    }
+
+    // ---- instellingen van andere mods ----
+    private Map<String, Long> configFiles;
+    /** Ziet welke instellingenbestanden in de configmap veranderen, zodat ook een wijziging in de instellingen van een
+     * willekeurige mod (Litematica, MiniHUD, Meteor, ...) in de opname staat, met hoe je dat waarschijnlijk deed.
+     * Alleen bestandsnamen, nooit de inhoud. */
+    private void configChanges() {
+        Path root;
+        try { root = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir(); } catch (RuntimeException | LinkageError e) { return; }
+        var now = scanConfig(root);
+        if (now == null) return;
+        if (configFiles != null) {
+            String how = tick - lastInput.tick() <= 200 ? lastInput.how() : "onbekend (zelf of door de mod)";
+            for (var e : now.entrySet()) {
+                Long before = configFiles.get(e.getKey());
+                if (before == null || !before.equals(e.getValue()))
+                    write(Map.of("t", "modinstelling", "ns", ns(), "n", tick, "bestand", e.getKey(), "mod", ClientMods.configOwner(e.getKey()),
+                        "nieuw", before == null, "hoe", how, "ai", botActive));
+                if (before == null || !before.equals(e.getValue())) modAction(ClientMods.configOwner(e.getKey()), "instellingen opgeslagen (" + e.getKey() + ")");
+            }
+        }
+        configFiles = now;
+    }
+    static Map<String, Long> scanConfig(Path root) {
+        var out = new HashMap<String, Long>();
+        try (var files = java.nio.file.Files.walk(root, 3)) {
+            for (var it = files.iterator(); it.hasNext() && out.size() < 3000; ) {
+                Path f = it.next();
+                String rel = root.relativize(f).toString().replace('\\', '/');
+                if (rel.startsWith("timon-aispeler") || !java.nio.file.Files.isRegularFile(f)) continue;
+                out.put(rel, java.nio.file.Files.getLastModifiedTime(f).toMillis());
+            }
+        } catch (java.io.IOException | java.io.UncheckedIOException | SecurityException e) { return null; }
+        return out;
+    }
 
     // ---- per tick ----
     void tick(Minecraft c) {
@@ -250,6 +413,7 @@ public final class Recorder {
         write(m);
 
         if (tick % 5 == 1) modules();
+        if (tick % 100 == 50) configChanges();
         int dim = level.dimension().identifier().hashCode();
         if (dim != lastDim) { if (lastDim != 0) event("dimensie", Map.of("naar", level.dimension().identifier().toString())); lastDim = dim; }
         if (tick % CUBE_EVERY == 0) cube(c);
@@ -266,7 +430,16 @@ public final class Recorder {
             lastAct = act; labelStart = tick;
         }
     }
+    private final Map<String, Long> labelTicks = new TreeMap<>();
+    /** Ticks per activiteit in deze sessie, inclusief het lopende stuk. */
+    Map<String, Long> labelTicks() {
+        var m = new TreeMap<>(labelTicks);
+        if (lastAct != null) m.merge(lastAct.name().toLowerCase(Locale.ROOT), tick - labelStart, Long::sum);
+        return m;
+    }
+    long ticks() { return tick; }
     private void closeLabel() {
+        if (lastAct != null && tick > labelStart) labelTicks.merge(lastAct.name().toLowerCase(Locale.ROOT), tick - labelStart, Long::sum);
         if (lastAct != null && tick > labelStart)
             write(Map.of("t", "label", "van", labelStart, "tot", tick, "activiteit", lastAct.name().toLowerCase(Locale.ROOT), "bron", "regels", "vliegend", labeler.flyingShare() >= .5));
     }
@@ -340,7 +513,14 @@ public final class Recorder {
         String name = s == null ? "" : s.getClass().getName().replace("net.minecraft.client.gui.screens.", "");
         if (!name.equals(lastScreen)) {
             lastScreen = name; lastBox = 0;
-            event("scherm", Map.of("naam", name));
+            var data = new LinkedHashMap<String, Object>();
+            data.put("naam", name);
+            if (s != null) {
+                data.put("mod", ClientMods.owner(s.getClass()));
+                if (!data.get("mod").equals("minecraft")) modAction((String) data.get("mod"), "scherm " + s.getClass().getSimpleName() + " geopend");
+                try { String title = s.getTitle().getString(); data.put("titel", title.length() > 60 ? title.substring(0, 60) : title); } catch (RuntimeException e) { }
+            }
+            event("scherm", data);
         }
         if (s instanceof AbstractContainerScreen<?> cs && !(cs.getMenu() instanceof InventoryMenu)) {
             var menu = cs.getMenu();

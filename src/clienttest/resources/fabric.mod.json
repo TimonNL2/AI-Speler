@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "timon_aispeler_clienttest",
+  "version": "1",
+  "name": "AI-speler clienttest",
+  "environment": "client",
+  "entrypoints": { "fabric-client-gametest": ["nl.timon.aispeler.ClientTests"] },
+  "mixins": ["timon_aispeler_clienttest.mixins.json"],
+  "depends": { "timon_aispeler": "*" }
+}
