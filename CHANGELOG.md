@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.6
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Kort vliegen als er geen looppad is:** ligt het doel binnen 12 blocks en is er geen looppad, dan vliegt hij naar een vrije plek ernaast. Eerder vond hij vanaf de plek in de xp farm geen pad naar de enchanting table en het anvil.
+- Kwam hij niet bij het anvil, dan probeert hij die combinatie later opnieuw, hooguit 4 keer.
+
 ## 0.10.5
 
 Voor Minecraft 26.3 met Fabric API.

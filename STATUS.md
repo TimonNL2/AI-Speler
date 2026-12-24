@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.6 kort vliegen zonder looppad
+
+- **Door** Claude
+- **Aanleiding** Test van 0.10.4: vanaf de farm-plek gaf het zoeken naar een pad naar de table en het anvil steeds "geen pad". Daardoor mislukte enchanten 4 keer.
+- **Wat veranderde**
+  - `Walk`: geen pad, doel < 12 blocks en `Fly.canFly`? Dan zoekt `hopCell()` een vrije cel van 2 hoog binnen `within` en vliegt hij erheen (`Fly.to` precise .3), hooguit 2 keer.
+  - `Books`: als een anvil-stap mislukt op "pad", markeert hij die niet als bad (hooguit 4 keer).
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** van de plek naar de table en het anvil.
+
 ## 2026-12-24 · KLAAR · 0.10.5 na het slapen te voet terug
 
 - **Door** Claude

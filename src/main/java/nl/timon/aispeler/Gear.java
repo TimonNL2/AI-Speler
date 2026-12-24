@@ -486,7 +486,10 @@ final class Gear implements Skills.Task {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG) return s;
                 sub = null;
-                if (s.state() == Skills.State.MISLUKT) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + " lukte niet (" + f + "x): " + s.info()); if (key.startsWith("anvil ")) bad.add(key); }
+                if (s.state() == Skills.State.MISLUKT) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + " lukte niet (" + f + "x): " + s.info()); if (key.startsWith("anvil ")) {
+                        // Kwam ik niet bij het anvil, dan ligt het niet aan de combinatie: later nog eens (hooguit 4 keer).
+                        if (s.info() != null && s.info().contains("pad") && fails.merge("anvil pad", 1, Integer::sum) <= 4) fails.remove(key); else bad.add(key);
+                    } }
                 else {
                     if (key.equals("enchanten")) made++;
                     if (key.equals("levels halen")) fails.remove("levels halen");

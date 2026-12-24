@@ -168,9 +168,28 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
+        private Fly hop; private int hops;
+        /** Een vrije plek (2 hoog) waar ik mag staan, zo dicht mogelijk bij mij. */
+        private BlockPos hopCell(Minecraft c) {
+            var l = c.level; var me = c.player.blockPosition(); int r = (int) Math.ceil(Math.max(1, within)); BlockPos best = null; double bd = 1e9;
+            for (int dx = -r; dx <= r; dx++) for (int dy = -2; dy <= 2; dy++) for (int dz = -r; dz <= r; dz++) {
+                var q = target.offset(dx, dy, dz);
+                if (Math.hypot(dx, dz) > within || !l.getBlockState(q).getCollisionShape(l, q).isEmpty() || !l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty()
+                    || !l.getFluidState(q).isEmpty() || World.hot(l, q)) continue;
+                double d = q.distSqr(me); if (d < bd) { bd = d; best = q; }
+            }
+            return best;
+        }
         private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
+            if (hop != null) {
+                var hs = hop.tick(c, h);
+                if (hs.state() == State.BEZIG && !arrived(c)) return hs;
+                hop = null; path = null; replans = 0; cooldown = 0;
+                if (arrived(c)) { stop(c, h); return Status.done(""); }
+                return Status.BUSY;
+            }
             if (arrived(c)) { if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; } stop(c, h); return Status.done(""); }
             // Vlak bij het doel en nog vliegend in de lucht: zakken tot ik sta. Gezien: hing 2x 10 s zonder toetsen een block
             // boven de plek in de xp farm.
@@ -212,6 +231,11 @@ final class Skills {
                     return Status.BUSY;
                 }
                 if (r.path().isEmpty()) {
+                    // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
+                    if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
+                        var q = hopCell(c);
+                        if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); hop = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Kort vliegen naar " + titel().substring(11)).precise(.3); return Status.BUSY; }
+                    }
                     if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;
                 }
