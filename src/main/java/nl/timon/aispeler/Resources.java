@@ -663,6 +663,9 @@ final class Resources {
                 if (!way.isEmpty()) Log.d("GRAVEN", "ore zit in de muur: eerst een gangetje van " + way.size() + " blokken");
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
                 mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
+                if (!debris()) mine.through = q -> { var st = c.level.getBlockState(q); float hard = st.getDestroySpeed(c.level, q);
+                    return st.getFluidState().isEmpty() && hard >= 0 && hard <= 5 && c.level.getBlockEntity(q) == null && !World.id(st).matches(".*(gravel|sand|concrete_powder)$")
+                        && safe(c, q) && !hotNear(c.level, q, 2) && !nearBase(q) && (area == null || inArea(q)) && !built(c.level, q); };
                 if (debris()) mine.pickOnly = Skills.item(item);
                 approach = null;
                 if (!debris() && foot != null) { mine.noFly = true; if (c.player.blockPosition().distSqr(foot) > 2) approach = Skills.travel(c, foot, "vaste grond bij de ore"); }

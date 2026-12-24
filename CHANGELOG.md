@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.21
+
+- Minen: zit er een ander blok voor de ore en is hij dichtbij genoeg, dan hakt hij dat eerst weg. Anders vliegt hij in één keer naar een plek waar hij de ore kan zien en raken, nooit boven lava. Is er geen looppad, dan blijft hij niet meer wachten (gezien: 154 seconden bij quartz zonder één ore).
+- Spullen die hij niet kan oprapen, laat hij na een seconde liggen in plaats van 25 seconden te wachten.
+- Een kist die twee keer niet open ging, slaat hij de rest van de sessie over.
+- Hij vliegt naar het bed en terug in plaats van te lopen. "vlieg 6 omlaag" stopt boven water of lava.
+- Bij het ruilen noemt hij het goede beroep van de villager.
+
 ## 0.15.20.1
 
 - Zelf halen voor de hele lijst in één keer werkt nu ook voor quartz en ice: het totaal was 0 door een andere naam (nether_quartz_ore, packed_ice), dus hij ging voor 9 quartz de nether in en daarna niet meer voor de 368 observers.

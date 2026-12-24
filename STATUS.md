@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.21
+
+- Gezien op 0.15.20: quartz 154 s, 0 ore; `Mine` wilde steeds lopen naar een plek terwijl de ore al binnen bereik zat.
+- Veranderd: `Mine.through` (blok ervoor weghakken, regels van `Dig`), `Mine.toSpot/spotFor` (plek met zicht, via `FlyRoute`), `Walk.quick`, `pickup` laat onbereikbare spullen liggen, `Open.FAILS`, `Sleep` vliegt, `Brain.dry`.
+- Getest: bouw en controles.
+- Nog in het spel testen: moss of dirt in de overworld, dan quartz bij een plek zonder lava; daarna slapen.
+
 ## 2026-12-24 0.15.20.1
 
 - Veranderd: `Gather` telt het totaal voor zelf halen met `toObtain(all)` in plaats van `all.missing()`.

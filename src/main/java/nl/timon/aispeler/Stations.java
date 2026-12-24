@@ -571,7 +571,7 @@ final class Stations {
         }
         boolean matches(ItemStack st) { return itemMode ? Workbench.id(st).equals(ench) : level(st, ench) >= minLv; }
         public String titel() { return "Ruilen: " + want + "x " + (itemMode ? "" : "boek ") + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
-        public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
+        public String doing() { String who = !itemMode ? "librarian" : seller(ench) != null ? seller(ench) : "villager"; return target == null ? who + " zoeken (" + checked.size() + " bekeken)" : "ruilen met " + who; }
         public void reset() { sub = null; target = null; }
         static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return sells(o, ench, 1); }
         static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench, int lv) { return !o.isOutOfStock() && level(o.getResult(), ench) >= lv; }
@@ -616,7 +616,7 @@ final class Stations {
                 }
                 if (!result.getItem().isEmpty() && matches(result.getItem())) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {
-                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (!itemMode && Skills.count(c, Skills.item("minecraft:book")) + inTrade(c, "minecraft:book") == 0 ? " (ik heb geen book)" : " die ik kan betalen (prijs " + offers.get(idx).getCostA().getCount() + ", ik heb " + (Skills.count(c, Skills.item(Workbench.id(offers.get(idx).getCostA()))) + inTrade(c, Workbench.id(offers.get(idx).getCostA()))) + ")") : "")); }
+                    if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze villager verkoopt geen " + ench + (idx >= 0 ? (!itemMode && Skills.count(c, Skills.item("minecraft:book")) + inTrade(c, "minecraft:book") == 0 ? " (ik heb geen book)" : " die ik kan betalen (prijs " + offers.get(idx).getCostA().getCount() + ", ik heb " + (Skills.count(c, Skills.item(Workbench.id(offers.get(idx).getCostA()))) + inTrade(c, Workbench.id(offers.get(idx).getCostA()))) + ")") : "")); }
                     if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
                 }
                 int left = Access.left(cs), top = Access.top(cs);
@@ -645,7 +645,7 @@ final class Stations {
                 }
                 // Niet bij de hal (bv. de trap op de route ging mis)? Dan eerst opnieuw erheen, niet meteen "niet te koop".
                 if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { Log.d("RUILEN", "niet bij de librarians, opnieuw naar de hal"); sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
-                if (target == null) return Skills.Status.fail("Geen librarian (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
+                if (target == null) return Skills.Status.fail("Geen " + (!itemMode ? "librarian" : seller(ench) != null ? seller(ench) : "villager") + " (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
                 ticks = 0;
             }
             var eye = target.getEyePosition();
@@ -661,7 +661,7 @@ final class Stations {
             else if (!on && (onBefore = false) == false && ++aimT > 30) {
                 // Er zit iets tussen (muur, werkblok): dichterbij, recht ervoor. Na 3 keer: deze villager laten.
                 aimT = 0;
-                if (++aimTries > 3) { Log.d("RUILEN", "ik kan de librarian niet aanklikken; volgende"); checked.add(target.getId()); target = null; aimTries = 0; return Skills.Status.BUSY; }
+                if (++aimTries > 3) { Log.d("RUILEN", "ik kan de villager niet aanklikken; volgende"); checked.add(target.getId()); target = null; aimTries = 0; return Skills.Status.BUSY; }
                 sub = new Skills.Walk(target.blockPosition(), 1.2, null);
             }
             return Skills.Status.BUSY;

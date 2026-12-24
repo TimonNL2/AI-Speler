@@ -996,7 +996,7 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); base = c.player.blockPosition(); Skills.Open.UNREACHABLE.clear();
+        recipes = Recipes.all(c); base = c.player.blockPosition(); Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
@@ -1074,7 +1074,7 @@ final class Gather implements Skills.Task {
                 var p = be.getBlockPos();
                 String id = World.id(be.getBlockState());
                 if (!(id.endsWith("chest") || id.endsWith("barrel") || id.endsWith("shulker_box")) || id.endsWith("ender_chest")) continue;
-                if (p.distSqr(base) > 32 * 32 || memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) != null) continue;
+                if (p.distSqr(base) > 32 * 32 || Skills.Open.UNREACHABLE.contains(p) || memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) != null) continue;
                 String l = memory.label(dim, p.getX(), p.getY(), p.getZ());
                 if (Memory.role(l).equals("niet aanraken") || Memory.role(l).equals("invoer") || !label.isEmpty() && Memory.labelIn(l, label)) continue;
                 // Dubbele kist: één helft is genoeg.

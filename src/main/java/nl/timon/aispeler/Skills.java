@@ -218,6 +218,8 @@ final class Skills {
             }
             return best;
         }
+        /** Geen pad: meteen opgeven in plaats van 5 s opnieuw proberen of een sprongetje vliegen (Mine kiest zelf een plek). */
+        boolean quick;
         private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
@@ -279,7 +281,7 @@ final class Skills {
                 if (r.path().isEmpty()) {
                     if (p.isInWater() && toShore(c, h)) return Status.BUSY;
                     // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
-                    if (hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
+                    if (!quick && hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
                         var q = hopCell(c);
                         if (q != null) { hops++; Log.d("LOPEN", "geen looppad, kort vliegen naar " + q.toShortString()); // Pas plannen als ik eraan begin (na Rise sta ik ergens anders), en om wat er in de weg staat heen.
                             final BlockPos hq = q; final String ht = "Kort vliegen naar " + titel().substring(11);
@@ -290,7 +292,7 @@ final class Skills {
                             if (up != null) hop = new Seq(List.of(up, hop));
                             return Status.BUSY; }
                     }
-                    if (++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
+                    if (quick || ++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
                     cooldown = 20; return Status.BUSY;
                 }
                 path = r.path(); index = 0; last = p.position(); stuck = 0;
@@ -370,7 +372,7 @@ final class Skills {
         List<BlockPos> targets() { return todo.isEmpty() ? List.of(current != null ? current : BlockPos.ZERO) : todo; }
         private final Predicate<BlockState> wanted;
         private final String titel;
-        private BlockPos current; private Walk walk; private Fly fly; private ToHotbar fetch; private Plug plug;
+        private BlockPos current; private Walk walk; private Task fly; private ToHotbar fetch; private Plug plug;
         private final Deque<BlockPos> leaks = new ArrayDeque<>(); private int plugged; private BlockPos flownFor;
         private int ticks, skipped, broken, unreachable, empty, skipRun;
         private final List<String> notes = new ArrayList<>();
@@ -454,6 +456,8 @@ final class Skills {
                     boolean isLava = World.lava(c.level.getBlockState(q));
                     if (isLava || water && fs.isSource()) { if (isLava) leaks.addFirst(q); else leaks.addLast(q); }
                 }
+                if (!tunnel.contains(current)) throughN = 0;
+                spotFails = 0;
                 current = null; broken++; skipRun = 0;
                 // Meteen door naar het volgende blok, met de aanvalstoets nog ingedrukt: vloeiend, zonder tussenpauze.
                 if (chain++ < 2) { var st2 = tick(c, h); chain = 0; return st2; }
@@ -490,23 +494,25 @@ final class Skills {
                 release(c, h);
                 if (fly != null) {
                     var s = fly.tick(c, h);
-                    if (s.state() != State.BEZIG) fly = null;
+                    if (s.state() == State.BEZIG && ++flyT < 20 * 30) { ticks--; return Status.BUSY; }
+                    fly = null; Fly.stop(c, h);
+                    // Kwam ik er niet: die plek niet nog eens, een andere proberen (hooguit 3).
+                    if (spot != null && c.player.position().distanceTo(Vec3.atBottomCenterOf(spot)) > 1.2) { badSpots.add(spot); spot = null; if (++spotFails < 3) toSpot(c); }
                     return Status.BUSY;
                 }
                 // Zelf kiezen: vliegend erheen als je al vliegt en het verder is dan een paar blokken, als het ver is,
                 // of als het blok hoger ligt dan je staand kunt raken. Anders lopen.
                 double far = c.player.position().distanceTo(Vec3.atCenterOf(current));
                 boolean high = current.getY() - c.player.getBlockY() > 3;
-                if (walk == null && !noFly && Fly.canFly(c) && (Fly.flying(c) && far > 6 || far > 14 || high)) {
-                    var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
-                    var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
-                    dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
-                    fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
-                    return Status.BUSY;
+                // Dichtbij maar er zit een blok voor: dat eerst weghakken, niet omlopen.
+                if (!under && through(c)) return Status.BUSY;
+                if (walk == null && (!noFly || through != null) && Fly.canFly(c) && flownFor != current && (Fly.flying(c) && far > 6 || far > 14 || high)) {
+                    flownFor = current; if (toSpot(c)) return Status.BUSY;
                 }
                 if (walk == null) {
                     final BlockPos t = current;
                     walk = new Walk(t, 3, null) {
+                        { quick = true; }
                         @Override boolean arrived(Minecraft c2) { return World.reachable(c2, t, REACH) && !underFalling(c2, t); }
                         // Staan waar je met je ogen binnen bereik van het blok bent, niet alleen ergens in de buurt.
                         @Override boolean goal(Pathfinder.Node n) {
@@ -522,20 +528,14 @@ final class Skills {
                 // Wel dichtbij, maar het blok zit achter een ander blok (geen kant te zien): niet blijven staan, eerst iets anders.
                 if (s.state() == State.KLAAR && aim == null && !under) {
                     walk = null; Walk.stop(c, h);
+                    if ((!noFly || through != null) && Fly.canFly(c) && flownFor != current) { flownFor = current; if (toSpot(c)) return Status.BUSY; }
                     if (!retried) later.add(current); else { skipped++; note("niet te zien " + current.toShortString()); }
                     current = null; return Status.BUSY;
                 }
                 if (s.state() == State.MISLUKT) {
                     walk = null;
                     // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
-                    if (!noFly && Fly.canFly(c) && flownFor != current) {
-                        flownFor = current;
-                        var pp = c.player.position(); var mid = Vec3.atCenterOf(current);
-                        var dir = new Vec3(pp.x - mid.x, 0, pp.z - mid.z);
-                        dir = dir.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : dir.normalize();
-                        fly = Fly.to(c, (int) Math.floor(mid.x + dir.x * 2.5), current.getY() + 1, (int) Math.floor(mid.z + dir.z * 2.5), "Vlieg naar het blok");
-                        return Status.BUSY;
-                    }
+                    if ((!noFly || through != null) && Fly.canFly(c) && flownFor != current) { flownFor = current; if (toSpot(c)) return Status.BUSY; }
                     // Later nog een keer: vaak zit er eerst een ander blok uit het gebied in de weg.
                     if (!retried) later.add(current); else { unreachable++; skipped++; note("onbereikbaar " + current.toShortString()); }
                     current = null;
@@ -553,7 +553,8 @@ final class Skills {
                 if (s.state() == State.MISLUKT) landFailed++;
                 return Status.BUSY;
             }
-            if (Fly.flying(c) && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
+            boolean hover = spot != null && c.player.position().distanceTo(Vec3.atBottomCenterOf(spot)) < 1.5 && c.level.getBlockState(spot.below()).getCollisionShape(c.level, spot.below()).isEmpty();
+            if (Fly.flying(c) && !hover && landFailed < 3 && Land.groundBelow(c) && !c.player.blockPosition().below().equals(current)) { release(c, h); land = new Land(); return Status.BUSY; }
             int tool = bestTool(c, state);
             if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
@@ -588,6 +589,58 @@ final class Skills {
             return Status.BUSY;
         }
         private final List<BlockPos> later = new ArrayList<>();
+        /** Blokken die weg mogen als ze voor de ore zitten (gezet door Dig); null: nooit iets anders weghakken. */
+        java.util.function.Predicate<BlockPos> through; private int throughN; private BlockPos throughFor;
+        private BlockPos spot; private int spotFails, flyT; private final Set<BlockPos> badSpots = new HashSet<>();
+        /** Is het blok dichtbij genoeg maar zit er een ander blok voor? Dan is dat nu eerst aan de beurt. */
+        private boolean through(Minecraft c) {
+            if (through != null && !tunnel.contains(current) && !current.equals(throughFor)) { throughFor = current; throughN = 0; }
+            if (through == null || throughN >= 10) return false;
+            Vec3 eye = c.player.getEyePosition(), mid = Vec3.atCenterOf(current);
+            if (eye.distanceTo(mid) > REACH) return false;
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, mid, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, c.player));
+            if (hit.getType() != HitResult.Type.BLOCK) return false;
+            var b = hit.getBlockPos().immutable();
+            if (b.equals(current) || !through.test(b) || !safe(c, b) || underFalling(c, b)) return false;
+            throughN++; tunnel.add(b); todo.add(0, current); current = b; ticks = 0; walk = null;
+            Log.d("MINEN", "blok ervoor: eerst " + b.toShortString() + " weg");
+            return true;
+        }
+        /** Vlieg naar een plek waar ik het blok kan zien en raken: liefst met grond eronder, anders zwevend, nooit boven lava.
+         * Is er geen plek met zicht en mag ik blokken weghakken, dan een plek binnen bereik. */
+        private boolean toSpot(Minecraft c) {
+            var q = spotFor(c, true); if (q == null && through != null) q = spotFor(c, false);
+            if (q == null) return false;
+            spot = q; flyT = 0; walk = null;
+            var t = FlyRoute.of(c, q, "Vlieg naar het blok");
+            fly = t instanceof Fly f ? f.precise(.3) : ((FlyRoute) t).precise(.3);
+            return true;
+        }
+        private BlockPos spotFor(Minecraft c, boolean sight) {
+            var l = c.level; var me = c.player.position(); var t = current;
+            record Cand(BlockPos at, double cost) {}
+            var cand = new ArrayList<Cand>();
+            for (int dx = -4; dx <= 4; dx++) for (int dy = -5; dy <= 3; dy++) for (int dz = -4; dz <= 4; dz++) {
+                var q = t.offset(dx, dy, dz);
+                if (badSpots.contains(q) || new Vec3(q.getX() + .5, q.getY() + 1.62, q.getZ() + .5).distanceTo(Vec3.atCenterOf(t)) > REACH - .2) continue;
+                if (!open(l, q) || !open(l, q.above()) || World.hot(l, q) || !floorNotLava(l, q)) continue;
+                boolean ground = !l.getBlockState(q.below()).getCollisionShape(l, q.below()).isEmpty();
+                cand.add(new Cand(q, me.distanceTo(Vec3.atBottomCenterOf(q)) + (ground ? 0 : 3) + (dx == 0 && dz == 0 ? 6 : 0)));
+            }
+            cand.sort(Comparator.comparingDouble(Cand::cost));
+            for (var k : cand) if (!sight || World.aimFrom(c, new Vec3(k.at.getX() + .5, k.at.getY() + 1.62, k.at.getZ() + .5), t, REACH - .1) != null) return k.at;
+            return null;
+        }
+        private static boolean open(net.minecraft.world.level.Level l, BlockPos q) { return l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getFluidState(q).isEmpty(); }
+        /** Onder deze plek eerst een vloer, geen lava of een diepte die ik niet zie. */
+        private static boolean floorNotLava(net.minecraft.world.level.Level l, BlockPos q) {
+            for (int k = 1; k <= 64; k++) {
+                var b = q.below(k);
+                if (l.getFluidState(b).is(net.minecraft.tags.FluidTags.LAVA)) return false;
+                if (!l.getBlockState(b).getCollisionShape(l, b).isEmpty()) return true;
+            }
+            return false;
+        }
         private boolean retried;
         private Land land; private int landFailed, aimStuck, idleT; private Vec3 idleAt;
         /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
@@ -736,18 +789,23 @@ final class Skills {
             double yaw = Math.toDegrees(Math.atan2(-dx, dz)), pitch = Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz)));
             return Math.hypot(wrap(yaw - yRot), pitch - xRot);
         }
+        private int pickWait;
         private Status pickup(Minecraft c, Hands h) {
             release(c, h);
             if (area == null || noPickup) return Status.done(summary()); // gangstap: netherrack laten liggen
             if (pickup < 0) pickup = 0;
             if (++pickup > (pickOnly != null ? 20 * 6 : 20 * 25)) { Walk.stop(c, h); return Status.done(summary()); }
-            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> pickOnly == null || pickOnly.test(e.getItem()));
+            var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(3), e -> !skipItems.contains(e.getId()) && (pickOnly == null || pickOnly.test(e.getItem())));
             if (items.isEmpty()) { Walk.stop(c, h); return Status.done(summary()); }
             var p = c.player;
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
-            if (walk == null || walk.target.distSqr(near.blockPosition()) > 2) walk = new Walk(near.blockPosition(), .6, null);
+            if (walk == null || walk.target.distSqr(near.blockPosition()) > 2) { walk = new Walk(near.blockPosition(), .6, null); walk.quick = true; }
             var s = walk.tick(c, h);
-            if (s.state() != State.BEZIG) walk = null;
+            // Erbij en toch niet opgeraapt, of geen pad: laten liggen (gezien: 23 s wachten bij 0 blokken te gaan).
+            if (s.state() != State.BEZIG) {
+                walk = null;
+                if (s.state() == State.MISLUKT || ++pickWait > 15) { pickWait = 0; skipItems.add(near.getId()); }
+            }
             return Status.BUSY;
         }
         String summary() {
@@ -1254,12 +1312,15 @@ final class Skills {
     static final class Open {
         /** Kisten waar hij deze klus niet bij kon komen: niet steeds opnieuw proberen (Gather slaat ze over). */
         static final Set<BlockPos> UNREACHABLE = Collections.synchronizedSet(new HashSet<>());
+        /** Hoe vaak een kist deze sessie niet open ging: na 2 keer ook bij een volgende opdracht overslaan. */
+        static final Map<BlockPos, Integer> FAILS = new java.util.concurrent.ConcurrentHashMap<>();
+        static void forget() { UNREACHABLE.removeIf(p -> FAILS.getOrDefault(p, 0) < 2); }
         final BlockPos box; private Task move, forced; private int wait, miss, moves, total;
         Open(BlockPos box) { this.box = box; }
         void reset() { move = null; forced = null; wait = 0; miss = 0; }
         Status tick(Minecraft c, Hands h) {
             var st = tick0(c, h);
-            if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
+            if (st.state() == State.MISLUKT) { UNREACHABLE.add(box.immutable()); FAILS.merge(box.immutable(), 1, Integer::sum); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
             return st;
         }
         /** Vliegend een plek met zicht op de kist: erboven als daar ruimte is, anders schuin ernaast (gezien: de uitvoerkist
