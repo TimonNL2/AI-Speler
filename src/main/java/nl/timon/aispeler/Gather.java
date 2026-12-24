@@ -72,6 +72,7 @@ final class Gather implements Skills.Task {
     /** Een onderdeel loopt vast: alleen dat onderdeel (dit item) laten mislukken, de rest van de lijst gaat door. */
     @Override public boolean unstick(String why) {
         if (batch == null) return false;
+        if (batch.unstick(why)) return true; // bv. graven: een andere plek kiezen
         Log.d("GATHER", "vastgelopen bij " + (batchItem == null ? batch.titel() : batchItem) + ": " + why);
         stuck = why; return true;
     }

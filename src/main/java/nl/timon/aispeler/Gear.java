@@ -305,6 +305,7 @@ final class Gear implements Skills.Task {
         public String titel() { return "Netherite (" + Math.min(i + 1, ORDER.size()) + "/" + ORDER.size() + (sub != null ? ": " + sub.titel() : "") + ")"; }
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
         public void reset() { if (sub != null) sub.reset(); }
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
         private void start(String key, Skills.Task t) { subKey = key; sub = t; Log.d("GEAR", "netherite " + (i < ORDER.size() ? ORDER.get(i).replace("minecraft:diamond_", "") + ": " : "") + key); }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (sub != null) {

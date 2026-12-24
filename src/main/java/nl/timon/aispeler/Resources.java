@@ -155,6 +155,7 @@ final class Resources {
         private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
         Nether(String item, String block, int goal, List<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; what = goal + "x " + block.replace("minecraft:", ""); }
         /** Iets anders doen in de nether (bv. uit je kisten daar pakken), dan terug. */
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
         static Nether doing(String item, String what, java.util.function.Supplier<Skills.Task> work) { var n = new Nether(item, "", 0, List.of()); n.work = work; n.what = what; return n; }
         /** Ik sta in de nether terwijl de opdracht in de overworld is: terug door het dichtstbijzijnde portaal. */
         static Nether back(Minecraft c) {
@@ -383,6 +384,11 @@ final class Resources {
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         public String doing() { return mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
+        /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
+        @Override public boolean unstick(String why) {
+            if (mine == null) return false;
+            tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
+        }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = have(c);
             int got = have(c) - start;
@@ -434,6 +440,7 @@ final class Resources {
             }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return s;
+            if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
             if (s.state() != Skills.State.BEZIG) mine = null;
             return Skills.Status.BUSY;
         }
@@ -494,12 +501,15 @@ final class Resources {
             }
             cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
             if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", "ancient debris in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
+            aim = cands.isEmpty() ? null : cands.getFirst();
+            // Alleen lucht waar ik echt kan komen (gezien: een dichte holte op y 17 onder 33 blocks steen als "ingang").
+            var reach = reachableAir(c);
             int n = 0;
             for (var cand : cands) {
                 if (++n > 12) break;
                 boolean open = false;
-                for (var dir : Direction.values()) if (lvl.getBlockState(cand.relative(dir)).isAir()) open = true;
-                var w = open ? List.<BlockPos>of() : bfsTunnel(c, cand, 32);
+                for (var dir : Direction.values()) if (reach.contains(cand.relative(dir).asLong())) open = true;
+                var w = open ? List.<BlockPos>of() : bfsTunnel(c, cand, 32, reach);
                 if (w == null) { tried.add(cand); continue; }
                 way = w;
                 var out = new ArrayList<BlockPos>(); out.add(cand);
@@ -510,7 +520,26 @@ final class Resources {
         }
         private int debrisLog;
         /** Kortste gang van 2 hoog door breekbaar steen van de lucht naar p (p zelf niet), of null. */
-        static List<BlockPos> bfsTunnel(Minecraft c, BlockPos p, int max) {
+        /** Lucht die vanaf mijn voeten bereikbaar is (vliegend, 48 blocks om mij heen, hooguit 80.000 vakjes). */
+        static Set<Long> reachableAir(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            var seen = new HashSet<Long>(); var q = new ArrayDeque<BlockPos>();
+            q.add(feet); seen.add(feet.asLong()); seen.add(feet.above().asLong());
+            while (!q.isEmpty() && seen.size() < 80_000) {
+                var cur = q.poll();
+                for (var dir : Direction.values()) {
+                    var n = cur.relative(dir);
+                    if (Math.abs(n.getX() - feet.getX()) > 48 || Math.abs(n.getZ() - feet.getZ()) > 48 || n.getY() < 4 || n.getY() > 126) continue;
+                    if (seen.contains(n.asLong())) continue;
+                    var st = lvl.getBlockState(n);
+                    if (!st.isAir()) continue;
+                    seen.add(n.asLong()); q.add(n);
+                }
+            }
+            return seen;
+        }
+        BlockPos aim;
+        static List<BlockPos> bfsTunnel(Minecraft c, BlockPos p, int max, Set<Long> reach) {
             var lvl = c.level;
             var prev = new HashMap<BlockPos, BlockPos>(); var dist = new HashMap<BlockPos, Integer>();
             var q = new ArrayDeque<BlockPos>(); q.add(p); dist.put(p, 0);
@@ -522,7 +551,8 @@ final class Resources {
                     var n = cur.relative(dir);
                     if (dist.containsKey(n)) continue;
                     var st = lvl.getBlockState(n);
-                    if (st.isAir() && lvl.getBlockState(n.above()).isAir() && !World.lava(lvl.getBlockState(n.below()))) { if (cur != p) { prev.put(n, cur); end = n; } break; }
+                    if (st.isAir() && reach.contains(n.asLong()) && lvl.getBlockState(n.above()).isAir() && !World.lava(lvl.getBlockState(n.below()))) { if (cur != p) { prev.put(n, cur); end = n; } break; }
+                    if (st.isAir() && !reach.contains(n.asLong())) { /* dichte holte: gewoon doorgraven */ }
                     if (d + 1 > max || !diggable(c, n) || !diggable(c, n.above())) continue;
                     dist.put(n, d + 1); prev.put(n, cur); q.add(n);
                 }
@@ -544,9 +574,13 @@ final class Resources {
         /** Een gang naar y 15 (trap omlaag) of op y 15 rechtdoor, 24 blokken, in de veiligste richting. Null: kan nergens. */
         private List<BlockPos> strip(Minecraft c) {
             var lvl = c.level; var feet = c.player.blockPosition();
+            // Vliegend: begin op de grond onder mij.
+            for (int k = 0; k < 24 && lvl.getBlockState(feet.below()).isAir(); k++) feet = feet.below();
             List<BlockPos> best = null;
             var dirs = new ArrayList<>(List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST));
-            if (lastStrip != null) { dirs.remove(lastStrip); dirs.addFirst(lastStrip); }
+            // Richting de dichtstbijzijnde veilige debris (die ik wel zie maar niet kan bereiken).
+            if (aim != null) { int dx = aim.getX() - feet.getX(), dz = aim.getZ() - feet.getZ(); dirs.sort(Comparator.comparingInt(d -> -(d.getStepX() * dx + d.getStepZ() * dz))); }
+            else if (lastStrip != null) { dirs.remove(lastStrip); dirs.addFirst(lastStrip); }
             for (var dir : dirs) {
                 var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0;
                 for (int k = 0; k < 24; k++) {
@@ -559,6 +593,7 @@ final class Resources {
                     for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable());
                     at = nx; steps++;
                 }
+                if (steps >= 6 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
                 if (steps >= 6 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
             }
             if (best != null && !best.isEmpty()) { lastStrip = lastDir; return best; }

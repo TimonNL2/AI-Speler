@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.85
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Debris:** een gang begint alleen bij lucht waar hij echt kan komen. Eerder koos hij een dichte holte op y 17 onder 33 blocks steen, en hing hij daar.
+- **Zelf een gang graven:** dat doet hij in de richting van de dichtstbijzijnde debris, vanaf de grond onder hem (ook als hij vliegt).
+- **Vast bij graven:** hij slaat die plek over en kiest een andere, in plaats van steeds hetzelfde te proberen.
+
 ## 0.9.84
 
 Voor Minecraft 26.3 met Fabric API. Ancient debris zoeken zoals je dat zelf doet.

@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.85 bereikbare gang naar debris
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.84: hij zag 46 debris (geen anti-xray), maar de gang begon in een dichte holte. Hij hing en koos steeds dezelfde plek.
+- **Wat veranderde**
+  - `reachableAir` (flood fill van 48 blocks vanaf mijn voeten) voor het begin van de gang.
+  - `strip` richt op de dichtstbijzijnde debris en begint op de grond.
+  - `unstick` in `Dig`, `Nether`, `Gather` en `Netherite`: daar slaat hij een plek over.
+  - Een mislukte `Mine` zet de plek bij `tried`.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** gang graven naar debris.
+
 ## 2026-12-24 · KLAAR · 0.9.84 debris: gang graven op y 15
 
 - **Door** Claude
