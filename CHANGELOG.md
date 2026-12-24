@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Proefvlucht vooraf:** tijdens het vliegen probeert hij steeds de volgende 8 blocks uit met zijn eigen hitbox en de echte vorm van elk blok. Past het niet, dan plant hij meteen een andere route.
+- **Botst hij toch**, dan blijft hij er niet tegenaan vliegen maar kiest hij na een halve seconde een andere weg.
+- **Lange routes** houden nu rekening met de breedte van het character, zodat hij geen bomen meer schampt.
+
 ## 0.15.2
 
 Voor Minecraft 26.3 met Fabric API.

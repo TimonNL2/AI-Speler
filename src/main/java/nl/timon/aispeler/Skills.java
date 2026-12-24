@@ -1814,12 +1814,17 @@ final class Skills {
         static Task of(Minecraft c, BlockPos to, String title) {
             String dim = c.level.dimension().identifier().toString();
             var from = c.player.blockPosition();
-            if (WorldMap.clear(dim, from, to)) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            if (WorldMap.clear(dim, from, to) && bodyFree(c, Vec3.atBottomCenterOf(to), 24)) { var d = new FlyRoute(to, title); d.legs = List.of(to); return d; }
             var near = near(c, to);
             if (near == null && from.distSqr(to) < 12 * 12) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
             var r = new FlyRoute(to, title);
             if (near != null) { r.legs = near; r.exact = true; Log.d("VLIEGROUTE", "blok voor blok: " + near.size() + " stukken naar " + to.toShortString()); }
             return r;
+        }
+        private static int clearUp(Minecraft c, BlockPos me) {
+            int n = 0; var l = c.level;
+            while (n < 14 && l.getBlockState(me.above(n + 2)).getCollisionShape(l, me.above(n + 2)).isEmpty() && l.getFluidState(me.above(n + 2)).isEmpty()) n++;
+            return n;
         }
         private boolean exact; double precision = .6;
         FlyRoute precise(double p) { precision = p; return this; }
@@ -1833,8 +1838,23 @@ final class Skills {
                 return w.loaded(p[0], p[1], p[2]) && l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty() && !WorldMap.hot(dim, p[0], p[1], p[2]);
             }, p -> w.water(p[0], p[1], p[2]) || w.water(p[0], p[1] + 1, p[2]), 15_000);
             if (r == null || r.isEmpty()) return null;
-            var out = new ArrayList<BlockPos>(); for (var p : r) out.add(new BlockPos(p[0], p[1], p[2])); return out;
+            var out = new ArrayList<BlockPos>();
+            if (Math.hypot(c.player.getX() - me.getX() - .5, c.player.getZ() - me.getZ() - .5) > .15 && l.getBlockState(me).getCollisionShape(l, me).isEmpty()) out.add(me); // eerst midden in mijn eigen blok
+            for (var p : r) out.add(new BlockPos(p[0], p[1], p[2]));
+            return out;
         }
+        /** Proefvlucht: past mijn echte hitbox op elke halve stap tussen hier en daar (tot max blocks ver), op de echte vormen van de blokken? */
+        static boolean bodyFree(Minecraft c, Vec3 to, double max) {
+            var p = c.player; var d = to.subtract(p.position()); double len = d.length(); if (len < 1) return true;
+            var u = d.scale(1 / len); var box = p.getBoundingBox().deflate(.03);
+            for (double t = .25; t <= Math.min(max, len - .8); t += .25) {
+                var q = p.position().add(u.scale(t));
+                if (!c.level.hasChunkAt(BlockPos.containing(q))) return true;
+                if (!c.level.noCollision(p, box.move(u.scale(t)))) return false;
+            }
+            return true;
+        }
+        private int check, bumps; private Vec3 replanAt; private boolean blocked;
         public String titel() { return title; }
         public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
         public void reset() { fly = null; }
@@ -1858,10 +1878,24 @@ final class Skills {
                 List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
                 planning = null;
                 legs = r != null ? r : List.of(to); leg = 0; fly = null;
+                // Geen route en er zit iets voor me: eerst zo ver mogelijk omhoog en vandaar verder.
+                if (r == null && blocked) { var me = c.player.blockPosition(); int up = Math.min(12, clearUp(c, me)); if (up > 2) legs = List.of(me.above(up), to); }
                 Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString());
             }
             if (leg >= legs.size()) return Status.done("");
             var wp = legs.get(leg);
+            // Elke paar tikken eerst uitproberen wat eraan komt, met mijn hitbox op de echte blokken. Past het niet of bots ik,
+            // dan meteen een andere route in plaats van ertegenaan te blijven vliegen (gezien 24-12: een boom in de nether).
+            if (Fly.flying(c) && c.player.position().distanceTo(Vec3.atBottomCenterOf(wp)) > 1.5) {
+                if (c.player.horizontalCollision) bumps++; else if (bumps > 0) bumps--;
+                boolean hit = bumps > 10 || !exact && ++check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
+                if (hit && (replanAt == null || c.player.position().distanceTo(replanAt) > 3 || bumps > 10)) {
+                    if (replanAt != null && c.player.position().distanceTo(replanAt) < 3) replans++; else replans = 0;
+                    if (replans > 5) { Fly.stop(c, h); return Status.fail("Ik kom er niet door; er zit iets in de weg bij " + c.player.blockPosition().toShortString() + "."); }
+                    Log.d("VLIEGROUTE", (bumps > 10 ? "gebotst" : "blok in de weg") + " bij " + c.player.blockPosition().toShortString() + ": nieuwe route");
+                    Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; blocked = true; legs = null; fly = null; return Status.BUSY;
+                }
+            }
             if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6);
             boolean last = leg == legs.size() - 1;
             // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
@@ -1903,7 +1937,7 @@ final class Skills {
         return best;
     }
     static final class Follow implements Task {
-        private final List<int[]> points; private final String title; private int i, stuck, bestAt = -1; private double best; private Fly enable;
+        private final List<int[]> points; private final String title; private int i, stuck, bumps, bestAt = -1; private double best; private Fly enable;
         Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
         public String titel() { return "Jouw route naar " + (title != null ? title : "het doel") + " (" + Math.min(i + 1, points.size()) + "/" + points.size() + ")"; }
         public void reset() { stuck = 0; bestAt = -1; }
@@ -1935,6 +1969,8 @@ final class Skills {
                 h.hold(c, Hands.Key.SPRING, ey > .4 || p.horizontalCollision);
                 h.hold(c, Hands.Key.SNEAK, ey < -.4 && !p.horizontalCollision);
             } else h.hold(c, Hands.Key.SPRING, ey > .5 && hd < 2.5 || p.horizontalCollision && p.onGround() || p.isInWater() && ey >= 0);
+            // Vliegend tegen iets aan (jouw route sneed een hoek af of er staat nu iets): meteen loslaten, dan plant Go eromheen.
+            if (flying && p.horizontalCollision) { if (++bumps > 15) { Fly.stop(c, h); return Status.fail("Er zit iets in de weg op jouw route."); } } else bumps = 0;
             // Vooruitgang is dichter bij het punt komen, niet alleen bewegen.
             double dist = Math.hypot(hd, ey);
             if (bestAt != i || dist < best - .3) { bestAt = i; best = dist; stuck = 0; }

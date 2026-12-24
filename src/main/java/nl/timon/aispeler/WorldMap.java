@@ -306,8 +306,9 @@ final class WorldMap {
         for (int i = 0; i <= steps; i++) {
             double t = steps == 0 ? 0 : (double) i / steps;
             double x = a[0] + .5 + dx * t, y = a[1] + dy * t, z = a[2] + .5 + dz * t;
-            for (int oy = 0; oy <= 1; oy++) {
-                int bx = (int) Math.floor(x), by = (int) Math.floor(y) + oy, bz = (int) Math.floor(z);
+            // Met de breedte van mijn lichaam, niet alleen de middellijn (gezien: hij schampte een boom en bleef ertegenaan vliegen).
+            for (double ow : new double[] { -.35, .35 }) for (double od : new double[] { -.35, .35 }) for (double oy : new double[] { 0, .9, 1.75 }) {
+                int bx = (int) Math.floor(x + ow), by = (int) Math.floor(y + oy), bz = (int) Math.floor(z + od);
                 var so = solid(dim, bx, by, bz);
                 if (so == null && unknownBlocks) return false;
                 if (so != null && so || !wetEnd && water(dim, bx, by, bz)) return false;

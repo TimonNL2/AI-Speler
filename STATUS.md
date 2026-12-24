@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.15.3 proefvlucht met de echte hitbox
+
+- **Door** Claude
+- **Aanleiding** timon zag de bot in de nether lang tegen een boom aan vliegen.
+- **Wat veranderde** `WorldMap.clear` rekent met de lichaamsbreedte; `FlyRoute.bodyFree` toetst de volgende 8 blocks met `noCollision`; botsen = opnieuw plannen; `Follow` laat los bij botsen.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog open** Bloktype en vorm ook bewaren voor stukken die niet geladen zijn; `Dig` en `Mine` via dezelfde proefvlucht.
+
 ## 2026-12-24 · BEZIG · 0.15.2 kaart en korte vliegroutes
 
 - **Door** Claude
