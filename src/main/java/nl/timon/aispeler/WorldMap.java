@@ -196,7 +196,8 @@ public final class WorldMap {
         var out = new ArrayList<BlockPos>(); for (var q : r) out.add(new BlockPos(q[0], q[1], q[2]));
         return out;
     }
-    static boolean clear(String dim, BlockPos a, BlockPos b) { return clear(dim, new int[] { a.getX(), a.getY(), a.getZ() }, new int[] { b.getX(), b.getY(), b.getZ() }, true); }
+    static boolean clear(String dim, BlockPos a, BlockPos b) { return clear(dim, a, b, true); }
+    static boolean clear(String dim, BlockPos a, BlockPos b, boolean unknownBlocks) { return clear(dim, new int[] { a.getX(), a.getY(), a.getZ() }, new int[] { b.getX(), b.getY(), b.getZ() }, unknownBlocks); }
     /** Live gezien gevaar meteen op de kaart zetten (zonder te wachten op de volgende ronde langs dat stuk). */
     static void markDanger(String dim, int x, int y, int z) {
         var m = map(dim); long k = key(x >> 4, y >> 4, z >> 4); var old = m.get(k);
@@ -236,6 +237,9 @@ public final class WorldMap {
                 if (m.y * S < minY || m.y * S + 1 > maxY) continue;
                 double cell = cc.applyAsDouble(m);
                 if (cell < 0 && !m.equals(goal)) continue;
+                // Te laag boven lava mag alleen vlak bij het begin of het doel (daar moet hij dan juist weg of naartoe).
+                if (cell == LOW && Math.max(Math.abs(m.x - start.x), Math.max(Math.abs(m.y - start.y), Math.abs(m.z - start.z))) > 3
+                    && Math.max(Math.abs(m.x - goal.x), Math.max(Math.abs(m.y - goal.y), Math.abs(m.z - goal.z))) > 3) continue;
                 // Schuin: geen hoekjes afsnijden (ook de rechte buren moeten vrij zijn).
                 if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 1) {
                     boolean cut = dx != 0 && cc.applyAsDouble(new N(n.x + dx, n.y, n.z)) < 0
@@ -270,6 +274,19 @@ public final class WorldMap {
         return out;
     }
     private static double sq(double d) { return d * d; }
+    /** Zoveel blocks lucht houdt hij minstens boven lava (timon 24-12: minimaal 5, 5 tot 10 is goed, hoger mag altijd). */
+    static final int ABOVE_LAVA = 5;
+    /** Teken voor: verder vrij, maar te laag boven lava. */
+    private static final double LOW = 30;
+    /** Hoeveel blocks lucht er tussen deze plek en lava eronder zit, tot max; max als er een vloer tussen zit of geen lava is. */
+    static int lavaGap(String dim, int x, int y, int z, int max) {
+        for (int dy = 1; dy <= max; dy++) {
+            if (danger(dim, x, y - dy, z)) return dy - 1;
+            var so = solid(dim, x, y - dy, z);
+            if (so != null && so) return max;
+        }
+        return max;
+    }
     /** -1 = dicht of gevaarlijk; anders de kosten (1 = bekend vrij, 2.5 = onbekend, 4 = vlak boven of naast gevaar). */
     private static double cellCost(String dim, int x0, int y0, int z0, int s) {
         boolean unknown = false, wet = false;
@@ -282,22 +299,17 @@ public final class WorldMap {
         // Een blok afstand van lava en vuur, ook van een lavafall naast de route (gezien 23-12: dwars erdoor, dood in het lavameer).
         for (int x = x0 - 1; x <= x0 + s; x++) for (int y = y0 - 1; y <= y0 + s; y++) for (int z = z0 - 1; z <= z0 + s; z++)
             if (danger(dim, x, y, z)) return -1;
-        // Lava onder de cel (timon 23-12: "als je boven lava vliegt blijf er ver boven", Meteor Flight zet je soms ineens
-        // omlaag): tot 12 blokken eronder verboden, tot 24 duur. Dicht blok ertussen = vloer, dan is het goed.
-        for (int[] q : new int[][] { { x0, z0 }, { x0 + 1, z0 + 1 }, { x0 + 1, z0 }, { x0, z0 + 1 } }) {
-            for (int dy = 1; dy <= 24; dy++) {
-                var so = solid(dim, q[0], y0 - dy, q[1]);
-                if (so != null && so) break;
-                if (danger(dim, q[0], y0 - dy, q[1])) { if (dy <= 12) return -1; return 4; }
-            }
-        }
+        // Lava onder de cel: minder dan 5 blocks erboven niet, daarboven iets liever nog wat hoger.
+        int gap = 10;
+        for (int[] q : new int[][] { { x0, z0 }, { x0 + 1, z0 + 1 }, { x0 + 1, z0 }, { x0, z0 + 1 } }) gap = Math.min(gap, lavaGap(dim, q[0], y0, q[1], 10));
+        if (gap < ABOVE_LAVA) return LOW;
+        if (gap < 8) return 3;
         return wet ? 6 : unknown ? 2.5 : 1; // onder water vliegen is traag en hij kan er blijven hangen
     }
     /** Gevaar op of vlak naast dit punt, of lava eronder zonder vloer ertussen. */
     static boolean hot(String dim, int x, int y, int z) {
         for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++) if (danger(dim, x + ox, y + oy, z + oz)) return true;
-        for (int dy = 1; dy <= 12; dy++) { var so = solid(dim, x, y - dy, z); if (so != null && so) return false; if (danger(dim, x, y - dy, z)) return true; }
-        return false;
+        return lavaGap(dim, x, y, z, ABOVE_LAVA) < ABOVE_LAVA;
     }
     /** Dichtbij: een route die op elk blok klopt. free = kan ik hier staan of zweven (2 hoog). Null als er geen weg is. Puur Java. */
     static List<int[]> near(int[] from, int[] to, java.util.function.Predicate<int[]> free, java.util.function.Predicate<int[]> wet, int maxNodes) {
@@ -354,6 +366,7 @@ public final class WorldMap {
             int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
             for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 2; oy++) for (int oz = -1; oz <= 1; oz++)
                 if (danger(dim, bx + ox, by + oy, bz + oz)) return false;
+            if (lavaGap(dim, bx, by, bz, ABOVE_LAVA) < ABOVE_LAVA) return false;
         }
         return true;
     }

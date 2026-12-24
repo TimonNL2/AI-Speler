@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.7
+
+- Veranderd: `WorldMap.ABOVE_LAVA` = 5 overal gelijk (`lavaGap` in kaart en `Fly.hotAhead`); `FlyRoute.smooth` plant vooruit en slaat punten over; `Fly.through` remt niet bij tussenpunten.
+- Getest: bouw en controles.
+- Nog in het spel testen: lange vlucht over een lavameer zonder stops.
+
 ## 2026-12-24 0.15.6
 
 - Veranderd: `BlockChangeMixin` zet elke blokverandering meteen op `WorldMap` (`changed`/`set`); scannen met tijdslimiet en opnieuw bij een herladen chunk; `Follow` kijkt vooruit naar lava (`Fly.hotAhead`); `Pathfinder.besideDanger`; `Dig.stepsFor` hakt stappen samen (`batchEnd`), na een mislukte gang weer per stap. Bevat 0.15.5.3.

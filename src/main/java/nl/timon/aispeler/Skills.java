@@ -1592,7 +1592,7 @@ final class Skills {
                 if (before > .08 && sp < before && !p.horizontalCollision) glide = Math.max(.3, Math.min(.98, glide * .8 + sp / before * .2));
             }
             prevV = v;
-            double brake = brakeDistance(sp, glide) + .3;
+            double brake = through && Math.abs(ey) < 1.5 ? 0 : brakeDistance(sp, glide) + .3;
             if (hd > 4) turn(c, Math.toDegrees(Math.atan2(-ex, ez)), 0, 3);
             // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
             double yr = Math.toRadians(p.getYRot());
@@ -1614,6 +1614,16 @@ final class Skills {
         static void stop(Minecraft c, Hands h) {
             for (var k : List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS, Hands.Key.SPRINT, Hands.Key.SPRING, Hands.Key.SNEAK)) h.hold(c, k, false);
         }
+        private static int lavaGap(net.minecraft.world.level.Level lvl, int x, int y, int z, BlockPos.MutableBlockPos mp) {
+            for (int dy = 1; dy <= WorldMap.ABOVE_LAVA; dy++) {
+                mp.set(x, y - dy, z);
+                if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return dy - 1;
+                if (!lvl.getBlockState(mp).getCollisionShape(lvl, mp).isEmpty()) break;
+            }
+            return WorldMap.ABOVE_LAVA;
+        }
+        /** Tussenpunt van een route: niet afremmen, maar erlangs doorvliegen. */
+        boolean through;
         /** Eerste lava of vuur op de lijn naar het doel (tot dist blokken ver), met een blok marge rond mijn lichaam. */
         static BlockPos hotAhead(Minecraft c, Vec3 toTarget, double dist) {
             double len = toTarget.length(); if (len < .5) return null;
@@ -1630,11 +1640,11 @@ final class Skills {
                     String id = World.id(lvl.getBlockState(mp));
                     if (id.endsWith(":fire") || id.endsWith("soul_fire")) return mp.immutable();
                 }
-                // Lava tot 12 blokken onder dit punt, zonder vloer ertussen: daar niet overheen (Meteor Flight zet je soms omlaag).
-                if (t >= 2.2) for (int dy = 1; dy <= 12; dy++) {
-                    mp.set(bx, by - dy, bz);
-                    if (lvl.getFluidState(mp).is(net.minecraft.tags.FluidTags.LAVA)) return mp.immutable();
-                    if (!lvl.getBlockState(mp).getCollisionShape(lvl, mp).isEmpty()) break;
+                // Minder dan 5 blocks boven lava: niet. Een half block speling, want hij zweeft nooit precies op hoogte. Zat ik al
+                // lager, dan mag het zolang het niet nog lager wordt (anders kom ik er nooit weg).
+                if (t >= 2.2) {
+                    int gap = lavaGap(lvl, bx, (int) Math.floor(q.y + .5), bz, mp);
+                    if (gap < WorldMap.ABOVE_LAVA && gap < lavaGap(lvl, (int) Math.floor(p.x), (int) Math.floor(p.y + .5), (int) Math.floor(p.z), mp)) return new BlockPos(bx, by - gap - 1, bz);
                 }
             }
             return null;
@@ -1863,14 +1873,38 @@ final class Skills {
             return true;
         }
         private int check, bumps; private Vec3 replanAt; private boolean blocked;
+        /** De rest van de route, al uitgerekend terwijl ik nog vlieg; nextFrom = null: vanaf waar ik was (hele route nieuw). */
+        private java.util.concurrent.CompletableFuture<List<BlockPos>> next; private BlockPos nextFrom; private long nextT;
+        private java.util.concurrent.CompletableFuture<List<BlockPos>> planFrom(Minecraft c, BlockPos from) {
+            String dim = c.level.dimension().identifier().toString();
+            int minY = c.level.getMinY() + 1, maxY = dim.endsWith("the_nether") && from.getY() < 128 ? 125 : c.level.getMaxY() - 1;
+            return java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.plan(dim, from, to, 150_000, minY, maxY));
+        }
+        /** Eén vloeiende vlucht: tijdens het vliegen vooruit plannen en tussenpunten overslaan zodra het volgende punt vrij in zicht is. */
+        private void smooth(Minecraft c) {
+            if (exact || !Fly.flying(c)) return;
+            String dim = c.level.dimension().identifier().toString(); var me = c.player.blockPosition();
+            if (next != null && next.isDone()) {
+                List<BlockPos> n = null; try { n = next.get(); } catch (Exception ignored) {}
+                next = null;
+                if (n != null && !n.isEmpty()) {
+                    if (nextFrom == null) { if (WorldMap.clear(dim, me, n.getFirst(), false)) { legs = new ArrayList<>(n); leg = 0; fly = null; } }
+                    else if (legs.getLast().equals(nextFrom)) { var all = new ArrayList<>(legs); all.addAll(n); legs = all; fly = null; }
+                }
+            }
+            if (++check % 4 != 0) return;
+            while (leg < legs.size() - 1 && WorldMap.clear(dim, me, legs.get(leg + 1), true) && bodyFree(c, Vec3.atBottomCenterOf(legs.get(leg + 1)), 24)) { leg++; fly = null; }
+            if (next != null || System.currentTimeMillis() - nextT < 1000) return;
+            // De kaart kent verderop nu meer: staat er toch iets in de weg, dan alvast een andere route.
+            if (!WorldMap.clear(dim, me, legs.get(leg), false) && me.distSqr(legs.get(leg)) > 6 * 6) { nextT = System.currentTimeMillis(); nextFrom = null; next = planFrom(c, me); }
+            else if (!legs.getLast().equals(to) && leg >= legs.size() - 2) { nextT = System.currentTimeMillis(); nextFrom = legs.getLast(); next = planFrom(c, nextFrom); }
+        }
         public String titel() { return title; }
         public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }
         public void reset() { fly = null; }
         private void plan(Minecraft c) {
-            String dim = c.level.dimension().identifier().toString(); var from = c.player.blockPosition();
-            int minY = c.level.getMinY() + 1, maxY = dim.endsWith("the_nether") && from.getY() < 128 ? 125 : c.level.getMaxY() - 1;
-            planT = System.currentTimeMillis();
-            planning = java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.plan(dim, from, to, 150_000, minY, maxY));
+            planT = System.currentTimeMillis(); next = null;
+            planning = planFrom(c, c.player.blockPosition());
         }
         public Status tick(Minecraft c, Hands h) {
             if (legs == null && planning == null) {
@@ -1898,12 +1932,13 @@ final class Skills {
                 Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
             }
             if (leg >= legs.size()) return Status.done("");
+            smooth(c);
             var wp = legs.get(leg);
             // Elke paar tikken eerst uitproberen wat eraan komt, met mijn hitbox op de echte blokken. Past het niet of bots ik,
             // dan meteen een andere route in plaats van ertegenaan te blijven vliegen (gezien 24-12: een boom in de nether).
             if (Fly.flying(c) && c.player.position().distanceTo(Vec3.atBottomCenterOf(wp)) > 1.5) {
                 if (c.player.horizontalCollision) bumps++; else if (bumps > 0) bumps--;
-                boolean hit = bumps > 10 || !exact && ++check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
+                boolean hit = bumps > 10 || !exact && check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
                 if (hit && (replanAt == null || c.player.position().distanceTo(replanAt) > 3 || bumps > 10)) {
                     if (replanAt != null && c.player.position().distanceTo(replanAt) < 3) replans++; else replans = 0;
                     if (replans > 5) { Fly.stop(c, h); return Status.fail("Ik kom er niet door; er zit iets in de weg bij " + c.player.blockPosition().toShortString() + "."); }
@@ -1913,12 +1948,21 @@ final class Skills {
             }
             if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6);
             boolean last = leg == legs.size() - 1;
+            var me = c.player.position();
+            // Alleen voor een scherpe bocht afremmen; anders op volle vaart langs het punt.
+            if (!last && !exact) {
+                var in = Vec3.atBottomCenterOf(wp).subtract(me); var out = Vec3.atLowerCornerOf(legs.get(leg + 1).subtract(wp));
+                fly.through = in.x * out.x + in.z * out.z > .8 * Math.hypot(in.x, in.z) * Math.hypot(out.x, out.z);
+            }
             // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
-            if (!last && !exact && c.player.position().distanceToSqr(Vec3.atBottomCenterOf(wp)) < 1.5 * 1.5) { leg++; fly = null; return Status.BUSY; }
+            double pass = fly.through ? Math.max(1.5, c.player.getDeltaMovement().length() * 1.5) : 1.5;
+            if (!last && !exact && me.distanceToSqr(Vec3.atBottomCenterOf(wp)) < pass * pass) { leg++; fly = null; return Status.BUSY; }
             var s = fly.tick(c, h);
             if (s.state() == State.BEZIG) return s;
             fly = null;
             if (s.state() == State.MISLUKT) {
+                if (replanAt != null && me.distanceTo(replanAt) > 8) replans = 0; // ondertussen vooruitgekomen
+                replanAt = me;
                 if (++replans > 3) return s;
                 Log.d("VLIEGROUTE", "stuk " + (leg + 1) + " lukte niet (" + s.info() + "), opnieuw plannen");
                 legs = null; return Status.BUSY;

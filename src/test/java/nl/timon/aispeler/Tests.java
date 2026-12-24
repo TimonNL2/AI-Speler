@@ -928,6 +928,16 @@ public class Tests {
                 && WorldMap.solid("test:stroom", 3, 9, 3) && WorldMap.water("test:stroom", 3, 9, 3) && WorldMap.solid("test:stroom", 40, 4, 4) == null && !WorldMap.Section.AIR.danger(4 << 8 | 4 << 4 | 8), "nieuwe stroming staat meteen op de kaart");
             WorldMap.set("test:stroom", 8, 4, 4, 0);
             ok(WorldMap.clear("test:stroom", new int[] { 2, 4, 4 }, new int[] { 13, 4, 4 }), "weggestroomde lava gaat van de kaart");
+            {   // Lavameer: 5 blocks erboven is vrij in één stuk, 4 niet; van laag bij de lava plant hij omhoog.
+                long[] vol = new long[64]; java.util.Arrays.fill(vol, 0, 4, -1L); // alleen y 0
+                for (int sx = -1; sx <= 8; sx++) for (int sz = -2; sz <= 2; sz++) for (int sy = 0; sy <= 2; sy++) WorldMap.map("test:meer").put(WorldMap.key(sx, sy, sz), sy == 0 ? new WorldMap.Section(new long[64], vol) : WorldMap.Section.AIR);
+                int[] l = { 0, 6, 0 }, k = { 100, 6, 0 };
+                ok(WorldMap.clear("test:meer", l, k) && !WorldMap.clear("test:meer", new int[] { 0, 5, 0 }, new int[] { 100, 5, 0 }) && !WorldMap.hot("test:meer", 0, 6, 0) && WorldMap.hot("test:meer", 0, 5, 0), "5 blocks boven lava mag");
+                var pl = WorldMap.plan("test:meer", new int[] { 0, 20, 0 }, new int[] { 100, 20, 0 }, 50_000, 0, 46);
+                ok(pl != null && pl.size() == 1, "één vlucht over een lavameer: " + (pl == null ? null : pl.size()));
+                var lo = WorldMap.plan("test:meer", new int[] { 0, 3, 0 }, new int[] { 100, 20, 0 }, 50_000, 0, 46);
+                ok(lo != null && lo.getLast()[0] == 100 && lo.stream().allMatch(q -> q[0] < 8 || q[1] >= 6), "van laag boven lava eerst omhoog: " + (lo == null ? null : lo.stream().map(java.util.Arrays::toString).toList()));
+            }
             {   // Gangstappen samen: recht 3, trap 2, bocht niet.
                 var pt = List.of(new int[][] { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 0, 1 }, { 4, -1, 2 }, { 4, -2, 3 }, { 4, -3, 4 } });
                 ok(Resources.Dig.batchEnd(pt, 1, 3) == 3 && Resources.Dig.batchEnd(pt, 4, 3) == 4 && Resources.Dig.batchEnd(pt, 5, 3) == 5 && Resources.Dig.batchEnd(pt, 6, 3) == 7 && Resources.Dig.batchEnd(pt, 8, 3) == 8 && Resources.Dig.batchEnd(pt, 1, 1) == 1, "gangstappen samen hakken");

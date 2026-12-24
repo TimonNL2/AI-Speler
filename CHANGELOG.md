@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.7
+
+- Vliegen boven lava: minstens 5 blokken erboven is genoeg en hoger mag altijd. Hij stopt niet meer voor lava die ver onder hem ligt. Lava voor hem of een lavafall blijft een reden om eromheen te gaan.
+- Eén vloeiende vlucht: hij plant het vervolg al tijdens het vliegen, slaat tussenpunten over zodra het volgende punt vrij in zicht is en remt alleen nog voor scherpe bochten.
+
 ## 0.15.6
 
 - Stromende lava en stromend water komen nu direct op de kaart: elk blok dat de server doorgeeft wordt meteen bijgewerkt, ook als de stroming weer weggaat. Eerst kon dat 10 tot 60 seconden duren.
