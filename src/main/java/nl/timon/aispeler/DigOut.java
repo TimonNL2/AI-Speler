@@ -157,7 +157,7 @@ final class DigOut implements Skills.Task {
             for (var q : cells) if (!may(c, q)) { bad.add(q); again("niet veilig om te hakken bij " + q.toShortString()); return Skills.Status.BUSY; }
             if (cells.stream().anyMatch(bad::contains)) { again("blok bleef staan"); return Skills.Status.BUSY; }
             var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(2));
-            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hoverOk = true; m.noWaterPlug = up;
+            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; m.hoverOk = true; m.noWaterPlug = up;
             bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
             return Skills.Status.BUSY;
         }

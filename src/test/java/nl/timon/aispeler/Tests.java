@@ -1219,6 +1219,10 @@ public class Tests {
             for (int t = 0; t < 20 * 120 && after < 0; t++) if (!w.check(301_000 + t * 50L, 300 + t / 100 % 2 * 20, 27, 0, 5, 0, false).isEmpty()) after = t / 20;
             ok(!dig && !walk && after >= 88 && after <= 92, "gang graven is voortgang, daarna zonder ore na 90 s ingrijpen: " + dig + " " + walk + " " + after);
         }
+        ok(Resources.Kit.fits("minecraft:iron_pickaxe", "minecraft:diamond_ore") && !Resources.Kit.fits("minecraft:stone_pickaxe", "minecraft:diamond_ore") && Resources.Kit.fits("minecraft:stone_pickaxe", "minecraft:lapis_ore")
+            && !Resources.Kit.fits("minecraft:iron_pickaxe", "minecraft:ancient_debris") && !Resources.Kit.fits("minecraft:iron_axe", "minecraft:diamond_ore")
+            && Resources.Kit.extra(8) == 2 && Resources.Kit.extra(250) == 1 && Resources.Kit.extra(1500) == 0
+            && Resources.Kit.wanted(100, 0).isEmpty() && Resources.Kit.wanted(30, 100).isEmpty() && Resources.Kit.wanted(30, 0).getFirst().equals("minecraft:stone_pickaxe") && Resources.Kit.wanted(0, 100).equals(List.of("minecraft:iron_pickaxe")), "genoeg pickaxe voor een mijnreis");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

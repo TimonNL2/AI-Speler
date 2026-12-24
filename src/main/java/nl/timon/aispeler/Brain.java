@@ -1332,6 +1332,7 @@ public final class Brain {
     }
 
     private Skills.Task make(Minecraft c, Plan.Step st) {
+        Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
             case Plan.GaNaar g when !dim.equals("minecraft:overworld") && overworldOnly(g) ->

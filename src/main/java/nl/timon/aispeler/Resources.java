@@ -39,6 +39,75 @@ final class Resources {
     }
     /** Zelf een pickaxe maken (gezet door Brain). */
     static java.util.function.Supplier<Skills.Task> pickaxe;
+    /** n van dit item erbij maken, met wat in de kisten ligt (gezet door Brain). */
+    static java.util.function.BiFunction<String, Integer, Skills.Task> supply;
+    /** Genoeg pickaxe voor een mijnreis (gezien 24-12: op y 3 was de enige iron pickaxe op, zonder werkbank kon hij geen nieuwe
+     * maken en kwam hij niet meer weg). Vooraf: pickaxes, sticks en een crafting table mee. Onder de grond: zelf een nieuwe craften. */
+    static final class Kit {
+        /** Zoveel keer laat ik over: alleen bij enchanted en netherite tools. De rest mag gewoon op. */
+        static int spare(net.minecraft.world.item.ItemStack s) { return s.isEnchanted() || Workbench.id(s).contains("netherite_") ? 8 : 0; }
+        /** Kan deze pickaxe dit blok oogsten? Diamond ore vanaf iron, ancient debris vanaf diamond, lapis ore vanaf stone. */
+        static boolean fits(String pick, String block) {
+            String p = pick.replace("minecraft:", ""), b = block.replace("minecraft:", "");
+            if (!p.endsWith("_pickaxe")) return false;
+            boolean top = p.startsWith("diamond") || p.startsWith("netherite"), iron = top || p.startsWith("iron");
+            return b.equals("ancient_debris") ? top : b.endsWith("diamond_ore") ? iron : iron || p.startsWith("stone") || p.startsWith("copper");
+        }
+        static boolean saveForOre(net.minecraft.world.item.ItemStack s) { return Workbench.id(s).equals("minecraft:iron_pickaxe") && s.getMaxDamage() - s.getDamageValue() <= 40; }
+        /** Hoe vaak ik nog kan hakken: {met een pickaxe die de ore oogst, met de andere}. Unbreaking telt mee. */
+        static int[] uses(Minecraft c, String block) {
+            int[] n = new int[2];
+            for (int i = 0; i < 36; i++) {
+                var s = c.player.getInventory().getItem(i);
+                if (s.isEmpty() || !Workbench.id(s).endsWith("_pickaxe") || Skills.mine(s)) continue;
+                int left = Math.max(0, s.getMaxDamage() - s.getDamageValue() - spare(s)) * (1 + Stations.level(s, "minecraft:unbreaking"));
+                n[fits(Workbench.id(s), block) ? 0 : 1] += left;
+            }
+            return n;
+        }
+        /** Zoveel iron pickaxes maak ik erbij voor een mijnreis: samen goed voor zo'n 500 blokken. */
+        static int extra(int uses) { return uses >= 450 ? 0 : uses >= 200 ? 1 : 2; }
+        /** Welke pickaxes ik nu moet craften (de eerste die kan), leeg = nog genoeg. */
+        static List<String> wanted(int ore, int other) {
+            if (ore <= 5) return List.of("minecraft:iron_pickaxe");
+            return ore <= 40 && other <= 0 ? List.of("minecraft:stone_pickaxe", "minecraft:iron_pickaxe") : List.of();
+        }
+        /** Ruim onder de grond in de overworld. */
+        static boolean below(Minecraft c) {
+            var p = c.player.blockPosition();
+            return c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && p.getY() < c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, p.getX(), p.getZ()) - 8;
+        }
+        /** Vóór een mijnreis: wat ik mis uit de kisten halen of craften, of null als ik genoeg heb. */
+        static Skills.Task before(Minecraft c, String block) {
+            if (supply == null) return null;
+            int n = extra(uses(c, block)[0]); if (n == 0) return null;
+            var seq = new ArrayList<Skills.Task>();
+            seq.add(new Skills.Optional(new Skills.Later("Iron pickaxes maken", () -> supply.apply("iron_pickaxe", n)), "Pickaxes voor de mijnreis"));
+            seq.add(new Skills.Optional(new Skills.Later("Sticks maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("stick")) >= 8 ? new Skills.Wait(0) : supply.apply("stick", 8)), "Sticks voor de mijnreis"));
+            seq.add(new Skills.Optional(new Skills.Later("Crafting table maken", () -> Skills.count(Minecraft.getInstance(), Skills.item("crafting_table")) > 0 ? new Skills.Wait(0) : supply.apply("crafting_table", 1)), "Crafting table voor de mijnreis"));
+            Log.d("GEREEDSCHAP", "voor de mijnreis: " + n + " iron pickaxes erbij, plus sticks en een crafting table");
+            return new Skills.Seq(seq);
+        }
+        /** Hier een nieuwe pickaxe craften met wat ik bij me heb (daarna de werkbank weer mee), of null als dat niet kan. */
+        static Skills.Task here(Minecraft c, List<String> ids) {
+            boolean table = Skills.count(c, Skills.item("crafting_table")) > 0 || Workbench.Craft.findTable(c, 5) != null || Skills.missing(c, "minecraft:crafting_table", 1).isEmpty();
+            if (!table) return null;
+            for (var id : ids) {
+                if (!Skills.missing(c, id, 1).isEmpty()) continue;
+                Log.d("GEREEDSCHAP", "pickaxe bijna op: ik craft hier een " + id.replace("minecraft:", ""));
+                return new Skills.Seq(List.of(Skills.craft(c, id, 1), new Skills.Later("Crafting table meenemen", () -> {
+                    var mc = Minecraft.getInstance(); var seq = new ArrayList<Skills.Task>();
+                    for (var t : new ArrayList<>(Workbench.Craft.OWN)) {
+                        if (t.distSqr(mc.player.blockPosition()) > 6 * 6 || !World.id(mc.level.getBlockState(t)).equals("minecraft:crafting_table")) continue;
+                        Workbench.Craft.OWN.remove(t);
+                        seq.add(new Skills.Optional(new Skills.Mine(List.of(t), st -> World.id(st).equals("minecraft:crafting_table"), "Eigen werkbank opruimen", new AABB(t).inflate(1)), "Crafting table meenemen"));
+                    }
+                    return seq.isEmpty() ? new Skills.Wait(0) : new Skills.Seq(seq);
+                })));
+            }
+            return null;
+        }
+    }
     /** Heb ik een pickaxe die ik mag gebruiken en die niet bijna op is? */
     static boolean hasPickaxe() {
         var p = net.minecraft.client.Minecraft.getInstance().player; if (p == null) return true;
@@ -644,16 +713,16 @@ final class Resources {
     static final class Deep implements Skills.Task {
         static final int AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
-        private int phase, start = -1, spots; private Skills.Task sub; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
+        private int phase, start = -1, spots; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
         Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); }
         private String name() { return item.replace("minecraft:", "").replace('_', ' '); }
-        public String titel() { return "Minen: " + (goal * per(item)) + "x " + name() + (sub != null ? " · " + sub.titel() : ""); }
-        public String doing() { return sub != null ? sub.doing() : "een plek zoeken om te minen"; }
-        public void reset() { if (sub != null) sub.reset(); }
-        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
-        @Override public int gained(Minecraft c) { return sub == null ? -1 : sub.gained(c); }
+        public String titel() { return "Minen: " + (goal * per(item)) + "x " + name() + (kit != null ? " · " + kit.titel() : sub != null ? " · " + sub.titel() : ""); }
+        public String doing() { return kit != null ? kit.doing() : sub != null ? sub.doing() : "een plek zoeken om te minen"; }
+        public void reset() { if (kit != null) kit.reset(); else if (sub != null) sub.reset(); }
+        @Override public boolean unstick(String why) { return kit != null ? kit.unstick(why) : sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return kit != null ? kit.gained(c) : sub == null ? -1 : sub.gained(c); }
         /** Plekken rondom mij, dichtbij eerst, die ver genoeg van je kisten en labels liggen. */
         static List<int[]> spots(int mx, int mz, Collection<int[]> base) {
             var out = new ArrayList<int[]>();
@@ -686,6 +755,8 @@ final class Resources {
             int got = Skills.count(c, Skills.item(item)) - start;
             switch (phase) {
                 case 0 -> { // erheen, hoog in de lucht
+                    if (!kitted) { kitted = true; kit = Kit.before(c, block); }
+                    if (kit != null) { var s = kit.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; kit = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                     if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; phase = 1; return Skills.Status.BUSY; }
                     if (todo.isEmpty() || spots >= 3) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
@@ -721,7 +792,7 @@ final class Resources {
                     var s = sub.tick(c, h);
                     if (s.state() == Skills.State.BEZIG) return s;
                     if (s.state() == Skills.State.MISLUKT) return s;
-                    if (got < goal * per(item) && spots < 3 && c.player.getHealth() >= 12) { phase = 0; sub = null; return Skills.Status.BUSY; }
+                    if (got < goal * per(item) && spots < 3 && c.player.getHealth() >= 12) { phase = 0; sub = null; kitted = false; return Skills.Status.BUSY; }
                     return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Geen " + name() + " gevonden. " + result);
                 }
             }
@@ -763,13 +834,15 @@ final class Resources {
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
-        public String doing() { return steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
+        private Skills.Task craft; private long craftWait;
+        public String doing() { return craft != null ? craft.doing() : steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
         public void reset() { if (mine != null) mine.reset(); }
         /** In een gang op weg naar de ore komt er nog niets bij: dat telt niet als "het lukt niet" (gezien 24-12: halverwege de trap
          * naar diamond-diepte brak meekijken af en klom hij 44 blokken terug). Echt vastzitten merkt "op dezelfde plek" nog steeds. */
-        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null ? -1 : have(c); }
+        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null ? -1 : have(c); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
+            if (craft != null) { craft = null; craftWait = System.currentTimeMillis() + 60_000; return true; }
             if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
             if (mine == null) return false;
             // Eerst alleen het blok waar het om ging laten, de rest van de plek niet (gezien: weg met 3 van de 25 moss terwijl er 22 lagen).
@@ -791,6 +864,22 @@ final class Resources {
                     var at = c.player.blockPosition(); Memory.current.remember(kind, "minecraft:overworld", at.getX(), at.getY(), at.getZ(), System.currentTimeMillis());
                     Log.d("GRAVEN", "vindplaats van " + kind + " onthouden");
                 }
+            }
+            // Pickaxe (bijna) op in een diepe gang: hier een nieuwe craften. Kan dat niet en is er niets meer: stoppen, dan gaat hij omhoog.
+            if (craft != null) {
+                var cs = craft.tick(c, h); if (cs.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
+                Hands.closeScreen(c); craft = null; Skills.Mine.release(c, h);
+                if (cs.state() == Skills.State.MISLUKT) { craftWait = System.currentTimeMillis() + 60_000; Log.d("GEREEDSCHAP", "craften lukte niet: " + cs.info()); }
+                return Skills.Status.BUSY;
+            }
+            if (DEEP.contains(block) && c.gui.screen() == null && toss == null) {
+                var left = Kit.uses(c, block); var ids = Kit.wanted(left[0], left[1]);
+                if (!ids.isEmpty() && System.currentTimeMillis() > craftWait) {
+                    craft = Kit.here(c, ids);
+                    if (craft != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+                    craftWait = System.currentTimeMillis() + 5_000;
+                }
+                if (left[0] <= 0) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn pickaxe is op en ik kan hier geen nieuwe maken. " + got + " gehaald."); }
             }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
             if (toss != null) {
@@ -1021,7 +1110,7 @@ final class Resources {
                 var all = new java.util.LinkedHashSet<BlockPos>();
                 for (int k = i; k <= last; k++) all.addAll(r.stepCells(c, k));
                 final var cells = new ArrayList<BlockPos>(all); final var at = r.path.get(last); final int si = last;
-                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(4)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; return m; }));
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(4)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; return m; }));
                 seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
                 i = last + 1;
             }

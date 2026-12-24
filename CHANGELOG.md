@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.46
+
+- Voor een mijnreis naar diamonds of lapis zorgt hij voor genoeg pickaxes (samen goed voor zo'n 500 blokken) en neemt hij sticks en een crafting table mee.
+- Raakt de pickaxe onder de grond op, dan craft hij daar een nieuwe (iron als het kan, anders stone voor de gewone steen) en neemt hij de crafting table weer mee.
+- Tools zonder enchants gebruikt hij helemaal op. Enchanted en netherite tools spaart hij nog wel.
+- Heeft hij niets meer om mee te hakken, dan gaat hij door de gang terug naar boven, zo nodig met de hand.
+
 ## 0.15.45
 
 - Meekijken breekt een gang naar diamonds of ancient debris niet meer af omdat er onderweg nog niets bijkomt. Staat hij in de gang een minuut op dezelfde plek, dan grijpt het nog steeds in.

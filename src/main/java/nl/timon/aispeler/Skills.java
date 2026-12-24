@@ -125,7 +125,7 @@ final class Skills {
         for (int i = 0; i < 36; i++) {
             var s = inv.getItem(i);
             if (s.isEmpty() || !nood && mine(s)) continue;
-            if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= 8) continue;
+            if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Resources.Kit.spare(s)) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
@@ -133,6 +133,8 @@ final class Skills {
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
+            // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
+            if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
             if (right && score > bestScore) { bestScore = score; best = i; }
         }
         return best;
@@ -628,7 +630,7 @@ final class Skills {
                 current = null; return Status.BUSY;
             }
             int tool = bestTool(c, state);
-            if (tool < 0 && needsTool(state)) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
+            if (tool < 0 && needsTool(state) && !hand) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
             if (tool >= 0 && c.player.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Status.BUSY; }
             // Draaien en meteen slaan zodra het blok in het vizier zit, zoals jij: niet eerst stilstaan tot je precies mikt.
@@ -750,6 +752,8 @@ final class Skills {
         /** Zwevend blijven hakken (uit een gat komen): niet eerst landen. */
         boolean hoverOk;
         /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */
+        /** Een gang om weg te komen: zonder bruikbaar gereedschap met de hand (traag, maar beter dan vastzitten). */
+        boolean hand;
         boolean noPickup; java.util.function.Predicate<net.minecraft.world.item.ItemStack> pickOnly;
         private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
@@ -2844,6 +2848,20 @@ final class Skills {
                 if (!lvl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(p)).isEmpty()) continue;
                 return p;
             }
+        return null;
+    }
+    /** Een plek voor een werkbank in een smalle gang of trap: direct naast mij, ook een trede hoger of lager. */
+    static BlockPos tightSpot(Minecraft c) {
+        var lvl = c.level; var f = c.player.blockPosition(); var body = c.player.getBoundingBox();
+        for (int dy : new int[] { 0, 1, -1 }) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var p = f.relative(d).above(dy); var s = lvl.getBlockState(p); var under = lvl.getBlockState(p.below());
+            if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || under.getCollisionShape(lvl, p.below()).isEmpty()) continue;
+            if (lvl.getBlockEntity(p.below()) != null || World.usable(under) || body.intersects(new AABB(p))) continue;
+            // Een trede hoger of lager: de ruimte ertussen moet open zijn, anders kan ik er niet bij.
+            if (dy > 0 && !lvl.getBlockState(f.above(2)).getCollisionShape(lvl, f.above(2)).isEmpty() && !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+            if (dy < 0 && !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+            return p.immutable();
+        }
         return null;
     }
     /** Wat de mikstralen naar de plek raken (voor het logboek). */

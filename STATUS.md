@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.46
+
+- Gezien op de laptop: iron pickaxe op y 3 bijna op, geen crafting table, hij kwam niet meer weg.
+- Nieuw: `Resources.Kit` (`before` in `Deep`, `here` in `Dig`), `Resources.supply`, `Skills.tightSpot` (werkbank in een smalle trap), `Mine.hand` (gangen en `DigOut`). `bestTool` spaart alleen enchanted en netherite.
+- Getest: bouw en controles. Nog in het spel testen: craften in een trap, en de voorbereiding voor een mijnreis.
+
 ## 2026-12-24 0.15.45
 
 - Gezien op de laptop: `Coach` brak de trap naar diamond-diepte halverwege af. Verbeterd: `Dig.gained` geeft -1 tijdens een gang, `Brain.Yield` meet verplaatsing voor de opbrengst apart, `Brain.breaking` telt hakken niet als stilstand.

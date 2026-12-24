@@ -74,7 +74,9 @@ final class Workbench {
                 return wait > 80 ? Skills.Status.fail("Inventaris ging niet open.") : Skills.Status.BUSY;
             }
             // Een werkbank: binnen bereik openen, anders erheen, anders er een neerzetten.
-            var table = findTable(c, 24);
+            // Onder de grond met een eigen werkbank bij me: niet door het gesteente naar een werkbank verderop.
+            var table = findTable(c, 5);
+            if (table == null && !(Resources.Kit.below(c) && Skills.count(c, Skills.item("crafting_table")) > 0)) table = findTable(c, 24);
             if (table == null) {
                 if (Skills.count(c, Skills.item("crafting_table")) == 0) {
                     // Zelf een werkbank maken uit planken of stammen die ik bij me heb (in de 2x2 van de inventaris).
@@ -91,7 +93,7 @@ final class Workbench {
                     }
                     return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
                 }
-                var spot = Skills.freeSpot(c);
+                var spot = Skills.freeSpot(c); if (spot == null) spot = Skills.tightSpot(c);
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
                 OWN.add(spot.immutable());
