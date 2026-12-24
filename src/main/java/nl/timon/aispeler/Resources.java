@@ -350,7 +350,7 @@ final class Resources {
      * of label die ik ken (je basis, je machines) en niet hoger dan waar het natuurlijk ligt. */
     static final class Dig implements Skills.Task {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
-        private int start = -1, searches; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
+        private int start = -1, searches, strips; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
         private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
         static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
@@ -388,7 +388,19 @@ final class Resources {
             int got = have(c) - start;
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
             if (mine == null || mine.empty()) {
-                var found = find(c, goal * per(item) - got);
+                var found = debris() ? findDebris(c) : find(c, goal * per(item) - got);
+                // Geen debris te zien: zelf een gang graven op y 15 (timon 23-12, zo doe je dat), en dan opnieuw kijken.
+                if (found.isEmpty() && debris() && strips < 40) {
+                    var plan = strip(c);
+                    if (plan != null) {
+                        strips++; searches = 0;
+                        Log.d("GRAVEN", "geen debris te zien: gang " + strips + " van " + plan.size() + " blokken vanaf " + c.player.blockPosition().toShortString());
+                        var bb = new AABB(plan.getFirst()).minmax(new AABB(plan.getLast())).inflate(2);
+                        mine = new Skills.Mine(plan, st -> is(World.id(st)), "Gang graven voor ancient debris", bb);
+                        mine.tunnel.addAll(plan);
+                        return Skills.Status.BUSY;
+                    }
+                }
                 if (found.isEmpty()) {
                     if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
                     return Skills.Status.BUSY;
@@ -467,6 +479,92 @@ final class Resources {
             out.sort(Comparator.comparingInt((BlockPos b) -> -b.getY()).thenComparingDouble(b -> b.distSqr(feet)));
             return out;
         }
+        /** Ancient debris: de dichtstbijzijnde (y 8-24, 64 blokken), met een gang van 2 hoog vanaf de lucht (tot 32 lang),
+         * nergens binnen 2 blokken van lava. Eerder zocht hij alleen een rechte gang van 8: "geen vrijliggend debris". */
+        private List<BlockPos> findDebris(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            var cands = new ArrayList<BlockPos>(); int raw = 0;
+            var mp = new BlockPos.MutableBlockPos();
+            for (int y = 8; y <= 24; y++) for (int z = -64; z <= 64; z++) for (int x = -64; x <= 64; x++) {
+                mp.set(feet.getX() + x, y, feet.getZ() + z);
+                if (!lvl.hasChunkAt(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
+                raw++;
+                if (tried.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue;
+                cands.add(mp.immutable());
+            }
+            cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
+            if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", "ancient debris in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
+            int n = 0;
+            for (var cand : cands) {
+                if (++n > 12) break;
+                boolean open = false;
+                for (var dir : Direction.values()) if (lvl.getBlockState(cand.relative(dir)).isAir()) open = true;
+                var w = open ? List.<BlockPos>of() : bfsTunnel(c, cand, 32);
+                if (w == null) { tried.add(cand); continue; }
+                way = w;
+                var out = new ArrayList<BlockPos>(); out.add(cand);
+                for (var dir : Direction.values()) { var q = cand.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
+                return out;
+            }
+            return List.of();
+        }
+        private int debrisLog;
+        /** Kortste gang van 2 hoog door breekbaar steen van de lucht naar p (p zelf niet), of null. */
+        static List<BlockPos> bfsTunnel(Minecraft c, BlockPos p, int max) {
+            var lvl = c.level;
+            var prev = new HashMap<BlockPos, BlockPos>(); var dist = new HashMap<BlockPos, Integer>();
+            var q = new ArrayDeque<BlockPos>(); q.add(p); dist.put(p, 0);
+            BlockPos end = null;
+            while (!q.isEmpty() && end == null) {
+                var cur = q.poll(); int d = dist.get(cur);
+                for (var dir : Direction.values()) {
+                    if (dir == Direction.DOWN) continue;
+                    var n = cur.relative(dir);
+                    if (dist.containsKey(n)) continue;
+                    var st = lvl.getBlockState(n);
+                    if (st.isAir() && lvl.getBlockState(n.above()).isAir() && !World.lava(lvl.getBlockState(n.below()))) { if (cur != p) { prev.put(n, cur); end = n; } break; }
+                    if (d + 1 > max || !diggable(c, n) || !diggable(c, n.above())) continue;
+                    dist.put(n, d + 1); prev.put(n, cur); q.add(n);
+                }
+            }
+            if (end == null) return null;
+            var path = new ArrayList<BlockPos>();
+            for (var at = prev.get(end); at != null && !at.equals(p); at = prev.get(at)) path.add(at);
+            var out = new ArrayList<BlockPos>();
+            for (var at : path) { out.add(at); if (!lvl.getBlockState(at.above()).isAir()) out.add(at.above()); }
+            return out; // van de lucht naar de debris
+        }
+        /** Mag ik dit blok weghakken in een gang? Lucht mag ook (een gat in de gang). Geen lava of water binnen 2. */
+        static boolean diggable(Minecraft c, BlockPos q) {
+            var lvl = c.level; var st = lvl.getBlockState(q);
+            if (!st.getFluidState().isEmpty()) return false;
+            if (!st.isAir() && (st.getDestroySpeed(lvl, q) < 0 || st.getDestroySpeed(lvl, q) > 5 || World.id(st).matches(".*(gravel|sand|concrete_powder|magma_block)$"))) return false;
+            return !hotNear(lvl, q, 2);
+        }
+        /** Een gang naar y 15 (trap omlaag) of op y 15 rechtdoor, 24 blokken, in de veiligste richting. Null: kan nergens. */
+        private List<BlockPos> strip(Minecraft c) {
+            var lvl = c.level; var feet = c.player.blockPosition();
+            List<BlockPos> best = null;
+            var dirs = new ArrayList<>(List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST));
+            if (lastStrip != null) { dirs.remove(lastStrip); dirs.addFirst(lastStrip); }
+            for (var dir : dirs) {
+                var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0;
+                for (int k = 0; k < 24; k++) {
+                    var nx = at.relative(dir); if (nx.getY() > 15) nx = nx.below();
+                    boolean ok = true;
+                    for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!diggable(c, nx.above(up))) ok = false;
+                    // Niet boven een gat (grot, lavameer) uitkomen.
+                    if (lvl.getBlockState(nx.below()).isAir() || World.lava(lvl.getBlockState(nx.below()))) ok = false;
+                    if (!ok || nearBase(nx)) break;
+                    for (int up = 0; up <= (nx.getY() < at.getY() ? 2 : 1); up++) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable());
+                    at = nx; steps++;
+                }
+                if (steps >= 6 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
+            }
+            if (best != null && !best.isEmpty()) { lastStrip = lastDir; return best; }
+            return null;
+        }
+        private Direction lastStrip, lastDir;
         /** Het gangetje voor de laatst gevonden ore (van de lucht naar de ore toe, de ore zelf niet). */
         List<BlockPos> way = List.of();
         /** Ores mogen in de muur zitten; dirt en dergelijke niet (daar is genoeg van aan de oppervlakte). */

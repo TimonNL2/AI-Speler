@@ -457,7 +457,9 @@ public final class Brain {
                     failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
                         + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
                     // Eerst zelf nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
-                    if (!s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
+                    // Niet in de nether (gezien: het taalmodel stuurde hem naar een fortress en daarna naar het lavameer).
+                    boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
+                    if (!nether && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
                         say.accept("Dat lukte niet (" + s.info() + "). Ik bedenk een andere aanpak…");
                     } else if (stepRetries < 1 && !s.info().startsWith("Ik stop:")) {
@@ -692,6 +694,8 @@ public final class Brain {
         }
         return best;
     }
+    /** Hoeveel ik van dit item ken in mijn kisten (deze dimensie of niet). */
+    int known(String id) { int n = 0; if (memory != null) for (var ch : memory.chests()) n += ch.items().getOrDefault(id, 0); return n; }
     BlockPos xpFarm() {
         for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
         return null;

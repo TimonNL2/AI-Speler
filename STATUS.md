@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.84 debris: gang graven op y 15
+
+- **Door** Claude
+- **Aanleiding** Fase 2: "Geen vrijliggend ancient_debris gevonden" (0). Daarna stuurde het taalmodel hem naar een fortress en naar het lavameer. Ook nam hij templates en gold mee de nether in.
+- **Wat veranderde**
+  - `Dig.findDebris` met `bfsTunnel` (2 hoog, max 32, `diggable`: niet binnen 2 van lava).
+  - `strip`: trap naar y 15 en 24 rechtdoor, veiligste richting.
+  - Geen taalmodel-herstel in de nether.
+  - `Netherite`: eerst debris (`Brain.known`), en waardevolle spullen in een chest binnen 32.
+- **Getest** `java Build.java` (geen controle voor de gang zelf: BlockPos kan niet in de testklassen).
+- **Nog testen in het spel** alles hiervan, met de lava-veiligheid voorop.
+
 ## 2026-12-24 · KLAAR · 0.9.83 kistgeheugen niet leeg, xp farm slaan
 
 - **Door** Claude

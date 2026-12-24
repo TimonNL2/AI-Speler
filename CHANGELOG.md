@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.84
+
+Voor Minecraft 26.3 met Fabric API. Ancient debris zoeken zoals je dat zelf doet.
+
+- **Debris vinden:** hij zoekt ancient debris op y 8-24 binnen 64 blocks. Ligt het in de muur, dan graaft hij er een gang van 2 hoog heen, tot 32 blocks lang. Elk block van de gang ligt minstens 2 blocks van lava, en debris zelf minstens 3. In het logboek staat hoeveel debris hij zag en hoeveel daarvan veilig was.
+- **Zelf een gang graven:** ziet hij geen debris, dan graaft hij een trap omlaag naar y 15, en daar 24 blocks rechtdoor. Daarna kijkt hij opnieuw, tot 40 gangen lang. Hij gaat nooit boven een gat of lava uitkomen, en graaft niet door gravel of magma.
+- **Netherite:** eerst graaft hij alle debris die nodig is. Templates, gold en scrap laat hij in een chest vlakbij achter voor hij de nether in gaat.
+- **In de nether** vraagt hij het taalmodel niet meer om een nieuw plan als iets mislukt. Eerder stuurde dat hem naar een fortress en naar het lavameer.
+
 ## 0.9.83
 
 Voor Minecraft 26.3 met Fabric API.

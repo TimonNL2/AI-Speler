@@ -314,7 +314,7 @@ final class Gear implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) {
                     int f = fails.merge(subKey, 1, Integer::sum);
                     Log.d("GEAR", "netherite stap " + subKey + " lukte niet (" + f + "x): " + s.info());
-                    if (f >= 3) { skipped.add(ORDER.get(Math.min(i, ORDER.size() - 1)) + " (" + subKey + ")"); i++; fails.clear(); }
+                    if (f >= 3 && !subKey.equals("debris graven") && !subKey.equals("spullen thuislaten")) { skipped.add(ORDER.get(Math.min(i, ORDER.size() - 1)) + " (" + subKey + ")"); i++; fails.clear(); }
                 }
                 return Skills.Status.BUSY;
             }
@@ -329,6 +329,20 @@ final class Gear implements Skills.Task {
             for (var s : all(c)) { if (id(s).equals(nether)) have++; if (id(s).equals(piece)) dia = true; }
             if (have >= need) { i++; fails.clear(); return Skills.Status.BUSY; }
             if (!dia) { skipped.add(piece + " (geen diamond versie)"); i++; return Skills.Status.BUSY; }
+            // Eerst alle ancient debris (timon: "de ancient debris komt pas op het laatste"), en templates, gold en scrap
+            // laat ik thuis tot de debris er is: sterf ik in de nether, dan ben ik die niet kwijt.
+            int rem = 0; for (int k = i; k < ORDER.size(); k++) rem++;
+            rem -= have;
+            int scrapAll = Skills.count(c, Skills.item("minecraft:netherite_scrap")) + Skills.count(c, Skills.item("minecraft:ancient_debris")) + b.known("minecraft:netherite_scrap") + b.known("minecraft:ancient_debris")
+                + 4 * (Skills.count(c, Skills.item("minecraft:netherite_ingot")) + b.known("minecraft:netherite_ingot"));
+            if (scrapAll < 4 * rem && fails.getOrDefault("debris graven", 0) < 3) {
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> precious = st -> st.is(net.minecraft.world.item.Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || st.is(net.minecraft.world.item.Items.GOLD_INGOT)
+                    || st.is(net.minecraft.world.item.Items.NETHERITE_SCRAP) || st.is(net.minecraft.world.item.Items.NETHERITE_INGOT) || st.is(net.minecraft.world.item.Items.EMERALD);
+                var box = Skills.count(c, precious) > 0 && fails.getOrDefault("spullen thuislaten", 0) < 2 ? b.chestNear(c, 32) : null;
+                if (box != null) { start("spullen thuislaten", new Skills.Chest(box, false, precious, 64 * 27, "Templates en gold thuislaten")); return Skills.Status.BUSY; }
+                start("debris graven", b.makeTask(c, new Plan.Maak("ancient_debris", Math.min(4 * rem - scrapAll, 16))));
+                return Skills.Status.BUSY;
+            }
             if (Skills.count(c, Skills.item("minecraft:netherite_upgrade_smithing_template")) < 1) {
                 var f = b.fetchTask(c, "minecraft:netherite_upgrade_smithing_template", Math.min(ORDER.size() - i, 9));
                 start("templates halen", f != null ? f : Skills.failing("Ik ken geen kist met netherite upgrade templates."));
