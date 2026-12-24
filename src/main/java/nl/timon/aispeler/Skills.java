@@ -789,7 +789,7 @@ final class Skills {
             var have = new HashSet<>(todo);
             for (int y = yTop; y >= from; y--) for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
                 var q = new BlockPos(x, y, z);
-                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                if (have.contains(q) || !World.has(c.level, q)) continue;
                 var st = c.level.getBlockState(q);
                 if (st.isAir() || !wanted.test(st)) continue;
                 if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
@@ -800,7 +800,7 @@ final class Skills {
         protected BlockPos nextTarget(Minecraft c) {
             if (todo.isEmpty() && !later.isEmpty() && !retried) { retried = true; todo.addAll(later); later.clear(); }
             todo.removeIf(p -> {
-                if (!c.level.hasChunkAt(p)) { skipped++; return true; }
+                if (!World.has(c.level, p)) { skipped++; return true; }
                 var s = c.level.getBlockState(p);
                 if (s.isAir()) { empty++; return true; }
                 return !want(p, s);
@@ -835,7 +835,7 @@ final class Skills {
             if (old == Long.MIN_VALUE) return false;
             var have = new HashSet<>(todo); int added = 0;
             for (var q : rowCells(area, alongX, oTop, layerH, oLine)) {
-                if (have.contains(q) || !c.level.hasChunkAt(q)) continue;
+                if (have.contains(q) || !World.has(c.level, q)) continue;
                 var st = c.level.getBlockState(q);
                 if (st.isAir() || !wanted.test(st) || !safe(c, q)) continue;
                 if (rechecked.merge(q, 1, Integer::sum) > 2) continue;
@@ -1288,7 +1288,7 @@ final class Skills {
             for (int y = -12; y <= 24; y++) for (int z = -radius; z <= radius; z++) for (int x = -radius; x <= radius; x++) {
                 if (area != null) { if (x + radius > area.x2() - area.x1() || z + radius > area.z2() - area.z1() || y + 12 > area.y2() - area.y1()) continue; mp.set(area.x1() + x + radius, area.y1() + y + 12, area.z1() + z + radius); }
                 else mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
-                if (!c.level.hasChunkAt(mp)) continue;
+                if (!World.has(c.level, mp)) continue;
                 var s = c.level.getBlockState(mp);
                 if (!match(s) || rejected.contains(mp)) continue;
                 // De onderste stam van een boom staat op aarde of gras.
@@ -1441,7 +1441,7 @@ final class Skills {
     static BlockPos standNear(Minecraft c, BlockPos t) {
         var lvl = c.level;
         java.util.function.Predicate<BlockPos> free = q -> lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty() && lvl.getBlockState(q).getFluidState().isEmpty();
-        if (!lvl.hasChunkAt(t) || free.test(t) && free.test(t.above())) return t;
+        if (!World.has(lvl, t) || free.test(t) && free.test(t.above())) return t;
         BlockPos best = null; double bd = Double.MAX_VALUE;
         for (int dy = -1; dy <= 3; dy++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             var q = t.offset(dx, dy, dz);
@@ -2084,7 +2084,7 @@ final class Skills {
         var l = c.level; var me = c.player.blockPosition();
         java.util.function.Predicate<BlockPos> open = q -> l.getBlockState(q).getCollisionShape(l, q).isEmpty();
         var path = WorldMap.shore(new int[] { me.getX(), me.getY(), me.getZ() },
-            a -> { var q = new BlockPos(a[0], a[1], a[2]); return l.hasChunkAt(q) && open.test(q) && open.test(q.above()) && (!strict || c.player.isInLava() || !World.lava(l.getBlockState(q))); },
+            a -> { var q = new BlockPos(a[0], a[1], a[2]); return World.has(l, q) && open.test(q) && open.test(q.above()) && (!strict || c.player.isInLava() || !World.lava(l.getBlockState(q))); },
             a -> { int g = landGrade(c, new BlockPos(a[0], a[1], a[2])); return strict && g == 1 ? 0 : g; }, radius, 40_000);
         if (path == null) return List.of();
         var out = new ArrayList<BlockPos>(); for (var a : path) out.add(new BlockPos(a[0], a[1], a[2]));
@@ -2286,7 +2286,7 @@ final class Skills {
         static List<BlockPos> near(Minecraft c, BlockPos to) {
             var r = nearTo(c, to); if (r != null) return r;
             // Het doel zelf is half dicht (slab, trapdoor, rand van een blok): naar het vrije vakje ernaast, en het laatste stukje recht.
-            var l = c.level; if (!l.hasChunkAt(to) || Unstuck.free(c, to)) return null;
+            var l = c.level; if (!World.has(l, to) || Unstuck.free(c, to)) return null;
             BlockPos best = null; double bd = 1e9;
             for (var q : BlockPos.betweenClosed(to.offset(-2, -1, -2), to.offset(2, 2, 2))) { double d = q.distSqr(to); if (d < bd && Unstuck.free(c, q)) { bd = d; best = q.immutable(); } }
             if (best == null || (r = nearTo(c, best)) == null) return null;
@@ -2296,7 +2296,7 @@ final class Skills {
         }
         private static List<BlockPos> nearTo(Minecraft c, BlockPos to) {
             var l = c.level; var me = c.player.blockPosition();
-            if (me.distSqr(to) > 24 * 24 || me.equals(to) || !l.hasChunkAt(to)) return null;
+            if (me.distSqr(to) > 24 * 24 || me.equals(to) || !World.has(l, to)) return null;
             String dim = l.dimension().identifier().toString(); var w = new World(l);
             var r = WorldMap.near(new int[] { me.getX(), me.getY(), me.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() }, p -> {
                 var q = new BlockPos(p[0], p[1], p[2]);
@@ -2314,7 +2314,7 @@ final class Skills {
             var u = d.scale(1 / len); var box = p.getBoundingBox().deflate(.03);
             for (double t = .25; t <= Math.min(max, len - .8); t += .25) {
                 var q = p.position().add(u.scale(t));
-                if (!c.level.hasChunkAt(BlockPos.containing(q))) return true;
+                if (!World.has(c.level, BlockPos.containing(q))) return true;
                 if (!c.level.noCollision(p, box.move(u.scale(t)))) return false;
             }
             return true;
@@ -2363,7 +2363,7 @@ final class Skills {
                 if (dist < least || dist > 14) continue;
                 double sc = dy * 1.5 - Math.hypot(dx, dz) * .4; if (sc <= bs) continue;
                 var q = me.offset(dx, dy, dz);
-                if (!l.hasChunkAt(q) || !Unstuck.free(c, q) || Resources.Dig.hotNear(l, q, 3)) continue;
+                if (!World.has(l, q) || !Unstuck.free(c, q) || Resources.Dig.hotNear(l, q, 3)) continue;
                 var to = Vec3.atBottomCenterOf(q);
                 if (!bodyFree(c, to, 16) || Fly.hotAhead(c, to.subtract(p), 16) != null) continue;
                 bs = sc; best = q;

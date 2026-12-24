@@ -37,8 +37,8 @@ final class OwnStore implements Skills.Task {
             var at = new BlockPos(s[0], s[1], s[2]);
             if (!Memory.sameLabel(Memory.current.label(b.dim(), s[0], s[1], s[2]), LABEL)) continue;
             // Weggehaald door iemand: label ook weg.
-            if (c.level.hasChunkAt(at) && c.level.getBlockState(at).isAir()) { Memory.current.forgetAt(b.dim(), s[0], s[1], s[2]); Log.d("EIGENKIST", "kist op " + at.toShortString() + " is weg: label vergeten"); continue; }
-            if (c.level.hasChunkAt(at) && !World.id(c.level.getBlockState(at)).endsWith("chest")) continue;
+            if (World.has(c.level, at) && c.level.getBlockState(at).isAir()) { Memory.current.forgetAt(b.dim(), s[0], s[1], s[2]); Log.d("EIGENKIST", "kist op " + at.toShortString() + " is weg: label vergeten"); continue; }
+            if (World.has(c.level, at) && !World.id(c.level.getBlockState(at)).endsWith("chest")) continue;
             out.add(at);
         }
         out.sort(Comparator.comparingDouble(q -> q.distSqr(c.player.blockPosition())));
@@ -57,6 +57,7 @@ final class OwnStore implements Skills.Task {
         }
         var all = boxes(b, c); var g = Memory.current.ownStore(b.dim());
         int have = whole(c, g, all);
+        if (all.isEmpty() && have > 0) all = boxes(b, c); // labels net hersteld
         if (what == null ? !look && have >= want : left(c) == 0) return Skills.Status.done(what != null || all.isEmpty() ? "" : "Mijn eigen opslag staat er: " + have + " dubbele kisten bij " + all.getFirst().toShortString() + ".");
         all.removeIf(q -> full.stream().anyMatch(f -> f.closerThan(q, 1.5)));
         if (what != null && !all.isEmpty()) {
@@ -119,11 +120,16 @@ final class OwnStore implements Skills.Task {
             return new Skills.Mine(List.of(p), bs -> World.id(bs).equals("minecraft:chest"), "Losse chest oppakken", new net.minecraft.world.phys.AABB(p).inflate(2));
         }))));
     }
-    private static boolean chest(Minecraft c, BlockPos p) { return c.level.hasChunkAt(p) && World.id(c.level.getBlockState(p)).equals("minecraft:chest"); }
+    private static boolean chest(Minecraft c, BlockPos p) { return World.has(c.level, p) && World.id(c.level.getBlockState(p)).equals("minecraft:chest"); }
     /** Hele dubbele kisten: in mijn rijen kijk ik naar de blokken zelf en geef ik een helft zonder label alsnog een label. */
     private int whole(Minecraft c, int[] g, List<BlockPos> all) {
-        if (g == null || !c.level.hasChunkAt(new BlockPos(g[0], g[1], g[2]))) return doubles(all.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList());
+        if (g == null || !World.has(c.level, new BlockPos(g[0], g[1], g[2]))) return doubles(all.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList());
         int n = 0;
+        int whole = 0; for (var o : slots(g)) if (chest(c, o) && chest(c, o.east()) && joined(c, o)) whole++;
+        if (lost(all.size(), whole)) {
+            Log.d("EIGENKIST", "labels van mijn " + whole + " dubbele kisten waren weg: hersteld");
+            for (var o : slots(g)) if (chest(c, o) && chest(c, o.east()) && joined(c, o)) for (var q : List.of(o, o.east())) if (Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag")) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
+        }
         for (var o : slots(g)) {
             boolean l = chest(c, o), r = chest(c, o.east()); if (l && r && joined(c, o)) n++;
             for (var q : List.of(o, o.east())) if (empty(c, q) && Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag") && l && r) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
@@ -131,6 +137,8 @@ final class OwnStore implements Skills.Task {
         }
         return n;
     }
+    /** Geen enkel label meer, maar precies in mijn rijen staan er minstens 4: dan zijn die van mij en is alleen het label kwijt. */
+    static boolean lost(int labelled, int standing) { return labelled == 0 && standing >= 4; }
     private static Skills.Task step(BlockPos at) {
         return new Skills.Later("Ervoor gaan staan", () -> chest(Minecraft.getInstance(), at) ? new Skills.Wait(0) : new Skills.Optional(new Skills.Walk(at.relative(face(), 2), .5, null), "Ervoor gaan staan"));
     }
@@ -211,7 +219,7 @@ final class OwnStore implements Skills.Task {
     }
     private static boolean mineAt(Minecraft c, BlockPos p) { return chest(c, p) && Memory.sameLabel(Memory.current.label(c.level.dimension().identifier().toString(), p.getX(), p.getY(), p.getZ()), LABEL); }
     private static boolean cell(Minecraft c, BlockPos p, boolean strict) {
-        var lvl = c.level; if (!lvl.hasChunkAt(p)) return false;
+        var lvl = c.level; if (!World.has(lvl, p)) return false;
         var s = lvl.getBlockState(p);
         return s.canBeReplaced() && s.getFluidState().isEmpty() && open(lvl, p.above()) && open(lvl, p.above(2)) && lvl.getBlockEntity(p.below()) == null
             && (strict ? ground(World.id(lvl.getBlockState(p.below()))) : !lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() && !World.usable(lvl.getBlockState(p.below())));

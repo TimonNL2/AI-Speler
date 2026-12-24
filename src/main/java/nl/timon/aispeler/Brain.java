@@ -469,7 +469,7 @@ public final class Brain {
         if (!memory.mayTake(ch)) return false;
         var lvl = Minecraft.getInstance().level; var at = new BlockPos(ch.x(), ch.y(), ch.z());
         // Alleen te zien als dat stuk wereld geladen is; daarna onthouden (gezien: hij vloog er van 800 blocks ver weer heen).
-        if (ch.dim().equals(dim) && lvl != null && lvl.hasChunkAt(at)) memory.hot(ch, World.hot(lvl, at));
+        if (ch.dim().equals(dim) && lvl != null && World.has(lvl, at)) memory.hot(ch, World.hot(lvl, at));
         return !memory.hot(ch);
     }
     private long burnSince; private float burnHealth;
@@ -1203,7 +1203,7 @@ public final class Brain {
             if (d >= bd) continue;
             if (not.contains(q) || World.hot(c.level, q)) continue; // nooit een kist naast lava of vuur
             String bid = World.id(c.level.getBlockState(q)); // geen hopper (gezien: een volle hopper als "kist")
-            if (c.level.hasChunkAt(q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
+            if (World.has(c.level, q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
             bd = d; best = q;
         }
         return best;

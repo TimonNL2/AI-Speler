@@ -1242,6 +1242,7 @@ public class Tests {
         ok(way.size() <= 11 && steps && home.getLast()[0] == 0 && home.getLast()[1] == 60 && home.size() < 25, "spoor omlaag: zijgang valt eruit en terug is aaneengesloten");
         Crumbs.add(way, new int[] { 500, 64, 500 }); ok(way.size() == 1, "spoor: na een sprong opnieuw");
         ok(DigOut.ground(-48, 64, 65, 63, 66) == 63 && DigOut.ground(70, 64, 65, 63, 66) == 70 && DigOut.ground(40, 64, 65, 40, 41) == 40, "onderin mijn schacht is de grond de rand erboven");
+        ok(OwnStore.lost(0, 11) && !OwnStore.lost(2, 11) && !OwnStore.lost(0, 3), "eigen opslag: labels alleen herstellen als ze allemaal weg zijn en de rijen er staan");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.60
+
+- Aanleiding uit het spel: vanaf de xp farm vergat hij alle 16 labels van zijn eigen opslag. Oorzaak: `ClientLevel.hasChunk` is altijd waar, dus een niet geladen chunk telde als lucht. Dat zat op 36 plekken, ook bij de lava-controle van kisten.
+- Aangepast: overal `World.has` (vraagt de chunk source), `OwnStore.lost` herstelt labels in de eigen rijen.
+- Nieuwe hoofdtaak van timon: een lijst zo groot als de pumpkin schematic in ongeveer 1,5 uur. De armor set ligt stil. De pumpkin-thread meet de tijd per materiaal, daarna volgen de versnellingen.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.59
 
 - Aanleiding uit het spel: op y -55 geen weg omhoog terwijl de eigen trap vlakbij lag, en de controle na 6 s brak het naar buiten gaan af.

@@ -21,7 +21,7 @@ final class World implements Pathfinder.Grid {
     World(ClientLevel level) { this.level = level; }
 
     private BlockState at(int x, int y, int z) { return level.getBlockState(mp.set(x, y, z)); }
-    @Override public boolean loaded(int x, int y, int z) { return y >= level.getMinY() && y < level.getMaxY() && level.hasChunkAt(mp.set(x, y, z)); }
+    @Override public boolean loaded(int x, int y, int z) { return y >= level.getMinY() && y < level.getMaxY() && World.has(level, mp.set(x, y, z)); }
     @Override public boolean passable(int x, int y, int z) {
         var s = at(x, y, z);
         return (s.getCollisionShape(level, mp).isEmpty() || door(s)) && !s.getFluidState().is(Fluids.LAVA) && !s.getFluidState().is(Fluids.FLOWING_LAVA);
@@ -68,10 +68,14 @@ final class World implements Pathfinder.Grid {
     }
     static boolean lava(BlockState s) { var f = s.getFluidState(); return f.is(Fluids.LAVA) || f.is(Fluids.FLOWING_LAVA); }
     static boolean log(BlockState s) { return s.is(BlockTags.LOGS); }
+    /** Is dit stuk wereld echt geladen? Niet hasChunkAt gebruiken: dat is in de client altijd waar, en een niet geladen stuk leest als
+     * lucht (24-12: daardoor vergat hij van 1000 blocks ver de labels van zijn 16 kisten). */
+    static boolean has(net.minecraft.world.level.Level lvl, BlockPos p) { return has(lvl, p.getX() >> 4, p.getZ() >> 4); }
+    static boolean has(net.minecraft.world.level.Level lvl, int cx, int cz) { return lvl != null && lvl.getChunkSource().hasChunk(cx, cz); }
     /** Lava, vuur of magma binnen 2 blokken opzij en tot 3 erboven: daar ga ik niet hangen om een kist te openen.
      * Niet geladen telt als niet heet (ik kijk opnieuw als ik er ben). */
     static boolean hot(net.minecraft.world.level.Level lvl, net.minecraft.core.BlockPos p) {
-        if (lvl == null || !lvl.hasChunkAt(p)) return false;
+        if (lvl == null || !World.has(lvl, p)) return false;
         for (var q : net.minecraft.core.BlockPos.betweenClosed(p.offset(-3, -2, -3), p.offset(3, 4, 3))) {
             if (!lvl.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) {
                 String id = id(lvl.getBlockState(q));

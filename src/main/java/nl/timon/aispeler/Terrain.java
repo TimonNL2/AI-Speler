@@ -27,7 +27,7 @@ final class Terrain {
             for (int z = z0 - 1; z <= z1 + 1; z++)
                 for (int x = x0 - 1; x <= x1 + 1; x++) {
                     mp.set(x, y, z);
-                    if (!lvl.hasChunkAt(mp)) continue;
+                    if (!World.has(lvl, mp)) continue;
                     var s = lvl.getBlockState(mp);
                     boolean inside = x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1;
                     if (World.lava(s)) lava++;
@@ -67,7 +67,7 @@ final class Terrain {
 
     static boolean standable(Minecraft c, BlockPos f) {
         var lvl = c.level;
-        if (!lvl.hasChunkAt(f)) return false;
+        if (!World.has(lvl, f)) return false;
         var below = lvl.getBlockState(f.below());
         return lvl.getBlockState(f).getCollisionShape(lvl, f).isEmpty() && lvl.getBlockState(f.above()).getCollisionShape(lvl, f.above()).isEmpty()
             && lvl.getBlockState(f).getFluidState().isEmpty() && !below.getCollisionShape(lvl, f.below()).isEmpty() && !World.danger(below);

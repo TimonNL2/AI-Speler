@@ -101,7 +101,7 @@ final class DigOut implements Skills.Task {
     public void reset() { if (stairs) sub.reset(); else sub = null; }
 
     private int look(Minecraft c, BlockPos q) {
-        var l = c.level; if (!l.hasChunkAt(q)) return -1;
+        var l = c.level; if (!World.has(l, q)) return -1;
         var st = l.getBlockState(q);
         if (up && st.getCollisionShape(l, q).isEmpty() && st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return Resources.Dig.hotNear(l, q, 1) ? -1 : 0;
         if (st.getCollisionShape(l, q).isEmpty()) return st.getFluidState().isEmpty() && !Resources.Dig.hotNear(l, q, 1) && !World.danger(st) ? 0 : -1;

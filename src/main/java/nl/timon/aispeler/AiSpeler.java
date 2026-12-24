@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.59";
+    static final String VERSION = "0.15.60";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -836,7 +836,7 @@ public final class AiSpeler implements ClientModInitializer {
     }
     private void scanChunk(Minecraft c, int cx, int cz) {
         var lvl = c.level;
-        if (!lvl.hasChunk(cx, cz)) { scanned.remove(((((long) cx) << 32) ^ (cz & 0xffffffffL)) ^ dim.hashCode()); return; }
+        if (!World.has(lvl, cx, cz)) { scanned.remove(((((long) cx) << 32) ^ (cz & 0xffffffffL)) ^ dim.hashCode()); return; }
         var ground = new HashMap<String, Integer>(); var ores = new TreeMap<String, Integer>();
         int water = 0, lava = 0, trees = 0; long top = 0;
         var mp = new BlockPos.MutableBlockPos();

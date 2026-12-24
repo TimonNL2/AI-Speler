@@ -465,7 +465,7 @@ public final class Recorder {
             for (int z = -RADIUS; z <= RADIUS; z++)
                 for (int x = -RADIUS; x <= RADIUS; x++) {
                     mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
-                    String id = c.level.hasChunkAt(mp) ? block(c.level.getBlockState(mp)) : "?";
+                    String id = World.has(c.level, mp) ? block(c.level.getBlockState(mp)) : "?";
                     if (id.equals("minecraft:lava")) lava++;
                     else if (id.equals("minecraft:water")) water++;
                     ids[Cube.index(x, y, z, RADIUS)] = id;

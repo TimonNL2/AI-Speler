@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.60
+
+- Hij ziet nu echt of een stuk wereld geladen is. Daardoor vergeet hij van ver geen labels van kisten meer, en onthoudt hij welke kisten naast lava staan.
+- Zijn de labels van zijn eigen opslag weg maar staan de rijen er nog, dan zet hij die labels zelf terug.
+
 ## 0.15.59
 
 - Hij onthoudt zijn weg omlaag onder de grond en gaat langs dezelfde weg terug, ook na een herstart.

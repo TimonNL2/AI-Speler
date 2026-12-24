@@ -309,7 +309,7 @@ final class Resources {
         private BlockPos cave(Minecraft c, BlockPos me) {
             var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE; var mp = new BlockPos.MutableBlockPos();
             for (int x = -72; x <= 72; x++) for (int z = -72; z <= 72; z++) {
-                if (!lvl.hasChunk((me.getX() + x) >> 4, (me.getZ() + z) >> 4)) continue;
+                if (!World.has(lvl, (me.getX() + x) >> 4, (me.getZ() + z) >> 4)) continue;
                 for (int y = Math.min(me.getY(), 80); y > -56; y--) {
                     mp.set(me.getX() + x, y, me.getZ() + z);
                     double d = x * x + z * z + (me.getY() - y) * (double) (me.getY() - y);
@@ -478,7 +478,7 @@ final class Resources {
         }
         /** Een plek naast het portaal op dezelfde hoogte om heen te gaan (als de wereld daar geladen is), anders het portaal zelf. */
         static BlockPos beside(Minecraft c, BlockPos portal) {
-            var lvl = c.level; if (!lvl.hasChunkAt(portal)) return portal;
+            var lvl = c.level; if (!World.has(lvl, portal)) return portal;
             for (int r = 1; r <= 3; r++) for (var d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy >= -1; dy--) {
                 var p = portal.relative(d, r).above(dy);
                 if (World.id(lvl.getBlockState(p)).endsWith("nether_portal") || !lvl.getBlockState(p).getCollisionShape(lvl, p).isEmpty() || !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
@@ -491,7 +491,7 @@ final class Resources {
         /** Het echte portaalblok bij de onthouden plek (binnen 8 blokken): de plek uit het geheugen is waar je stond toen je
          * erdoor ging, en dat kan een blok of meer naast het portaal zijn (gezien: een leeg frame naast je echte portaal). */
         static BlockPos realPortal(Minecraft c, BlockPos at) {
-            if (!c.level.hasChunkAt(at)) return at;
+            if (!World.has(c.level, at)) return at;
             BlockPos best = null; double bd = 1e9;
             for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) {
                 if (!World.id(c.level.getBlockState(q)).endsWith("nether_portal")) continue;
@@ -505,7 +505,7 @@ final class Resources {
         private int lightTries; private long lightT; private Skills.ToHotbar toHotbar;
         private String relight(Minecraft c, Hands h, BlockPos at) {
             var lvl = c.level;
-            if (!lvl.hasChunkAt(at) || c.player.blockPosition().distSqr(at) > 6 * 6) return null; // eerst erheen
+            if (!World.has(lvl, at) || c.player.blockPosition().distSqr(at) > 6 * 6) return null; // eerst erheen
             for (var q : BlockPos.betweenClosed(at.offset(-8, -4, -8), at.offset(8, 4, 8))) if (World.id(lvl.getBlockState(q)).endsWith("nether_portal")) return null;
             // Onderkant van het frame: obsidian onder de plek waar je stond.
             BlockPos floor = null;
@@ -768,7 +768,7 @@ final class Resources {
             var lvl = c.level; var tops = new ArrayList<double[]>(); boolean fly = Skills.Fly.canFly(c);
             for (int dx = -32; dx <= 32; dx += 4) for (int dz = -32; dz <= 32; dz += 4) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
-                if (!lvl.hasChunkAt(new BlockPos(x, 64, z))) continue;
+                if (!World.has(lvl, new BlockPos(x, 64, z))) continue;
                 var top = new BlockPos(x, lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
                 if (top.getY() <= 60 || !World.id(lvl.getBlockState(top)).matches("minecraft:(grass_block|dirt|coarse_dirt|podzol|stone|andesite|diorite|granite|mycelium)")) continue;
                 int stop = fly ? Shaft.reach(c, top, level) : top.getY();
@@ -1057,7 +1057,7 @@ final class Resources {
                 // Niets nieuws meer, maar er liggen hier nog blokken die ik eerder oversloeg: nog een ronde, zolang er elke ronde iets
                 // bijkomt (en hooguit één ronde zonder opbrengst). Pas daarna ergens anders heen.
                 if (found.isEmpty() && !debris() && !tried.isEmpty() && rounds < 8 && got > roundGot) {
-                    int n = 0; for (var q : tried) if (c.level.hasChunkAt(q) && is(World.id(c.level.getBlockState(q)))) n++;
+                    int n = 0; for (var q : tried) if (World.has(c.level, q) && is(World.id(c.level.getBlockState(q)))) n++;
                     if (n > 0) { rounds++; roundGot = got; stucks = 0; tried.clear(); Log.d("GRAVEN", "er liggen hier nog " + n + " " + block.replace("minecraft:", "") + ": nog een ronde (" + rounds + ")"); return Skills.Status.BUSY; }
                 }
                 if (found.isEmpty()) {
@@ -1155,7 +1155,7 @@ final class Resources {
             if ((long) (ax1 - ax0 + 1) * (ay1 - ay0 + 1) * (az1 - az0 + 1) > 2_000_000) { ax0 = -r; ax1 = r; ay0 = -24; ay1 = 16; az0 = -r; az1 = r; }
             for (int y = ay0; y <= ay1; y++) for (int z = az0; z <= az1; z++) for (int x = ax0; x <= ax1; x++) {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
-                if (!lvl.hasChunkAt(mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
+                if (!World.has(lvl, mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 double d = x * x + z * z + y * y * 3;
                 if (d >= bd || !poor.isEmpty() && poor.stream().anyMatch(b -> b.distSqr(mp) < 16 * 16) || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
@@ -1220,7 +1220,7 @@ final class Resources {
             var mp = new BlockPos.MutableBlockPos();
             for (int y = Math.max(lo(), lvl.getMinY()); y <= hi(); y++) for (int z = -64; z <= 64; z++) for (int x = -64; x <= 64; x++) {
                 mp.set(feet.getX() + x, y, feet.getZ() + z);
-                if (!lvl.hasChunkAt(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
+                if (!World.has(lvl, mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 raw++;
                 if (tried.contains(mp) || NO_ROUTE.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
                 cands.add(mp.immutable());

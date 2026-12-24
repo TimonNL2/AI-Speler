@@ -152,7 +152,7 @@ final class Gather implements Skills.Task {
         // Een kist die nog niet geladen of te ver is, telt niet; van een dubbele kist is één helft genoeg.
         var list = new ArrayList<BlockPos>();
         for (var q : spots) {
-            if (base != null && q.distSqr(base) > 96 * 96 || !c.level.hasChunkAt(q) || !(c.level.getBlockEntity(q) instanceof Container)) continue;
+            if (base != null && q.distSqr(base) > 96 * 96 || !World.has(c.level, q) || !(c.level.getBlockEntity(q) instanceof Container)) continue;
             var st = c.level.getBlockState(q); var tp = net.minecraft.world.level.block.ChestBlock.TYPE;
             if (st.hasProperty(tp) && st.getValue(tp) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE && list.contains(q.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)))) continue;
             list.add(q);
@@ -1264,7 +1264,7 @@ final class Gather implements Skills.Task {
         var found = new ArrayList<BlockPos>();
         int cx = base.getX() >> 4, cz = base.getZ() >> 4;
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            if (!c.level.hasChunk(cx + dx, cz + dz)) continue;
+            if (!World.has(c.level, cx + dx, cz + dz)) continue;
             for (var be : c.level.getChunk(cx + dx, cz + dz).getBlockEntities().values()) {
                 if (!(be instanceof Container)) continue;
                 var p = be.getBlockPos();
