@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.36.1
+
+- Nieuwe opdracht: "@ai verzamel 4 warped_stem, 8 moss_block, 16 clay in kist test vers". Een eigen lijst in één keer, in shulkers in de kist met dat label (zelf neergezet als die er niet is). Met "vers" komt niets van de lijst uit je voorraad: alles zelf uit de wereld.
+
 ## 0.15.36
 
 - Diep onder de grond en het doel ligt boven: hij zoekt zelf een weg naar boven tot in de open lucht en hakt zich erdoor. Nooit langs lava en niet bij gebouwen. Eerst vloog hij door de grot terug en liep daar vast.

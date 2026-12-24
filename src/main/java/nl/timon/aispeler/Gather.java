@@ -176,6 +176,9 @@ final class Gather implements Skills.Task {
         returning = storing = false;
     }
     private int clears;
+    /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
+    boolean fresh;
+    private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
     private final Set<BlockPos> placed = new HashSet<>();
@@ -314,7 +317,8 @@ final class Gather implements Skills.Task {
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
                 // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
                 if (k.endsWith("shulker_box")) return;
-                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); m.merge(id, memory.shulkerStock(ch, id), Integer::sum); return; }
+                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); if (!freshSkip(id)) m.merge(id, memory.shulkerStock(ch, id), Integer::sum); return; }
+                if (freshSkip(k)) return;
                 if (!k.contains("#") && !k.contains(":leeg")) m.merge(k, v, Integer::sum); });
         }
         return m;
@@ -1014,6 +1018,7 @@ final class Gather implements Skills.Task {
     /** Ophaaltaken voor een grondstof: eerst losse items uit kisten, dan uit shulkers in kisten. */
     private record Src(Memory.Chest ch, boolean sh, double cost) {}
     private void fetch(Minecraft c, String id, int need, List<Skills.Task> tasks) {
+        if (freshSkip(id)) return;
         // Dichtbij eerst, los én in shulkers samen; een shulker kost wat meer werk (telt als 24 blokken verder).
         // Eerder kwamen eerst alle losse items, ook 300 blokken ver, terwijl er een shulker vol lag op 10 blokken.
         var me = c.player.blockPosition();

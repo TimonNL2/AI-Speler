@@ -86,6 +86,9 @@ public class Tests {
         ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.GaNaar g && g.doel().equals(new Plan.Pos(10, 64, -20)), "plek opzoeken");
         ok(p.steps().get(1) instanceof Plan.Hak h && h.aantal() == 192 && h.straal() == 24, "hakken met standaardstraal");
         ok(!p.risico(), "hakken en lopen vragen geen bevestiging");
+        var lj = Plan.quickList("verzamel 4 warped_stem, 8 moss, 16 clay en 2 powder_snow_bucket in kist test vers");
+        ok(lj != null && lj.items().size() == 4 && lj.items().get("clay_ball") == 16 && lj.items().get("moss_block") == 8 && lj.kist().equals("test") && lj.vers(), "lijst-opdracht met kist en vers");
+        ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
         var qz = Plan.parse("{\"stappen\":[{\"actie\":\"mine_erts\",\"item\":\"quartz\",\"aantal\":900}]}", c);
         ok(qz.steps().get(0) instanceof Plan.Maak m && m.item().equals("quartz") && m.aantal() == 900, "mine_erts quartz wordt verzamelen, geen diamond");
         var dig = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[9,55,9],\"blok\":\"minecraft:stone\"}]}", c);

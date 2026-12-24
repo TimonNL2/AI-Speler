@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.36.1
+
+- Veranderd: `Plan.Lijst` + `Plan.quickList`; `Brain` start daarmee `Gather` met shulkers en doelkist; `Gather.fresh` slaat voorraad over voor lijst-items en grondstoffen.
+- Getest: bouw en controles (nieuwe controle: lijst-opdracht).
+- Nog in het spel testen: testronde met de gemengde lijst, drie keer op rij zonder hulp.
+
 ## 2026-12-24 0.15.36
 
 - Gezien op 0.15.34: moss 22 van 22 zelf gehaald. Daarna vast in een grot met water, "geen route op de kaart", en tegen het plafond blijven zwemmen; met de hand bevrijd.

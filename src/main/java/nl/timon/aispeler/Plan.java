@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst {
         String titel();
         default boolean risico() { return false; }
     }
@@ -49,6 +49,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return naam + " gebruiken (" + minuten + " min)"; }
     }
     /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
+    /** Een eigen lijst losse items in één opdracht, in shulkers in de kist met dit label. vers: niets uit je voorraad, alles zelf halen. */
+    record Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers) implements Step {
+        public String titel() { return "Verzamel " + items.size() + " soorten" + (vers ? " (vers)" : "") + " in kist " + kist; }
+    }
     record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist) implements Step {
         Materialen() { this("", false, "", ""); }
         Materialen(String naam, boolean shulkers) { this(naam, shulkers, "", ""); }
@@ -304,6 +308,23 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static Pos coords(String p) {
         var m = java.util.regex.Pattern.compile("^(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(p.strip());
         return m.matches() ? new Pos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))) : null;
+    }
+    /** "verzamel 4 warped_stem, 8 moss_block en 16 clay in kist test vers": een lijst van minstens twee items, of null. */
+    static Lijst quickList(String text) {
+        String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]$", "");
+        var m = java.util.regex.Pattern.compile("^(?:kan je |kun je |wil je )?(?:verzamel|haal)(?:en)? (.+?)(?: in (?:de )?kist (?:met (?:het )?label )?\"?([a-z0-9 _-]+?)\"?)?( vers| zelf)?$").matcher(t);
+        if (!m.matches()) return null;
+        var items = new java.util.LinkedHashMap<String, Integer>();
+        for (var part : m.group(1).split("\\s*(?:,|\\ben\\b)\\s*")) {
+            var pm = java.util.regex.Pattern.compile("^(\\d{1,4})x? ([a-z_ ]+)$").matcher(part.strip());
+            if (!pm.matches()) return null;
+            String w = pm.group(2).strip().replace(' ', '_'); w = SMELT_NL.getOrDefault(w, w);
+            if (w.matches(".*(stem|log|bucket|ball|block)s")) w = w.substring(0, w.length() - 1); // nether_bricks, oak_planks blijven zo
+            if (w.equals("clay")) w = "clay_ball"; if (w.equals("moss")) w = "moss_block"; if (w.equals("powder_snow")) w = "powder_snow_bucket";
+            items.merge(w, Math.max(1, Math.min(Integer.parseInt(pm.group(1)), 64 * 27)), Integer::sum);
+        }
+        if (items.size() < 2) return null;
+        return new Lijst(items, m.group(2) == null ? "test" : m.group(2).strip(), m.group(3) != null);
     }
     /** "verzamel 20 clay_ball", "haal 64 sand", "hak 32 oak logs": iets uit de wereld (of je kisten) halen, of null. Gezien: het
      * taalmodel maakte hier alleen "ga naar clay" van en zei toen "Klaar". */

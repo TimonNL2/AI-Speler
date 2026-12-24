@@ -1536,6 +1536,15 @@ public final class Brain {
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
+            case Plan.Lijst l -> {
+                memory.target(l.kist());
+                var want = new LinkedHashMap<String, Integer>();
+                l.items().forEach((k, v) -> want.put("minecraft:" + k, v));
+                say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + ", in shulkers in de kist \"" + l.kist() + "\".");
+                var g = new Gather("lijst " + l.kist(), want, memory, dim, say, true, "", l.kist());
+                g.fresh = l.vers();
+                yield withStore(c, g);
+            }
             case Plan.Materialen m -> {
                 if (m.kist() != null && !m.kist().isBlank()) memory.target(m.kist());
                 var list = ClientMods.litematicaMaterials(m.naam());
