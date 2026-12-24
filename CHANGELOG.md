@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.28
+
+- Je AI-model krijgt bij elke keuze en opdracht de kennis mee die erbij past: volgorde van een grote lijst, smelter, nether, enchants, ruilen, wat te doen als iets niet lukt.
+- Je kunt hem in de chat zelf iets leren terwijl hij bezig is: `@ai andere plek`, `@ai kom eruit`, `@ai kom los`, `@ai sla dit item over`, `@ai terug naar waar het lukte`. Helpt het, dan doet hij dat de volgende keer bij dit probleem zelf.
+- `@ai hulplijst` laat zien wat hij nog niet zelf kreeg opgelost.
+- Een plek waar hij 32 of meer van iets haalde (clay, moss, sand) onthoudt hij als vindplaats.
+- Na een lange verzamelklus gaat hij terug naar waar de opdracht begon, ook vanuit de nether.
+
 ## 0.15.27
 
 - De bot kijkt nu zelf mee. Komt er 90 seconden niets bij van wat je vroeg, of blijft hij 60 seconden op dezelfde plek zonder dat er iets verandert, dan grijpt hij zelf in.

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.27";
+    static final String VERSION = "0.15.28";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -841,6 +841,15 @@ public final class AiSpeler implements ClientModInitializer {
         }
         if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }
         if (low.strip().startsWith("label") && labelCommand(c, text)) return;
+        // Zelf ingrijpen terwijl hij bezig is ("andere plek", "kom eruit"): hij doet het en leert ervan.
+        var fix = Coach.command(low);
+        if (fix != null && brain.active() && !brain.paused()) { tell(brain.teach(c, fix) ? "Ik doe het: " + fix.uitleg + ". Helpt het, dan doe ik dit de volgende keer zelf." : "Dat kan hier nu niet."); return; }
+        if (low.strip().matches("hulplijst|wat (kan|lukt|lukte) (je )?(nog )?niet( zelf)?\\??")) {
+            var ps = brain.coach.problems();
+            if (ps.isEmpty()) tell("Er staat niets op de hulplijst.");
+            else { tell("Dit kreeg ik nog niet zelf opgelost:"); ps.stream().limit(8).forEach(x -> tell(" - " + x)); tell("Zie je het gebeuren, zeg dan bijvoorbeeld \"" + prefix() + " andere plek\", \"" + prefix() + " kom eruit\" of \"" + prefix() + " sla dit item over\"."); }
+            return;
+        }
         // Meekijken = alleen kijken: wat er liep stopt, en zolang hij meekijkt drukt hij zelf niets in.
         // Uitleg zonder taalmodel: "onthoud dat ...", "weet dat ...", "uitleg: ...". Hij doet er niets mee behalve onthouden.
         var un = java.util.regex.Pattern.compile("(?i)^(?:onthoud|weet|vergeet niet|denk eraan|let erop)(?: wel| even| goed)*,?\\s+dat\\s+(.+)$|^(?:uitleg|info|regel|ter info)\\s*:\\s*(.+)$").matcher(text.strip());

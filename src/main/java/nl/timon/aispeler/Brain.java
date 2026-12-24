@@ -97,6 +97,7 @@ public final class Brain {
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
+        homed = false; orderAt = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.blockPosition(); orderDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString();
         orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
         plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
@@ -757,7 +758,7 @@ public final class Brain {
             coach.save(coachFile); ask(c, run, why, allowed);
             return null;
         }
-        coach.save(coachFile);
+        coach.unsolved(key); coach.save(coachFile); Log.d("MEEKIJKEN", "niet opgelost: " + key);
         return GAVE_UP + ", maar " + why + ".";
     }
     /** Een stap mislukte. Eerst wat bij dit probleem eerder hielp; in de nether ook de andere vaste acties en de keuze van het
@@ -773,6 +774,15 @@ public final class Brain {
         Log.d("MEEKIJKEN", "mislukt (" + why + "): " + run.titel() + ", ik kies " + a.id); coach.save(coachFile);
         say.accept("Dat lukte niet (" + why + "). Ik probeer: " + a.uitleg + ".");
         task = null; ask(c, run, why, allowed);
+        return true;
+    }
+    /** De speler grijpt zelf in via de chat. */
+    boolean teach(Minecraft c, Coach.Act a) {
+        if (task == null || !extra.isEmpty() || waitingHelp || c.player == null || c.level == null || unsafe(c) || !actsFor(c, false).contains(a)) return false;
+        var run = task; String why = c.player.position().distanceTo(coachFrom == null ? c.player.position() : coachFrom) < 5 ? "op dezelfde plek zonder voortgang" : "er komt niets bij";
+        String key = Coach.key(dim, run.titel(), why);
+        if (!act(c, run, a, "De speler vroeg het")) return false;
+        coach.taught(key, a); watch.reset(); Log.d("MEEKIJKEN", "van de speler: " + a.id + " bij " + key);
         return true;
     }
     private boolean act(Minecraft c, Skills.Task run, Coach.Act a, String why) {
@@ -1209,9 +1219,25 @@ public final class Brain {
         return out;
     }
     private boolean partial; private int stepRetries;
+    private boolean homed; private BlockPos orderAt; private String orderDim = "";
+    /** Na een lange verzamelklus niet ergens ver weg of in de nether blijven staan: terug naar waar de opdracht begon. */
+    private boolean goHome(Minecraft c) {
+        if (homed || plan.steps().isEmpty() || orderAt == null || c.player == null || !Skills.Fly.canFly(c)) return false;
+        var l = plan.steps().getLast();
+        if (!(l instanceof Plan.Materialen || l instanceof Plan.Wegleggen || l instanceof Plan.GearSet || l instanceof Plan.Mijn || l instanceof Plan.Maak || l instanceof Plan.Netherite)) return false;
+        homed = true;
+        String here = c.level.dimension().identifier().toString(); var at = orderAt;
+        if (here.equals(orderDim)) { if (at.distSqr(c.player.blockPosition()) < 64 * 64) return false; task = new Skills.Go(at, "waar ik begon"); }
+        else if (here.endsWith("the_nether") && orderDim.endsWith("overworld")) {
+            var back = Resources.Nether.back(c); if (back == null) return false;
+            task = new Skills.Seq(List.of(back, new Skills.Later("Terug naar waar ik begon", () -> new Skills.Go(at, "waar ik begon"))));
+        } else return false;
+        Log.d("PLAN", "klaar, terug naar waar ik begon"); return true;
+    }
     private Skills.Task current(Minecraft c) {
         while (task == null) {
             if (step >= plan.steps().size()) {
+                if (goHome(c)) return task;
                 String u = plan.uitleg();
                 stopQuiet(c);
                 // Na "Deels gelukt" of "Ik stop" geen los "Klaar." erachter (dat leek alsof alles gelukt was).

@@ -589,7 +589,7 @@ final class Resources {
             }
             return new ArrayList<>(out);
         }
-        private Skills.Task douse;
+        private Skills.Task douse; private boolean noted;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
@@ -608,6 +608,14 @@ final class Resources {
             if (start < 0) start = have(c);
             int got = have(c) - start;
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
+            // Goede vindplaats: onthouden, zodat hij er de volgende keer meteen heen gaat (Seek). Een plek die jij noemde blijft staan.
+            if (!noted && got >= 32 && area == null && Memory.current != null && c.level.dimension().identifier().toString().equals("minecraft:overworld")) {
+                noted = true; String kind = block.replace("minecraft:", "");
+                if (Memory.current.place(kind) == null) {
+                    var at = c.player.blockPosition(); Memory.current.remember(kind, "minecraft:overworld", at.getX(), at.getY(), at.getZ(), System.currentTimeMillis());
+                    Log.d("GRAVEN", "vindplaats van " + kind + " onthouden");
+                }
+            }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
             if (toss != null) {
                 var ts = toss.tick(c, h); if (ts.state() == Skills.State.BEZIG) return Skills.Status.BUSY;

@@ -1164,6 +1164,12 @@ public class Tests {
         int n = 1; while (b.next(k, all, false) != null) n++;
         ok(n == Coach.MAX, "meekijken: stopt na " + Coach.MAX + " pogingen: " + n);
         ok(Coach.parse("{\"actie\":\"spring_in_lava\"}", all) == null && Coach.parse("geen idee", all) == null && Coach.parse("{\"actie\":\"overslaan\"}", java.util.EnumSet.of(Coach.Act.TERUG)) == null, "meekijken: alleen acties uit de lijst");
+        var t1 = new Coach(); t1.taught(k, Coach.Act.OVERSLAAN); t1.solved();
+        ok(t1.next(k, all, false) == Coach.Act.OVERSLAAN, "meekijken: wat de speler leerde komt de volgende keer eerst");
+        t1.unsolved(k); ok(t1.problems().size() == 1, "hulplijst: niet opgelost staat erop"); t1.solved(); ok(t1.problems().isEmpty(), "hulplijst: opgelost gaat eraf");
+        ok(Coach.command("andere plek") == Coach.Act.ANDERE_PLEK && Coach.command("kom eruit") == Coach.Act.OPEN_RUIMTE && Coach.command("sla dit item over") == Coach.Act.OVERSLAAN
+            && Coach.command("ga naar base1") == null && Coach.command("mine 20 diamonds") == null && Coach.command("ga terug") == null, "ingrijpen in de chat: alleen de korte zinnen");
+        ok(Kennis.pick("Smelten: glass in de smelter", 3).getFirst().contains("cobblestone") && Kennis.pick("xyz", 3).isEmpty() && Kennis.pick("nether lava quartz kist enchant smelter gat", 4).size() == 4, "kennis: alleen wat erbij past");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

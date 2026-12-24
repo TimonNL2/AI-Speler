@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.28
+
+- Opdracht: het eigen taalmodel alles leren wat een sessie nu nog met de hand doet.
+- Veranderd: `Kennis` (regels per onderwerp, in `Planner.ask` en `Coach.prompt`), `Coach.command/taught/problems`, `Brain.teach/goHome`, vindplaatsen in `Resources.Dig`.
+- Getest: bouw en controles.
+- Nog in het spel testen: `@ai andere plek` tijdens het minen, `@ai hulplijst`, terugkeer na een verzamelklus, een tweede keer clay halen bij de onthouden plek.
+- Nog open: aan het eind de chest openen en natellen; losse gereedschappen opbergen voor een reis.
+
 ## 2026-12-24 0.15.27
 
 - Opdracht: de bewaking hoort in de mod en bij het eigen taalmodel, niet bij een sessie op de pc.

@@ -119,7 +119,7 @@ final class Planner {
             var messages = new JsonArray();
             messages.add(msg("system", SYSTEM));
             synchronized (history) { for (var h : history) messages.add(h); }
-            var user = msg("user", "Situatie:\n" + situation + "\n\nOpdracht: " + command);
+            var user = msg("user", "Situatie:\n" + situation + "\n" + Kennis.block(command, 4) + "\nOpdracht: " + command);
             messages.add(user);
             var body = new JsonObject();
             body.addProperty("model", model);

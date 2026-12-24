@@ -95,14 +95,39 @@ final class Coach {
         tried.add(a); key = k; last = a; count++;
         return a;
     }
+    /** De speler zegt in de chat wat ik moet doen. Helpt het, dan doe ik het de volgende keer bij dit probleem meteen zelf. */
+    void taught(String k, Act a) { if (last != null) score(false); tried.add(a); key = k; last = a; taught = true; }
+    private boolean taught;
+    /** Opdrachten in de chat waarmee de speler zelf ingrijpt, of null. */
+    static Act command(String low) {
+        String t = low.strip().replaceAll("[!.]+$", "");
+        if (t.matches("(ga |pak |kies |probeer |neem )?(naar )?(een )?ander(e)? (plek|block|blok|ader|ore)|(ga )?ergens anders( heen)?")) return Act.ANDERE_PLEK;
+        if (t.matches("(kom|ga|vlieg|mine|hak)( je)?( zelf)? (eruit|er uit|uit (het|dat|dit) gat|naar buiten|naar (een )?open ruimte)")) return Act.OPEN_RUIMTE;
+        if (t.matches("(kom|maak je) los|je zit vast|je hangt vast")) return Act.LOSKOMEN;
+        if (t.matches("(ga )?terug naar waar het (wel )?(lukte|goed ging)")) return Act.TERUG;
+        if (t.matches("(probeer|doe) (het|deze stap) (nog een keer|opnieuw)|begin deze stap opnieuw")) return Act.OPNIEUW;
+        if (t.matches("(laat|sla) (dit|dat) item (zitten|over)|(dit|dat) item overslaan")) return Act.OVERSLAAN;
+        return null;
+    }
+    private static final String OPEN = "niet_opgelost";
+    /** Alles geprobeerd en niets hielp: op de lijst van wat ik nog niet zelf kan. */
+    void unsolved(String k) { learned.computeIfAbsent(k, q -> new LinkedHashMap<>()).computeIfAbsent(OPEN, q -> new int[2])[1]++; }
+    List<String> problems() {
+        return learned.entrySet().stream().filter(e -> e.getValue().containsKey(OPEN)).sorted(Comparator.comparingInt(e -> -e.getValue().get(OPEN)[1]))
+            .map(e -> e.getKey().replace("|", ": ") + " (" + e.getValue().get(OPEN)[1] + "x)").toList();
+    }
     /** De gekozen actie kon hier niet: telt niet als mislukt. */
     void impossible() { last = null; count--; }
     /** Er is weer resultaat. Geeft de actie die hielp, of null als er niets speelde. */
     Act solved() { var a = last; if (a != null) score(true); clear(); return a; }
-    void clear() { tried.clear(); last = null; advice = null; count = 0; }
+    void clear() { tried.clear(); last = null; advice = null; count = 0; taught = false; }
     private void score(boolean ok) {
         var v = learned.computeIfAbsent(key, q -> new LinkedHashMap<>()).computeIfAbsent(last.id, q -> new int[2]);
         v[ok ? 0 : 1]++;
+        // Van de speler geleerd en het hielp: dat weegt zwaarder dan één toevalstreffer.
+        if (ok && taught) v[0] += 2;
+        if (ok) learned.get(key).remove(OPEN);
+        taught = false;
         // Oude ervaring mag niet voor altijd zwaarder wegen dan nieuwe.
         if (v[0] + v[1] > 20) { v[0] /= 2; v[1] /= 2; }
         while (learned.size() > 200) learned.remove(learned.keySet().iterator().next());
@@ -112,7 +137,7 @@ final class Coach {
     // ------------------------------------------------------------------ het taalmodel
     static String prompt(String title, String doing, String why, String situation, Collection<String> log, Set<Act> tried, Set<Act> allowed) {
         var sb = new StringBuilder("Taak: ").append(title).append("\nBezig met: ").append(doing).append("\nProbleem: ").append(why)
-            .append("\n\nSituatie:\n").append(situation).append("\n\nLaatste logregels:\n");
+            .append("\n\nSituatie:\n").append(situation).append("\n\n").append(Kennis.block(title + " " + doing + " " + why, 5)).append("\nLaatste logregels:\n");
         for (var l : log) sb.append(l.length() > 200 ? l.substring(0, 200) : l).append('\n');
         sb.append("\nAl geprobeerd: ").append(tried.isEmpty() ? "niets" : String.join(", ", tried.stream().map(a -> a.id).toList())).append("\nActies:\n");
         for (var a : allowed) if (!tried.contains(a)) sb.append("- ").append(a.id).append(": ").append(a.uitleg).append('\n');
