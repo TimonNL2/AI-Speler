@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.8
+
+- Veranderd: `Skills.Whereabouts` (ineens verplaatst) en `offLine` in `FlyRoute`; `Walk` maakt een nieuw pad als hij verplaatst of van zijn pad af is.
+- Getest: bouw en controles.
+- Nog in het spel testen: een lange vlucht zonder valse "ineens verplaatst" in het log, en een echte rubber-band.
+
 ## 2026-12-24 0.15.7
 
 - Veranderd: `WorldMap.ABOVE_LAVA` = 5 overal gelijk (`lavaGap` in kaart en `Fly.hotAhead`); `FlyRoute.smooth` plant vooruit en slaat punten over; `Fly.through` remt niet bij tussenpunten.

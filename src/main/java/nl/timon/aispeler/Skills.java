@@ -154,7 +154,26 @@ final class Skills {
     }
 
     // ------------------------------------------------------------------ lopen
+    /** Kijkt elke tik of ik nog ben waar ik hoor te zijn: verplaatste ik verder dan mijn eigen vaart verklaart (teruggezet door
+     * de server, een portaal, een ender pearl), dan klopt de lopende route niet meer. */
+    static final class Whereabouts {
+        private Vec3 at; private double speed; private int tick; private Object level;
+        boolean moved(Minecraft c) {
+            var p = c.player; var now = p.position(); double v = p.getDeltaMovement().length();
+            boolean jump = level != null && (level != c.level || p.tickCount - tick <= 2 && jumped(now.distanceTo(at), Math.max(speed, v)));
+            at = now; speed = v; tick = p.tickCount; level = c.level;
+            return jump;
+        }
+        static boolean jumped(double dist, double speed) { return dist > 2 + 2.5 * speed; }
+    }
+    /** Afstand van een punt tot het lijnstuk a-b: hoe ver ben ik van mijn route af? */
+    static double offLine(Vec3 p, Vec3 a, Vec3 b) {
+        var d = b.subtract(a); double l = d.lengthSqr();
+        double t = l < 1e-9 ? 0 : Math.max(0, Math.min(1, p.subtract(a).dot(d) / l));
+        return p.distanceTo(a.add(d.scale(t)));
+    }
     static class Walk implements Task {
+        private final Whereabouts where = new Whereabouts();
         final BlockPos target; final double within; final String naam;
         private List<Pathfinder.Node> path; private int index, stuck, replans, cooldown;
         private Vec3 last;
@@ -202,6 +221,7 @@ final class Skills {
         private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
+            if (where.moved(c) && path != null) { Log.d("LOPEN", "ineens verplaatst naar " + p.blockPosition().toShortString() + ": nieuw pad"); stop(c, h); path = null; cooldown = 0; }
             if (hop != null) {
                 var hs = hop.tick(c, h);
                 if (hs.state() == State.BEZIG && !arrived(c)) return hs;
@@ -306,6 +326,8 @@ final class Skills {
             }
             Vec3 center = new Vec3(n.x() + .5, n.y(), n.z() + .5);
             double dist = Math.hypot(center.x - p.getX(), center.z - p.getZ());
+            // Van mijn pad af geduwd (water, een mob, een val): niet terug naar het oude punt, maar een nieuw pad vanaf hier.
+            if (dist > 3 && p.onGround() && index > 0) { Log.d("LOPEN", "van het pad af bij " + p.blockPosition().toShortString() + ": nieuw pad"); stop(c, h); path = null; cooldown = 0; if (++replans > 8) return Status.fail("Kom niet bij " + titel().substring(11) + "."); return Status.BUSY; }
             if (dist < .45 && Math.abs(p.getY() - n.y()) < 1.2) { index++; return Status.BUSY; }
             // Er al voorbij (doorgeschoten, vallen, zwemmen): verder met het volgende punt en niet omdraaien. Gezien: de camera
             // draaide 230 graden heen en weer in 1,5 s.
@@ -1872,6 +1894,7 @@ final class Skills {
             }
             return true;
         }
+        private final Whereabouts where = new Whereabouts(); private Vec3 legFrom; private BlockPos legOf;
         private int check, bumps; private Vec3 replanAt; private boolean blocked;
         /** De rest van de route, al uitgerekend terwijl ik nog vlieg; nextFrom = null: vanaf waar ik was (hele route nieuw). */
         private java.util.concurrent.CompletableFuture<List<BlockPos>> next; private BlockPos nextFrom; private long nextT;
@@ -1932,6 +1955,14 @@ final class Skills {
                 Log.d("VLIEGROUTE", (r == null ? "geen route op de kaart, rechtdoor" : r.size() + " stukken") + " naar " + to.toShortString() + " in " + (System.currentTimeMillis() - planT) + " ms");
             }
             if (leg >= legs.size()) return Status.done("");
+            // Klopt mijn echte plek nog met de route? Teruggezet of ver van de lijn: meteen opnieuw vanaf hier.
+            var here = c.player.position(); boolean jump = where.moved(c);
+            if (legFrom == null || legOf != legs.get(leg)) { legFrom = here; legOf = legs.get(leg); }
+            double off = offLine(here, legFrom, Vec3.atBottomCenterOf(legOf));
+            if (Fly.flying(c) && (jump || off > 3 && !WorldMap.clear(c.level.dimension().identifier().toString(), c.player.blockPosition(), legOf, false))) {
+                Log.d("VLIEGROUTE", (jump ? "ineens verplaatst naar " : "van de lijn af (" + Math.round(off) + " blokken) bij ") + c.player.blockPosition().toShortString() + ": nieuwe route");
+                Fly.stop(c, h); legs = null; fly = null; next = null; legOf = null; return Status.BUSY;
+            }
             smooth(c);
             var wp = legs.get(leg);
             // Elke paar tikken eerst uitproberen wat eraan komt, met mijn hitbox op de echte blokken. Past het niet of bots ik,

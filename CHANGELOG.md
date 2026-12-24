@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.8
+
+- Hij controleert elke tik of zijn echte plek nog bij de route past. Zet de server hem terug, gaat hij door een portaal of raakt hij van zijn lijn, dan maakt hij meteen een nieuwe route vanaf waar hij echt is.
+
 ## 0.15.7
 
 - Vliegen boven lava: minstens 5 blokken erboven is genoeg en hoger mag altijd. Hij stopt niet meer voor lava die ver onder hem ligt. Lava voor hem of een lavafall blijft een reden om eromheen te gaan.
