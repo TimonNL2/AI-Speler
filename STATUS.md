@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.29
+
+- Opdracht: alleen bouwen wat de materialen en de armor set nodig hebben; leren van video's komt later.
+- Veranderd: `GearSet.fetchSet/remember` (stukken van de set uit een kist terugpakken bij "verder"), `Stations.Trade.PRICES/seenPrice`.
+- Getest: bouw en controles.
+- Nog in het spel testen: "@ai verder" met de 4 stukken nog in de chest, Depth Strider 3 kopen na emeralds bijverdienen, daarna de nether-reis en netherite.
+
 ## 2026-12-24 0.15.28
 
 - Opdracht: het eigen taalmodel alles leren wat een sessie nu nog met de hand doet.

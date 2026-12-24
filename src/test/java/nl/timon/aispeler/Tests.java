@@ -1170,6 +1170,9 @@ public class Tests {
         ok(Coach.command("andere plek") == Coach.Act.ANDERE_PLEK && Coach.command("kom eruit") == Coach.Act.OPEN_RUIMTE && Coach.command("sla dit item over") == Coach.Act.OVERSLAAN
             && Coach.command("ga naar base1") == null && Coach.command("mine 20 diamonds") == null && Coach.command("ga terug") == null, "ingrijpen in de chat: alleen de korte zinnen");
         ok(Kennis.pick("Smelten: glass in de smelter", 3).getFirst().contains("cobblestone") && Kennis.pick("xyz", 3).isEmpty() && Kennis.pick("nether lava quartz kist enchant smelter gat", 4).size() == 4, "kennis: alleen wat erbij past");
+        ok(GearSet.belongs(List.of("x [a]"), "x [a]", true, false) && !GearSet.belongs(List.of("x [a]"), "x [b]", true, true) && GearSet.belongs(List.of(), "y", true, true) && !GearSet.belongs(List.of(), "y", true, false), "set hervatten: alleen stukken van de set uit de kist");
+        Stations.Trade.PRICES.put("minecraft:depth_strider#3", 37);
+        ok(Gear.price("minecraft:depth_strider", 3) == 37 && Gear.price("minecraft:mending", 1) == Gear.BOOK_PRICE, "books: de echte prijs onthouden"); Stations.Trade.PRICES.clear();
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

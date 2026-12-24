@@ -552,6 +552,14 @@ final class Stations {
         net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
         int minLv = 1, reroutes;
         /** Wat elke librarian verkoopt (enchant#level), per villager: na één keer kijken weet hij waar hij heen moet. */
+        /** Laagste prijs in emeralds die ik zag, per "enchant#level". */
+        static final Map<String, Integer> PRICES = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Wat een book met minstens dit level kost, of -1 als ik het nog nergens zag. */
+        static int seenPrice(String ench, int lv) {
+            int best = -1;
+            for (var e : PRICES.entrySet()) { var k = e.getKey().split("#"); if (k[0].equals(ench) && Integer.parseInt(k[1]) >= lv && (best < 0 || e.getValue() < best)) best = e.getValue(); }
+            return best;
+        }
         static final Map<java.util.UUID, List<String>> OFFERS = new java.util.concurrent.ConcurrentHashMap<>();
         Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
         Trade(String ench, int minLv, int want, BlockPos hall) { this(ench, want, hall); this.minLv = minLv; }
@@ -603,6 +611,8 @@ final class Stations {
                 // Altijd minstens 1,5 s wachten, en tot 4 s als de lijst nog leeg is.
                 if (++waitT < 10 || offers.isEmpty()) { if (waitT > 25) { Hands.closeScreen(c); if (opened != null) checked.add(opened.getId()); if (opened == target) target = null; } return Skills.Status.BUSY; }
                 if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) lst.add(en.getKey() + "#" + en.getValue()); for (var o : offers) lst.add("item:" + Workbench.id(o.getResult()) + "#1"); OFFERS.put(opened.getUUID(), lst); }
+                if (waitT == 10) for (var o : offers) if (o.getResult().is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && o.getCostA().is(net.minecraft.world.item.Items.EMERALD))
+                    for (var en : enchantsOf(o.getResult()).entrySet()) PRICES.merge(en.getKey() + "#" + en.getValue(), o.getCostA().getCount(), Math::min);
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
                 for (int i = 0; i < offers.size(); i++) if (itemMode ? !offers.get(i).isOutOfStock() && matches(offers.get(i).getResult()) : sells(offers.get(i), ench, minLv)) { idx = i; break; }
@@ -645,6 +655,7 @@ final class Stations {
                 }
                 // Niet bij de hal (bv. de trap op de route ging mis)? Dan eerst opnieuw erheen, niet meteen "niet te koop".
                 if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { Log.d("RUILEN", "niet bij de librarians, opnieuw naar de hal"); sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                if (target == null && got == 0 && !itemMode && seenPrice(ench, minLv) > ems) return Skills.Status.fail("Te weinig emeralds: " + ench.replace("minecraft:", "") + " kost er " + seenPrice(ench, minLv) + ", ik heb er " + ems + ".");
                 if (target == null) return Skills.Status.fail("Geen " + (!itemMode ? "librarian" : seller(ench) != null ? seller(ench) : "villager") + " (meer) gevonden die " + ench.replace("minecraft:", "") + " verkoopt; " + got + " gekocht.");
                 ticks = 0;
             }

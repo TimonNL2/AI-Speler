@@ -202,7 +202,7 @@ final class Gear implements Skills.Task {
     /** Boven deze anvil-straf komt er niets meer bij behalve Mending: nog een beurt en het stuk is te duur (40 levels). */
     static final int FULL = 31;
     private static int penalty(ItemStack s) { return s.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0); }
-    static int price(String ench, int lv) { return lv >= 5 ? 64 : BOOK_PRICE; }
+    static int price(String ench, int lv) { int seen = Stations.Trade.seenPrice(ench, lv); return seen > 0 ? seen : lv >= 5 ? 64 : BOOK_PRICE; }
     private boolean shopped;
     private final Set<String> extraSkip = new HashSet<>(), noBuy = new HashSet<>();
     List<Extra> extras(Minecraft c) {
@@ -355,7 +355,7 @@ final class Gear implements Skills.Task {
             if (miss <= 0 || noBuy.contains(g.getKey())) continue;
             String gkey = "koop " + ench.replace("minecraft:", "") + " " + lv;
             // Geen book of te weinig emeralds: dan komt deze enchant van een reservestuk.
-            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < price(ench, lv) / 2) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
+            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < (Stations.Trade.seenPrice(ench, lv) > 0 ? price(ench, lv) : price(ench, lv) / 2)) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
             start(gkey, new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel")));
             return true;
         }

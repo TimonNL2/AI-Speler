@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.29
+
+- Armor set hervatten met `@ai verder`: liggen de stukken in een chest bij de base, dan pakt hij die eerst zelf. Eerst begon hij dan aan nieuwe stukken.
+- Hij onthoudt wat een librarian voor een book vraagt. Heeft hij te weinig emeralds, dan verdient hij eerst genoeg bij en gaat hij daarna terug.
+
 ## 0.15.28
 
 - Je AI-model krijgt bij elke keuze en opdracht de kennis mee die erbij past: volgorde van een grote lijst, smelter, nether, enchants, ruilen, wat te doen als iets niet lukt.
