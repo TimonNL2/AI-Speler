@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.4.1
+
+- Veranderd: haal_uit_kist zocht alleen binnen 256 blokken in de huidige dimensie ("Ik weet geen kist met nether_bricks" terwijl de kist bekend was). Nu tot 4000 blokken met eerst een vlucht erheen; andere dimensie wordt gemeld.
+- Getest: bouw en controles.
+- Nog in het spel testen: nether bricks ophalen uit de verre nether-voorraad.
+
 ## 2026-12-24 · BEZIG · 0.15.4 route binnen 1 seconde
 
 - **Door** Claude

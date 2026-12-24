@@ -887,6 +887,16 @@ public final class Brain {
         return best == null ? null : new BlockPos(best.x(), best.y(), best.z());
     }
 
+    /** Dimensie (leesbaar) van een bekende kist met dit item buiten de huidige dimensie, of null. */
+    private String otherDim(String item) {
+        for (var ch : memory.chests()) {
+            if (ch.dim().equals(dim)) continue;
+            if (ch.items().getOrDefault("minecraft:" + item, 0) + ch.items().getOrDefault("minecraft:" + item + "@shulker", 0) <= 0) continue;
+            return ch.dim().contains("nether") ? "de nether" : ch.dim().contains("end") ? "het end" : "de overworld";
+        }
+        return null;
+    }
+
     /** Plekken waar ik niet zelf graaf: je kisten en gelabelde plekken. */
     private List<BlockPos> baseSpots() {
         var out = new ArrayList<BlockPos>();
@@ -983,8 +993,22 @@ public final class Brain {
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
             case Plan.Pak p -> {
-                var box = nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item());
-                var inShulker = box == null ? nearest(c.player.getBlockX(), c.player.getBlockZ(), 256, "minecraft:" + p.item() + "@shulker") : null;
+                int px = c.player.getBlockX(), pz = c.player.getBlockZ();
+                var box = nearest(px, pz, 256, "minecraft:" + p.item());
+                var inShulker = box == null ? nearest(px, pz, 256, "minecraft:" + p.item() + "@shulker") : null;
+                if (box == null && inShulker == null) {
+                    // Ver weg (tot 4000 blokken) in deze dimensie: eerst erheen, dan pakken.
+                    box = nearest(px, pz, 4000, "minecraft:" + p.item());
+                    inShulker = box == null ? nearest(px, pz, 4000, "minecraft:" + p.item() + "@shulker") : null;
+                    var far = box != null ? box : inShulker;
+                    if (far != null) {
+                        Log.d("KIST", "ver weg: " + p.item() + " op " + (int) Math.sqrt(far.distSqr(c.player.blockPosition())) + " blokken");
+                        Skills.Task take = box != null ? new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()) : Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
+                        yield new Skills.Seq(List.of(new Skills.Go(far, p.item() + "-kist"), take));
+                    }
+                    String other = otherDim(p.item());
+                    if (other != null) yield Skills.failing("Mijn kist met " + p.item() + " staat in " + other + ". Ga eerst door een portaal daarheen, dan haal ik het.");
+                }
                 if (inShulker != null) yield Skills.fromShulker(inShulker, "minecraft:" + p.item(), p.aantal());
                 if (box == null) {
                     // Geen kist, wel een farm die dit oplevert (zelf ontdekt of meegekeken)? Dan daar halen.

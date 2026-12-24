@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.4.1
+
+- "Haal uit kist" vindt nu ook een bekende kist of shulker tot 4000 blokken ver in dezelfde dimensie, en gaat er eerst heen. Staat de kist in een andere dimensie, dan zegt hij welke.
+
 ## 0.15.4
 
 Voor Minecraft 26.3 met Fabric API.
