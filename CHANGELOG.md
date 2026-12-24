@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.43
+
+- glowstone en snow_block: hij mint er dust en snowballs voor en craft het blok daarvan. Eerder bleef hij wachten op een blok dat bij het minen nooit valt.
+- glowstone zoekt hij ook hoog aan het plafond.
+- kelp en sea_pickle haalt hij onder water, met een helm met Respiration (net als clay).
+
 ## 0.15.42.2
 
 - Nieuwe items die hij zelf uit de wereld haalt: glowstone dust (nether), sugar cane, cactus, pumpkin, kelp, sea pickle en snowballs. Hij weet in welke biomes die groeien.

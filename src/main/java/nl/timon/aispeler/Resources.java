@@ -31,9 +31,9 @@ final class Resources {
             case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
             // timon 24-12: "zorg ook dat hij items doet die ik niet in kisten heb"
-            case "glowstone_dust", "glowstone" -> "minecraft:glowstone"; // nether, aan het plafond; geeft 2-4 dust
+            case "glowstone_dust" -> "minecraft:glowstone"; // nether, aan het plafond; geeft 2-4 dust (het blok glowstone craft hij daarvan)
             case "sugar_cane", "cactus", "pumpkin", "kelp", "sea_pickle" -> "minecraft:" + id;
-            case "snowball", "snow_block" -> "minecraft:snow_block"; // met een shovel: 4 snowballs per blok
+            case "snowball" -> "minecraft:snow_block"; // met een shovel: 4 snowballs per blok (het blok zelf craft hij daarvan)
             default -> null;
         };
     }
@@ -914,7 +914,7 @@ final class Resources {
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
         private final List<BlockPos> poor = new ArrayList<>(); private int rateT, rateGot;
         private List<BlockPos> find(Minecraft c, int want) {
-            wet = block.equals("minecraft:clay") && Skills.diver(c);
+            wet = Skills.underwater(block) && Skills.diver(c);
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
             BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of(); foot = null;
             var mp = new BlockPos.MutableBlockPos();
@@ -922,6 +922,7 @@ final class Resources {
             // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
             int ay0 = area != null ? area.y1() - feet.getY() : -24, ay1 = area != null ? area.y2() - feet.getY() : 16;
             // Ancient debris zit in de nether tussen y 8 en 22 (meest rond 15): die hoogte doorzoeken, waar ik ook ben.
+            if (block.equals("minecraft:glowstone") && area == null) ay1 = 56; // hangt aan het plafond
             if (debris() && area == null) { ay0 = lo() - feet.getY(); ay1 = hi() - feet.getY(); r = 64; }
             int ax0 = area != null ? area.x1() - feet.getX() : -r, ax1 = area != null ? area.x2() - feet.getX() : r;
             int az0 = area != null ? area.z1() - feet.getZ() : -r, az1 = area != null ? area.z2() - feet.getZ() : r;

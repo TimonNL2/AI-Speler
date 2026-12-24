@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.43
+
+- Verbeterd na 0.15.42.2: `Resources.blockFor` (glowstone en snow_block via dust en snowballs), `Dig.find` (glowstone tot 56 blokken omhoog), `Skills.underwater` (clay, kelp, sea_pickle).
+- Getest: bouw en controles. Nog in het spel testen: glowstone, snowball, kelp en sea_pickle.
+
 ## 2026-12-24 0.15.42.2
 
 - Veranderd: `Resources.blockFor` en `Biomes.WHERE` voor glowstone, sugar_cane, cactus, pumpkin, kelp, sea_pickle, snow_block. Getest: bouw en controles. Nog in het spel: testrondes met deze items (kelp en sea pickle onder water, sugar cane naast water).

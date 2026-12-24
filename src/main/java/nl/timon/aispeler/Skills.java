@@ -452,8 +452,8 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             if (!wetLooked) {
                 wetLooked = true;
-                wet = diver(c) && todo.stream().anyMatch(q -> World.id(c.level.getBlockState(q)).equals("minecraft:clay") && wanted.test(c.level.getBlockState(q)));
-                if (wet) Log.d("MINEN", "clay en een helm met Respiration: ik mag het water in");
+                wet = diver(c) && todo.stream().anyMatch(q -> underwater(World.id(c.level.getBlockState(q))) && wanted.test(c.level.getBlockState(q)));
+                if (wet) Log.d("MINEN", "dit ligt onder water en ik heb een helm met Respiration: ik mag het water in");
             }
             if (fetch != null) {
                 var s = fetch.tick(c, h);
@@ -2004,6 +2004,7 @@ final class Skills {
     }
 
     /** Draag ik een helm met Respiration? Dan mag ik onder water werken. */
+    static boolean underwater(String id) { return Set.of("minecraft:clay", "minecraft:kelp", "minecraft:sea_pickle").contains(id); }
     static boolean diver(Minecraft c) { return c.player != null && Stations.level(c.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD), "minecraft:respiration") > 0; }
     /** Vliegen uitzetten om te staan, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative). */
     static final class Land implements Task {
