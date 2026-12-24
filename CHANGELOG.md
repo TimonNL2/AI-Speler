@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.57
+
+- Diamonds en lapis: hij zoekt een lage, dichte plek en hakt recht omlaag in plaats van een trap. Bij een grot, water, gravel of lava in de buurt gaat hij met een trap verder.
+- Hij kiest de ores met de minste stappen per diamond: hele aders en plekken met meer ores bij elkaar eerst.
+- Terug omhoog vliegt hij door zijn eigen schacht.
+- Emeralds: hij telt zijn iron voordat hij naar de villager gaat en haalt eerst iron blocks als het te weinig is.
+
 ## 0.15.56
 
 - Blokken om lege vakken te vullen vóór de xp farm haalt hij alleen nog uit zijn eigen opslag, nooit uit jouw kisten.

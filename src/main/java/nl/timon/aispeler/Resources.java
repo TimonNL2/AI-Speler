@@ -746,7 +746,8 @@ final class Resources {
         private int phase, start = -1, spots, spent0 = -1, climbs; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
-        Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); }
+        private final int level;
+        Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); level = new Dig(item, block, goal, base).level() + 4; }
         private String name() { return item.replace("minecraft:", "").replace('_', ' '); }
         public String titel() { return "Minen: " + (goal * per(item)) + "x " + name() + (kit != null ? " · " + kit.titel() : sub != null ? " · " + sub.titel() : ""); }
         public String doing() { return kit != null ? kit.doing() : sub != null ? sub.doing() : "een plek zoeken om te minen"; }
@@ -764,19 +765,23 @@ final class Resources {
         }
         /** Natuurlijke, droge grond vlak bij deze plek, met niets gebouwds in de buurt; null = hier niet. */
         private BlockPos ground(Minecraft c, BlockPos at) {
-            var lvl = c.level;
-            for (int r = 0; r <= 32; r += 4) for (int dx = -r; dx <= r; dx += 4) for (int dz = -r; dz <= r; dz += 4) {
-                if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+            var lvl = c.level; var tops = new ArrayList<double[]>(); boolean fly = Skills.Fly.canFly(c);
+            for (int dx = -32; dx <= 32; dx += 4) for (int dz = -32; dz <= 32; dz += 4) {
                 int x = at.getX() + dx, z = at.getZ() + dz;
                 if (!lvl.hasChunkAt(new BlockPos(x, 64, z))) continue;
                 var top = new BlockPos(x, lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
-                if (!World.id(lvl.getBlockState(top)).matches("minecraft:(grass_block|dirt|coarse_dirt|podzol|stone|andesite|diorite|granite|mycelium)")) continue;
-                boolean ok = top.getY() > 60;
+                if (top.getY() <= 60 || !World.id(lvl.getBlockState(top)).matches("minecraft:(grass_block|dirt|coarse_dirt|podzol|stone|andesite|diorite|granite|mycelium)")) continue;
+                int stop = fly ? Shaft.reach(c, top, level) : top.getY();
+                tops.add(new double[] { Shaft.cost(top.getY(), stop, level, Math.hypot(dx, dz)), x, top.getY(), z });
+            }
+            tops.sort(Comparator.comparingDouble(q -> q[0]));
+            for (var t : tops) {
+                int x = (int) t[1], z = (int) t[3]; boolean ok = true;
                 for (int ox = -8; ox <= 8 && ok; ox += 4) for (int oz = -8; oz <= 8 && ok; oz += 4) {
                     var q = new BlockPos(x + ox, lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x + ox, z + oz), z + oz);
                     if (Dig.built(lvl, q) || !lvl.getFluidState(q.below()).isEmpty()) ok = false;
                 }
-                if (ok) return top.above();
+                if (ok) return new BlockPos(x, (int) t[2] + 1, z);
             }
             return null;
         }
@@ -811,7 +816,11 @@ final class Resources {
                         Log.d("GRAVEN", "ik begin een gang naar " + name() + " bij " + entry.toShortString());
                         var dg = new Dig(item, block, goal - got / per(item), base); dg.away = 110;
                         // Bovengronds is er ruimte: eerst al het puin weg.
-                        sub = Toss.stacks(c, Dig::stone) > 1 ? new Skills.Seq(List.of(new Skills.Optional(new Toss(30, Dig::stone), "Puin weggooien"), dg)) : dg; return Skills.Status.BUSY;
+                        var way = new ArrayList<Skills.Task>();
+                        if (Toss.stacks(c, Dig::stone) > 1) way.add(new Skills.Optional(new Toss(30, Dig::stone), "Puin weggooien"));
+                        // Kan ik vliegen, dan recht omlaag: één blok per niveau in plaats van drie (24-12: 239 s trap vanaf y 90).
+                        if (Skills.Fly.canFly(c)) way.add(new Skills.Optional(new Shaft(level), "Schacht omlaag"));
+                        way.add(dg); sub = way.size() == 1 ? dg : new Skills.Seq(way); return Skills.Status.BUSY;
                     }
                     var g = ground(c, entry);
                     if (g == null) { phase = 0; return Skills.Status.BUSY; }
@@ -825,7 +834,11 @@ final class Resources {
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                     if (got > 0) last = entry;
                     Log.d("GRAVEN", "klaar met minen: " + result + "; " + got + "x " + name() + ", terug omhoog");
-                    phase = 3; sub = c.player.blockPosition().getY() < entry.getY() - 6 ? new TunnelTo(entry) : new Skills.Wait(0); return Skills.Status.BUSY;
+                    phase = 3; final var top = entry;
+                    // Terugvliegen door mijn eigen schacht of gang; lukt dat niet, dan lopend (24-12: 132 s aan de weg terug).
+                    var walk = new Skills.Later("Terug omhoog", () -> { var me = Minecraft.getInstance().player.blockPosition(); return me.getY() < top.getY() - 6 && DigOut.deep(Minecraft.getInstance()) ? new TunnelTo(top) : new Skills.Wait(0); });
+                    sub = Skills.Fly.canFly(c) && DigOut.deep(c) ? new Skills.Seq(List.of(new Skills.Optional(DigOut.toSurface(), "Terug omhoog vliegen"), walk))
+                        : c.player.blockPosition().getY() < entry.getY() - 6 ? new TunnelTo(entry) : new Skills.Wait(0); return Skills.Status.BUSY;
                 }
                 default -> { // door de gang omhoog
                     var s = sub.tick(c, h);
@@ -835,6 +848,60 @@ final class Resources {
                     return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Geen " + name() + " gevonden. " + result);
                 }
             }
+        }
+    }
+
+    /** Recht omlaag hakken vanaf vaste grond, één blok breed. Vóór elk blok kijkt hij of het blok eronder vast en veilig is; bij een
+     * grot, water, gravel of lava in de buurt stopt hij en gaat het graven met een trap verder. Terug omhoog vliegt hij. */
+    static final class Shaft implements Skills.Task {
+        final int goalY; private int t, airT; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
+        Shaft(int goalY) { this.goalY = goalY; }
+        public String titel() { return "Schacht omlaag naar y " + goalY; }
+        public String doing() { return "recht omlaag hakken"; }
+        public void reset() { sub = null; fetch = null; t = 0; }
+        /** Tot welke y deze kolom dicht en droog is (snel gekeken; tijdens het hakken kijkt hij nauwkeuriger). */
+        static int reach(Minecraft c, BlockPos top, int goalY) {
+            var l = c.level; var q = new BlockPos.MutableBlockPos();
+            for (int y = top.getY(); y > goalY; y--) {
+                var st = l.getBlockState(q.set(top.getX(), y, top.getZ()));
+                if (st.isAir() || !st.getFluidState().isEmpty() || Dig.falling(st)) return y + 1;
+                for (var d : Direction.Plane.HORIZONTAL) if (!l.getFluidState(q.set(top.getX() + d.getStepX(), y, top.getZ() + d.getStepZ())).isEmpty()) return y + 1;
+            }
+            return goalY;
+        }
+        /** Hoelang omlaag ongeveer duurt vanaf hier: schacht 1 s per niveau, trap 2,5 s, en het stukje vliegen erheen. */
+        static double cost(int top, int stop, int goalY, double away) { return Math.max(0, top - stop) + 2.5 * Math.max(0, stop - goalY) + .3 * away; }
+        private Skills.Status end(Minecraft c, Hands h, String why) {
+            Skills.Mine.release(c, h); Log.d("GRAVEN", "schacht: van y " + from + " naar y " + c.player.blockPosition().getY() + " (" + why + ")"); return Skills.Status.done("");
+        }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; sub = null; Skills.Walk.stop(c, h); }
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; fetch = null; if (s.state() == Skills.State.MISLUKT) return end(c, h, "kreeg de pickaxe niet in mijn hand"); }
+            var p = c.player; var me = p.blockPosition();
+            if (from == Integer.MIN_VALUE) from = me.getY();
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (!centered) { centered = true; at = me; sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Skills.Optional(new Skills.Walk(me, .15, null), "Midden op het blok"))); return Skills.Status.BUSY; }
+            if (me.getY() <= goalY) return end(c, h, "diep genoeg");
+            if (me.getX() != at.getX() || me.getZ() != at.getZ()) return end(c, h, "niet meer boven de schacht");
+            if (me.getY() != at.getY()) { at = me; t = 0; airT = 0; }
+            var q = me.below(); var l = c.level; var st = l.getBlockState(q);
+            if (st.isAir()) {
+                Skills.Mine.release(c, h); if (Skills.Fly.flying(c)) return end(c, h, "ik vlieg nog");
+                if (++airT == 20) sub = new Skills.Optional(new Skills.Walk(me, .1, null), "Midden op het blok"); // ik hang op een rand
+                return airT > 60 ? end(c, h, "ik zak niet") : Skills.Status.BUSY;
+            }
+            // Alleen verder als ik daarna weer op een vast blok sta, zonder lava, water of vallend zand in de buurt.
+            var under = q.below(); var us = l.getBlockState(under);
+            if (us.getCollisionShape(l, under).isEmpty() || !us.getFluidState().isEmpty() || Dig.falling(us)) return end(c, h, "grot, water of gravel eronder");
+            if (!Dig.diggable(c, q) || Dig.hotNear(l, under, 3) || Dig.built(l, q)) return end(c, h, "niet veilig bij " + q.toShortString());
+            if (++t > 200) return end(c, h, "blok bleef staan");
+            int tool = Skills.bestTool(c, st);
+            if (tool < 0 && st.requiresCorrectToolForDrops()) return end(c, h, "geen pickaxe");
+            if (tool >= 9) { Skills.Mine.release(c, h); fetch = new Skills.ToHotbar(tool); return Skills.Status.BUSY; }
+            if (tool >= 0 && p.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Skills.Status.BUSY; }
+            Skills.turn(c, p.getYRot(), 90, 1);
+            h.hold(c, Hands.Key.AANVAL, c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && b.getBlockPos().equals(q));
+            return Skills.Status.BUSY;
         }
     }
 
@@ -1103,6 +1170,30 @@ final class Resources {
         }
         /** Ancient debris: de dichtstbijzijnde (y 8-24, 64 blokken), met een gang van 2 hoog vanaf de lucht (tot 32 lang),
          * nergens binnen 2 blokken van lava. Eerder zocht hij alleen een rechte gang van 8: "geen vrijliggend debris". */
+        private int goalGot(Minecraft c) { return start < 0 ? 0 : (Skills.count(c, Skills.item(item)) - start) / Math.max(1, per(item)); }
+        /** Volgorde om ores te halen: zo min mogelijk stappen per ore. Een ader telt samen, en andere ores binnen 10 blokken half mee
+         * (24-12: drie gangen van 50 blokken voor 2 diamonds). Meer dan nodig is niets waard. */
+        static List<int[]> rank(List<int[]> ores, int[] feet, int need) {
+            var left = new HashMap<Long, int[]>(); for (var o : ores) left.put(cell(o[0], o[1], o[2]), o);
+            var veins = new ArrayList<List<int[]>>();
+            for (var o : ores) {
+                if (left.remove(cell(o[0], o[1], o[2])) == null) continue;
+                var vein = new ArrayList<int[]>(); vein.add(o);
+                for (int i = 0; i < vein.size(); i++) { var p = vein.get(i); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { var n = left.remove(cell(p[0] + x, p[1] + y, p[2] + z)); if (n != null) vein.add(n); } }
+                vein.sort(Comparator.comparingDouble(p -> steps(p, feet))); veins.add(vein);
+            }
+            var score = new IdentityHashMap<List<int[]>, Double>();
+            for (var v : veins) {
+                var a = v.getFirst(); int near = 0;
+                for (var w : veins) if (w != v) { var b = w.getFirst(); if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) <= 10) near += w.size(); }
+                score.put(v, (steps(a, feet) + 6) / Math.min(need, v.size() + .5 * near));
+            }
+            veins.sort(Comparator.comparingDouble(score::get));
+            var out = new ArrayList<int[]>(); for (var v : veins) out.addAll(v); return out;
+        }
+        private static long cell(int x, int y, int z) { return ((long) (x & 0x3ffffff) << 38) | ((long) (z & 0x3ffffff) << 12) | (y & 0xfff); }
+        /** Stappen in een gang: rechtdoor, of één trede per stap. */
+        private static double steps(int[] p, int[] f) { return Math.max(Math.abs(p[0] - f[0]) + Math.abs(p[2] - f[2]), Math.abs(p[1] - f[1])); }
         private List<BlockPos> debrisCandidates(Minecraft c) {
             var lvl = c.level; var feet = c.player.blockPosition();
             var cands = new ArrayList<BlockPos>(); int raw = 0;
@@ -1114,7 +1205,8 @@ final class Resources {
                 if (tried.contains(mp) || NO_ROUTE.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
                 cands.add(mp.immutable());
             }
-            cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
+            var order = rank(cands.stream().map(b -> new int[] { b.getX(), b.getY(), b.getZ() }).toList(), new int[] { feet.getX(), feet.getY(), feet.getZ() }, Math.max(1, goal - goalGot(c)));
+            cands.clear(); for (var o : order) cands.add(new BlockPos(o[0], o[1], o[2]));
             if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", block.replace("minecraft:", "") + " in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
             aim = cands.isEmpty() ? null : cands.getFirst();
             return cands;
@@ -1135,14 +1227,18 @@ final class Resources {
             int res = r.step(c, 5000);
             if (res == 0) { pending = true; return List.of(); }
             route = null;
-            if (res < 0) { tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            // Vanaf hier kan geen enkele gang beginnen: dan heeft de volgende ore proberen geen zin (24-12: 11 keer in 1,5 s). Eerst een stukje verder.
+            if (res < 0 && r.expanded <= 2 && ++noStart >= 2) { noStart = 0; Log.d("GRAVEN", "vanaf " + r.start.toShortString() + " kan geen gang beginnen: eerst een stukje verder"); return List.of(); }
+            if (res > 0) noStart = 0;
+            if (res < 0) { if (r.expanded > 2) tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
             way = List.of();
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
             // hij door naar diepere blocks die hij niet kon zien).
             stepsGoal = r.goal; steps = stepsFor(c, r, reroutes.containsKey(stepsGoal) ? 1 : 3); // lukte het niet, dan per stap
             var out = new ArrayList<BlockPos>(); out.add(r.goal);
-            for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
+            // De rest van de ader, voor zover ik er vanaf hier bij kan; wat verder ligt komt als volgende aan de beurt.
+            for (int i = 0; i < out.size() && out.size() < 8; i++) for (var dir : Direction.values()) { var q = out.get(i).relative(dir).immutable(); if (!out.contains(q) && q.distSqr(r.goal) <= 5 && is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q); }
             return out;
         }
         /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
@@ -1197,7 +1293,7 @@ final class Resources {
             }
             return false;
         }
-        private Toss toss; private long tossWait;
+        private Toss toss; private long tossWait; private int noStart;
         /** Puin dat weg mag tijdens het graven: ook gewone steen en dirt. */
         static boolean stone(net.minecraft.world.item.ItemStack s) { return Toss.rubble(s) || STONE.contains(World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState())); }
         static final Set<String> STONE = Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:stone", "minecraft:deepslate", "minecraft:dirt", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:tuff");

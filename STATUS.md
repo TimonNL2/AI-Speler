@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.57
+
+- Aanleiding: een mijnreis van 601 s voor 2 diamonds (239 s trap omlaag, 3 gangen van 50 blokken, 132 s terug).
+- Nieuw: `Resources.Shaft` (recht omlaag, met controle per blok), `Dig.rank` (stappen per ore), terug via `DigOut.toSurface`, `Deep.ground` kiest op verwachte tijd.
+- Getest: bouw en controles, nog niet in het spel. Eerste test van de schacht met iemand erbij.
+
 ## 2026-12-24 0.15.56
 
 - `Gear.prep` haalt opvulblokken via `OwnStore.fetch` (gezien: 68 dirt uit kisten van de speler). Getest: bouw en controles.

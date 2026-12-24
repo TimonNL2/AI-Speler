@@ -1093,17 +1093,22 @@ public final class Brain {
             // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots.
             var fe = fetchTask(c, iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
             if (fe != null) tasks.add(new Skills.Optional(fe, "Iron halen om te verkopen"));
-            // Te weinig ingots, wel iron blocks: die uit elkaar halen.
-            int short9 = (miss * 4 - known(iron) - Skills.count(c, Skills.item(iron)) + 8) / 9;
-            var fb = short9 > 0 ? fetchTask(c, "minecraft:iron_block", Math.min(short9, 40)) : null;
-            if (fb != null) tasks.add(new Skills.Optional(new Skills.Seq(List.of(fb, new Skills.Later("Iron blocks uit elkaar", () -> {
-                var mc = Minecraft.getInstance(); int nb = Skills.count(mc, Skills.item("minecraft:iron_block"));
-                return nb == 0 ? new Skills.Wait(0) : Skills.craft(mc, iron, nb * 9);
-            }))), "Iron blocks"));
-            if (fb != null || fe != null || Skills.count(c, Skills.item(iron)) > 0)
+            // Te weinig ingots, wel iron blocks: die uit elkaar halen. Pas tellen na het halen: een kist kan intussen leeg zijn
+            // (24-12: hij ging met te weinig iron naar de villager en moest daarna nog blocks halen).
+            boolean blocks = known("minecraft:iron_block") > 0;
+            if (blocks) tasks.add(new Skills.Later("Iron blocks", () -> {
+                var mc = Minecraft.getInstance(); int short9 = ((n - Skills.count(mc, Skills.item(em))) * 4 - Skills.count(mc, Skills.item(iron)) + 8) / 9;
+                var fb = short9 > 0 ? fetchTask(mc, "minecraft:iron_block", Math.min(short9, 40)) : null; if (fb == null) return new Skills.Wait(0);
+                return new Skills.Optional(new Skills.Seq(List.of(fb, new Skills.Later("Iron blocks uit elkaar", () -> {
+                    int nb = Skills.count(Minecraft.getInstance(), Skills.item("minecraft:iron_block"));
+                    return nb == 0 ? new Skills.Wait(0) : Skills.craft(Minecraft.getInstance(), iron, nb * 9);
+                }))), "Iron blocks");
+            }));
+            if (blocks || fe != null || Skills.count(c, Skills.item(iron)) > 0)
                 tasks.add(new Skills.Later("Iron verkopen", () -> {
                     int now = Skills.count(Minecraft.getInstance(), Skills.item(em));
-                    return now >= n ? new Skills.Wait(0) : new Skills.Optional(new Stations.Sell(iron, n - now, hall), "Iron verkopen");
+                    int fer = Skills.count(Minecraft.getInstance(), Skills.item(iron)); Log.d("EMERALDS", "nog " + (n - now) + " emeralds nodig, " + fer + " iron_ingot bij me");
+                    return now >= n || fer < 4 ? new Skills.Wait(0) : new Skills.Optional(new Stations.Sell(iron, n - now, hall), "Iron verkopen");
                 }));
         }
         return tasks.isEmpty() ? null : new Skills.Seq(tasks);
