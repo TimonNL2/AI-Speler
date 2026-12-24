@@ -73,7 +73,17 @@ final class Stations {
                 if (s.state() == Skills.State.MISLUKT) return s;
             }
             var screen = c.gui.screen();
-            if (screen instanceof AbstractContainerScreen<?> cs && menu.isInstance(cs.getMenu())) return null;
+            if (screen instanceof AbstractContainerScreen<?> cs && menu.isInstance(cs.getMenu())) {
+                // In de xp farm raapt hij door: het vak van een stuk in de table of grindstone was al weer vol, en bij het
+                // sluiten viel het op de grond (zo raakte op 24-12 een paar leggings kwijt). Hou twee vakken vrij.
+                if (Resources.Toss.free(c) < 2 && cs.getMenu().getCarried().isEmpty()) {
+                    Slot j = null;
+                    for (var sl : cs.getMenu().slots) if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && Gear.junk(sl.getItem())
+                        && (j == null || Workbench.id(j.getItem()).contains("prismarine_") && !Workbench.id(sl.getItem()).contains("prismarine_"))) j = sl;
+                    if (j != null) { Log.d("GEAR", "vak vrijhouden: " + j.getItem().getCount() + "x " + Workbench.id(j.getItem()).replace("minecraft:", "") + " weggooien"); Hands.throwStack(c, j); return Skills.Status.BUSY; }
+                }
+                return null;
+            }
             if (screen != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
             if (at == null || !World.id(c.level.getBlockState(at)).equals(block)) {
                 at = find(c, block, 24); open = null;
@@ -483,7 +493,10 @@ final class Stations {
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
             if (a.getItem().isEmpty()) { var f = invMatch(c, s, what); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me."); } Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY; }
             if (out.getItem().isEmpty()) { if (++waited > 15) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("De grindstone geeft niets."); } return Skills.Status.BUSY; }
-            Hands.click(c, out, true); Hands.closeScreen(c);
+            Hands.click(c, out, true);
+            // Geen vrij vak: niet sluiten, dan valt het op de grond.
+            if (!out.getItem().isEmpty() && ++waited < 60) return Skills.Status.BUSY;
+            Hands.closeScreen(c);
             return Skills.Status.done(nice + ": enchants eraf.");
         }
     }
