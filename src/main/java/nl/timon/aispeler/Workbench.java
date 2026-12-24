@@ -106,9 +106,10 @@ final class Workbench {
                 if (++wait > 3) { BAD.add(table); wait = 0; Log.d("CRAFT", "werkbank " + table.toShortString() + " is niet te bereiken, ik neem een andere"); sub = null; return Skills.Status.BUSY; }
                 return Skills.Status.BUSY;
             }
-            Skills.look(c, aim, 2);
+            Skills.lookAt(c, table, aim, 2);
             // Alleen klikken als ik echt op de werkbank richt, anders gaat er een kist ernaast open.
             boolean onTable = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(table);
+            if (onTable && Skills.safeHand(c, h)) return Skills.Status.BUSY;
             if (++idle % 10 == 0 && onTable) h.tap(c, Hands.Key.GEBRUIK);
             // Na 2 s zonder menu: dichterbij gaan staan (gezien: 40 s klikken vanaf 4,5 blok, net buiten bereik).
             if (idle % 40 == 0 && approach < 3) {

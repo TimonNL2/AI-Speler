@@ -110,7 +110,7 @@ final class DigOut implements Skills.Task {
             if (r < 0) { Log.d("UITGANG", "geen veilige weg naar buiten vanaf " + me.toShortString()); return Skills.Status.fail("Ik vind geen veilige weg uit het gat bij " + me.toShortString() + "."); }
             path = search.path.stream().map(a -> new BlockPos(a[0], a[1], a[2])).toList(); search = null; i = 1;
             if (path.size() < 2) return Skills.Status.done("");
-            int n = 0; for (var q : path) n += (solid(c, q) ? 1 : 0) + (solid(c, q.above()) ? 1 : 0);
+            int n = 0; for (var q : path.subList(1, path.size())) n += (solid(c, q) ? 1 : 0) + (solid(c, q.above()) ? 1 : 0);
             Log.d("UITGANG", "naar buiten vanaf " + me.toShortString() + " via " + path.size() + " stappen naar " + path.getLast().toShortString() + ", " + n + " blokken hakken");
         }
         if (sub != null) {

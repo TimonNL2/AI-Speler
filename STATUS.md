@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.35
+
+- Gezien op 0.15.34.1: ice, powder snow, warped gate en sign lukten zelf. Moss stopte op 3 van 25, een shulker op de grond kwam 4 keer niet in het vizier.
+- Veranderd: `Resources.Dig.unstick` en nieuwe rondes, `Find.caves`, `Dig.NATURAL` met moss carpet, `Skills.lookAt` en `Skills.safeHand` op alle plekken met een rechtsklik op een blok (niet bij farms: daar hoort het item erbij). `DigOut` telt het startvak niet meer mee.
+- Getest: bouw en controles.
+- Nog in het spel testen: moss in één keer, shulker op de grond openen.
+
 ## 2026-12-24 0.15.34.1
 
 - Veranderd: `Skills.risky`/`safeSlot`; `Skills.Open` wisselt naar een veilig hotbarvak voor GEBRUIK.

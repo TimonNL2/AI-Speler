@@ -1111,6 +1111,7 @@ public class Tests {
         ok(Gather.order(false, true, true) < Gather.order(false, true, false) && Gather.order(false, true, false) < Gather.order(false, false, true) && Gather.order(false, false, true) < Gather.order(true, true, true), "volgorde: smelten, craften, zelf halen, eerder mislukt");
         ok("fletcher".equals(Stations.Trade.seller("minecraft:bow")) && Stations.Trade.seller("minecraft:diamond") == null, "bows alleen bij de fletcher");
         ok(!Resources.Dig.builtId("minecraft:moss_block") && !Resources.Dig.builtId("minecraft:nether_wart_block") && !Resources.Dig.builtId("minecraft:bedrock") && Resources.Dig.builtId("minecraft:iron_block") && Resources.Dig.builtId("minecraft:red_bed") && Resources.Dig.builtId("minecraft:oak_planks"), "moss en nether wart blocks zijn niet gebouwd");
+        ok(!Resources.Dig.builtId("minecraft:moss_carpet") && Resources.Dig.builtId("minecraft:red_carpet"), "moss carpet groeit in lush caves en is niet gebouwd");
         {
             // Uit een gat: een holte van 3x3x3 in steen (y < 20), open lucht erboven; lava of een gebouw aan één kant.
             DigOut.Grid pit = (x, y, z) -> y >= 20 ? 0 : Math.abs(x) <= 1 && Math.abs(z) <= 1 && y >= 10 && y <= 12 ? 0 : 1;

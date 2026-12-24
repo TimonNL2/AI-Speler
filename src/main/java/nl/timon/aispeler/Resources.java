@@ -166,13 +166,19 @@ final class Resources {
                     // In een grot: een gang graven naar een plek naast het blok.
                     var to = cave(c, me);
                     if (to == null) { last = Skills.Status.fail("Geen " + name() + " in de grotten hier."); return next(c, nether); }
-                    Log.d("ZELF", name() + " in een grot bij " + to.toShortString() + ": ik graaf erheen");
+                    caves.add(to); Log.d("ZELF", name() + " in een grot bij " + to.toShortString() + ": ik graaf erheen");
                     phase = 3; cur = new Skills.Seq(new ArrayList<>(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new TunnelTo(to)))); return Skills.Status.BUSY;
                 }
                 case 3 -> { phase = 0; cur = make.get(); return Skills.Status.BUSY; }
                 default -> {
                     if (s.state() != Skills.State.MISLUKT) return s;
-                    last = s; return next(c, nether);
+                    last = s;
+                    // Al in de goede biome onder de grond: eerst een gang naar een ander stuk hier, niet meteen wegvliegen.
+                    if (trips > 0 && Biomes.under(block) && caves.size() < 5) {
+                        var to = cave(c, me);
+                        if (to != null) { caves.add(to); Log.d("ZELF", "nog meer " + name() + " bij " + to.toShortString() + ": ik graaf erheen"); phase = 3; cur = new Skills.Seq(new ArrayList<>(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new TunnelTo(to)))); return Skills.Status.BUSY; }
+                    }
+                    return next(c, nether);
                 }
             }
         }
@@ -180,12 +186,14 @@ final class Resources {
             var me = c.player.blockPosition();
             if (trips >= 4) return last;
             // Niet hier (net gezocht) en niet bij een basis.
-            var skip = new ArrayList<int[]>(been); skip.add(new int[] { me.getX(), me.getZ(), nether ? 64 : 96 });
+            caves.clear(); var skip = new ArrayList<int[]>(been); skip.add(new int[] { me.getX(), me.getZ(), nether ? 64 : 96 });
             var m = Memory.current; String here = c.level.dimension().identifier().toString();
             if (m != null) for (var ch : m.chests()) if (ch.dim().equals(here) && skip.stream().noneMatch(q -> q.length > 2 && q[2] == 80 && Math.hypot(q[0] - ch.x(), q[1] - ch.z()) < 24)) skip.add(new int[] { ch.x(), ch.z(), 80 });
             cur = null; asked = System.currentTimeMillis(); search = Biomes.find(block, nether, me.getX(), me.getZ(), skip); phase = 0;
             return Skills.Status.BUSY;
         }
+        /** Plekken in grotten waar ik al een gang naartoe groef. */
+        private final List<BlockPos> caves = new ArrayList<>();
         /** Een plek met vloer naast het dichtstbijzijnde blok in een grot onder mij. */
         private BlockPos cave(Minecraft c, BlockPos me) {
             var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE; var mp = new BlockPos.MutableBlockPos();
@@ -197,6 +205,7 @@ final class Resources {
                     if (d >= bd) break;
                     if (!World.id(lvl.getBlockState(mp)).equals("minecraft:" + name()) || nearBases(mp, 48)) continue;
                     var up = mp.above();
+                    if (caves.stream().anyMatch(q -> q.distSqr(up) < 8 * 8)) continue;
                     if (!lvl.getBlockState(up).isAir() || !lvl.getBlockState(up.above()).isAir() || Dig.hotNear(lvl, up, 4)) continue;
                     bd = d; best = up.immutable();
                 }
@@ -239,7 +248,7 @@ final class Resources {
             if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Skills.Status.BUSY; }
             if (++t > 100) { tried.add(at); at = null; return Skills.Status.BUSY; }
-            if (Skills.look(c, aim, 2) && t % 6 == 0 && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(at)) h.tap(c, Hands.Key.GEBRUIK);
+            if (Skills.lookAt(c, at, aim, 2) && t % 6 == 0 && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(at)) h.tap(c, Hands.Key.GEBRUIK);
             return Skills.Status.BUSY;
         }
     }
@@ -731,7 +740,7 @@ final class Resources {
             }
             return new ArrayList<>(out);
         }
-        private Skills.Task douse; private boolean noted;
+        private Skills.Task douse; private boolean noted; private int stucks, rounds, roundGot = -1;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
@@ -744,6 +753,12 @@ final class Resources {
         @Override public boolean unstick(String why) {
             if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
             if (mine == null) return false;
+            // Eerst alleen het blok waar het om ging laten, de rest van de plek niet (gezien: weg met 3 van de 25 moss terwijl er 22 lagen).
+            var cur = mine.current();
+            if (cur != null && mine.targets().size() > 4 && ++stucks <= 3) {
+                int left = mine.drop(q -> q.distSqr(cur) <= 1); mine.reset();
+                Log.d("GRAVEN", "vast bij " + cur.toShortString() + ": dat blok laat ik, nog " + left + " hier"); return true;
+            }
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -804,6 +819,12 @@ final class Resources {
                     }
                 }
                 if (found.isEmpty() && !poor.isEmpty()) { poor.clear(); return Skills.Status.BUSY; }
+                // Niets nieuws meer, maar er liggen hier nog blokken die ik eerder oversloeg: nog een ronde, zolang er elke ronde iets
+                // bijkomt (en hooguit één ronde zonder opbrengst). Pas daarna ergens anders heen.
+                if (found.isEmpty() && !debris() && !tried.isEmpty() && rounds < 8 && got > roundGot) {
+                    int n = 0; for (var q : tried) if (c.level.hasChunkAt(q) && is(World.id(c.level.getBlockState(q)))) n++;
+                    if (n > 0) { rounds++; roundGot = got; stucks = 0; tried.clear(); Log.d("GRAVEN", "er liggen hier nog " + n + " " + block.replace("minecraft:", "") + ": nog een ronde (" + rounds + ")"); return Skills.Status.BUSY; }
+                }
                 if (found.isEmpty()) {
                     // Eén zoekbeurt per seconde (gezien: drie keer zoeken in 0,17 s direct na aankomst, toen de chunks er nog
                     // niet waren, en dan "geen moss_block").
@@ -1220,7 +1241,7 @@ final class Resources {
         private static final Map<String, Boolean> BUILT = new java.util.concurrent.ConcurrentHashMap<>();
         /** Blokken die op "_block" eindigen (of op "bed" lijken) maar gewoon in de wereld groeien. Gezien: moss_block telde als gebouwd,
          * dus moss halen gaf altijd "geen vrijliggend moss_block", en in een crimson forest mocht er niets weg. */
-        private static final Set<String> NATURAL = Set.of("minecraft:moss_block", "minecraft:pale_moss_block", "minecraft:nether_wart_block", "minecraft:warped_wart_block", "minecraft:grass_block",
+        private static final Set<String> NATURAL = Set.of("minecraft:moss_block", "minecraft:pale_moss_block", "minecraft:moss_carpet", "minecraft:pale_moss_carpet", "minecraft:nether_wart_block", "minecraft:warped_wart_block", "minecraft:grass_block",
             "minecraft:snow_block", "minecraft:dripstone_block", "minecraft:magma_block", "minecraft:bedrock", "minecraft:brown_mushroom_block", "minecraft:red_mushroom_block");
         static boolean builtId(String id) {
             return !NATURAL.contains(id) && id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*");

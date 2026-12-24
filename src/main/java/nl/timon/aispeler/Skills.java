@@ -76,6 +76,14 @@ final class Skills {
         Hands.move(Hands.pixels(c, mx) * sx, Hands.pixels(c, my) * sy);
         return false;
     }
+    /** Naar een punt op dit blok kijken, ook als het bijna recht onder of boven mij is. look() houdt dan de oude draairichting aan en
+     * kijkt ernaast (gezien: 4 keer "mikken lukt niet" bij een shulker op de grond waar ik schuin boven hing). */
+    static boolean lookAt(Minecraft c, BlockPos at, Vec3 aim, double tolerance) {
+        var eye = c.player.getEyePosition();
+        if (Math.hypot(aim.x - eye.x, aim.z - eye.z) >= .35) return look(c, aim, tolerance);
+        double[] g = steep(eye.x, eye.y, eye.z, aim.x, aim.y, aim.z, at.getX(), at.getZ(), c.player.getYRot());
+        return turn(c, g[0], g[1], tolerance);
+    }
     static double wrap(double a) { a %= 360; if (a > 180) a -= 360; if (a < -180) a += 360; return a; }
 
     // ------------------------------------------------------------------ inventaris
@@ -318,7 +326,7 @@ final class Skills {
                     if (da == null) break;
                     h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); h.hold(c, Hands.Key.SPRING, false);
                     look(c, da, 2);
-                    if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(dp) && doorWait++ % 8 == 0) { h.tap(c, Hands.Key.GEBRUIK); opened = dp; }
+                    if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(dp) && !safeHand(c, h) && doorWait++ % 8 == 0) { h.tap(c, Hands.Key.GEBRUIK); opened = dp; }
                     if (doorWait > 80) { stop(c, h); return Status.fail("De deur bij " + dp.toShortString() + " ging niet open."); }
                     return Status.BUSY;
                 }
@@ -336,6 +344,7 @@ final class Skills {
                     else {
                         h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false);
                         look(c, da, 2);
+                        if (safeHand(c, h)) return Status.BUSY;
                         if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(opened)) { h.tap(c, Hands.Key.GEBRUIK); opened = null; }
                         else if (++closeWait > 30) { opened = null; closeWait = 0; }
                         return Status.BUSY;
@@ -379,6 +388,7 @@ final class Skills {
     /** Breekt een reeks blokken. Het blok wordt eerst echt in het vizier genomen; daarna houdt hij de aanvaltoets vast. */
     static class Mine implements Task {
         private final List<BlockPos> todo;
+        BlockPos current() { return current; }
         List<BlockPos> targets() { return todo.isEmpty() ? List.of(current != null ? current : BlockPos.ZERO) : todo; }
         private final Predicate<BlockState> wanted;
         private final String titel;
@@ -1411,6 +1421,12 @@ final class Skills {
         for (int i = 0; i < 9; i++) if (!risky(inv.getItem(i))) return i;
         return -1;
     }
+    /** Vóór een rechtsklik op een blok: heb ik iets gevaarlijks vast, dan eerst een veilig vak kiezen. Waar = nog aan het wisselen. */
+    static boolean safeHand(Minecraft c, Hands h) {
+        int safe = safeSlot(c);
+        if (safe < 0) return false;
+        h.hotbar(c, safe); return true;
+    }
     static boolean sameBox(Minecraft c, BlockPos hit, BlockPos box) {
         if (hit.equals(box)) return true;
         var st = c.level.getBlockState(box);
@@ -1480,14 +1496,13 @@ final class Skills {
                 return Status.BUSY;
             }
             if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }
-            look(c, aim, 2);
+            lookAt(c, box, aim, 2);
             if (World.softInWay(c, box)) { if (wait++ % 4 == 0) h.tap(c, Hands.Key.AANVAL); return Status.BUSY; } // gras ervoor: wegslaan
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && sameBox(c, b.getBlockPos(), box)) {
                 miss = 0;
                 // Veilige hand voor rechtsklikken: nooit een bucket of iets plaatsbaars (gezien: powder snow tegen je huisje
                 // gezet toen hij met een volle bucket een kist wilde openen). Shift zou hetzelfde doen, dus eerst wisselen.
-                int safe = safeSlot(c);
-                if (safe >= 0 && c.player.getInventory().getSelectedSlot() != safe) { h.hotbar(c, safe); return Status.BUSY; }
+                if (safeHand(c, h)) return Status.BUSY;
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
                 if (wait > 100) return Status.fail("Kist ging niet open.");
             } else if (++miss > 40) {
@@ -2854,10 +2869,10 @@ final class Skills {
             if (walk != null) { var s = walk.tick(c, h); if (s.state() == State.BEZIG) return s; walk = null; if (s.state() == State.MISLUKT) return s; }
             Vec3 aim = World.aimUse(c, at, REACH);
             if (aim == null) { if (t++ > 0 && t > 3) return Status.fail("Ik kan " + at.toShortString() + " niet bereiken."); walk = new Walk(at, 3.0, null); return Status.BUSY; }
-            look(c, aim, 2);
+            lookAt(c, at, aim, 2);
             if (++t > 100) return Status.fail("Kon niet op " + at.toShortString() + " klikken.");
             if (!used && World.softInWay(c, at) && t % 4 == 0) h.tap(c, Hands.Key.AANVAL);
-            if (!used && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(at)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 90; }
+            if (!used && c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(at) && !safeHand(c, h)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 90; }
             return used && t >= 98 ? Status.done("") : Status.BUSY;
         }
     }
@@ -3271,7 +3286,7 @@ final class Skills {
             }
             look(c, Vec3.atCenterOf(bed), 3);
             if (c.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && (bh.getBlockPos().equals(bed) || c.level.getBlockState(bh.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))) {
-                if (ticks % 20 == 0) {
+                if (!safeHand(c, h) && ticks % 20 == 0) {
                     if (++clicks > 3) { Log.d("SLAPEN", "slapen lukt niet (mobs in de buurt?), ik ga door"); return Status.done(""); }
                     h.tap(c, Hands.Key.GEBRUIK);
                 }

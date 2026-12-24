@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.35
+
+- Minen: loopt hij even vast, dan slaat hij alleen dat ene block over en niet de hele plek. Liggen er nog blocks, dan doet hij nog een ronde voor hij wegvliegt. Gezien: weg met 3 van de 25 moss terwijl er 22 lagen.
+- In een grot graaft hij eerst een gang naar een ander stuk moss of clay in de buurt.
+- Moss carpet telt niet meer als iets wat iemand bouwde (daardoor liet hij moss ernaast liggen).
+- Kist of shulker vlak onder hem: hij kijkt nu echt naar het block in plaats van ernaast.
+- Ook bij deuren, bedden, knoppen en de crafting table klikt hij eerst met een veilige hand.
+
 ## 0.15.34.1
 
 - Voor het openen van een kist neemt hij eerst een veilige hand (leeg vak of gereedschap), nooit een bucket of iets plaatsbaars. Gezien: powder snow tegen een huisje gezet.
