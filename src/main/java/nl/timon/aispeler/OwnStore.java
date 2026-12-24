@@ -36,7 +36,8 @@ final class OwnStore implements Skills.Task {
         for (var s : Memory.current.labelledSpots(b.dim())) {
             var at = new BlockPos(s[0], s[1], s[2]);
             if (!Memory.sameLabel(Memory.current.label(b.dim(), s[0], s[1], s[2]), LABEL)) continue;
-            // Weggehaald door iemand: niet meer heen.
+            // Weggehaald door iemand: label ook weg.
+            if (c.level.hasChunkAt(at) && c.level.getBlockState(at).isAir()) { Memory.current.forgetAt(b.dim(), s[0], s[1], s[2]); Log.d("EIGENKIST", "kist op " + at.toShortString() + " is weg: label vergeten"); continue; }
             if (c.level.hasChunkAt(at) && !World.id(c.level.getBlockState(at)).endsWith("chest")) continue;
             out.add(at);
         }
@@ -70,7 +71,9 @@ final class OwnStore implements Skills.Task {
         if (c.player.blockPosition().distSqr(home) > 48 * 48) { if (++fails > 3) return Skills.Status.fail("Ik kwam niet bij je base voor mijn eigen opslag."); start("naar de base", Skills.travel(c, home, "de base")); return Skills.Status.BUSY; }
         // De hoek en vorm blijven bewaard, zodat latere kisten in dezelfde rijen komen.
         if (g == null || asked != null && (g[0] != asked.getX() || g[1] != asked.getY() || g[2] != asked.getZ())) {
-            g = asked != null ? fit(c, asked, false) : find(c, home);
+            // Staan er al kisten van mij maar weet ik de rij niet meer, dan daar verder (24-12: hij begon ergens anders opnieuw).
+            if (asked == null) for (var o : all.stream().sorted(Comparator.comparingInt((BlockPos q) -> q.getX() + q.getZ())).toList()) { if (g == null && !chest(c, o.west())) g = fit(c, o, false); }
+            if (g == null || asked != null) g = asked != null ? fit(c, asked, false) : find(c, home);
             if (g == null) return Skills.Status.fail(asked != null ? "Op " + asked.toShortString() + " passen geen 10 dubbele kisten." : "Ik vind bij je base geen vrije plek voor mijn eigen opslag. Zeg \"" + AiSpeler.prefix() + " bouw eigen opslag op x y z\" met de hoek waar het mag.");
             if (!look || asked != null) Memory.current.ownStore(b.dim(), g);
         }
@@ -123,6 +126,7 @@ final class OwnStore implements Skills.Task {
         int n = 0;
         for (var o : slots(g)) {
             boolean l = chest(c, o), r = chest(c, o.east()); if (l && r && joined(c, o)) n++;
+            for (var q : List.of(o, o.east())) if (empty(c, q) && Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag") && l && r) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
             for (var q : List.of(o, o.east())) if (chest(c, q) && (l && r) && Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag") && (all.contains(o) || all.contains(o.east()))) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
         }
         return n;
@@ -187,10 +191,10 @@ final class OwnStore implements Skills.Task {
     }
     /** strict: ook natuurlijke grond en afstand tot bouwsels; bij een hoek die jij koos hoeft dat niet. */
     private static int[] fit(Minecraft c, BlockPos at, boolean strict) {
-        if (!cell(c, at, strict)) return null;
+        if (!cell(c, at, strict) && (strict || !mineAt(c, at) && !empty(c, at))) return null;
         shape: for (var sh : SHAPES) {
             var g = new int[] { at.getX(), at.getY(), at.getZ(), sh[0], sh[1] }; var all = slots(g);
-            for (var p : all) for (var q : List.of(p, p.east(), p.south(), p.south(2), p.east().south(2))) if (!cell(c, q, strict)) continue shape;
+            for (var p : all) for (var q : List.of(p, p.east(), p.south(), p.south(2), p.east().south(2))) if (!cell(c, q, strict) && (strict || !mineAt(c, q) && !empty(c, q))) continue shape;
             var boxes = ClientMods.minihudBoxes();
             for (var p : all) if (danger(c, p) || strict && (Resources.Dig.built(c.level, p) || Resources.Dig.built(c.level, p.east()) || boxes.stream().anyMatch(a -> inside(a, p)))) continue shape;
             return g;
@@ -200,6 +204,12 @@ final class OwnStore implements Skills.Task {
     private static boolean inside(ClientMods.Area a, BlockPos p) { return p.getX() >= a.x1() - 2 && p.getX() <= a.x2() + 2 && p.getZ() >= a.z1() - 2 && p.getZ() <= a.z2() + 2; }
     /** Lucht of gras (ook de bovenste helft van tall_grass; daar vond hij eerst geen enkele plek door). */
     private static boolean open(net.minecraft.world.level.Level lvl, BlockPos p) { var s = lvl.getBlockState(p); return s.isAir() || s.canBeReplaced() && s.getFluidState().isEmpty(); }
+    /** Een kist in mijn rijen waarvan ik weet dat hij leeg is (ooit geopend). */
+    private static boolean empty(Minecraft c, BlockPos p) {
+        if (!chest(c, p) || Memory.current == null) return false;
+        var ch = Memory.current.chestAt(c.level.dimension().identifier().toString(), p.getX(), p.getY(), p.getZ()); return ch != null && ch.seen() > 0 && ch.items().isEmpty();
+    }
+    private static boolean mineAt(Minecraft c, BlockPos p) { return chest(c, p) && Memory.sameLabel(Memory.current.label(c.level.dimension().identifier().toString(), p.getX(), p.getY(), p.getZ()), LABEL); }
     private static boolean cell(Minecraft c, BlockPos p, boolean strict) {
         var lvl = c.level; if (!lvl.hasChunkAt(p)) return false;
         var s = lvl.getBlockState(p);

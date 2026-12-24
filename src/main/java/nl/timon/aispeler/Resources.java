@@ -854,7 +854,7 @@ final class Resources {
     /** Recht omlaag hakken vanaf vaste grond, één blok breed. Vóór elk blok kijkt hij of het blok eronder vast en veilig is; bij een
      * grot, water, gravel of lava in de buurt stopt hij en gaat het graven met een trap verder. Terug omhoog vliegt hij. */
     static final class Shaft implements Skills.Task {
-        final int goalY; private int t, airT; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
+        final int goalY; private int t, airT, lands, steerT; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
         Shaft(int goalY) { this.goalY = goalY; }
         public String titel() { return "Schacht omlaag naar y " + goalY; }
         public String doing() { return "recht omlaag hakken"; }
@@ -871,8 +871,9 @@ final class Resources {
         }
         /** Hoelang omlaag ongeveer duurt vanaf hier: schacht 1 s per niveau, trap 2,5 s, en het stukje vliegen erheen. */
         static double cost(int top, int stop, int goalY, double away) { return Math.max(0, top - stop) + 2.5 * Math.max(0, stop - goalY) + .3 * away; }
+        static boolean off(double x, double z) { return Math.max(Math.abs(x), Math.abs(z)) > .17; }
         private Skills.Status end(Minecraft c, Hands h, String why) {
-            Skills.Mine.release(c, h); Log.d("GRAVEN", "schacht: van y " + from + " naar y " + c.player.blockPosition().getY() + " (" + why + ")"); return Skills.Status.done("");
+            Skills.Mine.release(c, h); Skills.Walk.stop(c, h); Log.d("GRAVEN", "schacht: van y " + from + " naar y " + c.player.blockPosition().getY() + " (" + why + ")"); return Skills.Status.done("");
         }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; sub = null; Skills.Walk.stop(c, h); }
@@ -882,15 +883,26 @@ final class Resources {
             if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
             if (!centered) { centered = true; at = me; sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Skills.Optional(new Skills.Walk(me, .15, null), "Midden op het blok"))); return Skills.Status.BUSY; }
             if (me.getY() <= goalY) return end(c, h, "diep genoeg");
+            // Eerst echt staan: met de vliegmodule aan (Vesper) zak ik niet (24-12: "ik zak niet" op de eerste blok).
+            if (Skills.Fly.flying(c)) { Skills.Mine.release(c, h); if (++lands > 6) return end(c, h, "vliegen ging niet uit"); sub = new Skills.Optional(new Skills.Land(), "Landen"); return Skills.Status.BUSY; }
+            // Midden boven het blok: ik ben 0,6 breed, dus met meer dan 0,2 ernaast blijf ik op de rand hangen. Sneakend schuiven.
+            double ox = at.getX() + .5 - p.getX(), oz = at.getZ() + .5 - p.getZ();
+            if (off(ox, oz)) {
+                h.hold(c, Hands.Key.AANVAL, false); if (++steerT > 100) return end(c, h, "ik kom niet midden op het blok");
+                boolean ready = Skills.turn(c, Math.toDegrees(Math.atan2(-ox, oz)), p.getXRot(), 8);
+                h.hold(c, Hands.Key.SNEAK, true); h.hold(c, Hands.Key.VOORUIT, ready); return Skills.Status.BUSY;
+            }
+            if (steerT > 0) { steerT = 0; h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.BUSY; }
             if (me.getX() != at.getX() || me.getZ() != at.getZ()) return end(c, h, "niet meer boven de schacht");
             if (me.getY() != at.getY()) { at = me; t = 0; airT = 0; }
             var q = me.below(); var l = c.level; var st = l.getBlockState(q);
             if (st.isAir()) {
-                Skills.Mine.release(c, h); if (Skills.Fly.flying(c)) return end(c, h, "ik vlieg nog");
-                if (++airT == 20) sub = new Skills.Optional(new Skills.Walk(me, .1, null), "Midden op het blok"); // ik hang op een rand
-                return airT > 60 ? end(c, h, "ik zak niet") : Skills.Status.BUSY;
+                Skills.Mine.release(c, h);
+                return ++airT > 60 ? end(c, h, String.format(Locale.ROOT, "ik zak niet: op de grond %b, ernaast %.2f %.2f, y %.2f, snelheid %.2f", p.onGround(), ox, oz, p.getY(), p.getDeltaMovement().y)) : Skills.Status.BUSY;
             }
             // Alleen verder als ik daarna weer op een vast blok sta, zonder lava, water of vallend zand in de buurt.
+            if (!p.onGround()) { h.hold(c, Hands.Key.AANVAL, false); return ++airT > 60 ? end(c, h, "ik kom niet op de grond") : Skills.Status.BUSY; }
+            airT = 0;
             var under = q.below(); var us = l.getBlockState(under);
             if (us.getCollisionShape(l, under).isEmpty() || !us.getFluidState().isEmpty() || Dig.falling(us)) return end(c, h, "grot, water of gravel eronder");
             if (!Dig.diggable(c, q) || Dig.hotNear(l, under, 3) || Dig.built(l, q)) return end(c, h, "niet veilig bij " + q.toShortString());

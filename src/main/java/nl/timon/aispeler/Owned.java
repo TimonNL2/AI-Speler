@@ -18,6 +18,15 @@ final class Owned {
 
     /** Een nieuwe opdracht (leeg) of verder met een bewaarde stand. */
     static synchronized void start(Map<String, Integer> saved) { MADE.clear(); STUCK.clear(); if (saved != null) saved.forEach((k, n) -> { if (n != null && n > 0) MADE.put(k, n); }); }
+    /** Wat ik voor mezelf maakte en nu nog bij me heb. Heb ik er meer bij me dan ik maakte, dan telt die soort niet mee. */
+    static Map<String, Integer> carried(Map<String, Integer> made, Map<String, Integer> have) {
+        var out = new TreeMap<String, Integer>(); made.forEach((k, n) -> { int h = have.getOrDefault(k, 0); if (h > 0 && h <= n) out.put(k, h); }); return out;
+    }
+    /** Twee standen samen: per stuk het hoogste aantal. */
+    static Map<String, Integer> merge(Map<String, Integer> a, Map<String, Integer> b) { var out = new TreeMap<String, Integer>(); if (a != null) out.putAll(a); b.forEach((k, n) -> out.merge(k, n, Math::max)); return out; }
+    static String player(Minecraft c) { return c.player.getName().getString(); }
+    /** Alle losse diamond gear die ik nu bij me heb (zonder netherite). */
+    static Map<String, Integer> gear(Minecraft c) { var m = new TreeMap<String, Integer>(); for (var s : Gear.all(c)) if (Gear.PIECES.contains(Workbench.id(s))) m.merge(sig(s), 1, Integer::sum); return m; }
     static synchronized Map<String, Integer> all() { return new TreeMap<>(MADE); }
     static synchronized int made(String sig) { return MADE.getOrDefault(sig, 0); }
     static void add(String sig, int n) { if (n <= 0) return; synchronized (Owned.class) { MADE.merge(sig, n, Integer::sum); } tell(); }

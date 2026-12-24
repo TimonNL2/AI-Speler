@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.58
+
+- Aanleiding uit het spel: de schacht begon niet ("ik zak niet"), de eigen opslag koos een nieuwe plek, en een nieuwe tools-opdracht telde de tools van de vorige keer niet mee.
+- Aangepast: `Resources.Shaft` (landen, centreren, `onGround`), `OwnStore.fit/whole/boxes`, `Memory.eigenGear` met `Owned.carried` en `Plan.EigenGear`.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.57
 
 - Aanleiding: een mijnreis van 601 s voor 2 diamonds (239 s trap omlaag, 3 gangen van 50 blokken, 132 s terug).

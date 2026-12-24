@@ -1233,6 +1233,9 @@ public class Tests {
         ok(Resources.Dig.rank(ores, new int[] { 0, 0, 0 }, 1).getFirst()[0] == 9 && Resources.Dig.rank(new ArrayList<>(List.of(new int[] { 12, 0, 0 }, new int[] { 0, 0, 16 }, new int[] { 0, 0, 17 }, new int[] { 0, 1, 17 })), new int[] { 0, 0, 0 }, 9).getFirst()[2] == 16
             && Resources.Dig.rank(ores, new int[] { 0, 0, 0 }, 9).size() == 6, "minen: één ore nodig = de dichtste, meer nodig = de ader met de minste stappen per ore");
         ok(Resources.Shaft.cost(64, -48, -48, 30) < Resources.Shaft.cost(90, -48, -48, 0) && Resources.Shaft.cost(70, -48, -48, 0) < Resources.Shaft.cost(64, 30, -48, 0), "schacht: liever laag beginnen, en liever een dichte kolom");
+        ok(!Resources.Shaft.off(.1, -.15) && Resources.Shaft.off(0, .25) && Resources.Shaft.off(-.3, 0), "schacht: ver uit het midden eerst schuiven");
+        ok(Owned.carried(Map.of("a", 1, "b", 2, "c", 1), Map.of("a", 1, "b", 1, "c", 2, "d", 1)).equals(Map.of("a", 1, "b", 1)) && Owned.merge(Map.of("a", 1), Map.of("a", 2, "b", 1)).equals(Map.of("a", 2, "b", 1)), "eigen gear telt mee, maar niet als er een van timon bij kan zitten");
+        ok(Plan.ownGearOrder("deze tools zijn van jou") != null && Plan.ownGearOrder("deze tools zijn van mij") == null, "deze tools zijn van jou");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

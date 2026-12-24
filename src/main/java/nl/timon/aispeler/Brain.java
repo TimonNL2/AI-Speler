@@ -1692,6 +1692,11 @@ public final class Brain {
             }
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));
+            case Plan.EigenGear eg -> new Skills.Later(eg.titel(), () -> {
+                var mc = Minecraft.getInstance(); if (memory == null) return Skills.failing("Ik heb hier nog geen geheugen.");
+                var own = Owned.gear(mc); memory.ownGear(Owned.player(mc), own);
+                say.accept(own.isEmpty() ? "Ik heb geen diamond gear bij me." : "Onthouden: deze " + own.values().stream().mapToInt(x -> x).sum() + " stukken diamond gear zijn van mij. Ik tel ze mee in een volgende opdracht."); return new Skills.Wait(0);
+            });
             case Plan.EigenOpslag eo -> new OwnStore(this, eo.aantal(), eo.kijk(), eo.plek() == null ? null : new BlockPos(eo.plek().x(), eo.plek().y(), eo.plek().z()));
             case Plan.Netherite u -> new Gear.Netherite(this);
             case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Ores minen kan alleen in de overworld."); }

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
+    sealed interface Step permits EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
         String titel();
         default boolean risico() { return false; }
     }
@@ -228,6 +228,11 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** De eigen opslag van de bot bij de base. kijk: alleen zeggen waar hij komt. */
     record EigenOpslag(int aantal, boolean kijk, Pos plek) implements Step { public String titel() { return kijk ? "Plek zoeken voor mijn eigen opslag" : "Eigen opslag bouwen: " + aantal + " dubbele kisten"; } }
+    /** Jij zegt dat de diamond gear die de bot bij zich heeft van hem is: dan mag hij die verder enchanten en telt hij die mee. */
+    record EigenGear() implements Step { public String titel() { return "Onthouden dat deze gear van mij is"; } }
+    static EigenGear ownGearOrder(String text) {
+        return text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("(deze|die|je|jouw) (diamond )?(tools|gear|spullen)( die je bij je hebt)? zijn van (jou|jezelf)") ? new EigenGear() : null;
+    }
     /** "bouw eigen opslag", "bouw eigen opslag van 14 dubbele kisten op x y z", "waar komt je eigen opslag", of null. */
     static EigenOpslag ownStoreOrder(String text) {
         String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "");

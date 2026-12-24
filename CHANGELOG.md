@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.58
+
+- Schacht: hij zet vliegen eerst uit, schuift naar het midden van het blok en hakt pas als hij echt staat.
+- Eigen opslag: hij herkent zijn bestaande rijen, ook als een lege kist nog geen label had, en vergeet labels van kisten die weg zijn.
+- Diamond gear die hij eerder voor zichzelf maakte telt mee in een volgende opdracht. Met `@ai deze tools zijn van jou` onthoudt hij dat ook voor gear die hij nu bij zich heeft.
+
 ## 0.15.57
 
 - Diamonds en lapis: hij zoekt een lage, dichte plek en hakt recht omlaag in plaats van een trap. Bij een grot, water, gravel of lava in de buurt gaat hij met een trap verder.

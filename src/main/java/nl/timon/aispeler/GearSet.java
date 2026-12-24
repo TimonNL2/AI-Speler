@@ -53,6 +53,7 @@ final class GearSet implements Skills.Task {
         try {
             var f = file(); if (f == null || st == null) return;
             st.gewijzigd = System.currentTimeMillis(); st.gemaakt = Owned.all(); remember();
+            var mc = Minecraft.getInstance(); if (own() && st.klaar < st.aantal && mc.player != null && !st.gemaakt.isEmpty()) Memory.current.ownGear(Owned.player(mc), Owned.merge(st.gemaakt, Map.of()));
             Files.createDirectories(f.getParent());
             var tmp = f.resolveSibling("gearorder.json.tmp");
             Files.write(tmp, JSON.toJson(st).getBytes(StandardCharsets.UTF_8));
@@ -107,6 +108,8 @@ final class GearSet implements Skills.Task {
     private void start(String k, Skills.Task t) { key = k; sub = t; phaseStart = System.currentTimeMillis(); Log.d("GEARSET", "set " + (st.klaar + 1) + ": " + k); }
 
     private List<String> pcs() { return st.stuk != null ? List.of(st.stuk) : pieces(st.armor, st.tools); }
+    /** Is deze opdracht voor de bot zelf (en niet om af te leveren)? */
+    private boolean own() { return !st.extra && st.stuk == null && Memory.current != null; }
     private void begin(Minecraft c) {
         var old = load();
         boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra() && old.diamond == order.diamond()
@@ -127,7 +130,10 @@ final class GearSet implements Skills.Task {
             if (same) { st.eigen = old.eigen; st.gemaakt = old.gemaakt; }
             else for (var s : Gear.all(c)) if (valuable(s)) st.eigen.merge(sig(s), 1, Integer::sum);
         }
-        Owned.start(order.verder() && old != null || same ? st.gemaakt : null); Owned.changed = this::save;
+        // Gear die ik eerder voor mezelf maakte telt mee; een set of stuk voor jou begint altijd nieuw.
+        var before = own() ? Owned.carried(Memory.current.ownGear(Owned.player(c)), Owned.gear(c)) : Map.<String, Integer>of();
+        if (!before.isEmpty()) { Log.d("GEARSET", "zelf gemaakt en nog bij me: " + before); for (var k : before.keySet()) st.eigen.remove(k); }
+        Owned.start(Owned.merge(order.verder() && old != null || same ? st.gemaakt : null, before)); Owned.changed = this::save;
         one = st.stuk != null; deliver = one || st.extra ? Set.copyOf(pcs()) : Set.of();
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
         var pcs = pcs(); int left = st.aantal - st.klaar, n = pcs.size() * left;
