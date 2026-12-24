@@ -57,6 +57,8 @@ public final class WorldMap {
             if (k != null) return k;
             boolean solid = !st.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
             String id = World.id(st);
+            // Een portaal is voor een route een muur (gezien 24-12: per ongeluk erdoor bij het wegleggen). Er bewust in gaat met Walk.
+            if (id.endsWith("nether_portal") || id.endsWith("end_portal")) solid = true;
             boolean danger = st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || id.endsWith(":fire") || id.endsWith("soul_fire")
                 || id.endsWith("magma_block") || id.endsWith("cactus") || id.endsWith("powder_snow") || id.endsWith("sweet_berry_bush") || id.endsWith("wither_rose");
             byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0) | (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? 4 : 0));

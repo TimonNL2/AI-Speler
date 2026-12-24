@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.32
+
+- Gezien op 0.15.28: tijdens het wegleggen naast een portaal erdoor gegaan, en daarna ongeveer 3000 blokken door de nether naar de coördinaten van een shulker in de overworld. Geen schade.
+- Veranderd: `Brain.dimChanged/wrongWorld` (stap hoort bij een wereld), `Resources.Nether.undo/cameAt/expectT`, portaal is dicht op `WorldMap`, controle in `Brain.safeMove`, `Brain.notHere`.
+- Getest: bouw en controles.
+- Nog in het spel testen: een gewone nether-reis heen en terug (portaal in en uit), en vliegen vlak langs een portaal.
+
 ## 2026-12-24 0.15.31
 
 - Gezien (logs van de dag): ice, moss_block, powder_snow_bucket, clay en warped_stem mislukten elke keer, omdat hij alleen in de buurt zocht. UITGANG werkte 9 van de 9 keer.

@@ -1182,6 +1182,7 @@ public class Tests {
         var s1 = Biomes.search(gen, iceW, 0, 0, List.of()); var s2 = Biomes.search(gen, mossW, 0, 0, List.of()); var s3 = Biomes.search(gen, iceW, 0, 0, List.of(new int[] { s1.x(), s1.z() }));
         ok(s1.x() > 990 && s1.x() < 1100 && s2.x() <= -700 && s2.x() > -800 && s3 != null && Math.hypot(s3.x() - s1.x(), s3.z() - s1.z()) >= 256, "biomes: dichtstbijzijnde stuk, niet onder water, daarna een andere plek: " + s1 + " " + s2 + " " + s3);
         ok(Biomes.search((x, y, z) -> "plains", iceW, 0, 0, List.of()) == null && Biomes.under("minecraft:moss_block") && Biomes.knows("minecraft:warped_stem") && Resources.blockFor("minecraft:powder_snow_bucket").equals("minecraft:powder_snow"), "biomes: niets gevonden is null");
+        ok(Brain.notHere("Geen vrijliggend moss_block gevonden (niet bij je basis). 0 gehaald.") && Brain.notHere("Geen warped boom binnen 96 blokken.") && !Brain.notHere("Ik kom niet verder; er zit iets in de weg."), "meekijken: niet in de buurt is iets anders dan vastzitten");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

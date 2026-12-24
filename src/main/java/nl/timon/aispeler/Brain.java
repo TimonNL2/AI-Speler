@@ -97,7 +97,7 @@ public final class Brain {
     void start(Plan p, Memory m) {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
-        homed = false; orderAt = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.blockPosition(); orderDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString();
+        workDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString(); undone = 0; homed = false; orderAt = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.blockPosition(); orderDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString();
         orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
         plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
@@ -109,7 +109,7 @@ public final class Brain {
     }
     void resume() {
         if (plan == null) { say.accept("Er is geen taak om te hervatten."); return; }
-        paused = false; idle = 0; hands.settle();
+        paused = false; idle = 0; hands.settle(); workDim = dim;
         if (task != null) task.reset();
         for (var t : extra) t.reset();
         say.accept("Ik ga verder.");
@@ -209,10 +209,16 @@ public final class Brain {
         double yr = Math.toRadians(p.getYRot()), n = Math.hypot(f, r), dx = (-Math.sin(yr) * f - Math.cos(yr) * r) / n, dz = (Math.cos(yr) * f - Math.sin(yr) * r) / n;
         var v = p.getDeltaMovement(); double speed = Math.hypot(v.x, v.z); boolean fly = Skills.Fly.flying(c);
         double reach = fly ? Skills.Fly.brakeDistance(speed, Skills.Fly.glide) + 2 * speed + 1 : 1 + 4 * speed;
-        var box = p.getBoundingBox().deflate(.02);
+        var box = p.getBoundingBox().deflate(.02); boolean inPortal = portalIn(c, box);
         for (double k = .25; k <= reach; k += .25) {
             var b = box.move(dx * k, 0, dz * k);
             if (!c.level.noCollision(p, p.onGround() ? b.move(0, 1.05, 0) : b)) return; // een muur: daar kom ik niet voorbij
+            // Niet per ongeluk een portaal in.
+            if (k <= 2 && !inPortal && !Resources.Nether.expecting() && portalIn(c, b)) {
+                for (var key : MOVE) hands.hold(c, key, false);
+                if (System.currentTimeMillis() - moveT > 2000) { moveT = System.currentTimeMillis(); Log.d("VEILIG", "deze stap gaat een portaal in: stop"); }
+                return;
+            }
             boolean hot = false; double m = fly ? .3 : 0;
             for (var q : BlockPos.betweenClosed(BlockPos.containing(b.minX - m, b.minY, b.minZ - m), BlockPos.containing(b.maxX + m, b.maxY, b.maxZ + m))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) { hot = true; break; }
             if (!hot && !fly && k <= 1.25) hot = dropsInLava(c, p.getX() + dx * k, p.getY(), p.getZ() + dz * k);
@@ -224,6 +230,31 @@ public final class Brain {
         }
     }
     private long moveT;
+    /** Een andere wereld dan waar deze stap hoort: eerst terug, voordat er ook maar iets anders beweegt (gezien 24-12: tijdens
+     * het wegleggen per ongeluk door het portaal, en toen 3000 blokken door de nether naar de coördinaten van een kist thuis). */
+    private String workDim = ""; private int undone; private long undoneT;
+    private void dimChanged(Minecraft c, String now) {
+        if (c.player != null) { Resources.Nether.cameAt = c.player.blockPosition(); Resources.Nether.cameDim = now; }
+        if (Resources.Nether.expecting() || workDim.isEmpty() || plan == null || step < plan.steps().size() && plan.steps().get(step) instanceof Plan.GaNaar) workDim = now;
+    }
+    /** True als ik in de verkeerde wereld ben en daar nu iets aan doe. */
+    private boolean wrongWorld(Minecraft c) {
+        if (workDim.isEmpty() || workDim.equals(dim)) return false;
+        if (Resources.Nether.expecting()) { workDim = dim; return false; }
+        if (extra.stream().anyMatch(t -> t instanceof Resources.Nether)) return false; // al onderweg terug
+        hands.releaseAll(c); extra.clear();
+        long t = System.currentTimeMillis(); if (t - undoneT > 10 * 60_000) undone = 0; undoneT = t;
+        var back = ++undone <= 3 ? undone == 1 ? Resources.Nether.undo(c) : Resources.Nether.back(c) : null;
+        Log.d("VEILIG", "per ongeluk in een andere wereld (" + dim + " in plaats van " + workDim + "): " + (back == null ? "ik stop" : "meteen terug door het portaal"));
+        note("Per ongeluk door een portaal; terug. " + (task == null ? "" : task.titel()));
+        if (back == null) { stop("Ik ben per ongeluk door een portaal gegaan en kom niet terug. Ik sta stil bij het portaal."); return true; }
+        if (task != null) task.reset();
+        extra.push(back); return true;
+    }
+    private static boolean portalIn(Minecraft c, net.minecraft.world.phys.AABB b) {
+        for (var q : BlockPos.betweenClosed(BlockPos.containing(b.minX, b.minY, b.minZ), BlockPos.containing(b.maxX, b.maxY, b.maxZ))) if (World.id(c.level.getBlockState(q)).endsWith("nether_portal")) return true;
+        return false;
+    }
     private static boolean dropsInLava(Minecraft c, double x, double y, double z) {
         var q = BlockPos.containing(x, y + .1, z);
         for (int d = 0; d <= 40; d++) {
@@ -467,7 +498,7 @@ public final class Brain {
     }
     void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || moving()) { safeMove(c); lavaFloor(c); } }
     private void step(Minecraft c, Memory m, String dimension) {
-        memory = m; dim = dimension;
+        memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
             if (memory == null) return null;
             var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ());
@@ -610,6 +641,7 @@ public final class Brain {
         // Bijzaken: gereedschap bijna op en er is een xp-farm bekend: eerst repareren, daarna terug en verder.
         if (extra.isEmpty() && repairWait-- <= 0) { repairWait = 100; repair(c, false); }
 
+        if (wrongWorld(c)) return;
         Skills.Task run = !extra.isEmpty() ? extra.peek() : current(c);
         if (run == null) return;
         if (++logTick % 10 == 0) {
@@ -764,6 +796,8 @@ public final class Brain {
     /** Een stap mislukte. Eerst wat bij dit probleem eerder hielp; in de nether ook de andere vaste acties en de keuze van het
      * taalmodel (een vrij plan van het taalmodel mag daar niet: dat stuurde hem een keer naar het lavameer). */
     private boolean coachFailed(Minecraft c, Skills.Task run, String why, boolean nether) {
+        // Het ligt hier niet: vrijkomen of opnieuw proberen op dezelfde plek helpt dan niet (dat zoekt Resources.Find ergens anders).
+        if (notHere(why)) return false;
         if (unsafe(c)) return false;
         collectAdvice();
         var allowed = actsFor(c, true); String key = Coach.key(dim, run.titel(), why);
@@ -785,6 +819,7 @@ public final class Brain {
         coach.taught(key, a); watch.reset(); Log.d("MEEKIJKEN", "van de speler: " + a.id + " bij " + key);
         return true;
     }
+    static boolean notHere(String why) { return why.matches("(?i)(in de nether niets gevonden: )?geen (vrijliggend |powder snow |[a-z_ ]*boom ).*"); }
     private boolean act(Minecraft c, Skills.Task run, Coach.Act a, String why) {
         switch (a) {
             case ANDERE_PLEK -> { if (!run.unstick(why)) return false; hands.releaseAll(c); }

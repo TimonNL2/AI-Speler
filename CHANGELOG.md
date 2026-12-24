@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.32
+
+- Gaat hij per ongeluk door een portal, dan stopt elke stap meteen en gaat hij door datzelfde portal terug. Eerder vloog hij in de nether door naar de plek van een chest in de overworld.
+- Een portal is voor elke vliegroute nu een muur, en vlak ervoor laat hij de toetsen los. Alleen als hij er echt door moet, gaat hij erin.
+- Terug uit de nether neemt hij eerst het portal waar hij door kwam, niet een ouder portal dat hij nog kende.
+- Ligt een materiaal niet in de buurt, dan verspilt de bewaking geen tijd meer aan loskomen op dezelfde plek.
+
 ## 0.15.31
 
 - Hij vindt materialen nu zelf, ook als ze niet in de buurt liggen. Zeg één keer `@ai seed <seed van je wereld>`. Daarna weet hij waar elke biome ligt: ice, packed ice, moss, powder snow, clay, warped en crimson stem, alle houtsoorten, terracotta, mud en meer.

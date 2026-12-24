@@ -333,6 +333,8 @@ final class Resources {
                     double d = me.distSqr(new BlockPos(q.tx(), q.ty(), q.tz())); if (d < bd) { bd = d; best = new Memory.Portal(q.toDim(), q.tx(), q.ty(), q.tz(), q.fromDim(), q.fx(), q.fy(), q.fz(), q.seen()); }
                 }
             }
+            // Het portaal waar ik net door kwam gaat voor elk onthouden portaal (gezien: hij koos er een op y 23, midden in het gesteente).
+            if (cameAt != null && cameDim.equals("minecraft:the_nether") && me.distSqr(cameAt) < 1500.0 * 1500 && (cameAt.getY() >= 128) == onRoof) best = new Memory.Portal(cameDim, cameAt.getX(), cameAt.getY(), cameAt.getZ(), "minecraft:overworld", 0, 64, 0, 0);
             if (best == null) return null;
             var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
             n.sub = new Skills.Go(beside(c, n.portalN), "het portaal terug"); n.phase = 3; return n;
@@ -408,7 +410,21 @@ final class Resources {
             }
             return "";
         }
+        /** Wanneer ik voor het laatst bewust een portaal in ging, en waar ik aankwam bij de laatste wissel van wereld. */
+        static volatile long expectT; static BlockPos cameAt; static String cameDim = "";
+        static boolean expecting() { return System.currentTimeMillis() - expectT < 15_000; }
+        private boolean oneWay;
+        /** Per ongeluk door een portaal: meteen door ditzelfde portaal terug. */
+        static Skills.Task undo(Minecraft c) {
+            if (cameAt == null || !cameDim.equals(dim(c))) return null;
+            var n = doing("", "per ongeluk door het portaal, terug", null);
+            if (dim(c).equals("minecraft:the_nether")) { n.portalN = n.arrival = cameAt; n.result = "terug"; n.phase = 4; }
+            else if (dim(c).equals("minecraft:overworld")) { n.home = cameAt; n.oneWay = true; n.phase = 1; }
+            else return null;
+            n.waitT = System.currentTimeMillis(); return n;
+        }
         private Skills.Status enter(Minecraft c, Hands h, BlockPos at0, boolean toNether) {
+            if (dim(c).equals("minecraft:the_nether") != toNether) expectT = System.currentTimeMillis();
             if (toNether && dim(c).equals("minecraft:overworld")) {
                 var why = relight(c, h, at0);
                 if (why != null && !why.isEmpty()) { DEAD.add(at0.immutable()); Skills.Walk.stop(c, h); return Skills.Status.fail(why); }
@@ -458,7 +474,7 @@ final class Resources {
                     if (s.state() != Skills.State.BEZIG) { phase = 1; waitT = System.currentTimeMillis(); sub = null; }
                     return Skills.Status.BUSY;
                 }
-                case 1 -> { var s = enter(c, h, home, true); if (s != null) return s; phase = 2; return Skills.Status.BUSY; }
+                case 1 -> { var s = enter(c, h, home, true); if (s != null) return s; if (oneWay) return Skills.Status.done("Terug in de nether."); phase = 2; return Skills.Status.BUSY; }
                 case 2 -> { // aangekomen: eerst uit het portaal stappen, dan het werk
                     if (arrival == null) {
                         if (portalN == null) portalN = c.player.blockPosition();
