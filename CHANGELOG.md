@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.13
+
+- Dichtbij vliegen (blok voor blok) blijft niet meer seconden stilhangen vlak naast een punt van de route.
+
 ## 0.15.12
 
 - Elke geladen chunk binnen je render distance komt meteen op de kaart, nieuwe stukken eerst en te beginnen waar hij heen vliegt. Eerst was dat één chunk per tik, en liep de kaart op volle vaart achter.

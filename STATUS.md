@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.13
+
+- Veranderd: `Fly` is klaar als hij binnen .45 blok van het punt stilhangt (de toetsen deden daar niets meer, 5 s per punt).
+- Getest: bouw en controles. 0.15.12 in de overworld: 0 chunks ontbreken na 10 s, nieuwe chunk er hooguit 72 ms over, 215 blokken in 9 s, omleggen zonder stops.
+- Nog in het spel testen: korte vlucht in de nether; blok voor blok zonder pauzes.
+
 ## 2026-12-24 0.15.12
 
 - Veranderd: `WorldMap.tick/collect` (wachtrij, nieuwe chunks eerst, 8 ms per tik zolang er iets ontbreekt), `WorldMap.current`, `FlyRoute.smooth` toetst de hele rest van de route (`allClear`).
