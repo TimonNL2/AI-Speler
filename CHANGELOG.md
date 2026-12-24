@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.54
+
+- Eigen opslag: hij zet beide helften neer met dezelfde kijkrichting, zodat het echte dubbele kisten worden.
+- `@ai bouw eigen opslag` herstelt twee losse chests naast elkaar: hij kijkt erin, haalt een lege helft weg en zet hem goed terug.
+- Uitgang van de xp farm: komt hij niet recht bij het eerste punt, dan vliegt hij via een berekende route om de muur heen.
+
 ## 0.15.53
 
 - Vóór het minen gaat alles wat de gear-opdracht niet gebruikt in zijn eigen opslag. Hij neemt nog één stapel eten mee.

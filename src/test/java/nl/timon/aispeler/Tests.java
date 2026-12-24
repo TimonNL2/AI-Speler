@@ -1227,6 +1227,8 @@ public class Tests {
         ok(Resources.Kit.upgrade(true, "minecraft:diamond", 3, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 2, false) && !Resources.Kit.upgrade(true, "minecraft:diamond", 9, true) && !Resources.Kit.upgrade(false, "minecraft:diamond", 9, false), "na 3 diamonds een diamond pickaxe, alleen als de opdracht er toch een maakt");
         ok(Resources.Dig.wasteId("minecraft:gravel") && !Resources.Dig.wasteId("minecraft:diamond") && !Resources.Dig.wasteId("minecraft:raw_iron") && !Resources.Dig.wasteId("minecraft:lapis_lazuli"), "volle inventaris in de gang: alleen puin weg");
         ok(GearSet.needed("minecraft:diamond") && GearSet.needed("minecraft:stick") && GearSet.needed("minecraft:oak_log") && !GearSet.needed("minecraft:prismarine_shard") && !GearSet.needed("minecraft:glass"), "vóór het minen: alleen meenemen wat de opdracht gebruikt");
+        ok(OwnStore.redoHalf(true, true, true, false, false) == 0 && OwnStore.redoHalf(true, true, false, true, true) == 2 && OwnStore.redoHalf(true, true, false, true, false) == 2
+            && OwnStore.redoHalf(true, true, false, false, true) == 1 && OwnStore.redoHalf(true, false, false, true, false) == 0 && OwnStore.redoHalf(false, true, false, false, false) == 2 && OwnStore.redoHalf(false, false, false, false, false) == 0, "eigen opslag: losse chests naast elkaar herstellen, goede dubbele kisten laten staan");
         Gear.wish(null, null); ok(Gear.lacks("shovel", Map.of("minecraft:efficiency", 5, unb, 3)).isEmpty(), "na de opdracht geldt de gewone lijst weer");
     }
     static void coach() {

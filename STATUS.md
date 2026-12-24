@@ -2,11 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.54
+
+- Aanleiding uit het spel: 3 van de 4 paren in de eigen opslag waren losse chests. `PlaceAt.facing` dwingt de kijkrichting af, `OwnStore.joined/redo` herkent en herstelt losse paren.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.53
 
 - Aanleiding uit het spel: een diamonds-reis zonder opbrengst door een volle inventaris (8 stapels eten), en 6 s zweven vlak bij de crafting table.
 - Aangepast: `GearSet.needless` (vóór de reis opbergen), `Dig.makeRoom` (puin weg midden in de gang), `Workbench.Craft` (`toTable`).
-- Getest: bouw en controles. Nog open: de eerste uitgang bij de xp farm na het inloggen (12 s achteruit tegen een blok, daarna lost hij het zelf op).
+- Getest: bouw en controles. Nog te bevestigen (0.15.54 probeert een route eromheen): de eerste uitgang bij de xp farm na het inloggen (12 s achteruit tegen een blok, daarna lost hij het zelf op).
 
 ## 2026-12-24 0.15.52
 

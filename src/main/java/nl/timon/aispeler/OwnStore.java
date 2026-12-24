@@ -75,6 +75,11 @@ final class OwnStore implements Skills.Task {
             if (!look || asked != null) Memory.current.ownStore(b.dim(), g);
         }
         if (look) return Skills.Status.done("Mijn eigen opslag komt vanaf " + g[0] + " " + g[1] + " " + g[2] + " tot " + (g[0] + 3 * g[3] - 2) + " " + g[1] + " " + (g[2] + 3 * g[4] - 3) + ": " + g[4] + " rijen van " + g[3] + " dubbele kisten.");
+        // Twee losse chests naast elkaar, of een helft die de verkeerde kant op kijkt: die helft opnieuw neerzetten (24-12: 3 van de 4).
+        for (var o : slots(g)) {
+            var bad = wrongHalf(c, o); if (bad == null || fixes.getOrDefault(bad, 0) >= 2) continue;
+            fixes.merge(bad, 1, Integer::sum); redo(bad); return Skills.Status.BUSY;
+        }
         // Eerst een halve kist afmaken, dan pas een nieuwe.
         BlockPos p = null; int halves = 2;
         for (int half = 1; half >= 0 && p == null; half--) for (var o : slots(g)) {
@@ -87,27 +92,53 @@ final class OwnStore implements Skills.Task {
         if (chests < halves) { if (++fails > 3) return Skills.Status.fail("Ik heb geen chests voor mijn eigen opslag."); start("chests maken", b.makeTask(c, new Plan.Maak("chest", need - chests))); return Skills.Status.BUSY; }
         tried.merge(p, 1, Integer::sum); built++; place(c, p); return Skills.Status.BUSY;
     }
-    private final Map<BlockPos, Integer> tried = new HashMap<>();
+    private final Map<BlockPos, Integer> tried = new HashMap<>(), fixes = new HashMap<>();
+    /** De chests in mijn rijen kijken naar het looppad ten zuiden ervan. */
+    private static Direction face() { return Direction.SOUTH; }
+    private static Direction facing(Minecraft c, BlockPos p) { return c.level.getBlockState(p).getValue(net.minecraft.world.level.block.ChestBlock.FACING); }
+    private static boolean single(Minecraft c, BlockPos p) { return c.level.getBlockState(p).getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.SINGLE; }
+    /** Echt één dubbele kist, en niet twee losse chests naast elkaar. */
+    private static boolean joined(Minecraft c, BlockPos o) { return !single(c, o) && !single(c, o.east()) && facing(c, o) == facing(c, o.east()); }
+    /** Welke helft opnieuw moet: 0 geen, 1 links, 2 rechts. */
+    static int redoHalf(boolean l, boolean r, boolean joined, boolean lOk, boolean rOk) { return l && r && joined ? 0 : l && !lOk ? 1 : r && !rOk ? 2 : l && r ? 2 : 0; }
+    private BlockPos wrongHalf(Minecraft c, BlockPos o) {
+        boolean l = chest(c, o), r = chest(c, o.east());
+        int k = redoHalf(l, r, l && r && joined(c, o), l && single(c, o) && facing(c, o) == face(), r && single(c, o.east()) && facing(c, o.east()) == face());
+        var p = k == 0 ? null : k == 1 ? o : o.east();
+        return p != null && Memory.sameLabel(Memory.current.label(b.dim(), p.getX(), p.getY(), p.getZ()), LABEL) ? p : null; // alleen mijn eigen chests
+    }
+    /** Eerst erin kijken: alleen een lege chest haal ik weg. */
+    private void redo(BlockPos p) {
+        final String dim = b.dim(); final long from = System.currentTimeMillis();
+        start("losse helft bij " + p.toShortString() + " opnieuw neerzetten", new Skills.Seq(List.of(new Skills.Optional(new Gather.Peek(p), "In de chest kijken"), new Skills.Later("Chest oppakken", () -> {
+            var ch = Memory.current.chestAt(dim, p.getX(), p.getY(), p.getZ());
+            if (ch == null || ch.seen() < from || !ch.items().isEmpty()) { Log.d("EIGENKIST", "helft bij " + p.toShortString() + " laat ik staan: " + (ch == null || ch.seen() < from ? "kon er niet in kijken" : "er zit iets in")); fixes.put(p, 9); return new Skills.Wait(0); }
+            return new Skills.Mine(List.of(p), bs -> World.id(bs).equals("minecraft:chest"), "Losse chest oppakken", new net.minecraft.world.phys.AABB(p).inflate(2));
+        }))));
+    }
     private static boolean chest(Minecraft c, BlockPos p) { return c.level.hasChunkAt(p) && World.id(c.level.getBlockState(p)).equals("minecraft:chest"); }
     /** Hele dubbele kisten: in mijn rijen kijk ik naar de blokken zelf en geef ik een helft zonder label alsnog een label. */
     private int whole(Minecraft c, int[] g, List<BlockPos> all) {
         if (g == null || !c.level.hasChunkAt(new BlockPos(g[0], g[1], g[2]))) return doubles(all.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList());
         int n = 0;
         for (var o : slots(g)) {
-            boolean l = chest(c, o), r = chest(c, o.east()); if (l && r) n++;
+            boolean l = chest(c, o), r = chest(c, o.east()); if (l && r && joined(c, o)) n++;
             for (var q : List.of(o, o.east())) if (chest(c, q) && (l && r) && Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ()).equals("opslag") && (all.contains(o) || all.contains(o.east()))) Memory.current.label(b.dim(), q.getX(), q.getY(), q.getZ(), LABEL);
         }
         return n;
     }
+    private static Skills.Task step(BlockPos at) {
+        return new Skills.Later("Ervoor gaan staan", () -> chest(Minecraft.getInstance(), at) ? new Skills.Wait(0) : new Skills.Optional(new Skills.Walk(at.relative(face(), 2), .5, null), "Ervoor gaan staan"));
+    }
     /** Eén helft neerzetten; staat hij er al, dan niets. Lukt het niet, dan maakt een volgende ronde hem af. */
     private static Skills.Task half(BlockPos at, Predicate<ItemStack> chest) {
-        return new Skills.Later("Chest", () -> chest(Minecraft.getInstance(), at) ? new Skills.Wait(0) : new Skills.Optional(new Skills.PlaceAt(at, chest, "chest"), "chest"));
+        return new Skills.Later("Chest", () -> chest(Minecraft.getInstance(), at) ? new Skills.Wait(0) : new Skills.Optional(new Skills.PlaceAt(at, chest, "chest").facing(face()), "chest"));
     }
     /** Twee chests naast elkaar, vanaf het looppad ten zuiden ervan: dan kijken ze dezelfde kant op en groeien ze samen. */
     private void place(Minecraft c, BlockPos p) {
         final BlockPos q = p.east(), stand = p.south(2); final String dim = b.dim(); Predicate<ItemStack> chest = Skills.item("minecraft:chest"); final int n = built;
         start("neerzetten", new Skills.Seq(List.of(c.player.blockPosition().distSqr(stand) > 12 * 12 ? Skills.travel(c, stand, "de plek voor mijn eigen opslag") : new Skills.Wait(0),
-            new Skills.Optional(new Skills.Walk(stand, .9, null), "Ervoor gaan staan"), half(p, chest), half(q, chest), new Skills.Later("Label", () -> {
+            step(p), half(p, chest), step(q), half(q, chest), new Skills.Later("Label", () -> {
             var mc = Minecraft.getInstance(); boolean any = false;
             for (var at : List.of(p, q)) {
                 if (chest(mc, at)) { Memory.current.label(dim, at.getX(), at.getY(), at.getZ(), LABEL); any = true; }

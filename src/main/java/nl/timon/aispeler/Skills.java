@@ -2137,7 +2137,9 @@ final class Skills {
                 Log.d("ROUTE", title + ": vast, terug en opnieuw (" + tries + ")");
                 var back = prev != null ? Fly.to(c, prev.getX(), prev.getY(), prev.getZ(), title + " (terug)").precise(.1) : null;
                 var again = (Task) new Later(title, () -> Fly.to(Minecraft.getInstance(), q.getX(), q.getY(), q.getZ(), title).precise(.08));
-                cur = back != null ? new Seq(new ArrayList<>(List.of(back, again))) : again;
+                // Het eerste punt recht aanvliegen kan tegen een muur eindigen (24-12, na het inloggen in de xp farm): dan een berekende route.
+                var round = prev == null ? FlyRoute.of(c, q, title + " (eromheen)") : null;
+                cur = back != null ? new Seq(new ArrayList<>(List.of(back, again))) : round != null ? new Seq(new ArrayList<>(List.of(new Optional(round, title), again))) : again;
                 return Status.BUSY;
             }
         };
@@ -2929,6 +2931,9 @@ final class Skills {
         static final Map<BlockPos, BlockPos> MOVED = new java.util.concurrent.ConcurrentHashMap<>();
         final BlockPos at; final Predicate<ItemStack> what; final String name; private int t, noAim, steps; private ToHotbar fetch; private Task move; private net.minecraft.world.item.Item held;
         PlaceAt(BlockPos at, Predicate<ItemStack> what, String name) { this.at = at; this.what = what; this.name = name; }
+        /** Welke kant het blok op moet kijken, of null als dat niet uitmaakt. Een blok kijkt naar jou toe, dus ik sta aan die kant. */
+        private net.minecraft.core.Direction face; private int faceSteps;
+        PlaceAt facing(net.minecraft.core.Direction d) { face = d; return this; }
         public String titel() { return name + " neerzetten"; }
         public void reset() { t = 0; fetch = null; move = null; }
         public Status tick(Minecraft c, Hands h) {
@@ -2999,6 +3004,12 @@ final class Skills {
                 offSteps = 3;
             }
             boolean settled = look(c, aim, 1.5);
+            // Twee chests naast elkaar worden alleen een dubbele als ze dezelfde kant op kijken (24-12: 3 van de 4 paren bleven los).
+            if (settled && face != null && c.player.getDirection() != face.getOpposite()) {
+                if (faceSteps++ >= 3) return Status.fail("Ik kom niet goed voor de plek van de " + name + " te staan.");
+                Log.d("PLAATS", "ik kijk " + c.player.getDirection() + ", maar de " + name + " moet " + face + " kijken: ervoor gaan staan");
+                move = new Walk(at.relative(face, 2), .4, null); t = 0; return Status.BUSY;
+            }
             // Alleen klikken als ik stilsta op het mikpunt: tijdens het draaien kwam de klik soms een tik later op een
             // ander blok terecht, en stond de shulker ergens anders (gezien: 3 shulkers "kwijt", "Geen shulkerbox bij me").
             if (settled && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && (b.getBlockPos().relative(b.getDirection()).equals(at) || b.getBlockPos().equals(at) && softAt(c, at)) && t % 4 == 0)
