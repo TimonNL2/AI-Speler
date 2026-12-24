@@ -328,6 +328,7 @@ final class Memory {
     }
     Chunk chunk(String dim, int cx, int cz) { return data.chunks.get(dim + "|" + cx + "," + cz); }
     int chunkCount() { return data.chunks.size(); }
+    java.util.Collection<Chunk> chunkList() { return data.chunks.values(); }
 
     /** Telt een tick in de cel van 16x16 en geeft true als die cel net vaak genoeg bezocht is voor een voorstel. */
     boolean visit(String dim, int x, int z) {

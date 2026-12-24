@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.12
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf halen bij een bekende plek:** vindt hij geen vrijliggend sand, dirt of een erts in de buurt, dan vliegt hij naar de dichtstbijzijnde chunk die hij eerder zag met dat als bodem of erts. Die chunk ligt niet bij je basis. Dat werkt alleen als zelf graven aanstaat ("@ai zelf graven aan"); met alleen de MiniHUD-box blijft hij in de box.
+- **Gewone items kopen:** "@ai koop 10 bow" koopt bij elke villager met een beroep, bijvoorbeeld de fletcher. In de log staat de prijs.
+
 ## 0.10.11
 
 Voor Minecraft 26.3 met Fabric API.

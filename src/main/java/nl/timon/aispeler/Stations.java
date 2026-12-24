@@ -518,12 +518,16 @@ final class Stations {
         static final Map<java.util.UUID, List<String>> OFFERS = new java.util.concurrent.ConcurrentHashMap<>();
         Trade(String ench, int want, BlockPos hall) { this.ench = ench; this.want = want; this.hall = hall; }
         Trade(String ench, int minLv, int want, BlockPos hall) { this(ench, want, hall); this.minLv = minLv; }
-        public String titel() { return "Ruilen: " + want + "x boek " + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
+        /** Een gewoon item kopen (bows bij de fletcher): bij elke villager met een beroep, niet alleen librarians. */
+        boolean itemMode;
+        static Trade item(String id, int want, BlockPos hall) { var t = new Trade(id.contains(":") ? id : "minecraft:" + id, want, hall); t.itemMode = true; return t; }
+        boolean matches(ItemStack st) { return itemMode ? Workbench.id(st).equals(ench) : level(st, ench) >= minLv; }
+        public String titel() { return "Ruilen: " + want + "x " + (itemMode ? "" : "boek ") + ench.replace("minecraft:", "") + (minLv > 1 ? " " + minLv : ""); }
         public String doing() { return target == null ? "librarian zoeken (" + checked.size() + " bekeken)" : "ruilen met librarian"; }
         public void reset() { sub = null; target = null; }
         static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench) { return sells(o, ench, 1); }
         static boolean sells(net.minecraft.world.item.trading.MerchantOffer o, String ench, int lv) { return !o.isOutOfStock() && level(o.getResult(), ench) >= lv; }
-        int books(Minecraft c) { return Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) >= minLv); }
+        int books(Minecraft c) { return itemMode ? Skills.count(c, Skills.item(ench)) : Skills.count(c, st -> st.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && level(st, ench) >= minLv); }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = books(c);
             got = books(c) - start;
@@ -542,7 +546,8 @@ final class Stations {
                 if (waitT == 10 && opened != null) { var lst = new ArrayList<String>(); for (var o : offers) for (var en : enchantsOf(o.getResult()).entrySet()) if (!o.isOutOfStock()) lst.add(en.getKey() + "#" + en.getValue()); OFFERS.put(opened.getUUID(), lst); }
                 if (waitT == 10) { var sb = new StringBuilder(); for (var o : offers) sb.append(" [").append(Workbench.id(o.getResult()).replace("minecraft:", "")).append(" ").append(enchants(o.getResult())).append(o.isOutOfStock() ? " UITVERKOCHT" : "").append("]"); Log.d("RUILEN", "aanbod:" + sb); }
                 int idx = -1;
-                for (int i = 0; i < offers.size(); i++) if (sells(offers.get(i), ench, minLv)) { idx = i; break; }
+                for (int i = 0; i < offers.size(); i++) if (itemMode ? !offers.get(i).isOutOfStock() && matches(offers.get(i).getResult()) : sells(offers.get(i), ench, minLv)) { idx = i; break; }
+                if (waitT == 10 && itemMode && idx >= 0) Log.d("RUILEN", "prijs " + ench.replace("minecraft:", "") + ": " + offers.get(idx).getCostA().getCount() + "x " + Workbench.id(offers.get(idx).getCostA()).replace("minecraft:", ""));
                 var result = m.slots.get(2);
                 // Eén tegelijk: shift-klik koopt er zoveel als de emeralds toelaten (gezien: 1 gevraagd, 3 gekocht). Gewoon
                 // pakken en in een leeg vak leggen.
@@ -550,7 +555,7 @@ final class Stations {
                     for (int k = 3; k < m.slots.size(); k++) if (m.slots.get(k).getItem().isEmpty()) { Hands.click(c, m.slots.get(k), false); return Skills.Status.BUSY; }
                     Hands.closeScreen(c); return Skills.Status.fail("Geen vrij vak voor het boek.");
                 }
-                if (!result.getItem().isEmpty() && level(result.getItem(), ench) >= minLv) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
+                if (!result.getItem().isEmpty() && matches(result.getItem())) { Hands.click(c, result, false); clicks = 0; return Skills.Status.BUSY; }
                 if (idx < 0 || ++clicks > 8) {
                     if (opened != null) { checked.add(opened.getId()); Log.d("RUILEN", "deze librarian verkoopt geen " + ench + (idx >= 0 ? (Skills.count(c, Skills.item("minecraft:book")) == 0 ? " (ik heb geen book)" : " (of ik kan het niet betalen)") : "")); }
                     if (opened == target) target = null; Hands.closeScreen(c); return Skills.Status.BUSY;
@@ -570,9 +575,11 @@ final class Stations {
                 var area = hall != null && p.blockPosition().distSqr(hall) > 40 * 40 ? null : p.getBoundingBox().inflate(40, 12, 40);
                 if (area == null) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
                 for (var v : c.level.getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class, area,
-                        v -> v.isAlive() && !v.isBaby() && v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN) && !checked.contains(v.getId()))) {
+                        v -> v.isAlive() && !v.isBaby() && !checked.contains(v.getId()) && (itemMode
+                            ? !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NONE) && !v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.NITWIT)
+                            : v.getVillagerData().profession().is(net.minecraft.world.entity.npc.villager.VillagerProfession.LIBRARIAN)))) {
                     // Al eerder bekeken? Dan weet ik wat hij verkoopt (gezien: 85 s zoeken naar Unbreaking).
-                    var known = OFFERS.get(v.getUUID()); boolean has = false;
+                    var known = itemMode ? null : OFFERS.get(v.getUUID()); boolean has = false;
                     if (known != null) { for (var k : known) { var kk = k.split("#"); if (kk[0].equals(ench) && Integer.parseInt(kk[1]) >= minLv) has = true; } if (!has) continue; }
                     double d = v.distanceToSqr(p) - (has ? 1e6 : 0); if (d < bd) { bd = d; target = v; }
                 }

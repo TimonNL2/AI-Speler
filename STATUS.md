@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.12 bekende chunks, items kopen
+
+- **Door** Claude
+- **Aanleiding** Pumpkin-materialen voor vanmiddag. Sand, dirt, clay en ice mislukten gisteren binnen 0,1 s: hij zocht alleen in de box, terwijl hij 77 sand-chunks kende. Bows voor de dispensers moeten bij de fletcher gekocht worden.
+- **Wat veranderde**
+  - `Resources.Seek.of`: zonder genoemde plek, en als zelf graven aanstaat, kiest hij de dichtstbijzijnde `Memory.Chunk` met dat block als `ground` of in `ores`. Die chunk ligt op minstens 32 blocks van mij, op meer dan 64 blocks van een bekende kist, en binnen 2000 blocks.
+  - `Stations.Trade.item(id, n, hall)`: elke villager met een beroep, en hij logt de prijs. Opdracht `koop n item` (zonder level).
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** sand en dirt halen buiten de box, en bows kopen.
+
 ## 2026-12-24 · KLAAR · 0.10.11 verkopen, kopen, samenvoegen vanaf 0
 
 - **Door** Claude

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.10.11";
+    static final String VERSION = "0.10.12";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -960,8 +960,8 @@ public final class AiSpeler implements ClientModInitializer {
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) op (de |mijn )?gear( zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(true)), "", null)); return; }
         var verkoopM = java.util.regex.Pattern.compile("verkoop (?:voor )?(\\d{1,4}) (?:emeralds? )?(?:aan |met )?([a-z_]+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
         if (lastQuestion == null && verkoopM.matches()) { start(c, new Plan(List.of(new Plan.Verkoop(Integer.parseInt(verkoopM.group(1)), verkoopM.group(2))), "", null)); return; }
-        var koopM = java.util.regex.Pattern.compile("koop (\\d{1,2}) ([a-z_]+) (\\d)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
-        if (lastQuestion == null && koopM.matches()) { start(c, new Plan(List.of(new Plan.Koop(Integer.parseInt(koopM.group(1)), koopM.group(2), Integer.parseInt(koopM.group(3)))), "", null)); return; }
+        var koopM = java.util.regex.Pattern.compile("koop (\\d{1,2}) ([a-z_]+)(?: (\\d))?[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
+        if (lastQuestion == null && koopM.matches()) { start(c, new Plan(List.of(new Plan.Koop(Integer.parseInt(koopM.group(1)), koopM.group(2), koopM.group(3) == null ? 0 : Integer.parseInt(koopM.group(3)))), "", null)); return; }
         var gangM = java.util.regex.Pattern.compile("(?:ga |graaf )?door (?:een |de )?gang naar (-?\\d+) (-?\\d+) (-?\\d+)[.!]?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
         if (lastQuestion == null && gangM.matches()) { start(c, new Plan(List.of(new Plan.Gang(Integer.parseInt(gangM.group(1)), Integer.parseInt(gangM.group(2)), Integer.parseInt(gangM.group(3)))), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |upgrade )?(de |mijn )?(gear )?(naar )?netherite( gear| maken| upgraden)?[.!]?")) { start(c, new Plan(List.of(new Plan.Netherite()), "", null)); return; }

@@ -181,7 +181,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** Een enchanted book kopen bij een librarian. */
     record Koop(int aantal, String enchant, int level) implements Step {
-        public String titel() { return "Kopen: " + aantal + "x " + enchant + " " + level; }
+        public String titel() { return "Kopen: " + aantal + "x " + enchant + (level > 0 ? " " + level : ""); }
     }
     record Netherite() implements Step {
         public String titel() { return "Gear naar netherite: ingots maken (zo nodig ancient debris halen) en upgraden"; }
