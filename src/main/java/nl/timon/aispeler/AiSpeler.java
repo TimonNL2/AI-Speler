@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.41.1";
+    static final String VERSION = "0.15.41.2";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -67,6 +67,7 @@ public final class AiSpeler implements ClientModInitializer {
     private int externalLeft;
     private final Map<String, Boolean> externalKeys = new HashMap<>();
 
+    static boolean netheriteAllowed() { return self != null && self.cfg.netheriteLenen; }
     static boolean digAllowed() { return self != null && self.cfg.zelfGraven; }
     static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
     static void question(String q) { lastQuestion = q; }
@@ -867,6 +868,11 @@ public final class AiSpeler implements ClientModInitializer {
         if (escort != null && low.strip().matches("(klaar|ik ben klaar|dat was het|kijk maar niet meer mee|stop met meekijken)[.!]*")) {
             var r = escort.finish();
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
+            return;
+        }
+        if (low.strip().matches("netherite( tools)? lenen (aan|uit)")) {
+            cfg.netheriteLenen = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
+            tell(cfg.netheriteLenen ? "Ik mag nu ook netherite tools en wapens uit kisten lenen." : "Netherite tools en wapens laat ik in de kisten liggen.");
             return;
         }
         if (low.strip().matches("zelf (graven|halen|hakken) (aan|uit)")) {

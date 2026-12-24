@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.41.2
+
+- Veranderd: `Config.netheriteLenen` (standaard uit) met opdracht "netherite lenen aan/uit". Getest: bouw en controles.
+
 ## 2026-12-24 0.15.41.1
 
 - Veranderd: `Skills.lendSilk` en `Skills.mine` (netherite overslaan); Gather en de kistscan gebruiken die. Getest: bouw en controles. Nog in het spel: alt zonder netherite, ice met een diamond Silk Touch pickaxe.

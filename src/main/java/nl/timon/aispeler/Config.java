@@ -29,6 +29,8 @@ final class Config {
      * Standaard aan (timon 22-12: "birch gaan hakken bij de dichtstbijzijnde boom", ook steensoorten), maar nooit binnen 48
      * blokken van je basis, kisten of labels en nooit naast iets gebouwds. */
     boolean zelfGraven = true;
+    /** Mag de bot netherite tools en wapens uit kisten lenen? Standaard nee (timon gebruikt ze zelf). */
+    boolean netheriteLenen = false;
     /** Map voor opnames, bijvoorbeeld "D:/minecraft-opnames". Leeg betekent &lt;minecraft&gt;/aispeler/opnames. */
     String opnameMap = "";
     int maxOpnameMbPerServer = 4096;
