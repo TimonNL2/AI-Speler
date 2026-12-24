@@ -100,6 +100,7 @@ final class Gesprek {
     /** Wat er al is, om het antwoord mee na te kijken. farms: naam → heeft een les met stappen. */
     record Stand(String bezig, List<String> schematics, Map<String, Boolean> farms) { static final Stand LEEG = new Stand("", List.of(), Map.of()); }
     private static final Pattern OPHOUDEN = Pattern.compile("\\b(stop\\w*|niet meer|hoeft? (?:\\w+ )?niet|zitten|in plaats van|ipv|bedoel\\w*|vergeet|annuleer\\w*|toch|verkeerd\\w*|kappen|weg)\\b");
+    private static final Pattern STOPMET = Pattern.compile("\\bstop(?:pen)? (?:maar |nu |even |ff )*met (?:de |die |dat |het )?([\\p{L}0-9_]{4,})");
     private static final Pattern AF = Pattern.compile("\\b(?:materials?|materialen|mats|spullen|items|shulkers?)\\s+(?:van|voor|in|bij)\\s+(?:de |het |mijn |me |die )?([\\p{L}0-9 ]{3,28}?)(?=\\s+(?:dan|even|ff|af|en|nu|maar|voor|want|daar|zijn|is|staan)\\b|[.,!?\\n]|$)");
     private static final Pattern KIST = Pattern.compile("\\bkist(?:je)? (?:met (?:de )?(?:naam|label|tag) )?([\\p{L}0-9 _-]+?)(?= (?:stop\\w*|doen|doe|leggen|leg|zetten|zet|gooien|gooi|en|als|maar|dan|die|want|van|voor|bij|gebruik\\w*|zo|met)\\b|[.,!?\\n]|$)");
     /** Wat het model net verkeerd kiest maar duidelijk is, zetten we hier recht. Elk geval is gemeten op het echte model (24 en 25-12). */
@@ -107,6 +108,8 @@ final class Gesprek {
         String b = bericht.toLowerCase(Locale.ROOT); String bezig = nuStand.bezig().toLowerCase(Locale.ROOT);
         boolean opdracht = doe.stream().anyMatch(h -> h.op().equals("opdracht")), weg = false, vervangen = false, opzij = false; var out = new ArrayList<Handeling>();
         for (var h : doe) if (opdracht && h.op().equals("stop") || h.op().equals("haal_weg") && h.s("wat").equalsIgnoreCase("nu")) weg = true;
+        // "Stop maar met die pumpkin en ga ...": wat loopt vervalt, ook als het model alleen "nu" koos.
+        var sm = STOPMET.matcher(b); if (opdracht && sm.find() && bezig.contains(sm.group(1))) weg = true;
         boolean nu = doe.stream().anyMatch(h -> h.op().equals("opdracht") && !h.s("wanneer").equals("erna"));
         for (var h : doe) {
             var o = h.o().deepCopy();
@@ -123,9 +126,10 @@ final class Gesprek {
                 if (!straks && !VideoLes.text(o, "wanneer", 16).equals("in_plaats_van")) opzij = true;
                 stappen(o, b, nuStand);
                 String schem = schematic(o);
-                if (straks && opzij && !schem.isEmpty() && bezig.contains(schem.toLowerCase(Locale.ROOT))) continue; // komt vanzelf terug
+                if (straks && !weg && out.stream().noneMatch(x -> x.s("wanneer").equals("in_plaats_van")) && !schem.isEmpty() && bezig.contains(schem.toLowerCase(Locale.ROOT)) && (opzij || !b.matches("(?s).*\\b(nog|keer|extra|opnieuw|weer een)\\b.*"))) continue; // komt vanzelf terug
             }
             // "Die observers mag je straks doen" is uitstellen, geen overslaan: dan blijft hij gewoon op de lijst.
+            if (h.op().equals("lijst") && h.s("item").matches("\\*+")) continue; // de hele lijst in één keer omzetten bedoelt niemand
             if (h.op().equals("lijst") && h.ja("overslaan") && b.matches("(?s).*\\b(straks|later)\\b.*") && !b.matches("(?s).*\\b(zelf|hoef\\w*|niet|geen|laat|heb|zonder|zitten)\\b.*")) continue;
             if (h.op().equals("afblijven")) {
                 if (o.has("pos") && o.get("pos").isJsonArray()) for (var e : o.getAsJsonArray("pos"))
@@ -157,6 +161,8 @@ final class Gesprek {
             }
             uit.add(s);
         }
+        // "Zet hem bij de xp farm neer om te hitten": hem ben ik, niet de spullen in mijn inventaris.
+        if (uit.size() == 2 && uit.get(1).isJsonObject() && VideoLes.text(uit.get(1).getAsJsonObject(), "actie", 32).equals("leg_in_kist") && !b.matches("(?s).*\\b(kist\\w*|leg\\w*|spullen|materials?|items|shulkers?)\\b.*")) uit.remove(1);
         // Alleen ernaartoe, terwijl hij daar moet slaan of afk staan.
         if (uit.size() == 1 && uit.get(0).isJsonObject() && VideoLes.text(uit.get(0).getAsJsonObject(), "actie", 32).equals("ga_naar") && b.matches("(?s).*\\b(afk|hitten|hit|slaan|sla|meppen|levelen|farmen|xp halen)\\b.*")) {
             var w = new JsonObject(); w.addProperty("actie", "wacht"); w.addProperty("seconden", 3600); var twee = new JsonArray(); twee.add(uit.get(0)); twee.add(w);
