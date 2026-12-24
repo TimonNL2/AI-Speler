@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.2
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Uit de nis in de xp farm:** onder een laag dak zag hij nooit een uitweg naar de chest, enchantment table en grindstone. Dat kwam door een marge van een hondertste block; die is weg.
+- **Terug naar de farmplek:** hij houdt nu wat afstand van palen en hoeken, zodat hij daar niet blijft haken.
+- **Voorraad klopt:** alleen chests in de overworld waar hij bij mag tellen mee.
+- **Prismarine gaat als laatste weg** als de inventory vol is en er geen chest te bereiken is.
+
 ## 0.13.1
 
 Voor Minecraft 26.3 met Fabric API.

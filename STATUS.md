@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.2 uit de nis in de xp farm
+
+- **Door** Claude
+- **Aanleiding** Eerste `maak een extra armor set` op Stonehaven (0.13.1): diamonds minen (275 s), craften en de eerste enchants lukten, daarna kwam hij niet van de farmplek bij de chest en de table.
+- **Wat veranderde** `Rise.of` en `Assume.finePath` (hitbox-marges), `Brain.known` (alleen overworld en `takeOk`), volgorde in `Unwear`.
+- **Getest** `java Build.java`. In het spel werkten in 0.13.0 en 0.13.1: 5 diamonds minen, 117 lapis minen en het einde van een route.
+- **Nog testen in het spel** De set afmaken met `verder`.
+
 ## 2026-12-24 · BEZIG · 0.13.1 rondjes aan het eind van een route
 
 - **Door** Claude

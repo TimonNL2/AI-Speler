@@ -793,7 +793,8 @@ final class Gear implements Skills.Task {
             boolean free = false; for (int k = 0; k < 36; k++) if (p.getInventory().getItem(k).isEmpty()) free = true;
             if (!free) {
                 var order = new ArrayList<>(inv.getMenu().slots);
-                order.sort(Comparator.comparingInt((net.minecraft.world.inventory.Slot sl) -> -sl.getItem().getCount()));
+                // Eerst puin en vis; prismarine is bruikbaar en gaat alleen weg als er niets anders is.
+                order.sort(Comparator.comparing((net.minecraft.world.inventory.Slot sl) -> id(sl.getItem()).contains("prismarine_")).thenComparingInt(sl -> -sl.getItem().getCount()));
                 for (var sl : order) {
                     if (sl.container != p.getInventory() || sl.getContainerSlot() >= 36 || sl.getItem().isEmpty()) continue;
                     if (junk(sl.getItem())) { Log.d("GEAR", "inventaris vol: " + sl.getItem().getCount() + "x " + id(sl.getItem()).replace("minecraft:", "") + " weggooien"); Hands.throwStack(c, sl); return Skills.Status.BUSY; }

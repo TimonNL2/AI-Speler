@@ -1882,7 +1882,9 @@ final class Skills {
         public String titel() { return "Omhoog door de opening"; }
         /** Null als ik recht omhoog kan, niet omhoog hoef, of er geen open kolom binnen 3 blocks is. */
         static Rise of(Minecraft c, double y) {
-            var p = c.player; var box = p.getBoundingBox().deflate(.01, 0, .01).move(0, .02, 0); double up = y + .1 - p.getY();
+            // Ook boven en onder een hondertste kleiner. Hij stond op 161,1875 met zijn hoofd op 162,9875 onder een dak op 163: een
+            // hitbox die .02 omhoog schoof raakte het dak overal, dus vond hij nooit een open kolom (gezien in de xp farm).
+            var p = c.player; var box = p.getBoundingBox().deflate(.01, .01, .01); double up = y + .1 - p.getY();
             if (up < .6 || c.level.noCollision(p, box.expandTowards(0, up, 0))) return null;
             final double st = .1; final int R = 30, W = 2 * R + 1; int[] prev = new int[W * W]; java.util.Arrays.fill(prev, -2);
             var q = new java.util.ArrayDeque<Integer>(); int start = R * W + R, goal = -1; prev[start] = -1; q.add(start);
@@ -2013,8 +2015,13 @@ final class Skills {
         private BlockPos gap; private Fly flyOn; private List<double[]> fine; private int fi, sinkT, landTries; private Land land;
         /** Kleinste stapjes (0,1 block) met mijn echte hitbox rond de plek: om een hekpaal heen in plaats van ertegen. */
         private List<double[]> finePath(Minecraft c) {
+            // Liefst met speling langs de palen: sturen gaat op ongeveer .1 block, dus krap langs een hoek bleef hij haken.
+            for (double m : new double[] {.1, .05, 0}) { var r = finePath(c, m); if (r != null) return r; }
+            return null;
+        }
+        private List<double[]> finePath(Minecraft c, double margin) {
             // Op de vloerhoogte van de plek, niet waar ik nu zweef.
-            var p = c.player; var box0 = p.getBoundingBox().deflate(.01, 0, .01); var box = box0.move(0, spot.y() - box0.minY + .01, 0);
+            var p = c.player; var box0 = p.getBoundingBox().deflate(.01 - margin, .01, .01 - margin); var box = box0.move(0, spot.y() - box0.minY + .01, 0);
             final double st = .1; final int R = 30; // ±3 blocks rond de plek
             double ox = spot.x(), oz = spot.z();
             int sx = (int) Math.round((p.getX() - ox) / st), sz = (int) Math.round((p.getZ() - oz) / st);
