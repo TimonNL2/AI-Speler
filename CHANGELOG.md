@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65
+
+- 0.15.64 en 0.15.63.1 samen in één versie. Zie de twee stukken hieronder.
+
 ## 0.15.64
 
 - Zoeken: hij kijkt nu in alles wat geladen is (de hele render distance) in plaats van 48 blokken om zich heen, en vliegt daarna steeds 256 blokken verder. Geldt voor onder andere pumpkins, sand, gravel, dirt en logs.
@@ -10,6 +14,18 @@ Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en 
 - Sand, gravel en dirt haalt hij op een droge plek. Loopt het gat vol water, dan gaat hij ergens anders heen.
 - Vastlopen: draait hij rondjes of komt er niets bij, dan kiest hij zelf een andere plek of route. Bij het halen van materialen kon dat eerst niet.
 - Vastlopen in een lijst: hij laat hooguit dat ene item zitten en begint de lijst niet opnieuw.
+
+## 0.15.63.1
+
+Fixes uit de lijsten van 24-12 (pumpkin, slime farm, Pumpkin 2x2):
+- Een lege kist waar hij een lege shulker verwachtte, vergeet hij meteen. Daarna maakt hij er zelf een (eerder: zeven keer dezelfde lege kist).
+- Een geleende shulker terugleggen telt alleen als hij er echt in ging. Kent hij het label niet meer, dan legt hij de shulker met spullen terug.
+- Voor het zelf halen maakt hij eerst ruimte in zijn inventory. Dat kan nu drie keer per item, niet drie keer per opdracht.
+- Terracotta en packed ice maakt hij altijd zelf uit clay en ice, in plaats van ze in de wereld te zoeken.
+- Wither roses uit jouw shulkers gebruikt hij niet als grondstof, alleen als ze zelf op de lijst staan.
+- Wegleggen gaat niet meer naar kisten diep onder de grond (mineshafts, dungeons).
+- Een onthouden plek die "niet aanraken ..." heet: kisten en shulkers binnen 48 blokken pakt hij niet en vult hij niet.
+- Schematicnamen met spaties en apostrof: "haal de materials van de schematic Pumpkin 2x2-from-abfielder en stop alles in shulkerboxen en stop de shulker boxen in de kist materials".
 
 ## 0.15.63
 

@@ -310,10 +310,21 @@ final class Memory {
     void hotAt(String dim, int x, int y, int z) { if (data.heet.add(key(dim, x, y, z))) dirty = true; }
     void hot(Chest ch, boolean on) { String k = key(ch.dim(), ch.x(), ch.y(), ch.z()); if (on ? data.heet.add(k) : data.heet.remove(k)) dirty = true; }
     void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
+    boolean forbidden(String dim, int x, int y, int z) {
+        for (var e : places().entrySet()) {
+            var p = e.getValue(); String n = e.getKey().toLowerCase(Locale.ROOT);
+            if (!p.dim().equals(dim) || !(n.startsWith("niet aanraken") || n.startsWith("verboden") || n.contains("niet pakken"))) continue;
+            long dx = p.x() - x, dy = p.y() - y, dz = p.z() - z;
+            if (dx * dx + dy * dy + dz * dz <= 48L * 48) return true;
+        }
+        return false;
+    }
     boolean mayTake(Chest ch) {
         String lb = label(ch.dim(), ch.x(), ch.y(), ch.z());
         // Een kist waar ik resultaten in leg is geen voorraad (gezien: de 32 acacia planks in "ai test" werden chests).
         if (lb != null && !lb.isBlank() && data.doelLabels.contains(lb.strip().toLowerCase(Locale.ROOT))) return false;
+        // Een plek die "niet aanraken ..." heet (timon 24-12: de shulkers bij de wither skeleton plek in de nether): niets binnen 48 blokken.
+        if (forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
         var r = role(lb);
         var sh = shulkerAt(ch.dim(), ch.x(), ch.y(), ch.z());
         return !r.equals("invoer") && !r.equals("niet aanraken") && (sh == null || !shulkerOff(sh.id()) && !packet(sh.id())); // ook een neergezet pakket blijft heel

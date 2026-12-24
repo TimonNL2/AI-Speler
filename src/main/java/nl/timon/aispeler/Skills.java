@@ -1420,6 +1420,8 @@ final class Skills {
                 // een kist waar ze niet meer lagen, en dan stoppen).
                 if (take && real == 0 && moved == 0 && Memory.current != null) {
                     Memory.current.forget(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ(), k -> {
+                        // Ook "shulker:leeg" en "shulker#3" (gezien 24-12: 7x "Lege shulkerbox ophalen" uit een lege kist, het geheugen bleef staan).
+                        if (k.startsWith("shulker:") || k.startsWith("shulker#")) return what.test(new ItemStack(net.minecraft.world.item.Items.SHULKER_BOX));
                         try { return what.test(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(k)))); } catch (RuntimeException e) { return false; } });
                 }
                 if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
@@ -1638,6 +1640,11 @@ final class Skills {
                     if (Open.UNREACHABLE.contains(pos) || World.hot(c.level, pos)) { full.add(pos.immutable()); continue; }
                     double d2 = pos.distToCenterSqr(p.position());
                     if (d2 > r2) continue;
+                    // Diep onder de grond (mineshaft, dungeon): niet. Gezien 24-12: met een volle inventory langs vijf kisten op
+                    // y -8 tot 28, drie keer vast, niets weggelegd. Alleen als ik zelf ook zo diep zit.
+                    int top = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
+                    if (top - pos.getY() > 10 && Math.abs(p.getBlockY() - pos.getY()) > 6) continue;
+                    if (Memory.current != null && Memory.current.forbidden(c.level.dimension().identifier().toString(), pos.getX(), pos.getY(), pos.getZ())) continue;
                     String lb = labelOf.apply(pos);
                     double sc;
                     if (lb.equals("opslag")) sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);

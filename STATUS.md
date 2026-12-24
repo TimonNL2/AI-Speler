@@ -2,12 +2,25 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.65
+
+- 0.15.64 (zoeken, vastlopen, lava, cobweb) en 0.15.63.1 (Gather en kisten) samengevoegd. Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.64
 
 - Doel (timon 23:43): alles waar Claude op 24-12 bij moest ingrijpen lost de bot zelf op.
 - Oorzaak van de ingrepen "andere plek": `Resources.Seek` gaf `unstick` en `gained` niet door. Meekijken merkte dus niet dat er niets bijkwam en kon geen andere plek kiezen. `Skills.Go` had ook geen `unstick`.
 - Nieuw: `Wide.java` (Scan over geladen chunks, Roam met verkennen, Lava, Webs). `Brain` grijpt in bij rondjes draaien. `Coach.Watch` merkt rondjes binnen 24 blokken. OVERSLAAN kwam bij een lijst nooit aan de beurt (na OPNIEUW was het maximum bereikt).
 - Getest: bouw en controles, nog niet in het spel. Eerst proberen: `@ai verzamel 64 sand`, `2 lava_bucket` (meekijken), `4 cobweb`, `16 pumpkin_seeds`.
+
+## 2026-12-24 0.15.63.1
+
+Getest op Stonehaven met 0.15.62 (laptop, alt):
+- pumpkin-lijst: 30 van 50 soorten in 35 min (gestopt op verzoek);
+- slime farm: met 2 ingrepen;
+- Pumpkin 2x2: compleet in 30 min, op 16 pumpkin seeds na.
+
+Deze versie fixt de ingrepen uit het Gather-deel (zie CHANGELOG). Nog in het spel te testen: alles uit 0.15.63 en 0.15.63.1. Bewegen (sand onder water, rondjes draaien) en Coach liggen bij de gear-thread.
 
 ## 2026-12-24 0.15.63
 

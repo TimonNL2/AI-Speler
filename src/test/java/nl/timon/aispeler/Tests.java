@@ -132,6 +132,11 @@ public class Tests {
     }
 
     static void memory() {
+        var fm = new Memory();
+        fm.remember("niet aanraken wither", "minecraft:the_nether", 0, 70, 0, 1);
+        fm.chest("minecraft:the_nether", 10, 70, 10, "minecraft:chest", Map.of("minecraft:coal", 5), 1);
+        fm.chest("minecraft:the_nether", 100, 70, 10, "minecraft:chest", Map.of("minecraft:coal", 5), 1);
+        ok(!fm.mayTake(fm.chestAt("minecraft:the_nether", 10, 70, 10)) && fm.mayTake(fm.chestAt("minecraft:the_nether", 100, 70, 10)), "plek \"niet aanraken\": kisten in de buurt blijven dicht");
         var m = new Memory();
         m.remember("basis", "minecraft:overworld", 100, 64, 100, 1);
         m.chest("minecraft:overworld", 101, 64, 100, "minecraft:chest", Map.of("minecraft:oak_log", 64, "minecraft:bread", 5), 2);
@@ -739,6 +744,12 @@ public class Tests {
     static void schematicName() {
         var m = Plan.materials("kan je alle materials voor de pumpkin-deispensing_variant schematic verzamelen voor me en ze in shulkerboxen doen");
         ok(m.naam().equals("pumpkin-deispensing_variant") && m.shulkers(), "schematic bij naam en in shulkers (" + m.naam() + ")");
+        // timon 24-12: zo wil hij het morgen zeggen, zonder Claude.
+        for (var zin : List.of("haal de materials van de schematic Pumpkin 2x2-from-abfielder en stop alles in shulkerboxen en stop de shulker boxen in de kist materials",
+                "haal de materials van de schematic efdc's Slime Farm V2 en stop alles in shulkerboxen en stop de shulker boxen bv in de kist materials")) {
+            var t = Plan.materials(zin);
+            ok(t != null && t.shulkers() && "materials".equals(t.kist()) && (t.naam().startsWith("pumpkin 2x2") || t.naam().startsWith("Pumpkin 2x2") || t.naam().toLowerCase().startsWith("efdc")), "timons zin: " + t);
+        }
         var m2 = Plan.materials("verzamel de materialen van de schematic");
         ok(m2.naam().isEmpty() && !m2.shulkers(), "zonder naam: de geselecteerde schematic");
         ok(Plan.materials("craft alles van schematic kasteel2.litematic").naam().equals("kasteel2"), "naam na het woord schematic");
