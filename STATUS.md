@@ -6,7 +6,10 @@ Het bovenste bericht is het meest recente.
 
 - **Door** Claude
 - **Aanleiding** Test van 0.9.94, 25 van de 34 debris: naast gravel mislukte elke route na 1 stap, en alle debris kwamen in `NO_ROUTE`.
-- **Wat veranderde** `NO_ROUTE` pas bij meer dan 2000 bekeken stappen. `TunnelTo` heeft max g 450 en 400.000 stappen.
+- **Wat veranderde**
+  - `NO_ROUTE` pas bij meer dan 2000 bekeken stappen.
+  - `TunnelTo` heeft max g 450 en 400.000 stappen.
+  - `Toss` met `Hands.throwStack` (ContainerInput.THROW, knop 1), eerst achterom kijken, 10 vakken vrij.
 - **Getest** `java Build.java`.
 
 ## 2026-12-24 · KLAAR · 0.9.94 niet stikken in gravel

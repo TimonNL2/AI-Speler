@@ -215,6 +215,11 @@ public final class Hands {
         screen.mouseReleased(e);
         return true;
     }
+    /** De hele stapel uit dit vak weggooien (Ctrl+Q boven het vak), zonder cursor. */
+    static void throwStack(Minecraft c, Slot slot) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen) || c.gameMode == null) return;
+        c.gameMode.handleContainerInput(screen.getMenu().containerId, slot.index, 1, net.minecraft.world.inventory.ContainerInput.THROW, c.player);
+    }
     /** Cijfertoets boven een vak (zoals jij 1-9 indrukt met de muis op een item): wisselt dat vak met hotbarvak 'hotbar'. */
     static void swap(Minecraft c, Slot slot, int hotbar) {
         if (!(c.gui.screen() instanceof AbstractContainerScreen<?> screen) || c.gameMode == null) return;

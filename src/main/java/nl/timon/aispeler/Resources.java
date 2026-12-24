@@ -351,7 +351,7 @@ final class Resources {
 
     /** Stapels netherrack, blackstone en basalt weggooien tot er genoeg vakken vrij zijn (één stapel houd ik, om lava dicht te maken). */
     static final class Toss implements Skills.Task {
-        final int wantFree; int t;
+        final int wantFree; int t; boolean turned; net.minecraft.world.phys.Vec3 back;
         Toss(int wantFree) { this.wantFree = wantFree; }
         static boolean rubble(net.minecraft.world.item.ItemStack s) { var i = World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState()); return i.endsWith(":netherrack") || i.endsWith(":blackstone") || i.endsWith(":basalt") || i.endsWith(":soul_soil") || i.endsWith(":gravel"); }
         static int free(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) n++; return n; }
@@ -360,11 +360,19 @@ final class Resources {
         public Skills.Status tick(Minecraft c, Hands h) {
             if (free(c) >= wantFree || rubbleStacks(c) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
+            // Eerst achterom kijken (de gang terug in), zodat de stapels niet voor mijn voeten vallen en ik ze weer oppak.
+            if (c.gui.screen() == null && !turned) { var p = c.player; if (back == null) back = p.getEyePosition().add(p.getLookAngle().multiply(-4, 0, -4)).add(0, -.5, 0); if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY; }
             if (!(c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) { if (c.gui.screen() != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
-            if (t % 4 != 0) return Skills.Status.BUSY;
-            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, Access.left(inv) - 30, Access.top(inv) + 40); return Skills.Status.BUSY; }
+            if (t % 2 != 0) return Skills.Status.BUSY;
+            // Gooi-actie direct op het vak (Ctrl+Q): geen cursor, geen klik naast het menu (gezien: het receptenboek stond open
+            // en de stapel bleef aan de cursor hangen).
+            if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, 3, c.getWindow().getGuiScaledHeight() - 3); return Skills.Status.BUSY; }
+            int kept = 0;
             for (var sl : inv.getMenu().slots)
-                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && rubble(sl.getItem())) { Hands.click(c, sl, false); return Skills.Status.BUSY; }
+                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && rubble(sl.getItem())) {
+                    if (kept++ == 0) continue; // één stapel houden
+                    Hands.throwStack(c, sl); return Skills.Status.BUSY;
+                }
             return Skills.Status.BUSY;
         }
     }
@@ -449,7 +457,7 @@ final class Resources {
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
             if (toss != null) { if (toss.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; toss = null; }
-            if (debris() && Toss.free(c) < 4 && Toss.rubbleStacks(c) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(6); Log.d("GRAVEN", "inventaris bijna vol: netherrack weggooien"); return Skills.Status.BUSY; }
+            if (debris() && Toss.free(c) < 4 && Toss.rubbleStacks(c) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10); Log.d("GRAVEN", "inventaris bijna vol: netherrack weggooien"); return Skills.Status.BUSY; }
             if (steps != null) {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
@@ -593,7 +601,7 @@ final class Resources {
             int res = r.step(c, 5000);
             if (res == 0) { pending = true; return List.of(); }
             route = null;
-            if (res < 0) { tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); // pas echt onthouden als er veel bekeken is (gezien: naast gravel kon hij nergens heen, en werden alle 31 debris afgestreept) Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            if (res < 0) { tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
             way = List.of();
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong

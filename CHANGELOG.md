@@ -8,6 +8,7 @@ Voor Minecraft 26.3 met Fabric API.
 
 - **Debris zonder route:** die streept hij alleen voorgoed af als hij echt veel heeft gezocht. Eerder kon hij naast gravel nergens heen, en streepte hij in één keer alle 31 debris af.
 - **Gang terug naar het portaal** mag langer zijn: hij zoekt verder en accepteert een langere gang.
+- **Netherrack weggooien:** hij gooit de stapels direct uit het vak weg (zoals Ctrl+Q), en de cursor komt er niet meer aan te pas. Eerder stond het receptenboek open en bleef de stapel aan de cursor hangen. Hij kijkt eerst achterom de gang in, zodat hij de stapels niet meteen weer opraapt, en maakt nu 10 vakken vrij.
 
 ## 0.9.94
 
