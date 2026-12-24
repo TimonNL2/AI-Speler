@@ -10,6 +10,17 @@ Het bovenste bericht is het meest recente.
 - **Getest** `java Build.java`. Nog niet in het spel.
 - **Nog testen in het spel** Boots met Depth Strider 3 afmaken, daarna de nether-reis en netherite.
 
+## 2026-12-24 · KLAAR · 0.14.1 overworld-doelen in de nether, quartz in één reis
+
+- **Door** Claude (thread pumpkin-materialen)
+- **Aanleiding** Test met 0.14.0. "ga naar" met de coördinaten van base1 vanuit de nether: een vlucht van 1300 blocks. Hij ging naar de nether voor 36 quartz voor één item. `Trade` telde de emeralds in het betaalvak niet mee.
+- **Wat veranderde**
+  - `Brain.overworldOnly`: een plek met die naam in de overworld, of een kist of plek binnen 16 blocks daar en niets hier → `failing`.
+  - `Gather`: bij een nether-materiaal is het aantal = wat het hele plan van de resterende items mist (`Crafting.plan`), tot de ruimte vol is.
+  - `Trade`: de betaalvakken en de cursor tellen mee.
+- **Getest** `java Build.java`.
+- **Nog open** De smelter haalde 9 van 18 smooth quartz eruit en zag de rest als ontbrekend. Sell meldt soms ten onrechte "geen meer".
+
 ## 2026-12-24 · KLAAR · 0.14.0 schematicnaam, kopen zonder emeralds
 
 - **Door** Claude (thread pumpkin-materialen)

@@ -12,6 +12,14 @@ Voor Minecraft 26.3 met Fabric API.
 - **Protection 4 op de chestplate**, geen Fire Protection en ook geen Thorns meer.
 - **Te vaak op het anvil geweest** en nog niet af? Dan maakt hij een nieuw stuk.
 
+## 0.14.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **"ga naar" in de nether naar een plek in de overworld** weigert hij nu: eerst moet hij terug door het portaal. Eerder vloog hij 1300 blocks de nether in, naar de coördinaten van base1.
+- **Quartz in één reis:** gaat hij voor een schematic naar de nether, dan haalt hij in één keer de quartz voor alle items die nog quartz nodig hebben, niet per item.
+- **Kopen:** emeralds die al in het betaalvak liggen tellen nu mee, dus hij stopt niet te vroeg.
+
 ## 0.14.0
 
 Voor Minecraft 26.3 met Fabric API.
