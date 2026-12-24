@@ -803,6 +803,12 @@ public final class Brain {
         return best;
     }
     /** Hoeveel ik van dit item ken in mijn kisten (deze dimensie of niet). */
+    /** Kisten in deze dimensie waar ik bij mag en waar dit in ligt, dichtbij eerst. */
+    List<BlockPos> chestsWith(Minecraft c, String id, int within) {
+        var out = new ArrayList<BlockPos>();
+        for (var s : sources(c, id, within)) if (!s.shulker()) out.add(s.getKey());
+        return out;
+    }
     /** Hoeveel hiervan in kisten ligt waar ik bij mag, alleen in de overworld: van daar haal ik mijn voorraad
      * (gezien: een oude chestplate in een nether-kist telde mee, waardoor hij 12 diamonds te weinig ging minen). */
     int known(String id) {

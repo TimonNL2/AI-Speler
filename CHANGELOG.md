@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Eerst ruimte, dan inkopen:** met een volle inventory kreeg hij geen emeralds of iron uit de chests. Nu legt hij eerst weg wat hij niet nodig heeft.
+- **Gewone books:** liggen die nergens, dan koopt hij bookshelves bij een librarian, zet ze neer en breekt ze (3 books per stuk).
+- **Enchanted books uit je chests** gebruikt hij eerst, voordat hij nieuwe koopt.
+- **Mending voor netherite:** Mending koopt hij als eerste, en zolang een stuk geen Mending heeft gaat hij niet naar de nether en maakt hij er geen netherite van.
+
 ## 0.13.3
 
 Voor Minecraft 26.3 met Fabric API.

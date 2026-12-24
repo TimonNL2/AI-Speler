@@ -289,6 +289,8 @@ final class Gear implements Skills.Task {
     private boolean shop(Minecraft c) {
         boolean late = System.currentTimeMillis() > until;
         var list = extras(c);
+        // Mending eerst: die geeft de table nooit, en zonder Mending gaat een stuk niet naar netherite.
+        list.sort(Comparator.comparing((Extra e) -> !e.ench().equals(MENDING)));
         if (late) list.removeIf(e -> !e.ench().equals(MENDING));
         var groups = new LinkedHashMap<String, Integer>();
         // Eén level lager dan gewenst: twee books, die samen het hoogste level geven.
@@ -300,9 +302,33 @@ final class Gear implements Skills.Task {
         // vol vulsel van de xp farm.
         int lv0 = Math.min(32, 4 * list.size() + 8);
         if (c.player.experienceLevel < lv0 && f("levels vooraf") == 0) { fails.merge("levels vooraf", 1, Integer::sum); toFarm(c, lv0); return true; }
+        // Eerst plek in de inventory (gezien: vol, dus uit geen enkele kist kwam een emerald of iron ingot).
+        int room = Math.min(buy + 5, 14);
+        if (Resources.Toss.free(c) < room && f("ruimte") < 2) {
+            fails.merge("ruimte", 1, Integer::sum);
+            var seq = new ArrayList<Skills.Task>(); var home = b.home();
+            if (Resources.Toss.stacks(c, s -> junk(s) && !id(s).contains("prismarine_")) > 1) seq.add(new Skills.Optional(new Resources.Toss(room, s -> junk(s) && !id(s).contains("prismarine_")), "Puin weggooien"));
+            if (home != null && c.player.blockPosition().distSqr(home) > 60 * 60) seq.add(new Skills.Optional(Skills.travel(c, home, "je base"), "Naar de base"));
+            seq.add(new Skills.Later("Wegleggen wat ik niet nodig heb", () -> { var mc = Minecraft.getInstance(); return Resources.Toss.free(mc) >= room ? new Skills.Wait(0) : new Skills.Optional(b.storeTask(mc, Gear::spareStuff), "Wegleggen wat ik niet nodig heb"); }));
+            start("ruimte maken", new Skills.Seq(seq)); return true;
+        }
+        // Books die al in je kisten liggen (over van eerder enchanten) kosten niets.
+        if (f("books uit kisten") == 0) {
+            fails.merge("books uit kisten", 1, Integer::sum);
+            var seq = new ArrayList<Skills.Task>();
+            for (var at : b.chestsWith(c, "minecraft:enchanted_book", 3000)) if (seq.size() < 8) seq.add(new Skills.Later("Books uit een kist", () -> {
+                var mc = Minecraft.getInstance(); var miss = new ArrayList<Extra>();
+                for (var e : extras(mc)) if (bookCount(mc, e.ench(), e.lv()) == 0) miss.add(e);
+                return miss.isEmpty() ? new Skills.Wait(0) : new Skills.Optional(new Skills.Chest(at, true, s -> fits(s, miss), miss.size(), "Books voor de set pakken"), "Books uit een kist");
+            }));
+            if (!seq.isEmpty()) { start("books uit kisten", new Skills.Seq(seq)); return true; }
+        }
+        int plain = Math.max(0, buy - count(c, "minecraft:book") - b.known("minecraft:book")), shelves = (plain + 2) / 3;
+        cost += shelves * SHELF_PRICE;
         if (count(c, "minecraft:emerald") < cost && f("emeralds") < 2) { var t = b.emeraldsTask(c, cost); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return true; } }
-        if (Resources.Toss.free(c) < Math.min(buy + 1, 12) && Resources.Toss.stacks(c, Gear::junk) > 1 && f("ruimte") < 3) { fails.merge("ruimte", 1, Integer::sum); start("ruimte maken", new Resources.Toss(Math.min(buy + 2, 12), Gear::junk)); return true; }
         if (count(c, "minecraft:book") < buy && f("books halen") < 2) { var t = b.fetchTask(c, "minecraft:book", buy - count(c, "minecraft:book")); fails.merge("books halen", 1, Integer::sum); if (t != null) { start("books halen", t); return true; } }
+        // Een librarian verkoopt bookshelves; neerzetten en breken geeft 3 books per stuk. Sneller dan sugar cane en leather zoeken.
+        if (count(c, "minecraft:book") < buy && f("bookshelves") < 2 && count(c, "minecraft:emerald") >= SHELF_PRICE) { fails.merge("bookshelves", 1, Integer::sum); start("bookshelves", new Skills.Optional(shelves(c, (buy - count(c, "minecraft:book") + 2) / 3), "Bookshelves kopen")); return true; }
         // Geen kist met books bekend: zelf maken (3 paper en 1 leather).
         if (count(c, "minecraft:book") < buy && f("books maken") < 1) { fails.merge("books maken", 1, Integer::sum); start("books maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("book", buy - count(c, "minecraft:book"))), "Books maken")); return true; }
         for (var g : groups.entrySet()) {
@@ -311,11 +337,39 @@ final class Gear implements Skills.Task {
             if (miss <= 0 || noBuy.contains(g.getKey())) continue;
             String gkey = "koop " + ench.replace("minecraft:", "") + " " + lv;
             // Geen book of te weinig emeralds: dan komt deze enchant van een reservestuk.
-            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < 5) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
+            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < price(ench, lv) / 2) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
             start(gkey, new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel")));
             return true;
         }
         return false;
+    }
+    /** Wat een librarian ongeveer vraagt voor een bookshelf. */
+    static final int SHELF_PRICE = 9;
+    /** Bookshelves kopen, neerzetten en breken. */
+    private Skills.Task shelves(Minecraft c, int n) {
+        String shelf = "minecraft:bookshelf"; int had = count(c, shelf);
+        var seq = new ArrayList<Skills.Task>();
+        seq.add(new Skills.Optional(Stations.Trade.item(shelf, n, b.placeLike("villager", "librarian", "trading", "handel")), "Bookshelves kopen"));
+        for (int k = 0; k < n; k++) seq.add(new Skills.Later("Bookshelf uit elkaar", () -> {
+            var mc = Minecraft.getInstance();
+            if (count(mc, shelf) <= had) return new Skills.Wait(0);
+            var at = Skills.freeSpot(mc); if (at == null) return Skills.failing("Geen vrije plek voor een bookshelf.");
+            return new Skills.Seq(List.of(new Skills.PlaceAt(at, Skills.item(shelf), "bookshelf"), new Skills.Later("Bookshelf breken", () -> {
+                var q = Skills.PlaceAt.MOVED.getOrDefault(at, at);
+                return new Skills.Mine(List.of(q), s -> World.id(s).equals(shelf), "Bookshelf breken", new net.minecraft.world.phys.AABB(q).inflate(2));
+            })));
+        }));
+        return new Skills.Seq(seq);
+    }
+    /** Een book met iets dat nog mist en zonder iets dat ik niet wil. */
+    private static boolean fits(ItemStack s, List<Extra> miss) {
+        if (!s.is(Items.ENCHANTED_BOOK) || bad(Stations.enchantsOf(s))) return false;
+        for (var e : miss) if (Stations.level(s, e.ench()) >= e.lv()) return true;
+        return false;
+    }
+    /** Mag even in een kist tijdens het maken van een set: alles behalve wat de set nodig heeft. */
+    static boolean spareStuff(ItemStack s) {
+        return !s.isDamageableItem() && !id(s).matches("minecraft:(diamond|lapis_lazuli|emerald|book|enchanted_book|bookshelf|iron_ingot|iron_block|gold_ingot|netherite_.*|ancient_debris|coal|charcoal|crafting_table|furnace|blast_furnace|flint_and_steel|stick)");
     }
     /** De gekochte books op het anvil. last: alleen Mending (als laatste, vlak voor netherite); anders al het andere. */
     private boolean books(Minecraft c, boolean last) {

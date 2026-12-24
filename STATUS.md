@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.4 inkopen voor een set
+
+- **Door** Claude
+- **Aanleiding** Met 0.13.3 werkte de farmplek, maar het inkopen mislukte door een volle inventory en te weinig gewone books. Hij wilde daarna zonder Mending door naar netherite.
+- **Wat veranderde** `Gear.shop` (volgorde, books uit kisten, bookshelves), `GearSet` stopt zonder Mending, `Brain.chestsWith`.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.13.3 terug op de farmplek
 
 - **Door** Claude
