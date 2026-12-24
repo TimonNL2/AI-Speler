@@ -189,7 +189,7 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
-        private Task hop; private int hops, wet, shores;
+        private Task hop; private int grounds, hops, wet, shores;
         /** Uit het water: vliegen naar de dichtstbijzijnde droge plek met open lucht erboven (hooguit 2 keer per wandeling). */
         private boolean toShore(Minecraft c, Hands h) {
             wet = 0;
@@ -244,6 +244,12 @@ final class Skills {
                 var s = land.tick(c, h);
                 if (s.state() == State.BEZIG) return s;
                 land = null;
+                return Status.BUSY;
+            }
+            // Geen grond onder mij (gezien: boven een lavameer): niet landen en niet hier beginnen met lopen, maar eerst naar vaste grond.
+            if (Fly.flying(c) && !p.onGround() && !Land.floor(c, 3)) {
+                stop(c, h); path = null;
+                if (grounds++ >= 2 || (hop = toGround(c)) == null) return Status.fail("Ik hang in de lucht en vind geen vaste grond om vanaf te lopen.");
                 return Status.BUSY;
             }
             if (Fly.flying(c) && landTries < 3) { stop(c, h); landTries++; land = new Land(); return Status.BUSY; }
@@ -1759,8 +1765,28 @@ final class Skills {
             }
             return false;
         }
+        /** Vaste, veilige vloer binnen zoveel blokken onder mij, voor de hele breedte van mijn lichaam en niet vlak naast lava. */
+        static boolean floor(Minecraft c, int within) {
+            var p = c.player; var l = c.level; boolean any = false;
+            if (p.onGround()) return true;
+            for (double[] o : new double[][] { { 0, 0 }, { -.3, -.3 }, { -.3, .3 }, { .3, -.3 }, { .3, .3 } }) {
+                var q = BlockPos.containing(p.getX() + o[0], p.getY(), p.getZ() + o[1]);
+                for (int d = 1; d <= 24; d++) {
+                    var b = q.below(d); var st = l.getBlockState(b);
+                    if (World.danger(st)) return false;
+                    if (st.getCollisionShape(l, b).isEmpty()) continue;
+                    if (o[0] == 0) { if (d > within + 1) return false; any = true;
+                        for (var n : BlockPos.betweenClosed(b.offset(-1, 0, -1), b.offset(1, 2, 1))) if (World.lava(l.getBlockState(n))) return false; }
+                    break;
+                }
+            }
+            return any;
+        }
         public Status tick(Minecraft c, Hands h) {
             if (!Fly.flying(c)) { h.hold(c, Hands.Key.SPRING, false); return Status.done(""); }
+            // Vliegen gaat nooit uit zonder veilige grond vlak onder mij, welke taak het ook vraagt (gezien 24-12: uitgezet boven een
+            // lavameer om naar een quartz-ader te lopen).
+            if (t == 0 && !floor(c, 3)) return Status.fail("Hier land ik niet: geen veilige grond onder mij.");
             t++;
             String key = ClientMods.flightKey();
             if (key != null && ClientMods.flying(ClientMods.active())) {
@@ -1776,6 +1802,32 @@ final class Skills {
         }
     }
 
+    /** De kortste vrije weg (door de lucht, desnoods door lava) naar land om op te staan. strict: alleen land met niets van lava of
+     * vuur binnen 3 blokken; anders is dat de voorkeur en land vlak bij lava de noodoplossing. Leeg als er niets is. */
+    static List<BlockPos> shore(Minecraft c, int radius, boolean strict) {
+        var l = c.level; var me = c.player.blockPosition();
+        java.util.function.Predicate<BlockPos> open = q -> l.getBlockState(q).getCollisionShape(l, q).isEmpty();
+        var path = WorldMap.shore(new int[] { me.getX(), me.getY(), me.getZ() },
+            a -> { var q = new BlockPos(a[0], a[1], a[2]); return l.hasChunkAt(q) && open.test(q) && open.test(q.above()) && (!strict || c.player.isInLava() || !World.lava(l.getBlockState(q))); },
+            a -> { int g = landGrade(c, new BlockPos(a[0], a[1], a[2])); return strict && g == 1 ? 0 : g; }, radius, 40_000);
+        if (path == null) return List.of();
+        var out = new ArrayList<BlockPos>(); for (var a : path) out.add(new BlockPos(a[0], a[1], a[2]));
+        return out;
+    }
+    /** 0 = hier kan ik niet staan, 1 = wel, maar met lava of vuur binnen 3 blokken, 2 = veilig. */
+    static int landGrade(Minecraft c, BlockPos q) {
+        var l = c.level; var under = l.getBlockState(q.below());
+        if (under.getCollisionShape(l, q.below()).isEmpty() || World.danger(under) || World.danger(l.getBlockState(q)) || World.danger(l.getBlockState(q.above())) || !l.getFluidState(q.above()).isEmpty()) return 0; // ook niet op de bodem van water
+        for (var n : BlockPos.betweenClosed(q.offset(-3, -2, -3), q.offset(3, 4, 3))) if (World.danger(l.getBlockState(n))) return 1;
+        return 2;
+    }
+    /** Hang ik in de lucht zonder grond vlak onder mij, dan eerst vliegend naar het dichtstbijzijnde veilige land. Null als ik goed sta of er niets is. */
+    static Task toGround(Minecraft c) {
+        if (!Fly.flying(c) || c.player.onGround() || Land.floor(c, 3)) return null;
+        var path = shore(c, 40, true); if (path.isEmpty()) return null;
+        var at = path.getLast(); Log.d("VLIEGROUTE", "geen grond onder mij: eerst naar vaste grond bij " + at.toShortString());
+        return FlyRoute.of(c, at, "Naar vaste grond");
+    }
     /** Gaat naar een punt en kiest zelf: vliegen of lopen. */
     static Task travel(Minecraft c, BlockPos to, String title) { return new Go(to, title); }
     /** Naar een punt, zoals jij: vliegen als je al vliegt, als het ver is of veel hoger of lager ligt (en vliegen kan),

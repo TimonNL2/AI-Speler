@@ -626,7 +626,16 @@ final class Resources {
                     mine = null; return Skills.Status.BUSY;
                 }
             }
+            // Tussen twee plekken in de lucht zonder grond onder mij (bv. na een mislukte ader boven lava): eerst naar vaste grond.
+            if (steps == null && (mine == null || mine.empty())) {
+                if (ground == null && grounds < 3) { ground = Skills.toGround(c); if (ground != null) { grounds++; Skills.Mine.release(c, h); } }
+                if (ground != null) {
+                    if (ground.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY;
+                    ground = null; return Skills.Status.BUSY;
+                }
+            }
             if (mine == null || mine.empty()) {
+                grounds = 0;
                 var found = debris() ? findDebris(c) : find(c, goal * per(item) - got);
                 if (found.isEmpty() && debris() && pending) return Skills.Status.BUSY; // nog aan het rekenen
                 // Geen debris te zien: zelf een gang graven op y 15 (timon 23-12, zo doe je dat), en dan opnieuw kijken.
@@ -655,6 +664,8 @@ final class Resources {
                 mine = new Skills.Mine(all, st -> is(World.id(st)), "Afgraven " + block.replace("minecraft:", ""), new AABB(x0 - 1, y0 - 1, z0 - 1, x1 + 2, y1 + 2, z1 + 2));
                 mine.tunnel.addAll(way); if (!way.isEmpty() || debris()) mine.noFly = true;
                 if (debris()) mine.pickOnly = Skills.item(item);
+                approach = null;
+                if (!debris() && foot != null) { mine.noFly = true; if (c.player.blockPosition().distSqr(foot) > 2) approach = Skills.travel(c, foot, "vaste grond bij de ore"); }
                 // Eerst de gang stap voor stap; de debris pas daarna (gezien: de debris-Mine liep al door steen heen).
                 if (steps != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
@@ -675,6 +686,12 @@ final class Resources {
                 burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
                 Skills.Mine.release(c, h); mine = null; return Skills.Status.BUSY;
             }
+            if (approach != null) {
+                var as = approach.tick(c, h);
+                if (as.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
+                approach = null;
+                if (as.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "kom niet bij vaste grond voor de ore (" + as.info() + "): die plek sla ik over"); mine = null; return Skills.Status.BUSY; }
+            }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return s;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
@@ -684,7 +701,7 @@ final class Resources {
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
         private List<BlockPos> find(Minecraft c, int want) {
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
-            BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of();
+            BlockPos best = null; double bd = Double.MAX_VALUE; List<BlockPos> bestWay = List.of(); foot = null;
             var mp = new BlockPos.MutableBlockPos();
             // Met een gebied (je MiniHUD-box): het hele gebied doorzoeken, niet alleen 48 blokken om mij heen (gezien: vanaf
             // base1 lag de box net buiten bereik, en dan "geen vrijliggend dirt in je box").
@@ -707,6 +724,10 @@ final class Resources {
                 d += way.size() * 40;
                 if (d >= bd) continue;
                 if (!safe(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                // Een gangetje kan alleen vanaf vaste grond, en boven open lava hak ik niets zonder vaste grond onder mij.
+                var entry = way.isEmpty() ? mp.immutable() : way.getFirst(); BlockPos ft = null;
+                if (!way.isEmpty() || overLava(c, entry)) { ft = footing(c, entry); if (ft == null) continue; }
+                foot = ft;
                 bd = d; best = mp.immutable(); bestWay = way;
             }
             if (best == null) return List.of();
@@ -798,6 +819,27 @@ final class Resources {
         }
         /** Bij een mijnreis: zo ver blijf ik horizontaal van alles wat ik ken, ook tijdens het graven. */
         int away;
+        private Skills.Task ground, approach; private int grounds; private BlockPos foot;
+        /** Een plek met vaste grond van waar ik bij dit blok kan: vrij, veilig, niets van lava binnen 3 blokken. Null als die er niet is. */
+        static BlockPos footing(Minecraft c, BlockPos at) {
+            BlockPos best = null; double bd = 1e9;
+            for (var q : BlockPos.betweenClosed(at.offset(-3, -4, -3), at.offset(3, 1, 3))) {
+                double dy = at.getY() + .5 - (q.getY() + 1.62), d = Math.sqrt((q.getX() - at.getX()) * (q.getX() - at.getX()) + dy * dy + (q.getZ() - at.getZ()) * (q.getZ() - at.getZ()));
+                if (d > 4 || d >= bd || !Skills.Unstuck.free(c, q) || Skills.landGrade(c, q) != 2) continue;
+                bd = d; best = q.immutable();
+            }
+            return best;
+        }
+        /** Hangt dit blok boven open lava (geen vloer ertussen)? */
+        static boolean overLava(Minecraft c, BlockPos at) {
+            var l = c.level;
+            for (var o : Direction.Plane.HORIZONTAL) for (int dy = 0; dy <= 40; dy++) {
+                var b = at.relative(o).below(dy);
+                if (World.lava(l.getBlockState(b))) return true;
+                if (!l.getBlockState(b).getCollisionShape(l, b).isEmpty()) break;
+            }
+            return false;
+        }
         private Toss toss; private long tossWait;
         /** Puin dat weg mag tijdens het graven: ook gewone steen en dirt. */
         static boolean stone(net.minecraft.world.item.ItemStack s) { return Toss.rubble(s) || STONE.contains(World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState())); }

@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.17
+
+- Veranderd: `Land.floor` (landen alleen boven veilige grond), `Skills.shore/landGrade/toGround`, `Walk` begint niet in de lucht, `Brain.strictLand`, `Dig.footing/overLava`. Bevat 0.15.16.1.
+- Getest: bouw en controles.
+- Nog in het spel testen: landen en lopen vanuit de lucht in de overworld; daarna quartz op een plek zonder lava in de buurt.
+
 ## 2026-12-24 0.15.16.1
 
 - Veranderd: `mine_erts` met een ander item dan diamond/lapis wordt `Plan.Maak`; `Plan.Maak quartz` loopt via `Gather`.

@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.17
+
+- Vliegen gaat nooit meer uit zonder veilige vaste grond binnen 3 blokken onder hem, bij geen enkele taak. Eerst zette hij het uit boven een lavameer om naar een quartz-ader te lopen.
+- Moet hij lopen terwijl hij in de lucht hangt, dan vliegt hij eerst naar vaste grond.
+- Uit de lava kiest hij liefst land zonder lava of vuur binnen 3 blokken. Staat hij toch op een randje, dan vliegt hij door naar veilig land.
+- Ore boven open lava slaat hij over, tenzij er veilige vaste grond is van waar hij erbij kan. Na een mislukte ader gaat hij eerst terug naar vaste grond.
+
 ## 0.15.16.1
 
 - "Verzamel/mine 900 quartz" werd "Minen: 640x diamond". Nu verzamelt hij quartz (met de netherreis als het moet); alleen diamond en lapis gebruiken de mijnopdracht.

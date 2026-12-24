@@ -127,7 +127,7 @@ public final class Brain {
         if (p == null || !p.onGround() || p.isInLava() || p.isOnFire() || p.isInWater() || nearLava(c)) return;
         lastSafe = p.blockPosition(); lastSafeDim = dimKey(c);
     }
-    private List<BlockPos> shore = List.of(); private int shoreI, out; private long shoreT; private BlockPos escapeTo;
+    private List<BlockPos> shore = List.of(); private int shoreI, out; private long shoreT; private BlockPos escapeTo; private boolean strictLand;
     private boolean lavaEscape(Minecraft c) {
         var p = c.player;
         markSafe(c);
@@ -136,16 +136,23 @@ public final class Brain {
             return false;
         }
         if (lavaSince == 0) {
-            lavaSince = System.currentTimeMillis(); escape = null; shore = List.of(); shoreT = 0; out = 0; hands.releaseAll(c);
+            lavaSince = System.currentTimeMillis(); escape = null; shore = List.of(); shoreT = 0; out = 0; strictLand = false; hands.releaseAll(c);
             Log.d("VEILIG", (p.isInLava() ? "in de lava" : "in brand in de lucht") + hazard(c) + " op " + p.blockPosition().toShortString() + (Skills.Fly.flying(c) ? ", vliegend" : ", niet vliegend") + ": alles afbreken, naar het dichtstbijzijnde land");
         }
         // Pas klaar als ik echt op land sta (niet al zodra ik boven de lava hang: dan ging de opdracht weer door en viel hij terug).
         if (!p.isInLava() && p.onGround()) {
-            if (++out > 5) { Log.d("VEILIG", "uit de lava, op land bij " + p.blockPosition().toShortString() + " na " + (System.currentTimeMillis() - lavaSince) / 100 / 10.0 + " s"); lavaSince = 0; escape = null; hands.releaseAll(c); return false; }
+            // Op land vlak naast lava of vuur blijf ik branden (gezien 24-12: op één blok soul sand in een lavameer): dan door naar echt
+            // veilig land.
+            if (++out > 5 && !strictLand && Skills.landGrade(c, p.blockPosition()) != 2) {
+                strictLand = true; out = 0; var far = findShore(c, true);
+                if (!far.isEmpty()) { shore = far; shoreI = 0; shoreT = System.currentTimeMillis(); return true; }
+                out = 6;
+            }
+            if (out > 5 && !(strictLand && !shore.isEmpty() && Skills.landGrade(c, p.blockPosition()) != 2 && System.currentTimeMillis() - lavaSince < 15_000)) { Log.d("VEILIG", "uit de lava, op land bij " + p.blockPosition().toShortString() + " na " + (System.currentTimeMillis() - lavaSince) / 100 / 10.0 + " s"); lavaSince = 0; escape = null; hands.releaseAll(c); return false; }
         } else out = 0;
         if (c.gui.screen() != null) Hands.closeScreen(c);
         long now = System.currentTimeMillis();
-        if (shoreT == 0 || now - shoreT > 1500) { shoreT = now; shore = findShore(c); shoreI = 0; }
+        if (shoreT == 0 || now - shoreT > 1500) { shoreT = now; shore = findShore(c, strictLand); if (shore.isEmpty() && strictLand) shore = findShore(c, false); shoreI = 0; }
         // Het verste punt van de weg dat ik met mijn echte hitbox in één rechte lijn haal.
         int best = shoreI;
         for (int i = shore.size() - 1; i > shoreI; i--) if (Skills.FlyRoute.bodyFree(c, net.minecraft.world.phys.Vec3.atBottomCenterOf(shore.get(i)), 48)) { best = i; break; }
@@ -175,24 +182,13 @@ public final class Brain {
      * niet stilhangen (gezien 24-12: "geen veilige plek, ik blijf staan" en daarna een noodstop, en zo zakte hij in de lava). */
     private static boolean burningAbove(Minecraft c) {
         var p = c.player;
+        if (p.isOnFire() && p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && nearLava(c)) return true; // op een randje naast lava
         return p.isOnFire() && !p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && (lavaBelow(c) < 99 || nearLava(c) || Skills.Fly.flying(c));
     }
-    /** De weg naar het dichtstbijzijnde land waar ik kan komen: vaste vloer, geen lava erin, erboven of ernaast. */
-    private static List<BlockPos> findShore(Minecraft c) {
-        var l = c.level; var me = c.player.blockPosition(); long t = System.nanoTime();
-        java.util.function.Predicate<BlockPos> open = q -> l.getBlockState(q).getCollisionShape(l, q).isEmpty();
-        var path = WorldMap.shore(new int[] { me.getX(), me.getY(), me.getZ() },
-            a -> { var q = new BlockPos(a[0], a[1], a[2]); return l.hasChunkAt(q) && open.test(q) && open.test(q.above()); },
-            a -> {
-                var q = new BlockPos(a[0], a[1], a[2]); var under = l.getBlockState(q.below());
-                if (open.test(q.below()) || World.danger(under) || World.danger(l.getBlockState(q)) || World.danger(l.getBlockState(q.above()))) return 0;
-                for (var n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 3, 1))) if (World.danger(l.getBlockState(n))) return 1;
-                return 2;
-            }, 40, 40_000);
-        Log.d("VEILIG", path == null ? "geen land binnen 40 blokken gevonden" : "land bij " + java.util.Arrays.toString(path.getLast()) + ", " + (path.size() - 1) + " blokken weg (" + (System.nanoTime() - t) / 1_000_000 + " ms)");
-        if (path == null) return List.of();
-        var out = new java.util.ArrayList<BlockPos>(); for (var a : path) out.add(new BlockPos(a[0], a[1], a[2]));
-        return out;
+    private static List<BlockPos> findShore(Minecraft c, boolean strict) {
+        long t = System.nanoTime(); var path = Skills.shore(c, 40, strict);
+        Log.d("VEILIG", path.isEmpty() ? "geen " + (strict ? "veilig " : "") + "land binnen 40 blokken gevonden" : "land bij " + path.getLast().toShortString() + ", " + (path.size() - 1) + " blokken weg (" + (System.nanoTime() - t) / 1_000_000 + " ms)");
+        return path;
     }
     private long guardT; private boolean guardUp;
     /** Na elke stap van een taak: nooit zakken naar lava zonder vloer ertussen, en te laag erboven weer omhoog. Welke taak er ook
