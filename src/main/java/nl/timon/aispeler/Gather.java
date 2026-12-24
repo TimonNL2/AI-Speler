@@ -1161,6 +1161,15 @@ final class Gather implements Skills.Task {
             var inChest = new HashMap<String, Integer>();
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn))
                 ch.items().forEach((k, v) -> { if (k.endsWith("@shulker")) inChest.merge(k.substring(0, k.length() - 8), v, Integer::sum); });
+            // Pakket-shulkers (met ID) staan niet als @shulker in de kist: hun inhoud uit het shulkergeheugen (gezien: #180 met
+            // 1728 nether bricks telde als 13).
+            var fromRecs = new HashMap<String, Integer>();
+            for (var r : memory.shulkers().values()) {
+                if (!r.dim().equals(dim) || r.plek().equals("neergezet") || r.plek().equals("inventaris") || r.plek().equals("onbekend")) continue;
+                if (!Memory.labelIn(memory.label(r.dim(), r.x(), r.y(), r.z()), storeIn)) continue;
+                Memory.contents(r.print()).forEach((k, v) -> fromRecs.merge(k, v, Integer::sum));
+            }
+            fromRecs.forEach((k, v) -> inChest.merge(k, v, Math::max));
             for (int i = 0; i < items.size(); i++) {
                 var e = items.get(i);
                 int extra = inChest.getOrDefault(e.getKey(), 0) - already.getOrDefault(e.getKey(), 0);

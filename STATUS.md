@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.33.1
+
+- Veranderd: `Gather.start` leest pakket-shulkers in doelkisten uit het shulkergeheugen; `Skills.Chop.findTree` accepteert wart blocks en shroomlight; Chop zoekt per seconde.
+- Getest: bouw en controles.
+- Nog in het spel testen: "verzamel 4 warped_stem"; hoofdopdracht telt shulker #180.
+
 ## 2026-12-24 0.15.33
 
 - Samengevoegd: 0.15.32 en 0.15.31.1. Getest: bouw en controles. In het spel testen: zie beide versies hieronder.

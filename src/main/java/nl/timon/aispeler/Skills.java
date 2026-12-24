@@ -1159,6 +1159,9 @@ final class Skills {
                         if (pickWalk.tick(c, h).state() != State.BEZIG) pickWalk = null;
                         return Status.BUSY;
                     }
+                    long nowMs = System.currentTimeMillis(); // één zoekbeurt per seconde, niet per tik
+                    if (nowMs - lastSearch < 1000) return Status.BUSY;
+                    lastSearch = nowMs;
                     if (++searches > 3) return Status.fail("Geen" + kind() + " boom binnen " + radius + " blokken. " + have + " van " + goal + " gehakt.");
                     return Status.BUSY;
                 }
@@ -1210,7 +1213,7 @@ final class Skills {
             return st.is(net.minecraft.tags.BlockTags.LEAVES) && !(st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));
         }
         private int treeStart; private static final Map<BlockPos, Integer> treeMisses = new java.util.concurrent.ConcurrentHashMap<>();
-        private Walk pickWalk; private int pickups;
+        private Walk pickWalk; private int pickups; private long lastSearch;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
         private List<BlockPos> findTree(Minecraft c) {
@@ -1241,6 +1244,8 @@ final class Skills {
                         var ns = c.level.getBlockState(n);
                         // Een echte boom heeft bladeren die vanzelf groeiden (niet door jou neergezet): zo hakt hij geen stammen uit je huis.
                         if (ns.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !ns.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) leaves = true;
+                        // Netherbomen (warped/crimson) hebben wratblokken in plaats van bladeren (gezien: "Geen warped boom" midden in een warped forest).
+                        if (ns.is(net.minecraft.world.level.block.Blocks.WARPED_WART_BLOCK) || ns.is(net.minecraft.world.level.block.Blocks.NETHER_WART_BLOCK) || ns.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT)) leaves = true;
                         if (n.getY() < best.getY() || n.getY() - best.getY() > 30) continue;
                         if (seen.add(n) && match(ns)) q.add(n);
                     }
