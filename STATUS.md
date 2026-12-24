@@ -2,7 +2,7 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-24 0.15.18
+## 2026-12-24 0.15.19
 
 - Veranderd: `Brain.safeMove` na elke tik over de ingedrukte toetsen (vangt ook wat buiten de routeplanner om beweegt: `Walk`, `Follow`, `Unstuck`, `Rise`, `Assume`, `UseSpot`, `Mine` en de lokale koppeling); `Hands.pressRaw` weigert vliegen uit te zetten zonder grond; `Plug` niet meer zwevend.
 - Getest: bouw en controles.

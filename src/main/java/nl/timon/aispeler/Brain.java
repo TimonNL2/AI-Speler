@@ -212,7 +212,7 @@ public final class Brain {
             if (!hot) continue;
             for (var key : MOVE) hands.hold(c, key, false);
             hands.hold(c, Hands.Key.SPRINT, false);
-            if (System.currentTimeMillis() - moveT > 2000) { moveT = System.currentTimeMillis(); var t = current(c); Log.d("VEILIG", "deze stap eindigt in lava (" + String.format(java.util.Locale.ROOT, "%.1f", k) + " blokken voor me bij " + p.blockPosition().toShortString() + "): niet doen" + (t == null ? "" : " · " + t.titel())); }
+            if (System.currentTimeMillis() - moveT > 2000) { moveT = System.currentTimeMillis(); Log.d("VEILIG", "deze stap eindigt in lava (" + String.format(java.util.Locale.ROOT, "%.1f", k) + " blokken voor me bij " + p.blockPosition().toShortString() + "): niet doen" + (plan == null ? "" : " · " + status())); }
             return;
         }
     }

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.19
+
+- Een fout uit 0.15.18 hersteld: de controle op lava kon zelf vastlopen als er geen opdracht liep.
+
 ## 0.15.18
 
 - Eén laatste controle voor elke beweging van elke taak: eindigt een stap binnen de remweg in lava, of stapt hij van een rand met lava eronder, dan laat hij de looptoetsen los. Dat geldt voor vliegen, lopen, jouw routes volgen, minen, oprapen en loskomen.
