@@ -39,7 +39,12 @@ final class Gear implements Skills.Task {
     static String nice(String id) { return id.replace("minecraft:", "").replace("diamond_", "").replace("netherite_", "").replace('_', ' '); }
     /** Klaar: geënchant en met Mending, en (zwaard) zonder Fire Aspect. */
     static boolean ready(ItemStack s) { return s.isEnchanted() && Skills.mending(s) && !bad(s); }
-    static boolean bad(ItemStack s) { return Stations.level(s, "minecraft:fire_aspect") > 0 || Stations.level(s, "minecraft:binding_curse") > 0 || Stations.level(s, "minecraft:vanishing_curse") > 0; }
+    static boolean bad(ItemStack s) { return bad(Stations.enchantsOf(s)); }
+    /** Nooit op de gear: Fire Aspect en Knockback (timon 23-12 en 24-12) en curses. */
+    static final Set<String> NEVER = Set.of("minecraft:fire_aspect", "minecraft:knockback", "minecraft:binding_curse", "minecraft:vanishing_curse");
+    static boolean bad(Map<String, Integer> have) { for (var n : NEVER) if (have.containsKey(n)) return true; return false; }
+    /** Mag door de grindstone om opnieuw te enchanten: nooit een stuk dat al netherite is of Mending heeft. */
+    static boolean reroll(ItemStack s) { return !id(s).contains("netherite") && !Skills.mending(s); }
     /** Er zit iets op dat een gewenste enchant blokkeert (Fire Protection op een chestplate, Smite op een sword). Zolang er
      * nog geen Mending op zit: grindstone en opnieuw. */
     static boolean poor(ItemStack s) { return !id(s).contains("netherite") && s.isEnchanted() && !Skills.mending(s) && blocked(kind(s), Stations.enchantsOf(s)); }
@@ -127,7 +132,7 @@ final class Gear implements Skills.Task {
         for (int k = 0; k < got.length; k++) {
             if (skip.contains(k)) continue;
             var s = got[k];
-            if (s != null && s.isEnchanted() && !bad(s) && !(poor(s) && f("opnieuw " + k) < 5 && f("grindstone") < 2)) continue;
+            if (s != null && s.isEnchanted() && !(bad(s) && reroll(s)) && !(poor(s) && f("opnieuw " + k) < 5 && f("grindstone") < 2)) continue;
             cur = k; stage1(c, k, s); return Skills.Status.BUSY;
         }
         cur = -1;
@@ -154,7 +159,7 @@ final class Gear implements Skills.Task {
         }
         final String have = id(work), sig = Stations.enchants(work);
         java.util.function.Predicate<ItemStack> same = s -> id(s).equals(have) && Stations.enchants(s).equals(sig) && (only == null || only.test(s));
-        if (bad(work) || poor(work)) {
+        if (bad(work) && reroll(work) || poor(work)) {
             if (unwear(c, work)) return;
             if (!bad(work)) { fails.merge("opnieuw " + k, 1, Integer::sum); Log.d("GEAR", nice + " heeft [" + sig + "], geen Protection: opnieuw enchanten"); }
             start("grindstone", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(same, nice)))); return;
@@ -188,7 +193,7 @@ final class Gear implements Skills.Task {
     List<Extra> extras(Minecraft c) {
         var out = new ArrayList<Extra>(); var picks = new ArrayList<ItemStack>();
         for (var s : assign(c, pieces, only)) {
-            if (s == null || !s.isEnchanted() || bad(s)) continue;
+            if (s == null || !s.isEnchanted() || bad(s) && reroll(s)) continue;
             String kind = base(id(s));
             if (kind.equals("minecraft:diamond_pickaxe")) picks.add(s);
             if (!Skills.mending(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));

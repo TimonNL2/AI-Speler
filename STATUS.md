@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.11.4 geen Knockback
+
+- **Door** Claude
+- **Wat veranderde** `Gear.NEVER` (Fire Aspect, Knockback, curses) en `Gear.reroll`: netherite stukken en stukken met Mending gaan nooit door de grindstone.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.11.3 reservestukken en alle enchants
 
 - **Door** Claude

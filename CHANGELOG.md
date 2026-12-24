@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.11.4
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Nooit Knockback op het sword:** geeft de enchantment table Knockback of Fire Aspect, dan gaat het sword door de grindstone en enchant hij het opnieuw. Een reservestuk met Knockback of Fire Aspect combineert hij niet.
+- Een stuk dat al netherite is of Mending heeft, gaat nooit door de grindstone.
+
 ## 0.11.3
 
 Voor Minecraft 26.3 met Fabric API.
