@@ -190,7 +190,13 @@ final class Resources {
     /** Lukt het hier niet (geen boom, niets vrijliggend), en ken ik een plek voor dit materiaal ("onthoud birch op x y z",
      * bv. een biome van Chunkbase), dan daarheen en daar nog een keer. */
     static final class Seek implements Skills.Task {
-        final java.util.function.Supplier<Skills.Task> make; final Memory.Place hint; final String what; Skills.Task cur; int phase;
+        final java.util.function.Supplier<Skills.Task> make; Memory.Place hint; final String what; Skills.Task cur; int phase;
+        /** Nog meer bekende plekken, voor als het op de eerste niet lukt. */
+        private final Deque<Memory.Place> more = new ArrayDeque<>();
+        /** Heeft deze bodem dit blok? Grasblokken geven dirt (24-12: 1889 dirt overgeslagen, want hij zocht alleen kale dirt). */
+        static boolean grows(String ground, String block) { return block.equals(ground) || block.equals("dirt") && "grass_block".equals(ground); }
+        /** Hoe duur een stuk is: ver weg, met bomen of met water kost tijd. */
+        static double cost(double dist, int trees, int water) { return dist + 6 * trees + 2 * water; }
         private Seek(java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make, Memory.Place hint, String what) { this.make = make; this.hint = hint; this.what = what; cur = first.get(); }
         static Skills.Task of(String item, String block, java.util.function.Supplier<Skills.Task> first, java.util.function.Supplier<Skills.Task> make) {
             var m = Memory.current; var c = Minecraft.getInstance();
@@ -205,19 +211,25 @@ final class Resources {
             // niet bij een basis ligt (gezien: "geen vrijliggend sand", terwijl ik 77 sand-chunks kende, 116 blocks verderop).
             String bare = block.replace("minecraft:", "");
             if (!AiSpeler.digAllowed()) return first.get(); // alleen in je box: niet ergens anders heen
-            var me = c.player.blockPosition(); Memory.Chunk best = null; double bd = Double.MAX_VALUE;
+            var me = c.player.blockPosition(); record Spot(Memory.Chunk ch, double cost) {} var spots = new ArrayList<Spot>();
             for (var ch : m.chunkList()) {
-                if (!ch.dim().equals(here) || !(bare.equals(ch.ground()) || ch.ores() != null && ch.ores().containsKey(bare))) continue;
+                if (!ch.dim().equals(here) || !(grows(ch.ground(), bare) || ch.ores() != null && ch.ores().containsKey(bare))) continue;
                 var at = new BlockPos((ch.cx() << 4) + 8, ch.top(), (ch.cz() << 4) + 8);
-                double d = at.distSqr(me);
-                if (d < 32 * 32 || d >= bd || nearBases(at, 64)) continue;
-                bd = d; best = ch;
+                double d = Math.sqrt(at.distSqr(me));
+                if (d < 32 || d >= 2000) continue;
+                spots.add(new Spot(ch, cost(d, ch.trees(), ch.water())));
             }
-            if (best != null && bd < 2000.0 * 2000) {
-                var hint = new Memory.Place(here, (best.cx() << 4) + 8, best.top() + 1, (best.cz() << 4) + 8, System.currentTimeMillis());
-                Log.d("ZELF", bare + ": bekende chunk " + best.cx() + "," + best.cz() + " (" + (int) Math.sqrt(bd) + " blocks)");
-                return new Seek(first, make, hint, bare);
+            spots.sort(Comparator.comparingDouble(Spot::cost));
+            // Drie plekken, ver genoeg van je kisten (graven mag pas vanaf 80 blokken) en van elkaar.
+            var hints = new ArrayList<Memory.Place>();
+            for (var sp : spots) {
+                if (hints.size() >= 3) break;
+                var at = new BlockPos((sp.ch.cx() << 4) + 8, sp.ch.top() + 1, (sp.ch.cz() << 4) + 8);
+                if (hints.stream().anyMatch(q -> Math.hypot(q.x() - at.getX(), q.z() - at.getZ()) < 96) || nearBases(at, 100)) continue;
+                hints.add(new Memory.Place(here, at.getX(), at.getY(), at.getZ(), System.currentTimeMillis()));
+                Log.d("ZELF", bare + ": bekende chunk " + sp.ch.cx() + "," + sp.ch.cz() + " (bodem " + sp.ch.ground() + ")");
             }
+            if (!hints.isEmpty()) { var sk = new Seek(first, make, hints.removeFirst(), bare); sk.more.addAll(hints); return sk; }
             return Find.of(block, make);
         }
         public String titel() { return cur.titel(); }
@@ -230,6 +242,8 @@ final class Resources {
                 Log.d("ZELF", "bij de plek voor " + what + " (" + s.info() + "), ik probeer het daar");
                 phase = 2; cur = make.get(); return Skills.Status.BUSY;
             }
+            // Op deze plek niets (meer): de volgende bekende plek.
+            if (s.state() == Skills.State.MISLUKT && phase == 2 && !more.isEmpty()) { hint = more.poll(); Log.d("ZELF", "ook hier geen " + what + " (" + s.info() + "), ik ga naar de volgende plek " + hint.x() + " " + hint.z()); phase = 1; cur = new Skills.Go(new BlockPos(hint.x(), hint.y(), hint.z()), what); return Skills.Status.BUSY; }
             // Ook op de bekende plek niets (meer): dan de juiste biome zoeken.
             if (s.state() == Skills.State.MISLUKT && phase == 2 && !(cur instanceof Find) && Biomes.ready() && Biomes.knows(what)) { phase = 3; cur = Find.of(what, make); return Skills.Status.BUSY; }
             if (s.state() != Skills.State.MISLUKT || phase >= 2 || to.distSqr(c.player.blockPosition()) < 48 * 48) return s;
@@ -854,7 +868,7 @@ final class Resources {
     /** Recht omlaag hakken vanaf vaste grond, één blok breed. Vóór elk blok kijkt hij of het blok eronder vast en veilig is; bij een
      * grot, water, gravel of lava in de buurt stopt hij en gaat het graven met een trap verder. Terug omhoog vliegt hij. */
     static final class Shaft implements Skills.Task {
-        final int goalY; private int t, airT, lands, steerT; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
+        final int goalY; private int t, airT, lands, steerT, anchors; private boolean begun; private Skills.Task sub; private Skills.ToHotbar fetch; private boolean centered; private BlockPos at; private int from = Integer.MIN_VALUE;
         Shaft(int goalY) { this.goalY = goalY; }
         public String titel() { return "Schacht omlaag naar y " + goalY; }
         public String doing() { return "recht omlaag hakken"; }
@@ -871,6 +885,8 @@ final class Resources {
         }
         /** Hoelang omlaag ongeveer duurt vanaf hier: schacht 1 s per niveau, trap 2,5 s, en het stukje vliegen erheen. */
         static double cost(int top, int stop, int goalY, double away) { return Math.max(0, top - stop) + 2.5 * Math.max(0, stop - goalY) + .3 * away; }
+        /** Sta ik voor het hakken naast het gekozen blok? Is de schacht begonnen, dan schuif ik niet meer op. */
+        static boolean moved(boolean begun, int ax, int az, int x, int z) { return !begun && (ax != x || az != z); }
         static boolean off(double x, double z) { return Math.max(Math.abs(x), Math.abs(z)) > .17; }
         private Skills.Status end(Minecraft c, Hands h, String why) {
             Skills.Mine.release(c, h); Skills.Walk.stop(c, h); Log.d("GRAVEN", "schacht: van y " + from + " naar y " + c.player.blockPosition().getY() + " (" + why + ")"); return Skills.Status.done("");
@@ -883,6 +899,12 @@ final class Resources {
             if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
             if (!centered) { centered = true; at = me; sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Skills.Optional(new Skills.Walk(me, .15, null), "Midden op het blok"))); return Skills.Status.BUSY; }
             if (me.getY() <= goalY) return end(c, h, "diep genoeg");
+            // Bij het landen schuif ik soms een blok of twee door (24-12: 2 van de 2 keer opgegeven). Nog niets gehakt: dan begint de
+            // schacht gewoon waar ik nu sta. Elk blok wordt daarna toch apart gecontroleerd.
+            if (moved(begun, at.getX(), at.getZ(), me.getX(), me.getZ()) && p.onGround() && !Skills.Fly.flying(c) && anchors < 4) {
+                anchors++; steerT = 0; h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SNEAK, false);
+                Log.d("GRAVEN", "schacht begint waar ik landde: " + me.toShortString() + " in plaats van " + at.toShortString()); at = me; return Skills.Status.BUSY;
+            }
             // Eerst echt staan: met de vliegmodule aan (Vesper) zak ik niet (24-12: "ik zak niet" op de eerste blok).
             if (Skills.Fly.flying(c)) { Skills.Mine.release(c, h); if (++lands > 6) return end(c, h, "vliegen ging niet uit"); sub = new Skills.Optional(new Skills.Land(), "Landen"); return Skills.Status.BUSY; }
             // Midden boven het blok: ik ben 0,6 breed, dus met meer dan 0,2 ernaast blijf ik op de rand hangen. Sneakend schuiven.
@@ -911,7 +933,7 @@ final class Resources {
             if (tool < 0 && st.requiresCorrectToolForDrops()) return end(c, h, "geen pickaxe");
             if (tool >= 9) { Skills.Mine.release(c, h); fetch = new Skills.ToHotbar(tool); return Skills.Status.BUSY; }
             if (tool >= 0 && p.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Skills.Status.BUSY; }
-            Skills.turn(c, p.getYRot(), 90, 1);
+            Skills.turn(c, p.getYRot(), 90, 1); begun = true;
             h.hold(c, Hands.Key.AANVAL, c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && b.getBlockPos().equals(q));
             return Skills.Status.BUSY;
         }
@@ -1139,6 +1161,8 @@ final class Resources {
         }
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
         private final List<BlockPos> poor = new ArrayList<>(); private int rateT, rateGot;
+        /** Zoveel blokken in één keer: van een groot stuk dirt of sand twee keer zoveel, dat scheelt zoeken en oprapen tussendoor. */
+        static int patch(boolean ore, boolean wet) { return ore || wet ? 64 : 128; }
         private List<BlockPos> find(Minecraft c, int want) {
             wet = Skills.underwater(block) && Skills.diver(c);
             var lvl = c.level; var feet = c.player.blockPosition(); int r = 48;
@@ -1178,7 +1202,7 @@ final class Resources {
             way = bestWay;
             var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
             q.add(best); seen.add(best);
-            while (!q.isEmpty() && out.size() < Math.min(64, Math.max(4, want))) {
+            while (!q.isEmpty() && out.size() < Math.min(patch(buried(), wet), Math.max(4, want))) {
                 var p = q.poll(); out.add(p);
                 for (var dir : Direction.values()) {
                     var n = p.relative(dir);

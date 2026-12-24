@@ -1202,6 +1202,9 @@ public class Tests {
         var want = Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5, unb, 3, "minecraft:mending", 1);
         var po = Plan.pieceOrder("maak een diamond shovel met silk touch, efficiency 5, unbreaking 3 en mending voor in de shulker op -10 64 -20");
         ok(po != null && po.stuk().equals(shovel) && po.wens().equals(want) && "-10 64 -20".equals(po.plek()) && po.diamond() && po.extra(), "één stuk met enchants, voor in een vaste shulker");
+        for (var t : List.of("maak een fortune 3 pickaxe en een silk touch pickaxe voor jezelf", "Maak een silk touch pickaxe en fortune pickaxe voor jezelf.")) { var pk = Plan.pieceOrder(t); ok(pk != null && pk.pickaxes() && !pk.extra() && !pk.armor(), "twee pickaxes voor de bot zelf: " + t); }
+        Gear.wish("minecraft:diamond_pickaxe", null); ok(Gear.wish == null, "pickaxe-opdracht heeft geen lijst met enchants nodig");
+        ok(!po.pickaxes() && Plan.pieceOrder("maak een fortune 3 pickaxe") == null, "één stuk voor timon is geen pickaxe-opdracht voor de bot");
         ok(Plan.wishes("shovel", "silk touch efficency 5 unbresking 3 en mending").equals(want), "enchants met typefouten en zonder komma's");
         ok(Plan.pieceOrder("maak een diamond armor set") == null && Plan.pieceOrder("maak een diamond shovel") == null, "andere opdrachten blijven zoals ze waren");
         for (var wrong : List.of("silk touch en fortune 3", "sharpness 5", "efficiency 9", "banaan")) {
@@ -1243,6 +1246,9 @@ public class Tests {
         Crumbs.add(way, new int[] { 500, 64, 500 }); ok(way.size() == 1, "spoor: na een sprong opnieuw");
         ok(DigOut.ground(-48, 64, 65, 63, 66) == 63 && DigOut.ground(70, 64, 65, 63, 66) == 70 && DigOut.ground(40, 64, 65, 40, 41) == 40, "onderin mijn schacht is de grond de rand erboven");
         ok(OwnStore.lost(0, 11) && !OwnStore.lost(2, 11) && !OwnStore.lost(0, 3), "eigen opslag: labels alleen herstellen als ze allemaal weg zijn en de rijen er staan");
+        ok(Resources.Shaft.moved(false, 5, 5, 6, 7) && !Resources.Shaft.moved(false, 5, 5, 5, 5) && !Resources.Shaft.moved(true, 5, 5, 6, 5), "schacht: begint waar hij landt, maar schuift niet op als hij al hakt");
+        ok(Resources.Seek.grows("grass_block", "dirt") && Resources.Seek.grows("sand", "sand") && !Resources.Seek.grows("grass_block", "sand"), "dirt halen: grasland telt ook als plek voor dirt");
+        ok(Resources.Seek.cost(200, 0, 0) < Resources.Seek.cost(100, 30, 0) && Resources.Dig.patch(false, false) > Resources.Dig.patch(true, false), "liever open grasland dan een bos dichterbij, en grotere stukken dirt in één keer");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

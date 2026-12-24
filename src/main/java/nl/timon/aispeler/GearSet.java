@@ -107,9 +107,11 @@ final class GearSet implements Skills.Task {
     private int f(String k) { return fails.getOrDefault(k, 0); }
     private void start(String k, Skills.Task t) { key = k; sub = t; phaseStart = System.currentTimeMillis(); Log.d("GEARSET", "set " + (st.klaar + 1) + ": " + k); }
 
-    private List<String> pcs() { return st.stuk != null ? List.of(st.stuk) : pieces(st.armor, st.tools); }
+    /** Alleen een Fortune en een Silk Touch pickaxe voor mezelf: geen reserve, geen table, geen Mending. */
+    private boolean picks() { return st.stuk != null && st.wens == null; }
+    private List<String> pcs() { return picks() ? List.of(st.stuk, st.stuk) : st.stuk != null ? List.of(st.stuk) : pieces(st.armor, st.tools); }
     /** Is deze opdracht voor de bot zelf (en niet om af te leveren)? */
-    private boolean own() { return !st.extra && st.stuk == null && Memory.current != null; }
+    private boolean own() { return !st.extra && (st.stuk == null || picks()) && Memory.current != null; }
     private void begin(Minecraft c) {
         var old = load();
         boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra() && old.diamond == order.diamond()
@@ -134,7 +136,7 @@ final class GearSet implements Skills.Task {
         var before = own() ? Owned.carried(Memory.current.ownGear(Owned.player(c)), Owned.gear(c)) : Map.<String, Integer>of();
         if (!before.isEmpty()) { Log.d("GEARSET", "zelf gemaakt en nog bij me: " + before); for (var k : before.keySet()) st.eigen.remove(k); }
         Owned.start(Owned.merge(order.verder() && old != null || same ? st.gemaakt : null, before)); Owned.changed = this::save;
-        one = st.stuk != null; deliver = one || st.extra ? Set.copyOf(pcs()) : Set.of();
+        one = st.stuk != null && !picks(); deliver = one || st.extra ? Set.copyOf(pcs()) : Set.of();
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
         var pcs = pcs(); int left = st.aantal - st.klaar, n = pcs.size() * left;
         int dia = 0; for (var p : pcs) dia += left * diamonds(p);
@@ -161,7 +163,7 @@ final class GearSet implements Skills.Task {
         for (int k = 0; k < got.length; k++) {
             String n = Gear.nice(pcs.get(k));
             if (got[k] == null) { out.add(n + " (nog maken)"); continue; }
-            if (Gear.id(got[k]).contains("netherite")) continue; // al afgemaakt
+            if (Gear.id(got[k]).contains("netherite") || picks()) continue; // al afgemaakt, of alleen Fortune en Silk Touch gevraagd
             var l = Gear.lacks(got[k]); if (!Skills.mending(got[k])) l.add("mending");
             if (!l.isEmpty()) out.add(n + ": " + String.join(", ", l));
         }
@@ -251,13 +253,13 @@ final class GearSet implements Skills.Task {
         int tmpl = stock(c, TEMPLATE);
         // Diamonds op: zelf minen, meteen ook voor de templates. Een reis die niets opleverde telt als mislukt.
         // Ook voor een reservestuk van elke soort, om te enchanten en te combineren (timon 24-12).
-        int spare = 0; if (f("diamonds") == 0 && st.ronde == 0) {
+        int spare = 0; if (!picks() && f("diamonds") == 0 && st.ronde == 0) {
             // Al begonnen met enchanten (verder na een onderbreking): de reserve is er dan geweest, niet nog eens minen.
             boolean busy = false; for (var s : Gear.assign(c, pcs, only())) if (s != null && s.isEnchanted()) busy = true;
             if (!busy) for (var p : pcs) if (Skills.count(c, s -> Gear.id(s).equals(p) && only().test(s)) < 2) spare += diamonds(p);
         }
         // Een volgende enchant-ronde: voor wat nog niet af is een nieuw reservestuk om mee te rerollen en te combineren.
-        if (redo && f("diamonds") == 0) {
+        if (redo && !picks() && f("diamonds") == 0) {
             spare = 0;
             for (var s : Gear.assign(c, pcs, only())) if (s != null && s.isEnchanted() && Gear.id(s).startsWith("minecraft:diamond_") && !Gear.lacks(s).isEmpty()) {
                 String p = Gear.id(s); long same = Gear.mine(c, only()).stream().filter(x -> Gear.id(x).equals(p)).count(), mains = pcs.stream().filter(p::equals).count();
@@ -282,7 +284,7 @@ final class GearSet implements Skills.Task {
         }
         if (tmpl > 0 && tmpl < todo && stock(c, DIAMOND) >= diaNeed + 7 && f("template bijmaken") < 3) { start("template bijmaken", new DupTemplate(b)); return Skills.Status.BUSY; }
         // 2. Diamond stukken maken en enchanten.
-        if (!gearDone && f("enchanten") < 2) { start("enchanten", new Gear(b, pcs, only(), !st.extra, Long.MAX_VALUE)); return Skills.Status.BUSY; }
+        if (!gearDone && f("enchanten") < 2) { var g = new Gear(b, pcs, only(), !st.extra, Long.MAX_VALUE); g.picks = picks(); start("enchanten", g); return Skills.Status.BUSY; }
         if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet" + (st.diamond ? ". " : ", dus ik maak er geen netherite van. ") + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
         // 3. Naar netherite.
         if (!st.diamond && !netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, only(), !st.extra)); return Skills.Status.BUSY; }
@@ -420,7 +422,7 @@ final class GearSet implements Skills.Task {
     private boolean rest;
     private Skills.Status deliver(Minecraft c, List<String> pcs) {
         // Mijn books en reservestukken in mijn eigen opslag, niet bij de set en niet in timons kisten.
-        if (!rest) {
+        if (!rest && !picks()) {
             rest = true; var main = new HashSet<String>();
             for (var s : Gear.assign(c, pcs, only())) if (s != null) main.add(Owned.sig(s));
             java.util.function.Predicate<ItemStack> over = s -> (OwnStore.book(s) || gearItem(s)) && Owned.made(Owned.sig(s)) > 0 && !main.contains(Owned.sig(s));

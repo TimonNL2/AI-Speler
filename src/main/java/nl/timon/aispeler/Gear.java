@@ -23,6 +23,8 @@ final class Gear implements Skills.Task {
     private final Map<String, Integer> fails = new HashMap<>();
     private final Set<Integer> skip = new HashSet<>(); private int cur = -1;
     private final List<String> skipped = new ArrayList<>();
+    /** Alleen Fortune op de ene en Silk Touch op de andere pickaxe: met books, zonder eerst te enchanten op de table. */
+    boolean picks;
     private boolean worn; private final boolean wear; private final long until;
     /** only: alleen deze stukken (wat ik in deze opdracht zelf maakte). wear: aan het eind aantrekken. until: na dit tijdstip
      * koop ik geen books meer. */
@@ -145,14 +147,14 @@ final class Gear implements Skills.Task {
         // Ronde 1: elk stuk halen, zo nodig ontdoen van foute enchants, en enchanten op de table.
         for (int k = 0; k < got.length; k++) {
             if (skip.contains(k)) continue;
-            var s = got[k];
+            var s = got[k]; if (picks && s != null) continue;
             if (s != null && s.isEnchanted() && !(bad(s) && reroll(s)) && !(poor(s) && f("opnieuw " + k) < 5 && f("grindstone") < 2)) continue;
             cur = k; stage1(c, k, s); return Skills.Status.BUSY;
         }
         cur = -1;
         // timon 24-12: "alle enchants via de enchantment table, met de grindstone steeds rerollen, combinen met de anvil, en
         // Mending na alle enchants". Eerst reservestukken, dan de books die nog missen, dan zo nodig nog meer reservestukken.
-        if (donors(c, shopped ? 8 : 3)) return Skills.Status.BUSY;
+        if ((!picks || shopped && hisBooks > 0) && donors(c, shopped ? 8 : 3)) return Skills.Status.BUSY;
         if (!shopped) { if (shop(c)) return Skills.Status.BUSY; shopped = true; return Skills.Status.BUSY; }
         if (books(c, false)) return Skills.Status.BUSY;
         if (lastBooks(c)) return Skills.Status.BUSY;
@@ -201,7 +203,7 @@ final class Gear implements Skills.Task {
         return WANT.getOrDefault(piece, List.of());
     }
     static void wish(String piece, Map<String, Integer> enchants) {
-        if (piece == null) { wish = null; return; }
+        if (piece == null || enchants == null) { wish = null; return; }
         var l = new ArrayList<Object[]>(); enchants.forEach((k, v) -> { if (!k.equals(MENDING)) l.add(new Object[] { k, v }); });
         wish = Map.of(piece, l);
     }
@@ -227,9 +229,10 @@ final class Gear implements Skills.Task {
     List<Extra> extras(Minecraft c) {
         var out = new ArrayList<Extra>(); var picks = new ArrayList<ItemStack>();
         for (var s : assign(c, pieces, only)) {
-            if (s == null || !s.isEnchanted() || bad(s) && reroll(s)) continue;
+            if (s == null || !this.picks && (!s.isEnchanted() || bad(s) && reroll(s))) continue;
             String kind = base(id(s));
             if (kind.equals("minecraft:diamond_pickaxe")) picks.add(s);
+            if (this.picks) continue;
             if (!Skills.mending(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));
             if (penalty(s) >= FULL) continue;
             for (var w : want(kind)) {
@@ -279,7 +282,7 @@ final class Gear implements Skills.Task {
                 final String ms = Stations.enchants(m), ds = Stations.enchants(d), p = pieces.get(k); String key = "combineren " + nice(p) + " [" + ms + "] + [" + ds + "]";
                 if (donorGain(kind(m), Stations.enchantsOf(m), Stations.enchantsOf(d), need) > 0 && f(key) < 2
                     // Elke anvil-beurt maakt de volgende duurder: later alleen nog voor een enchant die er helemaal mee af is.
-                    && (penalty(m) < 3 || completes(Stations.enchantsOf(m), Stations.enchantsOf(d), need))) {
+                    && (penalty(m) < 3 && !picks || completes(Stations.enchantsOf(m), Stations.enchantsOf(d), need))) {
                     int lv = Math.min(39, penalty(m) + penalty(d) + 16);
                     if (c.player.experienceLevel < lv) { if (f("levels halen") < 8) { toFarm(c, Math.max(30, lv)); return true; } return false; }
                     if (unwear(c, m)) return true;
@@ -492,11 +495,12 @@ final class Gear implements Skills.Task {
             int k = prep++;
             Skills.Task t = null; String key = null;
             var got = assign(c, pieces, only);
-            boolean table = false; for (var s : got) if (s == null || !s.isEnchanted()) table = true;
+            boolean table = false; if (!picks) for (var s : got) if (s == null || !s.isEnchanted()) table = true;
             if (k >= 20 && k < 20 + pieces.size()) {
                 // Zelf craften, met diamonds uit je kisten. Stukken uit een kist blijven liggen: die zijn van timon.
                 if (got[k - 20] == null) { t = b.makeTask(c, new Plan.Maak(pieces.get(k - 20).replace("minecraft:", ""), 1)); key = "craften"; }
             } else if (k >= 30 && k < 30 + pieces.size()) {
+                if (picks) continue; // geen reservestukken
                 // Een reservestuk van elke soort, om te enchanten en op het anvil te combineren.
                 String piece = pieces.get(k - 30); var m = got[k - 30]; int mains = 0, spare = spares(c, piece).size();
                 for (int j = 0; j <= k - 30; j++) if (pieces.get(j).equals(piece)) mains++;
