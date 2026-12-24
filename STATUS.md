@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.34.1
+
+- Veranderd: `Skills.risky`/`safeSlot`; `Skills.Open` wisselt naar een veilig hotbarvak voor GEBRUIK.
+- Getest: bouw en controles.
+- Nog in het spel testen: kist openen met een volle bucket in de hand.
+
 ## 2026-12-24 0.15.34
 
 - Gezien op 0.15.33: seed klopt, langs het portaal vliegen gaat goed, maar bij een echte netherreis 6 s stil voor het portaal ("deze stap gaat een portaal in").

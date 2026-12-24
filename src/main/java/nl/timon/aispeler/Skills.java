@@ -1396,6 +1396,21 @@ final class Skills {
         };
     }
     /** Hetzelfde blok, of de andere helft van dezelfde dubbele kist. */
+    /** Gevaarlijk om mee rechts te klikken: iets plaatsbaars of een bucket/fles/vuursteen. */
+    static boolean risky(ItemStack st) {
+        if (st.isEmpty()) return false;
+        var it = st.getItem();
+        return it instanceof net.minecraft.world.item.BlockItem || it instanceof net.minecraft.world.item.BucketItem || it instanceof net.minecraft.world.item.SolidBucketItem
+            || it instanceof net.minecraft.world.item.FlintAndSteelItem || it instanceof net.minecraft.world.item.SpawnEggItem || it instanceof net.minecraft.world.item.FireChargeItem;
+    }
+    /** -1 als wat ik vasthoud veilig is, anders een hotbarvak dat leeg is of een gereedschap/wapen bevat (of -1 als dat er niet is). */
+    static int safeSlot(Minecraft c) {
+        var inv = c.player.getInventory();
+        if (!risky(inv.getItem(inv.getSelectedSlot()))) return -1;
+        for (int i = 0; i < 9; i++) if (inv.getItem(i).isEmpty()) return i;
+        for (int i = 0; i < 9; i++) if (!risky(inv.getItem(i))) return i;
+        return -1;
+    }
     static boolean sameBox(Minecraft c, BlockPos hit, BlockPos box) {
         if (hit.equals(box)) return true;
         var st = c.level.getBlockState(box);
@@ -1469,6 +1484,10 @@ final class Skills {
             if (World.softInWay(c, box)) { if (wait++ % 4 == 0) h.tap(c, Hands.Key.AANVAL); return Status.BUSY; } // gras ervoor: wegslaan
             if (c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && sameBox(c, b.getBlockPos(), box)) {
                 miss = 0;
+                // Veilige hand voor rechtsklikken: nooit een bucket of iets plaatsbaars (gezien: powder snow tegen je huisje
+                // gezet toen hij met een volle bucket een kist wilde openen). Shift zou hetzelfde doen, dus eerst wisselen.
+                int safe = safeSlot(c);
+                if (safe >= 0 && c.player.getInventory().getSelectedSlot() != safe) { h.hotbar(c, safe); return Status.BUSY; }
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.GEBRUIK);
                 if (wait > 100) return Status.fail("Kist ging niet open.");
             } else if (++miss > 40) {

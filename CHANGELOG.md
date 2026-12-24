@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.34.1
+
+- Voor het openen van een kist neemt hij eerst een veilige hand (leeg vak of gereedschap), nooit een bucket of iets plaatsbaars. Gezien: powder snow tegen een huisje gezet.
+
 ## 0.15.34
 
 - Moet hij door een portal, dan stopt hij niet meer vlak ervoor (gezien: 6 seconden stil).
