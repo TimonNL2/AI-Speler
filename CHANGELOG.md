@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.38
+
+- Naar een boom die verder dan 8 blocks weg staat vliegt hij, in plaats van te lopen. Komt hij er lopend niet, dan vliegt hij alsnog.
+- Hangt hij vast bij een boom, dan neemt hij een andere boom (tot 6 keer) in plaats van op te geven.
+- Loskomen: staat hij op de grond, dan stijgt hij op in plaats van alleen te springen.
+
 ## 0.15.37.1
 
 - Heeft hij Silk Touch nodig (ice, grass) en niet bij zich, dan haalt hij de Silk Touch pickaxe zelf uit een bekende kist. Kan dat niet, dan zegt hij dat hij een Silk Touch pickaxe mist (niet "ik mis ice").

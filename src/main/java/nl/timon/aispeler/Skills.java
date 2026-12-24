@@ -1157,6 +1157,26 @@ final class Skills {
         public String titel() { return "Bomen hakken" + kind() + " (" + Math.max(0, logs(Minecraft.getInstance()) - Math.max(start, 0)) + "/" + goal + " stammen)"; }
         public String doing() { return tree == null ? "boom zoeken" : tree.doing(); }
         public void reset() { if (tree != null) tree.reset(); }
+        private boolean flown;
+        /** Lopend lukte het niet: dezelfde boom vliegend, één keer (null als dat al gebeurd is of niet kan). */
+        private Task flyThere(Minecraft c, Hands h, String why) {
+            if (flown || !Fly.canFly(c) || treeBlocks.isEmpty()) return null;
+            flown = true; if (h != null) Walk.stop(c, h);
+            Log.d("HAKKEN", "ik kom niet lopend bij de boom (" + why + "): vliegen");
+            return travel(c, standNear(c, treeBlocks.getFirst()), "de boom");
+        }
+        /** Vast: eerst vliegend naar dezelfde boom, daarna een andere boom (hooguit 6). */
+        @Override public boolean unstick(String why) {
+            if (pickMove != null) { pickMove = null; pickups = 20 * 15; return true; }
+            if (tree == null || treeBlocks.isEmpty()) return false;
+            var f = approach != null ? flyThere(Minecraft.getInstance(), null, "vast") : null;
+            if (f != null) { approach = f; return true; }
+            if (++stucks > 6) return false;
+            Log.d("HAKKEN", "vast bij de boom bij " + treeBlocks.getFirst().toShortString() + ", ik zoek een andere");
+            rejectTree(); tree = null; approach = null; return true;
+        }
+        private int stucks; private Task pickMove;
+        @Override public int gained(Minecraft c) { return start < 0 ? -1 : logs(c); }
         public Status tick(Minecraft c, Hands h) {
             if (start < 0) start = logs(c);
             int have = logs(c) - start;
@@ -1169,8 +1189,8 @@ final class Skills {
                     if (!drops.isEmpty() && pickups < 20 * 15) {
                         pickups++;
                         var d = drops.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(c.player))).get();
-                        if (pickWalk == null || pickWalk.target.distSqr(d.blockPosition()) > 1) pickWalk = new Walk(d.blockPosition(), .2, null);
-                        if (pickWalk.tick(c, h).state() != State.BEZIG) pickWalk = null;
+                        if (pickMove == null) pickMove = new PickUp(d.blockPosition());
+                        if (pickMove.tick(c, h).state() != State.BEZIG) pickMove = null;
                         return Status.BUSY;
                     }
                     long nowMs = System.currentTimeMillis(); // één zoekbeurt per seconde, niet per tik
@@ -1188,7 +1208,9 @@ final class Skills {
                 }
                 // Onderaan beginnen, vanaf de grond naast de stam (niet op de bladeren landen: daar vond hij "geen pad").
                 var foot = found.getFirst();
-                approach = new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeStart = logs(c); treeBlocks = found;
+                flown = Fly.canFly(c) && Math.sqrt(foot.distSqr(c.player.blockPosition())) > 8;
+                // Verder weg: vliegen (gezien 24-12: hij liep in de nether tegen een wand en gaf de warped stem op).
+                approach = flown ? travel(c, standNear(c, foot), "de boom") : new Walk(foot, 2.0, "de boom"); treeLogs = logs(c); treeT = 0; treeStart = logs(c); treeBlocks = found;
                 int x0 = Integer.MAX_VALUE, y0 = x0, z0 = x0, x1 = Integer.MIN_VALUE, y1 = x1, z1 = x1;
                 for (var q : found) { x0 = Math.min(x0, q.getX()); y0 = Math.min(y0, q.getY()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); y1 = Math.max(y1, q.getY()); z1 = Math.max(z1, q.getZ()); }
                 Log.d("HAKKEN", "boom" + kind() + " bij " + found.getFirst().toShortString() + ": " + found.size() + " stammen");
@@ -1205,7 +1227,11 @@ final class Skills {
                 java.util.function.Predicate<BlockState> isLog = want == null ? World::log : st -> World.id(st).equals(want);
                 tree = new Mine(all, st -> isLog.test(st) || naturalLeaves(st), "Boom" + kind(), new AABB(x0 - 2, y0 - 1, z0 - 2, x1 + 3, y1 + 2, z1 + 3));
             }
-            if (approach != null) { var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a; approach = null; }
+            if (approach != null) {
+                var a = approach.tick(c, h); if (a.state() == State.BEZIG) return a;
+                approach = a.state() == State.MISLUKT ? flyThere(c, h, a.info()) : null;
+                if (approach != null) return Status.BUSY;
+            }
             // 15 s geen stam erbij: deze boom laten en een andere zoeken.
             if (logs(c) > treeLogs) { treeLogs = logs(c); treeT = 0; }
             else if (++treeT > 20 * 30) { Log.d("HAKKEN", "boom bij " + treeBlocks.getFirst().toShortString() + " lukt niet, ik zoek een andere"); rejectTree(); Mine.release(c, h); Walk.stop(c, h); tree = null; return Status.BUSY; }
@@ -1227,7 +1253,7 @@ final class Skills {
             return st.is(net.minecraft.tags.BlockTags.LEAVES) && !(st.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT));
         }
         private int treeStart; private static final Map<BlockPos, Integer> treeMisses = new java.util.concurrent.ConcurrentHashMap<>();
-        private Walk pickWalk; private int pickups; private long lastSearch;
+        private int pickups; private long lastSearch;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
         private List<BlockPos> findTree(Minecraft c) {
@@ -3360,6 +3386,7 @@ final class Skills {
     /** Oprapen wat er bij deze plek op de grond ligt (na één blok breken: gezien dat de drop bleef liggen). */
     static final class PickUp implements Task {
         final BlockPos at; private int t, idle; private Task move; private int going = -1; private final Set<Integer> skip = new HashSet<>();
+        private boolean air; // lopen lukte niet: vliegen
         PickUp(BlockPos at) { this.at = at; }
         public String titel() { return "Oprapen"; }
         public void reset() { move = null; }
@@ -3372,9 +3399,10 @@ final class Skills {
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(c.player))).get();
             if (move == null || going != near.getId()) {
                 going = near.getId();
-                move = Fly.flying(c) ? Fly.to(c, near.getBlockX(), near.getBlockY(), near.getBlockZ(), "Oprapen") : new Walk(near.blockPosition(), .6, null);
+                move = Fly.flying(c) || air ? Fly.to(c, near.getBlockX(), near.getBlockY(), near.getBlockZ(), "Oprapen") : new Walk(near.blockPosition(), .6, null);
             }
             var s = move.tick(c, h);
+            if (s.state() == State.MISLUKT && !air && Fly.canFly(c)) { air = true; move = null; Walk.stop(c, h); return Status.BUSY; }
             if (s.state() != State.BEZIG) { move = null; Walk.stop(c, h); if (near.isAlive() && near.distanceToSqr(c.player) > 1.5 * 1.5 || s.state() == State.MISLUKT || ++stay > 20) { skip.add(near.getId()); stay = 0; } }
             return Status.BUSY;
         }
@@ -3399,6 +3427,7 @@ final class Skills {
     /** Los komen als ik al een tijd op dezelfde plek hang (tegen een plafond duwen, heen en weer schuiven, tegen een wandje
      * springen). Zit er iets boven me: opzij naar een plek met ruimte erboven. Anders: omhoog. Hooguit 5 seconden. */
     static final class Unstuck implements Task {
+        private Task lift;
         private BlockPos to; private boolean up; private int ticks, back; private Vec3 from; private float yaw0, pitch0; private boolean restoring;
         public String titel() { return "Los komen (ik hing vast)"; }
         public void reset() { ticks = 0; to = null; }
@@ -3433,6 +3462,9 @@ final class Skills {
             }
             if (++ticks > 100 || !up && to == null) return finish(c, h);
             if (up) {
+                // Staand kom ik met springen niet omhoog (gezien 24-12: alleen huppelen tegen een wand): dan opstijgen.
+                if (lift == null && !Fly.flying(c) && Fly.canFly(c)) lift = Fly.to(c, me.getX(), me.getY() + 4, me.getZ(), "Omhoog");
+                if (lift != null) { if (p.getY() - from.y > 3 || lift.tick(c, h).state() != State.BEZIG) { Fly.stop(c, h); return finish(c, h); } return Status.BUSY; }
                 h.hold(c, Hands.Key.SPRING, true);
                 if (p.getY() - from.y > 3) return finish(c, h);
                 return Status.BUSY;

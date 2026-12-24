@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.38
+
+- Gezien op 0.15.36/0.15.37: na 50 moss zelf uit de grot naar boven (2 minuten, geen hulp). Moss, clay en powder snow uit de testlijst lukten zelf. Warped stem 0 van 4: hij liep tegen een wand en gaf op.
+- Veranderd: `Skills.Chop` (vliegen, `unstick`, andere boom), `Skills.Unstuck` (opstijgen), `Skills.PickUp` (vliegen als lopen niet lukt).
+- Getest: bouw en controles.
+- Nog in het spel testen: warped stem in de testlijst.
+
 ## 2026-12-24 0.15.37.1
 
 - Veranderd: kistscan telt "tool:silk_touch"; `Gather.silkChest` en een Silk Touch-ophaalstap voor zelf halen.
