@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.3
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Geleende shulker gaat altijd terug:** ook als zijn inventory vol raakt terwijl hij iets uit een shulker haalt. Lukt terugleggen niet, dan zet hij de shulker bij de kist neer en zegt hij waar. Eerder vloog hij met jouw shulker (scaffolding, ladders) naar de xp farm.
+
 ## 0.10.2
 
 Voor Minecraft 26.3 met Fabric API.

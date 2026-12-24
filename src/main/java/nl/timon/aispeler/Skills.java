@@ -2209,7 +2209,17 @@ final class Skills {
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
                 if (back.isEmpty()) return new Wait(0);
                 return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
-            }))), putBack);
+            }))), () -> new OnFail(putBack.get(), () -> {
+                // Terugleggen lukte niet (kist vol of onbereikbaar): de shulker hier neerzetten en het zeggen, niet meenemen.
+                var mc = Minecraft.getInstance(); boolean holding = false;
+                for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && mine[0] != null && shulkerPrint(st).equals(mine[0]);
+                if (!holding) return new Wait(0);
+                var at = freeSpot(mc, new HashSet<>());
+                if (at == null) return new Fail("Jouw shulker kon niet terug in de kist en ik vind geen plek om hem neer te zetten: hij zit in mijn inventaris.");
+                Log.d("SHULKER", "terugleggen mislukt: neergezet op " + at.toShortString());
+                return new Seq(List.of(new PlaceAt(at, st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker"),
+                    new Fail("Jouw shulker kon niet terug in de kist; ik heb hem bij de kist neergezet (" + at.toShortString() + ").")));
+            }));
     }
     /** Doet main; mislukt die, dan eerst opruimen (cleanup) en daarna toch de fout van main teruggeven. */
     static final class OnFail implements Task {
@@ -2221,7 +2231,8 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             if (clean == null) {
                 var s = main.tick(c, h);
-                if (s.state() != State.MISLUKT) return s;
+                // Ook "inventaris vol" (OPSLAG_NODIG) en andere afbrekers: gezien dat hij met jouw shulker naar de farm vloog.
+                if (s.state() == State.BEZIG || s.state() == State.KLAAR) return s;
                 failed = s; Walk.stop(c, h); Hands.closeScreen(c); clean = cleanup.get();
                 Log.d("SHULKER", "mislukt (" + s.info() + "), shulker terug in de kist");
                 return Status.BUSY;

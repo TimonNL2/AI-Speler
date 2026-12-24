@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.3 shulker altijd terug
+
+- **Door** Claude
+- **Aanleiding** "books halen" uit een shulker eindigde met "Inventaris vol" (OPSLAG_NODIG). `OnFail` ruimde alleen bij MISLUKT op, dus de shulker bleef in de inventory.
+- **Wat veranderde**
+  - `OnFail` ruimt op bij elke afloop behalve BEZIG en KLAAR.
+  - Lukt terugleggen niet, dan zet `fromShulker` de shulker neer op een vrije plek en meldt hij waar.
+- **Getest** `java Build.java`.
+- **Nog open** `leg_in_kist` stopt na één volle kist.
+
 ## 2026-12-24 · KLAAR · 0.10.2 trapdoor, bruikbare books, lapis
 
 - **Door** Claude
