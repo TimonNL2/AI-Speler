@@ -396,7 +396,7 @@ final class Gear implements Skills.Task {
         static final Map<String, Integer> MAX = Map.of("minecraft:sharpness", 5, "minecraft:efficiency", 5, "minecraft:feather_falling", 4, "minecraft:sweeping_edge", 3,
             "minecraft:aqua_affinity", 1, "minecraft:protection", 4, "minecraft:unbreaking", 3);
         private final Brain b; private Skills.Task sub; private String key = ""; private final Map<String, Integer> fails = new HashMap<>();
-        private final Set<String> bad = new HashSet<>(); private int phase, made, batch; private boolean worn, onlyApply, again;
+        private final Set<String> bad = new HashSet<>(); private int phase, made, batch, junkBefore; private boolean worn, onlyApply, again; private BlockPos home;
         Books(Brain b) { this.b = b; }
         /** "books op de gear": meteen naar het anvil, niet eerst enchanten. */
         Books(Brain b, boolean onlyApply) { this.b = b; this.onlyApply = onlyApply; if (onlyApply) phase = 1; }
@@ -406,6 +406,22 @@ final class Gear implements Skills.Task {
             for (var p : all) if (netherite(p) && useful(p, book)) return false;
             for (var e : Stations.enchantsOf(book).keySet()) if (KEEP.contains(e)) return false;
             return true;
+        }
+        /** Mag weg bij de enchanting table: puin en wat de guardians laten vallen. */
+        static boolean drop(ItemStack s) {
+            if (Resources.Toss.rubble(s)) return true;
+            var i = id(s);
+            return i.equals("minecraft:prismarine_shard") || i.equals("minecraft:prismarine_crystals") || i.endsWith("cod") || i.endsWith("salmon")
+                || i.equals("minecraft:pufferfish") || i.equals("minecraft:tropical_fish") || i.equals("minecraft:rotten_flesh");
+        }
+        static int junkBooks(Minecraft c) { var all = all(c); int n = 0; for (var st : c.player.getInventory().getNonEquipmentItems()) if (st.is(Items.ENCHANTED_BOOK) && useless(all, st)) n++; return n; }
+        private String anvilKey(ItemStack piece, ItemStack book) { return "anvil " + kind(piece) + " [" + Stations.enchants(piece) + "] + [" + Stations.enchants(book) + "]"; }
+        /** Is er een book dat ik nog op een stuk kan zetten (en dat nog niet mislukte)? */
+        private boolean anyUseful(Minecraft c) {
+            for (var piece : all(c)) if (netherite(piece))
+                for (var st : c.player.getInventory().getNonEquipmentItems())
+                    if (st.is(Items.ENCHANTED_BOOK) && useful(piece, st)) { var k = anvilKey(piece, st); if (!bad.contains(k) && fails.getOrDefault(k, 0) < 1) return true; }
+            return false;
         }
         public String titel() { return "Books enchanten (" + made + " gemaakt" + (sub != null ? ": " + sub.titel() : "") + ")"; }
         public String doing() { return sub != null ? sub.doing() : "volgende stap kiezen"; }
@@ -440,19 +456,41 @@ final class Gear implements Skills.Task {
                 if (s.state() == Skills.State.BEZIG) return s;
                 sub = null;
                 if (s.state() == Skills.State.MISLUKT) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", key + " lukte niet (" + f + "x): " + s.info()); if (key.startsWith("anvil ")) bad.add(key); }
-                else { if (key.equals("enchanten")) made++; if (!s.info().isBlank()) Log.d("BOOKS", s.info()); }
+                else {
+                    if (key.equals("enchanten")) made++;
+                    if (key.equals("books halen")) home = c.player.blockPosition();
+                    // "Niets weggelegd" is ook mislukt (gezien: 97 klikken in een volle kist en dan opnieuw).
+                    if (key.equals("books wegleggen") && junkBooks(c) >= junkBefore) { int f = fails.merge(key, 1, Integer::sum); Log.d("BOOKS", "books wegleggen: niets weggelegd (" + f + "x)"); }
+                    if (!s.info().isBlank()) Log.d("BOOKS", s.info());
+                }
                 return Skills.Status.BUSY;
             }
             if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
-            // Eerst ruimte: netherrack weg (één stapel houden).
-            if (Resources.Toss.free(c) < 4 && Resources.Toss.rubbleStacks(c) > 1 && fails.getOrDefault("weggooien", 0) < 2) { start("weggooien", new Resources.Toss(10)); return Skills.Status.BUSY; }
+            // Bij het anvil minstens één vak vrij (uittrekken). Bij de xp farm juist een volle inventory (anders pakt hij alle
+            // guardian-drops op), dus pas weggooien vlak voor het enchanten.
+            if (phase == 1 && Resources.Toss.free(c) < 1 && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(2, Books::drop)); return Skills.Status.BUSY; }
             if (phase == 0) {
                 int plain = Skills.count(c, st -> st.is(Items.BOOK));
                 if (plain == 0) { var f = fails.getOrDefault("books halen", 0) < 2 ? b.fetchTask(c, "minecraft:book", 20) : null; if (f != null) { start("books halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (Skills.count(c, Skills.item("minecraft:lapis_lazuli")) < 3) { var f = fails.getOrDefault("lapis halen", 0) < 2 ? b.fetchTask(c, "minecraft:lapis_lazuli", 64) : null; if (f != null) { start("lapis halen", f); return Skills.Status.BUSY; } phase = 1; return Skills.Status.BUSY; }
                 if (fails.getOrDefault("enchanten", 0) >= 4 || fails.getOrDefault("levels halen", 0) >= 6) { phase = 1; return Skills.Status.BUSY; }
-                // In porties: enchanted books stapelen niet. Na 20 (of bijna vol) eerst op de gear zetten en opruimen.
-                if (made - batch >= 20 || Resources.Toss.free(c) < 4) { batch = made; again = true; phase = 1; Log.d("BOOKS", "portie klaar (" + made + " gemaakt): op de gear zetten"); return Skills.Status.BUSY; }
+                var farmAt = b.xpFarm();
+                boolean atFarm = farmAt != null && c.player.blockPosition().distSqr(farmAt) < 128 * 128;
+                // Books die nergens op passen: nooit weggooien, en niet in de (volle) kist bij de farm. Bij de base wegleggen,
+                // waar ik toch de volgende books haal.
+                int junk = junkBooks(c);
+                if (junk > 0 && !atFarm && fails.getOrDefault("books wegleggen", 0) < 3) {
+                    junkBefore = junk; start("books wegleggen", b.storeTask(c, st -> st.is(Items.ENCHANTED_BOOK) && useless(all(Minecraft.getInstance()), st))); return Skills.Status.BUSY;
+                }
+                // In porties: na 20 eerst op de gear zetten.
+                if (made - batch >= 20) { batch = made; again = true; phase = 1; Log.d("BOOKS", "portie klaar (" + made + " gemaakt): op de gear zetten"); return Skills.Status.BUSY; }
+                // Weg van de table (levels op) en er is iets op te zetten: nu, met de levels die over zijn.
+                if (c.player.experienceLevel < 30 && c.player.experienceLevel >= 20 && anyUseful(c)) { again = true; phase = 1; Log.d("BOOKS", "nuttige books: eerst op de gear"); return Skills.Status.BUSY; }
+                if (Resources.Toss.free(c) < 2) {
+                    if (anyUseful(c)) { again = true; phase = 1; return Skills.Status.BUSY; }
+                    if (junk > 0 && atFarm && home != null && fails.getOrDefault("naar de base", 0) < 2) { start("naar de base", Skills.travel(c, home, "de base")); return Skills.Status.BUSY; }
+                    if (Resources.Toss.stacks(c, Books::drop) <= 1) { Log.d("BOOKS", "inventory vol"); phase = 2; return Skills.Status.BUSY; }
+                }
                 if (c.player.experienceLevel < 30) {
                     if (c.player.getHealth() < 12) { start("bijkomen", new Skills.Wait(20)); return Skills.Status.BUSY; }
                     var t = b.levelsTask(c, 48); if (t == null) { phase = 1; return Skills.Status.BUSY; }
@@ -460,6 +498,10 @@ final class Gear implements Skills.Task {
                 }
                 var farm = b.xpFarm();
                 var go = farm == null || Stations.find(c, "minecraft:enchanting_table", 24) != null || c.player.blockPosition().distSqr(farm) < 32 * 32 ? (Skills.Task) new Skills.Wait(0) : Skills.travel(c, farm, "de xp farm");
+                // Vlak voor het enchanten: net genoeg ruimte voor de books van deze ronde (3 levels per book).
+                int need = Math.min(plain, Math.max(1, (c.player.experienceLevel - 27) / 3 + 1)) + 1;
+                boolean atTable = Stations.find(c, "minecraft:enchanting_table", 24) != null;
+                if (atTable && Resources.Toss.free(c) < need && Resources.Toss.stacks(c, Books::drop) > 1 && fails.getOrDefault("weggooien", 0) < 3) { start("weggooien", new Resources.Toss(need, Books::drop)); return Skills.Status.BUSY; }
                 var e = new Stations.Enchant(st -> st.is(Items.BOOK), "book"); e.onlyTop = true;
                 start("enchanten", new Skills.Seq(List.of(go, e)));
                 return Skills.Status.BUSY;
@@ -485,9 +527,9 @@ final class Gear implements Skills.Task {
                     for (var book : books) {
                         if (!useful(piece, book)) continue;
                         String sig = Stations.enchants(piece), bsig = Stations.enchants(book);
-                        String k = "anvil " + kind(piece) + " [" + sig + "] + [" + bsig + "]";
+                        String k = anvilKey(piece, book);
                         if (bad.contains(k) || fails.getOrDefault(k, 0) >= 1) continue;
-                        if (c.player.experienceLevel < 20) { if (fails.getOrDefault("levels halen", 0) < 6) { var t = b.levelsTask(c, 36); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } } }
+                        if (c.player.experienceLevel < 20) { if (fails.getOrDefault("levels halen", 0) < 6) { var t = b.levelsTask(c, 48); if (t != null) { start("levels halen", t); return Skills.Status.BUSY; } } }
                         // Gedragen armor eerst uittrekken (het anvil pakt alleen uit de inventaris).
                         for (var sl : net.minecraft.world.entity.EquipmentSlot.values())
                             if (sl.isArmor() && c.player.getItemBySlot(sl) == piece) { start("uittrekken", new Unwear(sl)); return Skills.Status.BUSY; }
@@ -500,17 +542,8 @@ final class Gear implements Skills.Task {
                         return Skills.Status.BUSY;
                     }
                 }
-                // Wat nergens op past en wat ik niet bewaar: in een kist (nooit weggooien), dan verder met enchanten.
-                if (again) {
-                    again = false;
-                    var junk = new ArrayList<ItemStack>(); for (var bk : books) if (useless(all, bk)) junk.add(bk);
-                    var box = b.chestNear(c, 32);
-                    if (!junk.isEmpty() && box != null && fails.getOrDefault("books wegleggen", 0) < 2) {
-                        start("books wegleggen", new Skills.Chest(box, false, st -> st.is(Items.ENCHANTED_BOOK) && useless(all(Minecraft.getInstance()), st), 64, "Overige books in de kist leggen"));
-                        phase = 0; return Skills.Status.BUSY;
-                    }
-                    if (Resources.Toss.free(c) >= 4) { phase = 0; return Skills.Status.BUSY; }
-                }
+                // Terug naar enchanten (wat nergens op past leg ik bij de base weg, zie fase 0).
+                if (again) { again = false; phase = 0; return Skills.Status.BUSY; }
                 phase = 2; return Skills.Status.BUSY;
             }
             if (!worn) { worn = true; start("aantrekken", new Wear()); return Skills.Status.BUSY; }

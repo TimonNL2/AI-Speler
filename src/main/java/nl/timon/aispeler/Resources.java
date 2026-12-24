@@ -352,13 +352,17 @@ final class Resources {
     /** Stapels netherrack, blackstone en basalt weggooien tot er genoeg vakken vrij zijn (één stapel houd ik, om lava dicht te maken). */
     static final class Toss implements Skills.Task {
         final int wantFree; int t; boolean turned; net.minecraft.world.phys.Vec3 back;
+        /** Wat weg mag. Standaard netherrack en ander puin; bij de books ook guardian-drops. */
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = Toss::rubble;
         Toss(int wantFree) { this.wantFree = wantFree; }
+        Toss(int wantFree, java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk) { this.wantFree = wantFree; this.junk = junk; }
+        static int stacks(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk) { int n = 0; for (int k = 0; k < 36; k++) { var st = c.player.getInventory().getItem(k); if (!st.isEmpty() && junk.test(st)) n++; } return n; }
         static boolean rubble(net.minecraft.world.item.ItemStack s) { var i = World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState()); return i.endsWith(":netherrack") || i.endsWith(":blackstone") || i.endsWith(":basalt") || i.endsWith(":soul_soil") || i.endsWith(":gravel"); }
         static int free(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (c.player.getInventory().getItem(k).isEmpty()) n++; return n; }
         static int rubbleStacks(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (rubble(c.player.getInventory().getItem(k))) n++; return n; }
         public String titel() { return "Netherrack weggooien"; }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (free(c) >= wantFree || rubbleStacks(c) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (free(c) >= wantFree || stacks(c, junk) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
             // Eerst achterom kijken (de gang terug in), zodat de stapels niet voor mijn voeten vallen en ik ze weer oppak.
             if (c.gui.screen() == null && !turned) { var p = c.player; if (back == null) back = p.getEyePosition().add(p.getLookAngle().multiply(-4, 0, -4)).add(0, -.5, 0); if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY; }
@@ -369,7 +373,7 @@ final class Resources {
             if (!inv.getMenu().getCarried().isEmpty()) { Hands.clickAt(c, 3, c.getWindow().getGuiScaledHeight() - 3); return Skills.Status.BUSY; }
             int kept = 0;
             for (var sl : inv.getMenu().slots)
-                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && rubble(sl.getItem())) {
+                if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && !sl.getItem().isEmpty() && junk.test(sl.getItem())) {
                     if (kept++ == 0) continue; // één stapel houden
                     Hands.throwStack(c, sl); return Skills.Status.BUSY;
                 }

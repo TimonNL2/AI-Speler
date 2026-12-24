@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Books die nergens op passen** legt hij bij de base weg, waar hij toch de volgende plain books haalt, en niet meer in de volle chest bij de xp farm. Lukt wegleggen niet, dan telt dat als mislukt en blijft hij niet herhalen.
+- **Inventory vol bij de xp farm:** hij gooit puin en guardian-drops (prismarine, vis) pas weg vlak voor het enchanten, en dan net genoeg voor de books van die ronde.
+- **Anvil alleen als het iets oplevert:** hij trekt geen armor uit als er geen nuttig book is. Na een ronde enchanten zet hij nuttige books meteen op de gear, met de levels die over zijn.
+
 ## 0.10.0
 
 Voor Minecraft 26.3 met Fabric API.

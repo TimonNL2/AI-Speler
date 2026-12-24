@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.1 books: wegleggen bij de base, drops bij de table
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.98: eindeloos "books wegleggen" in een volle chest bij de farm, en een portie na 5 books door guardian-drops.
+- **Wat veranderde**
+  - `Books`: books die `useless` zijn gaan via `storeTask` weg zodra hij verder dan 128 blocks van de farm is. "Niets weggelegd" telt als mislukt (max 3).
+  - `Toss` krijgt een eigen filter. `Books.drop` = puin + guardian-drops, alleen bij de table en tot net genoeg vrij.
+  - Naar fase 1 bij 20 gemaakt, of bij level 20-29 met een nuttig book (`anyUseful` slaat mislukte combinaties over), of bij een volle inventory.
+  - Het anvil haalt nu ook levels tot 48.
+- **Getest** `java Build.java` (364 controles).
+- **Nog testen in het spel** een hele ronde base → farm → base zonder hand-script.
+
 ## 2026-12-24 · KLAAR · 0.10.0 xp farm: zakken, op de plek, 48 levels
 
 - **Door** Claude
