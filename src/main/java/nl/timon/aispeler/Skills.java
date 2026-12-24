@@ -1594,10 +1594,11 @@ final class Skills {
                 var mv = p.getDeltaMovement(); double fast = mv.length();
                 // Ruim vooruit: op volle vaart is 3 blokken te laat (gezien 24-12: door een lavafall die nog niet op de kaart stond).
                 double far = lookAhead(fast);
-                // Een stuk dat nog niet geladen is kan ik niet zien: even inhouden tot het er is.
+                // Niet sneller dan de kaart: een stuk dat nog niet geladen of gescand is, daar wacht ik op.
                 var ahead = p.position().add(fast > .3 ? mv.scale((far + 8) / fast) : Vec3.ZERO);
-                if (fast > .3 && !c.level.hasChunkAt(BlockPos.containing(ahead)) && Math.hypot(ex, ez) > far && ++unseen < 60) { stop(c, h); return Status.BUSY; }
-                if (fast <= .3) unseen = Math.max(0, unseen - 1);
+                boolean known = fast <= .3 || WorldMap.current(c, (int) Math.floor(ahead.x), (int) Math.floor(ahead.z));
+                if (known) unseen = 0;
+                else if (Math.hypot(ex, ez) > far && ++unseen < 60) { stop(c, h); return Status.BUSY; } // hooguit 3 s achter elkaar
                 // Ook waar mijn vaart mij heen brengt (in een bocht is dat niet waar ik heen stuur): eerst uitremmen.
                 if (fast > .4 && ++drift < 40 && hotAhead(c, mv.scale(far / fast), brakeDistance(fast, glide) + 2 * fast + 1) != null && hotAhead(c, new Vec3(ex, ey, ez), far) == null) { stop(c, h); return Status.BUSY; }
                 if (fast <= .4) drift = 0;
@@ -1923,16 +1924,20 @@ final class Skills {
                 List<BlockPos> n = null; try { n = next.get(); } catch (Exception ignored) {}
                 next = null;
                 if (n != null && !n.isEmpty()) {
-                    if (nextFrom == null) { if (WorldMap.clear(dim, me, n.getFirst(), false)) { legs = new ArrayList<>(n); leg = 0; fly = null; } }
+                    if (nextFrom == null) { if (WorldMap.clear(dim, me, n.getFirst(), false)) { legs = new ArrayList<>(n); leg = 0; fly = null; Log.d("VLIEGROUTE", "verderop zit iets in de weg: tijdens het vliegen omgelegd (" + n.size() + " stukken)"); } }
                     else if (legs.getLast().equals(nextFrom)) { var all = new ArrayList<>(legs); all.addAll(n); legs = all; fly = null; }
                 }
             }
             if (++check % 4 != 0) return;
             while (leg < legs.size() - 1 && WorldMap.clear(dim, me, legs.get(leg + 1), true) && bodyFree(c, Vec3.atBottomCenterOf(legs.get(leg + 1)), 24)) { leg++; fly = null; }
-            if (next != null || System.currentTimeMillis() - nextT < 1000) return;
-            // De kaart kent verderop nu meer: staat er toch iets in de weg, dan alvast een andere route.
-            if (!WorldMap.clear(dim, me, legs.get(leg), false) && me.distSqr(legs.get(leg)) > 6 * 6) { nextT = System.currentTimeMillis(); nextFrom = null; next = planFrom(c, me); }
-            else if (!legs.getLast().equals(to) && leg >= legs.size() - 2) { nextT = System.currentTimeMillis(); nextFrom = legs.getLast(); next = planFrom(c, nextFrom); }
+            if (next != null || System.currentTimeMillis() - nextT < 400) return;
+            nextT = System.currentTimeMillis();
+            if (!legs.getLast().equals(to) && leg >= legs.size() - 2) { nextFrom = legs.getLast(); next = planFrom(c, nextFrom); return; }
+            // De hele rest van de route opnieuw nakijken op de kaart, die onderweg steeds meer weet. Zit er ergens iets in de weg,
+            // dan alvast een andere route, op een eigen thread.
+            nextFrom = null; final var rest = List.copyOf(legs.subList(leg, legs.size()));
+            int minY = c.level.getMinY() + 1, maxY = dim.endsWith("the_nether") && me.getY() < 128 ? 125 : c.level.getMaxY() - 1;
+            next = java.util.concurrent.CompletableFuture.supplyAsync(() -> WorldMap.allClear(dim, me, rest) ? null : WorldMap.plan(dim, me, to, 150_000, minY, maxY));
         }
         public String titel() { return title; }
         public String doing() { return planning != null ? "route plannen" : fly != null ? "vliegen (stuk " + (leg + 1) + "/" + (legs == null ? 1 : legs.size()) + ")" : ""; }

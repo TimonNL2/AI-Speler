@@ -82,38 +82,63 @@ public final class WorldMap {
         return out;
     }
 
-    /** Elke tik de wereld rond de speler in kaart brengen, dichtstbij eerst, hooguit 2 ms per tik. Veranderingen komen los
-     * binnen via changed; opnieuw scannen hoeft dus alleen als vangnet, of als de server het stuk opnieuw stuurde. */
+    private static final Map<Long, Integer> chunkIds = new HashMap<>();
+    private static final Map<Long, Long> seen = new HashMap<>();
+    private record Due(LevelChunk chunk, long key, boolean fresh, double order) {}
+    private static volatile boolean fresh;
+    private static final ArrayDeque<Due> queue = new ArrayDeque<>();
+    private static int ticks, loaded, missing, done; private static long slowest, statT;
+    private static long chunkKey(String dim, int cx, int cz) { return key(cx, 0, cz) ^ dim.hashCode(); }
+    /** Staat dit stuk wereld zoals het nu geladen is op de kaart? Alleen op de client-thread. */
+    static boolean current(Minecraft c, int x, int z) {
+        var ch = c.level.getChunkSource().getChunk(x >> 4, z >> 4, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
+        return ch != null && Objects.equals(chunkIds.get(chunkKey(c.level.dimension().identifier().toString(), x >> 4, z >> 4)), System.identityHashCode(ch));
+    }
+    /** Elke geladen chunk binnen de render distance meteen op de kaart (timon 24-12): nieuwe eerst, te beginnen waar ik heen vlieg.
+     * Gezien: één chunk per tik, waarvan twee derde opging aan opnieuw scannen vlak om mij heen; op volle vaart liep de kaart
+     * achter en ontbrak een lavafall. Veranderingen komen los binnen via changed; opnieuw scannen is alleen een vangnet. */
     static void tick(Minecraft c) {
         if (c.level == null || c.player == null) return;
-        long end = System.nanoTime() + 2_000_000L;
-        for (int i = 0; i < 6 && scan(c) && System.nanoTime() < end; i++) { }
+        String dim = c.level.dimension().identifier().toString(); long now = System.currentTimeMillis();
+        if (fresh) { fresh = false; scanned.clear(); chunkIds.clear(); seen.clear(); queue.clear(); } // use() draait op een andere thread
+        if (ticks++ % 4 == 0) collect(c, dim, now);
+        boolean behind = !queue.isEmpty() && queue.peek().fresh();
+        long end = System.nanoTime() + (behind ? 8_000_000L : 1_000_000L);
+        while (!queue.isEmpty() && System.nanoTime() < end) {
+            var q = queue.poll();
+            scan(c, dim, q.chunk());
+            if (q.fresh()) { done++; slowest = Math.max(slowest, now - seen.getOrDefault(q.key(), now)); }
+            scanned.put(q.key(), now); chunkIds.put(q.key(), System.identityHashCode(q.chunk()));
+        }
+        if (now - statT > 10_000) {
+            statT = now;
+            if (done > 0 || missing > 0) Log.d("KAART", loaded + " chunks geladen, " + queue.stream().filter(Due::fresh).count() + " nog niet op de kaart; " + done + " nieuw, traagste na " + slowest + " ms");
+            done = 0; slowest = 0;
+        }
         maybeSave();
     }
-    private static final Map<Long, Integer> chunkIds = new HashMap<>();
-    /** Eén stuk scannen; false als alles in de buurt bij is. */
-    private static boolean scan(Minecraft c) {
-        String dim = c.level.dimension().identifier().toString();
-        var me = c.player.blockPosition(); int pcx = me.getX() >> 4, pcz = me.getZ() >> 4;
-        long now = System.currentTimeMillis();
-        LevelChunk pick = null; long pickKey = 0;
-        // Tot de render distance (timon 24-12: elk blok in zijn render distance), dichtbij het vaakst.
-        int far = Math.max(8, Math.min(24, c.options.getEffectiveRenderDistance()));
-        outer:
-        for (int r = 0; r <= far; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+    private static void collect(Minecraft c, String dim, long now) {
+        var p = c.player; var v = p.getDeltaMovement(); int far = Math.max(8, Math.min(32, c.options.getEffectiveRenderDistance()) + 1);
+        int pcx = p.blockPosition().getX() >> 4, pcz = p.blockPosition().getZ() >> 4;
+        double ax = p.getX() + v.x * 30, az = p.getZ() + v.z * 30; // waar ik over anderhalve seconde ben
+        var due = new ArrayList<Due>(); loaded = 0; missing = 0;
+        for (int dx = -far; dx <= far; dx++) for (int dz = -far; dz <= far; dz++) {
             int cx = pcx + dx, cz = pcz + dz;
-            long k = key(cx, 0, cz) ^ dim.hashCode();
-            Long t = scanned.get(k);
             var ch = c.level.getChunkSource().getChunk(cx, cz, net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false);
             if (ch == null) continue;
+            loaded++;
+            long k = chunkKey(dim, cx, cz);
             // Een ander chunk-object: weg geweest en opnieuw geladen, dus er kan van alles veranderd zijn.
-            boolean same = Objects.equals(chunkIds.get(k), System.identityHashCode(ch));
-            if (same && t != null && now - t < (r <= 1 ? 10_000 : r <= 3 ? 60_000 : 300_000)) continue;
-            pick = ch; pickKey = k; break outer;
+            boolean fresh = !Objects.equals(chunkIds.get(k), System.identityHashCode(ch));
+            int r = Math.max(Math.abs(dx), Math.abs(dz));
+            if (!fresh && now - scanned.getOrDefault(k, 0L) < (r <= 1 ? 10_000 : r <= 3 ? 60_000 : 300_000)) continue;
+            if (fresh) { missing++; if (!seen.containsKey(k) || seen.get(k) <= scanned.getOrDefault(k, 0L)) seen.put(k, now); }
+            due.add(new Due(ch, k, fresh, Math.min(Math.hypot(cx * 16 + 8 - p.getX(), cz * 16 + 8 - p.getZ()), Math.hypot(cx * 16 + 8 - ax, cz * 16 + 8 - az))));
         }
-        if (pick == null) return false;
-        scanned.put(pickKey, now); chunkIds.put(pickKey, System.identityHashCode(pick));
+        due.sort(Comparator.comparing((Due q) -> !q.fresh()).thenComparingDouble(Due::order));
+        queue.clear(); queue.addAll(due);
+    }
+    private static void scan(Minecraft c, String dim, LevelChunk pick) {
         var m = map(dim); var secs = pick.getSections();
         int minSy = c.level.getMinSectionY();
         int from = 0, to = secs.length - 1; // de hele hoogte, ook onder de grond
@@ -134,13 +159,12 @@ public final class WorldMap {
             m.put(key(cx, sy, cz), new Section(so, da, wa));
         }
         dirty = true;
-        return true;
     }
 
     // ------------------------------------------------------------------ bewaren
     static void use(Path geheugenDir, String srv) {
         save();
-        MAPS.clear(); scanned.clear(); chunkIds.clear(); dir = geheugenDir; server = srv == null ? "" : srv;
+        MAPS.clear(); fresh = true; dir = geheugenDir; server = srv == null ? "" : srv;
         if (dir == null || server.isEmpty()) return;
         try (var files = Files.list(dir)) {
             for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-kaart-")).toList()) {
@@ -347,6 +371,11 @@ public final class WorldMap {
             }
         }
         return null;
+    }
+    /** Is de rest van de route (van hier langs alle punten) vrij op de kaart? */
+    static boolean allClear(String dim, BlockPos from, List<BlockPos> rest) {
+        var a = from; for (var b : rest) { if (!clear(dim, a, b, false)) return false; a = b; }
+        return true;
     }
     /** De kortste weg naar land, blok voor blok door alles waar mijn lichaam past (ook door lava): 2 = goed land, 1 = land vlak
      * naast lava, 0 = geen land. Land naast lava alleen als er niets beters binnen 8 stappen meer is. Null als er geen land is. */

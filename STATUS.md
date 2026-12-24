@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.12
+
+- Veranderd: `WorldMap.tick/collect` (wachtrij, nieuwe chunks eerst, 8 ms per tik zolang er iets ontbreekt), `WorldMap.current`, `FlyRoute.smooth` toetst de hele rest van de route (`allClear`).
+- Getest: bouw en controles.
+- Nog in het spel testen: de KAART-regels met ontbrekende chunks en de traagste tijd tijdens een snelle vlucht; haperingen in de FPS.
+
 ## 2026-12-24 0.15.11
 
 - Veranderd: `Brain.burningAbove` start ook de lava-ontsnapping; `WorldMap.dimOf` (netherkaart laadde nooit na een herstart).

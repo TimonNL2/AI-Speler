@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.12
+
+- Elke geladen chunk binnen je render distance komt meteen op de kaart, nieuwe stukken eerst en te beginnen waar hij heen vliegt. Eerst was dat één chunk per tik, en liep de kaart op volle vaart achter.
+- Tijdens het vliegen kijkt hij steeds de hele rest van de route na op de kaart en legt hem zo nodig om zonder te stoppen.
+- Hij vliegt niet sneller dan de kaart: voor een stuk dat er nog niet op staat houdt hij in.
+- In het log staat elke 10 seconden hoeveel chunks nog ontbreken en hoe lang de traagste erover deed.
+
 ## 0.15.11
 
 - Brandt hij in de lucht, dan vliegt hij meteen naar het dichtstbijzijnde land. Eerst bleef hij stil hangen en deed hij een noodstop, en zo zakte hij brandend in de lava.
