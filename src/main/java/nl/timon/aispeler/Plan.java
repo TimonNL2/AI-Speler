@@ -450,7 +450,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             if (w.equals("clay")) w = "clay_ball"; if (w.equals("moss")) w = "moss_block"; if (w.equals("powder_snow")) w = "powder_snow_bucket";
             items.merge(w, Math.max(1, Math.min(Integer.parseInt(pm.group(1)), 64 * 27)), Integer::sum);
         }
-        if (items.size() < 2) return null;
+        // Eén soort mag ook, als er een kist bij staat (gezien 24-12: "verzamel 64 sand in kist t1 vers" ging naar het taalmodel
+        // en dat zocht een plek "t1 vers").
+        if (items.size() < 2 && m.group(2) == null) return null;
         return new Lijst(items, m.group(2) == null ? "test" : m.group(2).strip(), m.group(3) != null);
     }
     /** "verzamel 20 clay_ball", "haal 64 sand", "hak 32 oak logs": iets uit de wereld (of je kisten) halen, of null. Gezien: het
