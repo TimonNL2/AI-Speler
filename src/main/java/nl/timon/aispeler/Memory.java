@@ -41,6 +41,8 @@ final class Memory {
         Map<String, Skill> vaardigheden = new TreeMap<>();
         /** Wat je hem in gewone taal uitlegde ("in die kist zitten mijn bouwblokken", "nooit silk touch op netherrack"). */
         List<String> uitleg = new ArrayList<>();
+        /** De seed van deze wereld, als de speler die noemde. Blijft op de pc. */
+        Long seed;
         /** Waarvoor een kist is, ingesteld met de knop in het kistmenu. Niet ingesteld = opslag. */
         Map<String, String> labels = new TreeMap<>();
         /** Labels van shulkers die je in het shulkermenu gaf, op kleur + inhoud, zodat het label meegaat als je hem oppakt. */
@@ -376,6 +378,8 @@ final class Memory {
     }
     List<String> notes() { return Collections.unmodifiableList(data.uitleg); }
     boolean forgetNote(int i) { if (i < 0 || i >= data.uitleg.size()) return false; data.uitleg.remove(i); dirty = true; return true; }
+    Long seed() { return data.seed; }
+    void seed(Long s) { data.seed = s; dirty = true; }
     void forgetNotes() { data.uitleg.clear(); dirty = true; }
     void approach(String soort, Approach.Aanpak a) { if (a == null) return; data.aanpak.put(soort, a); while (data.aanpak.size() > 32) data.aanpak.remove(data.aanpak.keySet().iterator().next()); dirty = true; }
     Approach.Aanpak approach(String soort) { return data.aanpak.get(soort); }
@@ -530,6 +534,7 @@ final class Memory {
                 if (d.aanpak != null) m.data.aanpak.putAll(d.aanpak);
                 if (d.vaardigheden != null) m.data.vaardigheden.putAll(d.vaardigheden);
                 if (d.uitleg != null) m.data.uitleg.addAll(d.uitleg);
+                m.data.seed = d.seed;
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;

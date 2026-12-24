@@ -944,6 +944,7 @@ public final class Brain {
     }
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
+        Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
         g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
         return g;

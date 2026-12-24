@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.30";
+    static final String VERSION = "0.15.31";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -407,7 +407,7 @@ public final class AiSpeler implements ClientModInitializer {
         loadWaypoints();
         memory = Memory.read(dataDir.resolve("geheugen").resolve(server + ".json"));
         GearSet.where = server; GearSet.dir = dataDir;
-        Memory.current = memory;
+        Memory.current = memory; Biomes.use(memory.seed());
         { var routeFile = dataDir.resolve("geheugen").resolve(server + "-routes.json.gz"); Thread.ofVirtual().start(() -> Routes.use(Routes.read(routeFile))); }
         { var g = dataDir.resolve("geheugen"); var srv = server; Thread.ofVirtual().start(() -> WorldMap.use(g, srv)); }
         recordWanted = cfg.opnameStandaardAan;
@@ -841,6 +841,17 @@ public final class AiSpeler implements ClientModInitializer {
         }
         if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }
         if (low.strip().startsWith("label") && labelCommand(c, text)) return;
+        // De seed van de wereld: dan weet ik waar elke biome ligt en hoef ik niet te zoeken.
+        var sd = java.util.regex.Pattern.compile("(?i)^(?:onthoud )?(?:de )?seed\\s*(?:is|=|:)?\\s*(-?\\d{1,19})$").matcher(text.strip());
+        if (sd.matches()) {
+            try { memory.seed(Long.parseLong(sd.group(1))); } catch (NumberFormatException e) { tell("Dat is geen geldige seed."); return; }
+            Biomes.use(memory.seed());
+            var p = c.player.blockPosition(); String real = c.level.getBiome(p).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+            tell("Seed onthouden. Ik controleer of hij klopt met de biome hier.");
+            Biomes.biomeAt(dim.endsWith("the_nether"), p.getX(), p.getY(), p.getZ()).whenComplete((b, e) -> c.execute(() -> tell(e != null || b == null || b.isEmpty() ? "Ik kon de seed niet controleren." : b.equals(real) ? "De seed klopt: hier is " + real + ". Materialen die ik niet zie, zoek ik nu in de juiste biome."
+                : "Let op: volgens de seed is hier " + b + ", maar ik sta in " + real + ". Sta je op de rand van een biome, probeer het dan ergens anders.")));
+            return;
+        }
         // Zelf ingrijpen terwijl hij bezig is ("andere plek", "kom eruit"): hij doet het en leert ervan.
         var fix = Coach.command(low);
         if (fix != null && brain.active() && !brain.paused()) { tell(brain.teach(c, fix) ? "Ik doe het: " + fix.uitleg + ". Helpt het, dan doe ik dit de volgende keer zelf." : "Dat kan hier nu niet."); return; }

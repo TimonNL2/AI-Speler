@@ -22,6 +22,7 @@ final class Resources {
             case "andesite", "diorite", "granite", "tuff", "calcite", "dripstone_block", "sand", "red_sand", "gravel", "dirt",
                  "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
             case "clay_ball" -> "minecraft:clay";
+            case "powder_snow_bucket" -> "minecraft:powder_snow"; // met een lege bucket scheppen
             case "bamboo" -> "minecraft:bamboo";
             case "ice", "packed_ice", "blue_ice" -> "minecraft:" + id; // alleen met silk touch
             case "diamond" -> "minecraft:diamond_ore"; // timon 24-12: "zorg dat hij ook diamonds en lapis kan mijnen"
@@ -53,6 +54,7 @@ final class Resources {
     static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
         String block = blockFor(item);
         if (block == null || n <= 0) return null;
+        if (block.equals("minecraft:powder_snow")) return Find.of(block, () -> new Scoop(n));
         if (Skills.silkNeeded(block) && !hasSilk()) return null;
         // Eerst hier (of in je box), dan bij een plek die je voor dit materiaal noemde ("onthoud birch op x y z"). Die plek is je
         // toestemming om daar te hakken of te graven, ook buiten de box (wel nooit bij je basis of naast iets gebouwds).
@@ -64,7 +66,7 @@ final class Resources {
             // Ancient debris wel: dat vraag je alleen met een gear-opdracht of bij naam, en het is nergens anders te krijgen.
             if (!AiSpeler.digAllowed() && !own(item)) return null;
             var nb = netherBases();
-            if (here.equals("minecraft:the_nether")) return block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb);
+            if (here.equals("minecraft:the_nether")) return Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb));
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
             var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
         }
@@ -105,7 +107,7 @@ final class Resources {
                 Log.d("ZELF", bare + ": bekende chunk " + best.cx() + "," + best.cz() + " (" + (int) Math.sqrt(bd) + " blocks)");
                 return new Seek(first, make, hint, bare);
             }
-            return first.get();
+            return Find.of(block, make);
         }
         public String titel() { return cur.titel(); }
         public void reset() { cur.reset(); }
@@ -117,11 +119,132 @@ final class Resources {
                 Log.d("ZELF", "bij de plek voor " + what + " (" + s.info() + "), ik probeer het daar");
                 phase = 2; cur = make.get(); return Skills.Status.BUSY;
             }
+            // Ook op de bekende plek niets (meer): dan de juiste biome zoeken.
+            if (s.state() == Skills.State.MISLUKT && phase == 2 && !(cur instanceof Find) && Biomes.ready() && Biomes.knows(what)) { phase = 3; cur = Find.of(what, make); return Skills.Status.BUSY; }
             if (s.state() != Skills.State.MISLUKT || phase >= 2 || to.distSqr(c.player.blockPosition()) < 48 * 48) return s;
             Log.d("ZELF", "hier geen " + what + " (" + s.info() + "), ik ga naar de plek " + to.toShortString());
             phase = 1; cur = new Skills.Go(to, what); return Skills.Status.BUSY;
         }
     }
+
+    /** Eerst hier zoeken; ligt het hier niet, dan naar het dichtstbijzijnde stuk van de juiste biome (zie Biomes), hooguit vier
+     * plekken. Gezien 24-12: ice, moss_block, powder snow en warped_stem mislukten elke keer, omdat hij alleen in de buurt zocht. */
+    static final class Find implements Skills.Task {
+        private final String block; private final java.util.function.Supplier<Skills.Task> make; private Skills.Task cur; private int phase, trips;
+        private java.util.concurrent.CompletableFuture<Biomes.Spot> search; private long asked; private Biomes.Spot spot; private final List<int[]> been = new ArrayList<>(); private Skills.Status last;
+        private Find(String block, java.util.function.Supplier<Skills.Task> make) { this.block = block; this.make = make; cur = make.get(); }
+        static Skills.Task of(String block, java.util.function.Supplier<Skills.Task> make) { return Biomes.ready() && Biomes.knows(block) ? new Find(block, make) : make.get(); }
+        private String name() { return block.replace("minecraft:", ""); }
+        public String titel() { return cur != null ? cur.titel() : "Biome zoeken voor " + name(); }
+        public String doing() { return cur != null ? cur.doing() : "biome zoeken"; }
+        public void reset() { if (cur != null) cur.reset(); }
+        @Override public boolean unstick(String why) { return cur != null && cur.unstick(why); }
+        @Override public int gained(Minecraft c) { return cur != null && phase == 0 ? cur.gained(c) : -1; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            boolean nether = c.level.dimension().identifier().toString().endsWith("the_nether"); var me = c.player.blockPosition();
+            if (search != null) {
+                if (!search.isDone() && System.currentTimeMillis() - asked < 20_000) return Skills.Status.BUSY;
+                spot = null; try { spot = search.isDone() ? search.getNow(null) : null; } catch (RuntimeException e) { Log.d("BIOME", "zoeken mislukt: " + e); }
+                search = null;
+                if (spot == null) return last;
+                been.add(new int[] { spot.x(), spot.z() }); trips++; phase = 1;
+                Log.d("ZELF", name() + " ligt hier niet, ik ga naar " + spot.biome() + " bij " + spot.x() + " " + spot.z());
+                cur = nether ? cruise(new BlockPos(spot.x(), 88, spot.z()), spot.biome()) : Skills.travel(c, new BlockPos(spot.x(), Math.max(150, me.getY()), spot.z()), spot.biome());
+                return Skills.Status.BUSY;
+            }
+            var s = cur.tick(c, h);
+            if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+            switch (phase) {
+                case 1 -> { // boven de biome
+                    if (Math.hypot(me.getX() - spot.x(), me.getZ() - spot.z()) > 64) { last = Skills.Status.fail("Ik kwam niet bij de " + spot.biome() + ": " + s.info()); return next(c, nether); }
+                    if (nether) { phase = 0; cur = make.get(); return Skills.Status.BUSY; }
+                    int top = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, me.getX(), me.getZ());
+                    phase = 2; cur = Skills.travel(c, new BlockPos(me.getX(), top + 2, me.getZ()), spot.biome() + " (omlaag)"); return Skills.Status.BUSY;
+                }
+                case 2 -> {
+                    if (!Biomes.under(block)) { phase = 0; cur = make.get(); return Skills.Status.BUSY; }
+                    // In een grot: een gang graven naar een plek naast het blok.
+                    var to = cave(c, me);
+                    if (to == null) { last = Skills.Status.fail("Geen " + name() + " in de grotten hier."); return next(c, nether); }
+                    Log.d("ZELF", name() + " in een grot bij " + to.toShortString() + ": ik graaf erheen");
+                    phase = 3; cur = new Skills.Seq(new ArrayList<>(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new TunnelTo(to)))); return Skills.Status.BUSY;
+                }
+                case 3 -> { phase = 0; cur = make.get(); return Skills.Status.BUSY; }
+                default -> {
+                    if (s.state() != Skills.State.MISLUKT) return s;
+                    last = s; return next(c, nether);
+                }
+            }
+        }
+        private Skills.Status next(Minecraft c, boolean nether) {
+            var me = c.player.blockPosition();
+            if (trips >= 4) return last;
+            // Niet hier (net gezocht) en niet bij een basis.
+            var skip = new ArrayList<int[]>(been); skip.add(new int[] { me.getX(), me.getZ(), nether ? 64 : 96 });
+            var m = Memory.current; String here = c.level.dimension().identifier().toString();
+            if (m != null) for (var ch : m.chests()) if (ch.dim().equals(here) && skip.stream().noneMatch(q -> q.length > 2 && q[2] == 80 && Math.hypot(q[0] - ch.x(), q[1] - ch.z()) < 24)) skip.add(new int[] { ch.x(), ch.z(), 80 });
+            cur = null; asked = System.currentTimeMillis(); search = Biomes.find(block, nether, me.getX(), me.getZ(), skip); phase = 0;
+            return Skills.Status.BUSY;
+        }
+        /** Een plek met vloer naast het dichtstbijzijnde blok in een grot onder mij. */
+        private BlockPos cave(Minecraft c, BlockPos me) {
+            var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE; var mp = new BlockPos.MutableBlockPos();
+            for (int x = -72; x <= 72; x++) for (int z = -72; z <= 72; z++) {
+                if (!lvl.hasChunk((me.getX() + x) >> 4, (me.getZ() + z) >> 4)) continue;
+                for (int y = Math.min(me.getY(), 80); y > -56; y--) {
+                    mp.set(me.getX() + x, y, me.getZ() + z);
+                    double d = x * x + z * z + (me.getY() - y) * (double) (me.getY() - y);
+                    if (d >= bd) break;
+                    if (!World.id(lvl.getBlockState(mp)).equals("minecraft:" + name()) || nearBases(mp, 48)) continue;
+                    var up = mp.above();
+                    if (!lvl.getBlockState(up).isAir() || !lvl.getBlockState(up.above()).isAir() || Dig.hotNear(lvl, up, 4)) continue;
+                    bd = d; best = up.immutable();
+                }
+            }
+            return best;
+        }
+    }
+
+    /** Powder snow scheppen met lege buckets. Ik blijf erboven of ernaast hangen: erin zakken doet pijn. */
+    static final class Scoop implements Skills.Task {
+        private final int goal; private int start = -1, t, searches; private BlockPos at; private Skills.Task sub; private Skills.ToHotbar fetch; private final Set<BlockPos> tried = new HashSet<>(); private boolean asked;
+        Scoop(int goal) { this.goal = goal; }
+        private static int full(Minecraft c) { return Skills.count(c, Skills.item("minecraft:powder_snow_bucket")); }
+        public String titel() { return "Powder snow scheppen (" + Math.max(0, start < 0 ? 0 : full(Minecraft.getInstance()) - start) + "/" + goal + ")"; }
+        public void reset() { sub = null; fetch = null; t = 0; }
+        @Override public int gained(Minecraft c) { return start < 0 ? -1 : full(c); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (start < 0) start = full(c);
+            if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; if (s.state() == Skills.State.MISLUKT && at != null) { tried.add(at); at = null; } return Skills.Status.BUSY; }
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; }
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            int got = full(c) - start; if (got >= goal) { Skills.Walk.stop(c, h); return Skills.Status.done(got + "x powder snow geschept."); }
+            int slot = -1; var inv = c.player.getInventory();
+            for (int i = 0; i < 36; i++) if (Workbench.id(inv.getItem(i)).equals("minecraft:bucket")) { slot = i; if (i < 9) break; }
+            if (slot < 0) {
+                if (!asked && buckets != null) { asked = true; sub = buckets.apply(goal - got); if (sub != null) return Skills.Status.BUSY; }
+                return Skills.Status.fail("Ik heb geen lege bucket om powder snow te scheppen.");
+            }
+            if (at == null || !World.id(c.level.getBlockState(at)).equals("minecraft:powder_snow")) {
+                at = null; t = 0; var me = c.player.blockPosition(); double bd = Double.MAX_VALUE;
+                for (var q : BlockPos.betweenClosed(me.offset(-40, -30, -40), me.offset(40, 20, 40))) {
+                    double d = q.distSqr(me); if (d >= bd || !World.id(c.level.getBlockState(q)).equals("minecraft:powder_snow") || !c.level.getBlockState(q.above()).isAir() || tried.contains(q) || nearBases(q, 48)) continue;
+                    bd = d; at = q.immutable();
+                }
+                if (at == null) return ++searches < 40 ? Skills.Status.BUSY : Skills.Status.fail("Geen powder snow gevonden hier. " + got + " geschept.");
+                searches = 0;
+            }
+            var aim = World.aimUse(c, at, Skills.REACH);
+            if (aim == null) { if (++t > 3) { tried.add(at); at = null; return Skills.Status.BUSY; } sub = Skills.travel(c, at.above(3), "powder snow"); return Skills.Status.BUSY; }
+            if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
+            if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Skills.Status.BUSY; }
+            if (++t > 100) { tried.add(at); at = null; return Skills.Status.BUSY; }
+            if (Skills.look(c, aim, 2) && t % 6 == 0 && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(at)) h.tap(c, Hands.Key.GEBRUIK);
+            return Skills.Status.BUSY;
+        }
+    }
+    /** Lege buckets halen of craften (gezet door Brain). */
+    static java.util.function.IntFunction<Skills.Task> buckets;
 
     /** Ligt dit bij een van je kisten (je basis)? */
     static boolean nearBases(BlockPos at, int r) {
@@ -347,7 +470,7 @@ final class Resources {
                         }
                         Skills.Walk.stop(c, h);
                         arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
-                        sub = work != null ? work.get() : block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : new Dig(item, block, goal, base);
+                        sub = work != null ? work.get() : Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : new Dig(item, block, goal, base));
                     }
                     var s = sub.tick(c, h);
                     // Te weinig levens in de nether: meteen terug (geen tweede poging daar).

@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.31
+
+- Hij vindt materialen nu zelf, ook als ze niet in de buurt liggen. Zeg één keer `@ai seed <seed van je wereld>`. Daarna weet hij waar elke biome ligt: ice, packed ice, moss, powder snow, clay, warped en crimson stem, alle houtsoorten, terracotta, mud en meer.
+- Ligt iets hier niet, dan vliegt hij naar het dichtstbijzijnde stuk van de juiste biome, en als dat niets is naar het volgende (hooguit vier). Voor moss graaft hij zelf een gang naar de lush cave.
+- Powder snow schept hij zelf met lege buckets. Heeft hij die niet, dan maakt hij ze.
+
 ## 0.15.30
 
 - Aan het eind van een materialenlijst opent hij de chests en shulkers en telt hij alles na, ook wat in shulkers zit. Ligt er minder dan hij dacht, dan haalt hij dat alsnog. In het verslag staat hoeveel soorten echt compleet zijn.

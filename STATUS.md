@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.31
+
+- Gezien (logs van de dag): ice, moss_block, powder_snow_bucket, clay en warped_stem mislukten elke keer, omdat hij alleen in de buurt zocht. UITGANG werkte 9 van de 9 keer.
+- Veranderd: `Biomes` (biomes uit de seed met de worldgen van Minecraft zelf, op de achtergrond), `Resources.Find` (naar de biome en daar opnieuw), `Resources.Scoop` (powder snow), opdracht `seed`.
+- Getest: bouw en controles. De berekening is los gedraaid en komt overeen met eerdere metingen met cubiomes (frozen_peaks en grove). Eerste keer ongeveer 5 s op de achtergrond, een zoekbeurt onder 1 s.
+- Nog in het spel testen: `@ai seed ...` (controleert zichzelf met de biome waar hij staat), ice, moss (gang naar een lush cave), powder snow, warped_stem.
+
 ## 2026-12-24 0.15.30
 
 - Opdracht: materialen halen moet eerst altijd werken; de armor set wacht.

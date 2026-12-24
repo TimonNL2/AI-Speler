@@ -1176,6 +1176,12 @@ public class Tests {
         ok(Gather.gaps(Map.of("a", 64, "b", 10, "c", 5), Map.of("a", 70, "b", 10), Map.of("a", 60, "b", 12)).equals(Map.of("a", 4)), "natellen: alleen wat ik dacht te hebben en er niet ligt");
         ok(Gather.spareIndex(List.of("_pickaxe", "_pickaxe", "_pickaxe", "_axe", "_shovel", "_shovel"), List.of(new int[] { 70, 0 }, new int[] { 75, 1 }, new int[] { 50, 0 }, new int[] { 60, 0 }, new int[] { 60, 0 }, new int[] { 60, 0 })).equals(List.of(2, 5)),
             "tools opbergen: beste en Silk Touch blijven, van twee gelijke blijft er een");
+        // Rivier dichtbij (smal), groter stuk ijs verderop; onder een oceaan geen grot.
+        Biomes.Gen gen = (x, y, z) -> x > 990 && x < 1300 ? "frozen_river" : y < 60 && x < -300 ? "lush_caves" : x < -300 && x > -700 ? "ocean" : "plains";
+        var iceW = new Biomes.Where(List.of("frozen_river"), false); var mossW = new Biomes.Where(List.of("lush_caves"), true);
+        var s1 = Biomes.search(gen, iceW, 0, 0, List.of()); var s2 = Biomes.search(gen, mossW, 0, 0, List.of()); var s3 = Biomes.search(gen, iceW, 0, 0, List.of(new int[] { s1.x(), s1.z() }));
+        ok(s1.x() > 990 && s1.x() < 1100 && s2.x() <= -700 && s2.x() > -800 && s3 != null && Math.hypot(s3.x() - s1.x(), s3.z() - s1.z()) >= 256, "biomes: dichtstbijzijnde stuk, niet onder water, daarna een andere plek: " + s1 + " " + s2 + " " + s3);
+        ok(Biomes.search((x, y, z) -> "plains", iceW, 0, 0, List.of()) == null && Biomes.under("minecraft:moss_block") && Biomes.knows("minecraft:warped_stem") && Resources.blockFor("minecraft:powder_snow_bucket").equals("minecraft:powder_snow"), "biomes: niets gevonden is null");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }
