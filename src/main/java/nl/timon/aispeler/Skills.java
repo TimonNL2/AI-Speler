@@ -168,7 +168,7 @@ final class Skills {
             double dx = p.getX() - (target.getX() + .5), dz = p.getZ() - (target.getZ() + .5);
             return Math.hypot(dx, dz) <= within + .3 && Math.abs(p.getY() - target.getY()) <= Math.max(2, within);
         }
-        private Land land; private int landTries, doorWait, closeWait; private BlockPos opened;
+        private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (arrived(c)) { stop(c, h); return Status.done(""); }
@@ -181,7 +181,15 @@ final class Skills {
                 return Status.BUSY;
             }
             if (Fly.flying(c) && landTries < 3) { stop(c, h); landTries++; land = new Land(); return Status.BUSY; }
-            if (!p.onGround() && !p.isInWater() && path == null) return Status.BUSY; // eerst neerkomen
+            if (!p.onGround() && !p.isInWater() && path == null) { // eerst neerkomen
+                // Nog aan het vliegen (landen lukte niet, bv. vlak boven de grond in de farm): zakken met sneak. Gezien: 10 s
+                // stil zweven op 1 block boven het doel zonder dat er een toets werd ingedrukt.
+                if (Fly.flying(c)) { h.hold(c, Hands.Key.SNEAK, true); sinking = true; }
+                if (++airT > 20 * 6) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; airT = 0; return Status.fail("Ik kom niet omlaag."); }
+                return Status.BUSY;
+            }
+            airT = 0;
+            if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; }
             if (path == null || index >= path.size()) {
                 // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
                 if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }

@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.98 zakken als landen niet lukt
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.96: na de tafel in de xp farm bleef `Walk` vliegend op y 162 hangen. Na 3 mislukte `Land`-pogingen deed hij niets.
+- **Wat veranderde** `Walk`: in de lucht zonder pad en nog vliegend → sneak vasthouden, na 6 s mislukken.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** van de hoek bij de tafel naar de kill-plek.
+
 ## 2026-12-24 · KLAAR · 0.9.97 books in porties
 
 - **Door** Claude

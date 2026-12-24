@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.98
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Lopen terwijl hij nog vliegt:** lukt landen niet, dan zakt hij met sneak tot hij op de grond staat, en loopt hij daarna verder. Lukt ook dat na 6 s niet, dan meldt hij het. Eerder zweefde hij in de xp farm 10 s stil, een block boven de plek, zonder een toets in te drukken.
+
 ## 0.9.97
 
 Voor Minecraft 26.3 met Fabric API.
