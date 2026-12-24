@@ -1188,6 +1188,15 @@ final class Gather implements Skills.Task {
             var prev = new HashMap<String, Integer>(); var ids0 = new ArrayList<String>();
             for (var r : memory.packetsFor(name)) {
                 if (!r.dim().equals(dim)) continue;
+                // Staat het pakket volgens het geheugen in een kist, maar zag ik die kist daarna zonder shulkers? Dan is het weg
+                // (gezien: timon haalde de hele pumpkin-set eruit; de bot telde 12061 items als klaar).
+                if (!r.plek().equals("neergezet") && !r.plek().equals("inventaris") && !r.plek().equals("onbekend")) {
+                    var ch = memory.chestAt(r.dim(), r.x(), r.y(), r.z());
+                    if (ch != null && ch.items().keySet().stream().noneMatch(k -> k.startsWith("shulker") || k.endsWith("@shulker") || k.endsWith("shulker_box"))) {
+                        Log.d("GATHER", "pakket " + r.id() + " staat niet meer in de kist bij " + r.x() + " " + r.y() + " " + r.z() + ": telt niet mee");
+                        continue;
+                    }
+                }
                 Memory.contents(r.print()).forEach((k, v) -> prev.merge(k, v, Integer::sum)); ids0.add(r.id());
                 if (r.plek().equals("neergezet") && !storeIn.isEmpty()) {
                     var at = new BlockPos(r.x(), r.y(), r.z()); ours.add(at); placed.add(at);
