@@ -110,7 +110,7 @@ final class Gesprek {
     }
     private static final Pattern VER = Pattern.compile("(?i)^(maar |en |ok[eé]? )*(hoe ver( (is|ben|zit|staat) (hij|je|ie|de bot))?|hoe gaat het|hoe lang (nog|duurt het nog|ben je nog bezig|moet je nog)|wat (ben|is) (je|hij) (nu |nou )?aan het doen|wat doe je( nu)?|ben je al klaar|is hij al klaar|al klaar)( nu| nou| al| nog| ermee| er mee)*\\s*[?.!]*$");
     static boolean voortgang(String tekst) { return VER.matcher(tekst.strip()).matches(); }
-    private static final Pattern PRAAT = Pattern.compile("(?i)\\b(eerst|daarna|als je|zodra|maar|eventueel|ook|hoef|hoeft|hoeven|laat|laten|toch|niet|geen|nog|want|omdat|zodat|misschien|liever|straks|nadat|voortaan|zonder|behalve|minder|meer|zelf|al|gebruik|bedoel|waarom|wanneer|welke|wat|wie|hoeveel|hoe)\\b");
+    private static final Pattern PRAAT = Pattern.compile("(?i)\\b(eerst|daarna|blijf|stoppen|doorgaan|door gaan|als je|zodra|maar|eventueel|ook|hoef|hoeft|hoeven|laat|laten|toch|niet|geen|nog|want|omdat|zodat|misschien|liever|straks|nadat|voortaan|zonder|behalve|minder|meer|zelf|al|gebruik|bedoel|waarom|wanneer|welke|wat|wie|hoeveel|hoe)\\b");
     /** Is dit een gesprek (bijsturen, meer dan één ding, een vraag) en geen losse duidelijke opdracht? Dan nooit via de snelle
      * herkenning, want die pakt er één stukje uit en laat de rest vallen. */
     static boolean praat(String tekst) {

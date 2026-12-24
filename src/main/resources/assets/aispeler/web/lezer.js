@@ -38,6 +38,15 @@ const Lezer = (() => {
     }
     return som / (s * s);
   }
+  /** Is het stuk van n letterpixels breed vanaf cx leeg? Zelfde maat als past. */
+  function leeg(b, p, cx, n, y0) {
+    let som = 0;
+    for (let y = Math.max(0, Math.floor(y0)); y < y0 + 8 * p.s && y < b.h; y++) for (let x = Math.ceil(p.x + cx * p.s - 0.5); x < p.x + (cx + n) * p.s - 0.5 && x < b.w; x++) {
+      const mid = p.kolom ? p.kolom[x] || p.mid : p.mid;
+      som -= Math.max(-1, Math.min(1, (b.g[y * b.w + x] - mid) / (p.wit - mid)));
+    }
+    return som / (p.s * p.s);
+  }
   function tekst(b, p, t, cx, y0) { let som = 0; for (const ch of t) { som += past(b, p, ch, cx, y0); cx += breedte(ch); } return som; }
   const lengte = (t) => { let n = 0; for (const ch of t) n += breedte(ch); return n; };
 
@@ -148,7 +157,8 @@ const Lezer = (() => {
           const sc = q.sc + m(ch, q.cx);
           const r = { t: q.t + ch, cx: q.cx + breedte(ch), sc, deel: q.deel, fase: ch === "." ? 2 : ch === "-" ? 1 : q.fase === 2 ? 3 : 1, n: ch === "-" || ch === "." ? q.n : q.n + 1 };
           if (r.fase === 3) {
-            if (q.deel === 2) { klaar.push(r); continue; }
+            // Achter de regel staat niets: anders wint "-3.1" van "-3071.5", want de rest van het getal telde nergens mee.
+            if (q.deel === 2) { r.sc += leeg(b, p, r.cx, 14, p.yx); r.vol = r.cx + 14; klaar.push(r); continue; }
             const v = DEEL[q.deel + 1]; r.sc += tekst(b, p, v, r.cx, p.yx); r.t += v; r.cx += lengte(v); r.deel++; r.fase = 0; r.n = 0;
           }
           nieuw.push(r);
@@ -160,10 +170,10 @@ const Lezer = (() => {
       for (const r of nieuw) { const k = r.cx + "|" + r.deel + "|" + r.fase; const c = zien.get(k) || 0; if (c < 3) { zien.set(k, c + 1); bundel.push(r); } if (bundel.length >= 60) break; }
     }
     if (!klaar.length) return null;
-    klaar.sort((a, c) => c.sc / c.cx - a.sc / a.cx);
+    klaar.sort((a, c) => c.sc / c.vol - a.sc / a.vol);
     const g = klaar[0];
     const d = g.t.match(/-?\d+\.\d/g).map(Number);
-    return { x: d[0], y: d[1], z: d[2], t: g.t, zeker: g.sc / (g.cx * 8) };
+    return { x: d[0], y: d[1], z: d[2], t: g.t, zeker: g.sc / (g.vol * 8) };
   }
   function richting(b, p0) {
     const p = ijk(b, p0, "Facing: ", p0.yf);

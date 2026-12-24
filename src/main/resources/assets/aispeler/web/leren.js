@@ -61,7 +61,7 @@
       const groot = new OffscreenCanvas(gw, gh);
       const naar = async (t) => { if (Math.abs(video.currentTime - t) < 0.001) return; const s = wacht(video, "seeked", 20000); video.currentTime = t; await s; };
 
-      const spoor = [], ver = [], tijden = []; let vorig = null, p = null, gezocht = 0;
+      const spoor = [], ver = [], tijden = []; const eerder = []; let vorig = null, p = null, gezocht = 0;
       for (let i = 0; i < aantal; i++) {
         const t = i * stap; await naar(t); tijden.push(t);
         klein.drawImage(video, 0, 0, 64, 36); const nu = klein.getImageData(0, 0, 64, 36).data; ver.push(verschil(vorig, nu)); vorig = nu;
@@ -69,10 +69,10 @@
         const d = hoek.getImageData(0, 0, hoekW, hoekH).data, g = new Uint8Array(hoekW * hoekH);
         for (let k = 0, j = 0; k < g.length; k++, j += 4) g[k] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
         const b = { g, w: hoekW, h: hoekH };
-        // De plek van de regels zoeken kost tijd: hooguit vier keer, verspreid over de video.
-        if (!p && gezocht < 4 && i >= Math.floor((aantal * gezocht) / 4)) { gezocht++; p = Lezer.zoek(b); }
-        const r = p && Lezer.lees(b, p);
-        if (r) spoor.push({ t, x: r.x, y: r.y, z: r.z, kant: r.kant || "" });
+        // De plek van de regels zoeken kost tijd: hooguit zes keer, verspreid over de video. Gevonden, dan ook de beelden ervoor lezen.
+        eerder.push([t, b]);
+        if (!p && gezocht < 6 && i >= Math.floor((aantal * gezocht) / 6)) { gezocht++; p = Lezer.zoek(b); }
+        if (p) for (const [u, c] of eerder.splice(0)) { const r = Lezer.lees(c, p); if (r) spoor.push({ t: u, x: r.x, y: r.y, z: r.z, kant: r.kant || "" }); }
         voortgang(((i + 1) / aantal) * 0.85);
         if (i % 4 === 3) await new Promise((ok) => setTimeout(ok));
       }

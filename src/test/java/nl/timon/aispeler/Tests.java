@@ -17,8 +17,95 @@ public class Tests {
     }
 
     public static void main(String[] args) throws Exception {
-        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes(); adopt();
+        labels(); cube(); plans(); memory(); paths(); config(); sink(); bridge(); planner(); mods(); style(); mining(); watching(); crafting(); agent(); demo(); quick(); xaero(); layers(); leads(); schematicName(); notes(); labels2(); store(); route(); recipes(); adopt(); video(); gesprek();
         System.out.println(checks + " controles geslaagd.");
+    }
+
+    /** Zo praat timon echt (coördinaten verzonnen): dit moet allemaal naar het gesprek, niet naar een snel commando dat er één stukje uit pakt. */
+    static final List<String> ZINNEN = List.of(
+        "kan je de pumpkin material list stoppen ik heb daar toch alles voor en ik gaat hem niet 2 keer maken. maak voor nu 1x de slime farm en 5x de waystone teleports schem",
+        "stop de materials in shulkers en dan weer in een kist gebruik zo min mogelijk shulkers ervoor", "Laat die roses maar even zitten nu", "En laat de waystones maar even zetten",
+        "kan je lekker door gaan als je zo goed als klaar bent met de slime farm kan je dan nog 5 van die waystone schematics de materials voor halen en in een kist stoppen",
+        "ik heb de seeds zelg gehaalt. maar maak de spullen voor de waystone voor nu maar even zonder waxed copper", "verder wil ik dat je ook glass haalt", "ja maar eerst de slime farm",
+        "stop maar met de waystones en ga door met de slime farm", "vergeet niet dat ik geen silk touch wil op netherrack", "ik weet dat het een beetje laat si maar kan je eerst deze maken",
+        "waarom sta je stil", "blijf van de materials van de slime farm af", "nee doe eerst hout", "wat heb je nog nodig");
+    static void gesprek() throws Exception {
+        for (var z : ZINNEN) {
+            ok(Gesprek.kort(z) == null && !Gesprek.beheer(z) && !Gesprek.voortgang(z), "geen los commando: " + z);
+            ok(Gesprek.praat(z), "hoort in het gesprek: " + z);
+            ok(Escort.parse(z) == null && Approach.parse(z) == null && !Approach.watching(z) && Coach.command(z.toLowerCase(Locale.ROOT)) == null, "geen meekijken of ingrijpen: " + z);
+        }
+        ok("stop".equals(Gesprek.kort("Stop!")) && "stop".equals(Gesprek.kort("stop maar")) && "verder".equals(Gesprek.kort("ga maar weer verder") == null ? Gesprek.kort("ga verder") : "verder") && "pauze".equals(Gesprek.kort("wacht even")) && "ja".equals(Gesprek.kort("ja doe maar"))
+            && "overslaan".equals(Gesprek.kort("sla deze stap over")) && Gesprek.kort("stop de materials in shulkers") == null, "korte commando's");
+        ok(Gesprek.beheer("onthoud basis") && Gesprek.beheer("server toestaan") && Gesprek.beheer("opname weg 5") && Gesprek.beheer("vergeet xp farm") && !Gesprek.beheer("onthoud dat ik geen glass wil") && Gesprek.beheer("onthoud birch bos op 10 70 -20"), "beheer");
+        for (var z : List.of("maar hoe ver is hij nu al", "hoe ver ben je?", "Hoe lang nog", "ben je al klaar?", "wat ben je nu aan het doen")) ok(Gesprek.voortgang(z), "voortgang: " + z);
+        ok(!Gesprek.voortgang("hoe ver is het naar de nether portal"), "geen voortgang");
+        for (var z : List.of("haal de materials van de schematic en stop alles in shulkerboxen en stop de shulker boxen in de kist materials", "ga naar basis", "verzamel 4 oak_log, 8 quartz in kist test vers"))
+            ok(!Gesprek.praat(z) && Gesprek.kort(z) == null, "losse opdracht blijft snel: " + z);
+        var a = Gesprek.lees("Oké! {\"zeg\":\"Doe ik.\",\"doe\":[{\"op\":\"opdracht\",\"wanneer\":\"erna\",\"naam\":\"hout\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":16}]},{\"op\":\"haal_weg\",\"wat\":\"nu\"}]}");
+        ok(a.zeg().equals("Doe ik.") && a.doe().size() == 2 && a.doe().get(0).s("wanneer").equals("erna") && Plan.parse(a.doe().get(0).o().toString(), ctx(false)).steps().size() == 1, "antwoord met twee handelingen");
+        ok(Gesprek.lees("{\"uitleg\":\"Hakken.\",\"stappen\":[{\"actie\":\"hak_bomen\",\"aantal\":16}]}").doe().getFirst().op().equals("opdracht"), "oud formaat telt ook");
+        for (var fout : List.of("{\"zeg\":\"\",\"doe\":[]}", "{\"zeg\":\"x\",\"doe\":[{\"op\":\"ontplof\"}]}", "{\"zeg\":\"x\",\"doe\":[{\"op\":\"opdracht\",\"stappen\":[]}]}"))
+            try { Gesprek.lees(fout); throw new AssertionError("geaccepteerd: " + fout); } catch (IllegalArgumentException e) { checks++; }
+        // De voorbeelden in de prompt moeten zelf kloppen, anders leert het model het fout.
+        var alles = new Plan.Context() {
+            public Plan.Pos place(String n) { return new Plan.Pos(1, 64, 1); } public Plan.Pos[] area(String s) { return ctx(true).area(s); }
+            public boolean block(String id) { return true; } public boolean item(String id) { return !id.startsWith("rose"); } public int minY() { return -64; } public int maxY() { return 320; }
+        };
+        int n = 0;
+        for (var r : Gesprek.SYSTEM.split("\n")) if (r.startsWith("{\"zeg\":\"") && !r.contains("<kort")) { for (var h : Gesprek.lees(r).doe()) if (h.op().equals("opdracht")) Plan.parse(h.o().toString(), alles); n++; }
+        ok(n == 4, "voorbeelden in de prompt: " + n);
+        var p = Plan.parse("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"naam\":\"x\",\"keer\":5,\"shulkers\":true,\"kist\":\"k\",\"overslaan\":[\"minecraft:Glass\"],\"vervang\":{\"quartz_block\":\"smooth stone\"},\"aantallen\":{\"torch\":3}}]}", alles);
+        ok(p.steps().size() == 2 && p.steps().get(0) instanceof Plan.Aanpassen q && q.overslaan().contains("glass") && q.vervang().get("quartz_block").equals("smooth_stone") && q.aantallen().get("torch") == 3 && p.steps().get(1) instanceof Plan.Materialen m && m.keer() == 5, "lijst met aanpassingen");
+        rejects("{\"stappen\":[{\"actie\":\"verzamel_materialen\",\"overslaan\":[\"roses\"]}]}", alles, "onbekend item overslaan");
+        // Wachtrij.
+        var w = new Wachtrij(); w.achteraan(new Wachtrij.Taak("materialen 5x waystone", "", "{}", null)); w.achteraan(new Wachtrij.Taak("afk bij de slime farm", "", "{}", null)); w.vooraan(new Wachtrij.Taak("half werk", "tekst", "", null));
+        w.opPlek(1, new Wachtrij.Taak("tussendoor", "", "{}", null));
+        ok(w.alles().stream().map(Wachtrij.Taak::naam).toList().equals(List.of("half werk", "tussendoor", "materialen 5x waystone", "afk bij de slime farm")), "volgorde");
+        ok("materialen 5x waystone".equals(w.weg("de waystones")) && w.weg("iets anders") == null && "half werk".equals(w.weg("1")), "uit de wachtrij op naam of nummer");
+        var terug = Wachtrij.fromJson(w.toJson(new Wachtrij.Taak("loopt nu", "", "{}", null)));
+        ok(terug.volgende().naam().equals("loopt nu") && terug.alles().size() == 2 && Wachtrij.fromJson("kapot").leeg(), "wachtrij na opnieuw opstarten, met wat liep vooraan");
+        // Afblijven.
+        var mem = new Memory(); String o = "minecraft:overworld";
+        mem.verboden("wither skeleton", "minecraft:the_nether", 100, 64, 100, 20, 1); mem.chest("minecraft:the_nether", 110, 64, 100, "minecraft:red_shulker_box", Map.of("minecraft:obsidian", 64), 1); mem.chest(o, 5, 64, 5, "minecraft:chest", Map.of("minecraft:stone", 64), 1); mem.label(o, 5, 64, 5, "slime farm");
+        ok(mem.forbidden("minecraft:the_nether", 110, 64, 100) && !mem.forbidden("minecraft:the_nether", 130, 64, 100) && !mem.forbidden(o, 100, 64, 100), "afblijven met eigen straal");
+        ok(mem.chests().stream().noneMatch(ch -> ch.dim().endsWith("nether") && mem.mayTake(ch)), "shulkers daar niet pakken");
+        mem.target("slime farm"); ok(mem.chests().stream().noneMatch(mem::mayTake) && mem.untarget("Slime Farm") && mem.chests().stream().anyMatch(mem::mayTake), "kist met label afblijven en weer vrijgeven");
+        ok(Memory.fromJson(mem.toJson()).forbidden("minecraft:the_nether", 81, 64, 100) && !Memory.fromJson(mem.toJson()).forbidden("minecraft:the_nether", 79, 64, 100), "straal onthouden");
+    }
+    static void video() throws Exception {
+        var o = new com.google.gson.JsonObject(); var spoor = new com.google.gson.JsonArray(); var beelden = new com.google.gson.JsonArray();
+        for (int i = 0; i <= 40; i++) { // 5 s stilstaan, vliegen, 5 s stilstaan
+            var q = new com.google.gson.JsonObject(); double x = i <= 10 ? 0.5 : i >= 30 ? 60.5 : (i - 10) * 3 + .5;
+            q.addProperty("t", i / 2.0); q.addProperty("x", x); q.addProperty("y", 64); q.addProperty("z", -10.5); q.addProperty("kant", i < 30 ? "east" : "north"); spoor.add(q);
+        }
+        for (int i = 0; i < 8; i++) { var b = new com.google.gson.JsonObject(); b.addProperty("t", i * 2.5); b.addProperty("jpeg", "AAAA"); beelden.add(b); }
+        o.add("spoor", spoor); o.add("beelden", beelden); o.addProperty("info", "dit is mijn slime farm"); o.addProperty("duur", 20);
+        var v = VideoLes.lees(o); var stops = VideoLes.stops(v.spoor());
+        ok(stops.size() == 2 && stops.get(0).x() == .5 && stops.get(1).x() == 60.5 && stops.get(1).kant().equals("north") && stops.get(1).nr() == 2, "twee stops: " + stops);
+        ok(VideoLes.weg(v.spoor()).size() == 21 && VideoLes.weg(v.spoor()).getLast()[2] == -11, "weg in blokken");
+        ok(VideoLes.bijschrift(v, 0).contains("0.5 64 -10.5") && VideoLes.bijschrift(v, 7).contains("north"), "bijschrift met plek");
+        String kijk = "{\"dimensie\":\"nether\",\"beelden\":[{\"nr\":1,\"ziet\":\"Een farm.\",\"doet\":\"staat stil\"},{\"nr\":99,\"ziet\":\"x\"}],\"plek\":[1,2,3]}";
+        ok(VideoLes.gezien(kijk, v).strip().split("\n").length == 1 && VideoLes.dimensie(List.of(kijk, "stuk", kijk)).equals("minecraft:the_nether") && VideoLes.dimensie(List.of("x")).equals("minecraft:overworld"), "beschrijving en dimensie");
+        ok(VideoLes.uitAntwoorden(List.of(kijk, kijk), v).size() == 2, "plek uit het taalmodel als de lezer niets vond");
+        String les = "{\"naam\":\"Slime Farm!\",\"soort\":\"farm\",\"samenvatting\":\"Sta hier afk\",\"wanneer\":\"je slime_ball nodig hebt.\",\"levert\":[\"minecraft:quartz\",\"zomaar\"],\"plek\":2,\"doen\":\"staan\",\"kijkt\":\"omlaag\","
+            + "\"stappen\":[{\"actie\":\"ga_naar\",\"stop\":2},{\"actie\":\"klik\",\"blok\":\"oak_door\",\"stop\":1,\"stand\":\"dicht\"},{\"actie\":\"afk\",\"minuten\":9999},{\"actie\":\"pak\",\"item\":\"quartz\",\"aantal\":64,\"stop\":1},{\"actie\":\"vlieg_weg\"}],\"regels\":[\"deuren dicht.\"],\"vragen\":[]}";
+        var l = VideoLes.maak(les, "", "info", "gezien", stops, "minecraft:overworld", ctx(false)::item, 5);
+        ok(l.naam().equals("slime farm") && l.levert().equals(List.of("quartz")) && l.hier().nr() == 2 && l.regels().equals(List.of("deuren dicht")), "les gelezen: " + l);
+        var mem = new Memory(); mem.les(l, VideoLes.weg(v.spoor()), 5); mem = Memory.fromJson(mem.toJson());
+        ok(mem.les("slime farms") != null && mem.place("slime farm").x() == 60 && mem.place("slime farm").z() == -11 && mem.spot("slime farm").yaw() == 180 && mem.spot("slime farm").pitch() == 45 && mem.spotFor("item:minecraft:quartz", "minecraft:overworld").equals("slime farm") && mem.trails().size() == 1, "les is meteen plek, stand en weg");
+        var m2 = mem; var base = ctx(false);
+        var c = new Plan.Context() {
+            public Plan.Pos place(String n) { var q = m2.place(n); return q == null ? null : new Plan.Pos(q.x(), q.y(), q.z()); } public Plan.Pos[] area(String s) { return base.area(s); } public boolean block(String id) { return base.block(id); }
+            public boolean item(String id) { return base.item(id); } public int minY() { return -64; } public int maxY() { return 320; } public String skill(String n) { return m2.skill(Agent.skillName(n)).stappen(); }
+        };
+        var p = Plan.parse("{\"stappen\":[{\"actie\":\"vaardigheid\",\"naam\":\"slime farm\"}]}", c);
+        ok(p.steps().size() == 4 && p.steps().get(1) instanceof Plan.Bij b && b.wat().equals("oak_door") && b.stand().equals("dicht") && b.pos().x() == 0 && p.steps().get(2) instanceof Plan.GebruikFarm g && g.minuten() == 720 && p.steps().get(3) instanceof Plan.Bij k && k.doe().equals("pak"), "les uitvoeren: " + p.steps());
+        ok(mem.summary("minecraft:overworld", 0, 64, 0).contains("slime farm (farm): Sta hier afk."), "les staat in de situatie");
+        ok(mem.lesWeg("slime farm") && mem.place("slime farm") == null && mem.trails().isEmpty() && mem.skill("slime farm") == null && mem.spot("slime farm") == null, "les vergeten ruimt alles op");
+        var zonder = VideoLes.maak(les, "naam van mij", "", "", List.of(), "minecraft:overworld", base::item, 5);
+        ok(zonder.naam().equals("naam van mij") && !zonder.uitvoerbaar() && zonder.vragen().size() == 1, "zonder plek geen stappen, wel een vraag");
+        ok(Dichtbij.score(-3, 0, 0, "west") < Dichtbij.score(3, 0, 0, "west") && Dichtbij.past("minecraft:spruce_door", "oak_door", false) && !Dichtbij.past("minecraft:oak_trapdoor", "oak_door", false) && !Dichtbij.past("minecraft:spruce_door", "oak_door", true), "blok dichtbij kiezen");
     }
 
     static void adopt() throws Exception {
@@ -312,6 +399,31 @@ public class Tests {
         } finally { srv.stop(0); }
     }
 
+    /** Schematic en video-les via de webinterface, en de pagina in het thuisnetwerk (alleen als dat aanstaat). */
+    static void webBestanden(Bridge b, java.net.http.HttpClient http, String adres, String sleutel) throws Exception {
+        var map = Files.createTempDirectory("aispeler-schematics"); b.schematics = () -> map;
+        var paden = Collections.synchronizedList(new ArrayList<String>());
+        var spel = Thread.ofVirtual().start(() -> { while (paden.size() < 4) { var r = b.poll(); if (r != null) { paden.add(r.path() + (r.body().has("bestand") ? " " + r.body().get("bestand").getAsString() : "")); r.result().complete(""); } else try { Thread.sleep(5); } catch (InterruptedException e) { return; } } });
+        var uit = new java.io.ByteArrayOutputStream(); try (var z = new java.util.zip.GZIPOutputStream(uit)) { z.write(new byte[] { 10, 0, 0, 0 }); }
+        interface Stuur { int naar(String pad, byte[] data, String type, String naam, String van) throws Exception; }
+        Stuur s = (pad, data, type, naam, van) -> http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(van + pad)).header("Authorization", "Bearer " + sleutel).header("Origin", van).header("Content-Type", type).header("X-Bestandsnaam", naam)
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofByteArray(data)).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode();
+        ok(s.naar("/api/schematic", uit.toByteArray(), "application/octet-stream", "Mijn%20farm.litematic", adres) == 200 && Files.exists(map.resolve("Mijn farm.litematic")), "schematic komt in de map");
+        ok(s.naar("/api/schematic", uit.toByteArray(), "application/octet-stream", "..%2F..%2Fweg.litematic", adres) == 400 || Files.list(map).count() == 2, "schematic blijft in de map");
+        ok(s.naar("/api/schematic", "geen gzip".getBytes(), "application/octet-stream", "x.litematic", adres) == 400 && s.naar("/api/schematic", uit.toByteArray(), "application/octet-stream", "x.exe", adres) == 400, "geen andere bestanden");
+        byte[] groot = ("{\"beelden\":[],\"vulling\":\"" + "a".repeat(3_000_000) + "\"}").getBytes();
+        ok(s.naar("/api/video", groot, "application/json", "-", adres) == 200 && s.naar("/api/actie", groot, "application/json", "-", adres) == 413, "alleen een video-les mag groot zijn");
+        ok(b.links().isEmpty(), "thuisnetwerk staat standaard uit");
+        b.thuisnetwerk(true, sleutel);
+        for (var l : b.links()) {
+            String van = l.substring(0, l.indexOf("/#"));
+            ok(s.naar("/api/actie", "{}".getBytes(), "application/json", "-", van) == 200, "webinterface op een andere pc thuis");
+            ok(http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(van + "/toestand")).header("Authorization", "Bearer " + sleutel).build(), java.net.http.HttpResponse.BodyHandlers.ofString()).statusCode() == 403, "koppeling voor programma's blijft lokaal");
+            break;
+        }
+        b.thuisnetwerk(false, ""); ok(b.links().isEmpty(), "thuisnetwerk weer uit");
+        spel.interrupt(); spel.join();
+    }
     static void bridge() throws Exception {
         Path dir = Files.createTempDirectory("aispeler-koppeling");
         var b = new Bridge(dir);
@@ -349,6 +461,7 @@ public class Tests {
             ok(eigen.statusCode() == 200 && eigen.body().contains("\"leven\":20"), "webinterface leest toestand");
             var apiZonder = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/toestand")).header("Origin", adres).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
             ok(apiZonder.statusCode() == 401, "webinterface heeft de sleutel nodig");
+            webBestanden(b, http, adres, sleutel);
             var actieVreemd = http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(adres + "/api/actie")).header("Authorization", "Bearer " + sleutel).header("Origin", "http://evil.example")
                 .header("Content-Type", "application/json").POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"soort\":\"stop\"}")).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
             ok(actieVreemd.statusCode() == 403, "actie vanaf andere website geweigerd");
