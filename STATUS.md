@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.55
+
+- Aanleiding uit het spel: de shovel-opdracht op 0.15.51 mislukte (crafting table 30 keer op dezelfde plek, noodplan werd een gear set, vast onder de grond).
+- Aangepast: `Workbench.Craft` (`NOSPOT`), `Plan.enlarges`, `GearSet.reserved`, `DigOut.first` en de trap als tweede poging, `Resources.Deep` (eerst boven).
+- `eigen` in gearorder.json is de gear die de speler al had, dus juist niet van de bot; `gemaakt` is wat de bot maakte.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-24 0.15.54
 
 - Aanleiding uit het spel: 3 van de 4 paren in de eigen opslag waren losse chests. `PlaceAt.facing` dwingt de kijkrichting af, `OwnStore.joined/redo` herkent en herstelt losse paren.

@@ -47,12 +47,15 @@ public final class Brain {
         var steps = new ArrayList<>(p.steps());
         // Geen vragen tijdens een opdracht (timon wil dat hij doorloopt): een vraag uit de nieuwe aanpak laat ik weg.
         steps.removeIf(st -> st instanceof Plan.Vraag);
+        // Een nieuwe aanpak helpt de mislukte stap, maar maakt de opdracht nooit groter (24-12: een shovel werd een hele gear set).
+        var asked = plan.steps(); if (steps.removeIf(st -> Plan.enlarges(st, asked))) Log.d("MEEKIJKEN", "stap uit de nieuwe aanpak weggelaten: die maakt de opdracht groter");
         if (steps.isEmpty()) { waitingHelp = true; unhelped(""); return; }
         // De mislukte stap daarna opnieuw: anders zei hij "Klaar" terwijl het eigenlijke werk nooit gebeurde.
         steps.addAll(plan.steps().subList(Math.min(step, plan.steps().size()), plan.steps().size()));
-        recovering = p.steps().size(); coachReset();
+        var extraSteps = steps.subList(0, steps.size() - (plan.steps().size() - Math.min(step, plan.steps().size()))).stream().map(Plan.Step::titel).toList();
+        recovering = extraSteps.size(); coachReset();
         plan = new Plan(steps, plan.uitleg(), null); step = 0; task = null; extra.clear(); hands.settle();
-        say.accept("Nieuwe aanpak: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse("")
+        say.accept("Nieuwe aanpak: " + String.join(" → ", extraSteps)
             + (p.uitleg() == null || p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")"));
     }
     /** Geen oplossing: pauzeren zoals vroeger, met de reden. */

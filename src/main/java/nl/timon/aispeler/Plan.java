@@ -215,6 +215,17 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         }
         var one = gearOrder(text); return one == null ? List.of() : List.of(one);
     }
+    /** Maakt deze stap uit een noodplan de opdracht groter? Hele klussen en gear maken mag alleen als jij er zelf om vroeg. */
+    static boolean enlarges(Step s, List<Step> asked) {
+        if (asked.contains(s)) return false;
+        return switch (s) {
+            case GearSet g -> true; case Uitrusting u -> true; case Netherite n -> true; case Boeken b -> true; case EigenOpslag o -> true;
+            case Materialen m -> true; case Lijst l -> true; case Verkoop v -> true; case Koop k -> true; case Wegleggen w -> true; case Graaf g -> true;
+            case Maak m -> m.aantal() > 64 || m.item() != null && m.item().matches("(minecraft:)?(diamond|netherite)_.*");
+            case Mijn m -> m.aantal() > 16;
+            default -> false;
+        };
+    }
     /** De eigen opslag van de bot bij de base. kijk: alleen zeggen waar hij komt. */
     record EigenOpslag(int aantal, boolean kijk, Pos plek) implements Step { public String titel() { return kijk ? "Plek zoeken voor mijn eigen opslag" : "Eigen opslag bouwen: " + aantal + " dubbele kisten"; } }
     /** "bouw eigen opslag", "bouw eigen opslag van 14 dubbele kisten op x y z", "waar komt je eigen opslag", of null. */

@@ -1229,6 +1229,10 @@ public class Tests {
         ok(GearSet.needed("minecraft:diamond") && GearSet.needed("minecraft:stick") && GearSet.needed("minecraft:oak_log") && !GearSet.needed("minecraft:prismarine_shard") && !GearSet.needed("minecraft:glass"), "vóór het minen: alleen meenemen wat de opdracht gebruikt");
         ok(OwnStore.redoHalf(true, true, true, false, false) == 0 && OwnStore.redoHalf(true, true, false, true, true) == 2 && OwnStore.redoHalf(true, true, false, true, false) == 2
             && OwnStore.redoHalf(true, true, false, false, true) == 1 && OwnStore.redoHalf(true, false, false, true, false) == 0 && OwnStore.redoHalf(false, true, false, false, false) == 2 && OwnStore.redoHalf(false, false, false, false, false) == 0, "eigen opslag: losse chests naast elkaar herstellen, goede dubbele kisten laten staan");
+        var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
+        ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
+            && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");
+        ok(DigOut.first(36, 5, 64) && DigOut.first(5, 200, 60) && !DigOut.first(3, 10, 30) && !DigOut.first(2, 100, 20), "reis van onder de grond: eerst naar boven, behalve naar een plek hier beneden");
         Gear.wish(null, null); ok(Gear.lacks("shovel", Map.of("minecraft:efficiency", 5, unb, 3)).isEmpty(), "na de opdracht geldt de gewone lijst weer");
     }
     static void coach() {

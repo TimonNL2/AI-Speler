@@ -124,7 +124,7 @@ final class Skills {
         int best = -1; double bestScore = 1.0001;
         for (int i = 0; i < 36; i++) {
             var s = inv.getItem(i);
-            if (s.isEmpty() || !nood && mine(s)) continue;
+            if (s.isEmpty() || !nood && (mine(s) || GearSet.reserved(c, s))) continue;
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Resources.Kit.spare(s)) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
@@ -2220,6 +2220,10 @@ final class Skills {
                 var feet = c.player.blockPosition();
                 // Een ingang die je onthield ("farm ingang", "farm ingang 2", "hal ingang 1" ...): precies langs die punten
                 // naar binnen, en andersom weer naar buiten (gezien: de villager hall en de xp farm zijn alleen zo te bereiken).
+                // Diep onder de grond (in mijn eigen gang): eerst naar boven, vóór elke andere route (24-12: "ga naar" lukte niet vanaf y 28).
+                if (!triedOut && DigOut.first(feet, to) && DigOut.deep(c) && !DigOut.hopeless(feet)) {
+                    triedOut = true; Log.d("UITGANG", "diep onder de grond: eerst naar boven"); inner = new Optional(DigOut.toSurface(), "Naar boven"); goingOut = true; return Status.BUSY;
+                }
                 if (!noChain) { noChain = true; var ch = chainFor(c, feet, to); if (ch != null) { inner = ch; return Status.BUSY; } }
                 // Eerst: heb jij hier ooit een weg gelopen of gevlogen? Dan die volgen.
                 if (!triedRoute) {
@@ -2235,7 +2239,7 @@ final class Skills {
                     triedOut = true;
                     var out = outside(c, to);
                     // Diep onder de grond en het doel ligt boven: door de grot terugvliegen liep dood (24-12), dus zelf recht naar boven.
-                    if (out == null && to.getY() - feet.getY() >= 12 && DigOut.deep(c) && !DigOut.hopeless(feet)) {
+                    if (out == null && DigOut.first(feet, to) && DigOut.deep(c) && !DigOut.hopeless(feet)) {
                         Log.d("UITGANG", "diep onder de grond: eerst naar boven"); inner = new Optional(DigOut.toSurface(), "Naar boven"); goingOut = true; return Status.BUSY;
                     }
                     if (out != null) { Log.d("LOPEN", "dak boven mij: eerst naar buiten bij " + out.toShortString()); inner = new Optional(new Walk(out, .8, "buiten"), "Naar buiten"); goingOut = true; return Status.BUSY; }
@@ -2377,7 +2381,7 @@ final class Skills {
         private DigOut out; private int outs;
         private boolean digOut(Minecraft c, Hands h) {
             if (outs >= 2 || DigOut.hopeless(c.player.blockPosition())) return false;
-            outs++; out = to.getY() - c.player.getBlockY() >= 12 ? DigOut.best(c) : new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
+            outs++; out = DigOut.first(c.player.blockPosition(), to) ? DigOut.best(c) : new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
             Log.d("UITGANG", "geen vrije weg naar " + to.toShortString() + ": eerst uit het gat"); return true;
         }
         public Status tick(Minecraft c, Hands h) {
@@ -2869,10 +2873,10 @@ final class Skills {
         return null;
     }
     /** Waar ik hier een werkbank neerzet, of null. Onder de grond alleen waar ik vanaf mijn plek bij kan. */
-    static BlockPos tableSpot(Minecraft c) {
-        if (!Resources.Kit.below(c)) { var s = freeSpot(c); return s != null ? s : tightSpot(c); }
-        var t = tightSpot(c); if (t != null) return t;
-        var s = freeSpot(c); return s != null && placeAim(c, s) != null ? s : null;
+    static BlockPos tableSpot(Minecraft c, Set<BlockPos> skip) {
+        if (!Resources.Kit.below(c)) { var s = freeSpot(c, skip); return s != null ? s : tightSpot(c, skip); }
+        var t = tightSpot(c, skip); if (t != null) return t;
+        var s = freeSpot(c, skip); return s != null && placeAim(c, s) != null ? s : null;
     }
     /** In een smalle gang zonder plek: op ooghoogte één blok uit de wand hakken, daar past de werkbank in. Null = kan hier niet. */
     static Task niche(Minecraft c) {
@@ -2886,10 +2890,10 @@ final class Skills {
         return null;
     }
     /** Een plek voor een werkbank in een smalle gang of trap: direct naast mij, ook een trede hoger of lager. */
-    static BlockPos tightSpot(Minecraft c) {
+    static BlockPos tightSpot(Minecraft c, Set<BlockPos> skip) {
         var lvl = c.level; var f = c.player.blockPosition(); var body = c.player.getBoundingBox();
         for (int dy : new int[] { 0, 1, -1 }) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            var p = f.relative(d).above(dy); var s = lvl.getBlockState(p); var under = lvl.getBlockState(p.below());
+            var p = f.relative(d).above(dy); var s = lvl.getBlockState(p); var under = lvl.getBlockState(p.below()); if (skip.contains(p)) continue;
             if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || under.getCollisionShape(lvl, p.below()).isEmpty()) continue;
             if (lvl.getBlockEntity(p.below()) != null || World.usable(under) || body.intersects(new AABB(p))) continue;
             // Alleen een plek die ik hiervandaan echt kan aanklikken (gezien 24-12: een plek achter deepslate).

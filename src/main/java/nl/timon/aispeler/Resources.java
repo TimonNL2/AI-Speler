@@ -743,7 +743,7 @@ final class Resources {
     static final class Deep implements Skills.Task {
         static final int AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
-        private int phase, start = -1, spots, spent0 = -1; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
+        private int phase, start = -1, spots, spent0 = -1, climbs; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
         Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); }
@@ -792,6 +792,11 @@ final class Resources {
                         if (Kit.uses(c, block)[0] < 10) return Skills.Status.fail("Ik heb geen goede pickaxe voor " + name() + " en ik kan er geen maken.");
                         return Skills.Status.BUSY; }
                     if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; phase = 1; return Skills.Status.BUSY; }
+                    // Nog in een oude gang: eerst naar boven. Anders keurt hij vanaf hier elke plek af (24-12: alle plekken in 0,2 s).
+                    if (DigOut.deep(c)) {
+                        if (climbs++ >= 2) return Skills.Status.fail("Ik zit nog onder de grond bij " + c.player.blockPosition().toShortString() + " en kom niet boven.");
+                        kit = new Skills.Optional(DigOut.toSurface(), "Eerst naar boven"); return Skills.Status.BUSY;
+                    }
                     if (todo.isEmpty() || spots >= 3) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
                     Log.d("GRAVEN", "mijnplek proberen bij " + entry.getX() + " " + entry.getZ());

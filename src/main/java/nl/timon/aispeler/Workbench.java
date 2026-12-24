@@ -47,7 +47,8 @@ final class Workbench {
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
         final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private Skills.Task sub; private int approach;
-        private net.minecraft.core.BlockPos toTable;
+        private net.minecraft.core.BlockPos toTable, spotWas; private int misses;
+        private static final Map<BlockPos, Long> NOSPOT = new java.util.concurrent.ConcurrentHashMap<>();
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -76,6 +77,7 @@ final class Workbench {
                 if (wait++ % 20 == 0) h.tap(c, Hands.Key.INVENTARIS);
                 return wait > 80 ? Skills.Status.fail("Inventaris ging niet open.") : Skills.Status.BUSY;
             }
+            if (spotWas != null && World.id(c.level.getBlockState(spotWas)).equals("minecraft:crafting_table")) { OWN.add(spotWas); Brain.note("Eigen werkbank neergezet op " + spotWas.toShortString() + "."); spotWas = null; }
             // Een werkbank: binnen bereik openen, anders erheen, anders er een neerzetten.
             // Onder de grond met een eigen werkbank bij me: niet door het gesteente naar een werkbank verderop.
             var table = findTable(c, 5);
@@ -101,13 +103,14 @@ final class Workbench {
                     }
                     return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
                 }
-                var spot = Skills.tableSpot(c);
+                // Kwam de vorige er niet te staan: die plek een minuut overslaan (24-12: 30 keer dezelfde plek in 10 s).
+                if (spotWas != null) { NOSPOT.put(spotWas, System.currentTimeMillis()); Log.d("CRAFT", "werkbank kwam niet op " + spotWas.toShortString() + ", ik neem een andere plek"); spotWas = null; if (++misses > 4) return Skills.Status.fail("De crafting table neerzetten lukte hier niet."); }
+                NOSPOT.values().removeIf(at -> System.currentTimeMillis() - at > 60_000);
+                var spot = Skills.tableSpot(c, NOSPOT.keySet());
                 if (spot == null && !dugNiche && Resources.Kit.below(c)) { dugNiche = true; sub = Skills.niche(c); if (sub != null) { Log.d("CRAFT", "geen plek voor de werkbank: ik hak er een in de wand"); return Skills.Status.BUSY; } }
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
-                OWN.add(spot.immutable());
-                Brain.note("Eigen werkbank neergezet op " + spot.toShortString() + ".");
-                sub = new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank");
+                spotWas = spot.immutable(); sub = new Skills.Optional(new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank"), "Werkbank neerzetten");
                 return Skills.Status.BUSY;
             }
             Vec3 aim = World.aimUse(c, table, Skills.REACH);

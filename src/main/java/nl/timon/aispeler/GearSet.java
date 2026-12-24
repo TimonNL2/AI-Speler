@@ -128,6 +128,7 @@ final class GearSet implements Skills.Task {
             else for (var s : Gear.all(c)) if (valuable(s)) st.eigen.merge(sig(s), 1, Integer::sum);
         }
         Owned.start(order.verder() && old != null || same ? st.gemaakt : null); Owned.changed = this::save;
+        one = st.stuk != null; deliver = one || st.extra ? Set.copyOf(pcs()) : Set.of();
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
         var pcs = pcs(); int left = st.aantal - st.klaar, n = pcs.size() * left;
         int dia = 0; for (var p : pcs) dia += left * diamonds(p);
@@ -231,7 +232,7 @@ final class GearSet implements Skills.Task {
             }
         }
         // Losse gear of books van een ander in de inventaris: eerst in een kist, anders weet ik straks niet welk stuk van mij is.
-        if (!gearDone && !st.thuis && count(c, this::foreign) > 0 && f("andere gear wegleggen") < 2) { fails.merge("andere gear wegleggen", 1, Integer::sum); start("andere gear wegleggen", new Skills.Seq(List.of(new Skills.Optional(new OwnStore(b, s -> OwnStore.book(s) && foreign(s)), "Losse books in mijn eigen opslag"), new Skills.Optional(b.gearStore(c, s -> !OwnStore.book(s) && foreign(s)), "Gear die niet van mij is in een kist")))); return Skills.Status.BUSY; }
+        if (!gearDone && !st.thuis && count(c, this::foreign) > 0 && f("andere gear wegleggen") < 2) { fails.merge("andere gear wegleggen", 1, Integer::sum); start("andere gear wegleggen", new Skills.Optional(new OwnStore(b, this::foreign), "Losse gear en books in mijn eigen opslag")); return Skills.Status.BUSY; }
         // Eerst iets om mee te hakken en te slaan (een vers account heeft niets, en timons netherite mag niet).
         if (!gearDone && !st.thuis && !Resources.hasPickaxe() && f("pickaxe maken") < 2) { fails.merge("pickaxe maken", 1, Integer::sum); start("pickaxe maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_pickaxe", 1)), "Iron pickaxe maken")); return Skills.Status.BUSY; }
         if (!gearDone && !st.thuis && count(c, s -> Gear.id(s).endsWith("_sword") && !Skills.mine(s)) == 0 && f("zwaard maken") < 2) { fails.merge("zwaard maken", 1, Integer::sum); start("zwaard maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_sword", 1)), "Iron sword maken")); return Skills.Status.BUSY; }
@@ -359,6 +360,12 @@ final class GearSet implements Skills.Task {
         if (st.armor && c.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()) { if (fails.merge("set aantrekken", 1, Integer::sum) > 3) return cancelTrip("ik kreeg de diamond armor niet aan"); start("set aantrekken", new Gear.Wear()); return Skills.Status.BUSY; }
         st.thuis = true; ready = true; save();
         return null;
+    }
+    /** Hier hak ik niet mee zolang de opdracht loopt: het stuk dat jij krijgt (en jouw stuk van dezelfde soort). Een pickaxe blokkeer ik
+     * alleen als ik hem zelf voor jou maakte, want zonder pickaxe kan ik niet minen. */
+    static volatile Set<String> deliver = Set.of(); static volatile boolean one;
+    static boolean reserved(Minecraft c, ItemStack s) {
+        return Owned.active() && s.isDamageableItem() && deliver.contains(Gear.id(s)) && (one && !Gear.id(s).endsWith("_pickaxe") || Owned.enchanted(s) && Owned.owns(c, s));
     }
     /** Wat een mijnreis alleen maar vol maakt: eten boven de grootste stapel, en wat de opdracht niet gebruikt. */
     static boolean needless(ItemStack s) {

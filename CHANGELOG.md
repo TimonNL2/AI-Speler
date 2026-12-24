@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.55
+
+- Een gear-opdracht hakt niet meer met het stuk dat jij krijgt, en ook niet met jouw shovel, axe of hoe van dezelfde soort.
+- Bedenkt hij na een fout een nieuwe aanpak, dan kan die de opdracht niet meer groter maken (een shovel werd een hele gear set).
+- Losse gear die niet bij de opdracht hoort gaat in zijn eigen opslag, niet meer in jouw kisten.
+- Crafting table: lukt een plek niet, dan kiest hij een andere. Hij meldt hem pas als hij er echt staat.
+- Elke reis die diep onder de grond begint, start met naar boven gaan. Vindt hij recht omhoog niets veiligs, dan hakt hij een trap.
+
 ## 0.15.54
 
 - Eigen opslag: hij zet beide helften neer met dezelfde kijkrichting, zodat het echte dubbele kisten worden.

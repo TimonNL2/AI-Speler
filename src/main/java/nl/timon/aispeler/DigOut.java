@@ -88,6 +88,9 @@ final class DigOut implements Skills.Task {
         var me = c.player.blockPosition();
         return c.level.dimension().identifier().toString().equals("minecraft:overworld") && me.getY() < 56 && ground(c, me.getX(), me.getZ()) - me.getY() >= 12;
     }
+    /** Ligt het doel niet meer hier onder de grond, dan begint de reis met naar boven gaan. dy: hoeveel hoger, far: hoe ver opzij. */
+    static boolean first(int dy, double far, int toY) { return dy >= 12 || far > 24 && toY >= 50; }
+    static boolean first(BlockPos me, BlockPos to) { return first(to.getY() - me.getY(), Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()), to.getY()); }
     private Search search; private List<BlockPos> path; private int i = 1, tries, dug; private boolean noOpen, noStairs, stairs; private Skills.Task sub; private boolean mining;
     private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
     public String titel() { return up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
@@ -151,6 +154,11 @@ final class DigOut implements Skills.Task {
                     sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Resources.TunnelTo(new BlockPos(me.getX(), ground(c, me.getX(), me.getZ()), me.getZ()))));
                 }
                 return Skills.Status.BUSY;
+            }
+            // Recht omhoog vindt hij niets veiligs: dan een trap, die zoekt veel verder opzij (24-12: opgegeven op y -26).
+            if (r < 0 && up && !noStairs) {
+                noStairs = stairs = true; search = null; Log.d("UITGANG", "geen weg omhoog gevonden: ik zoek een trap naar boven");
+                sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Resources.TunnelTo(new BlockPos(me.getX(), ground(c, me.getX(), me.getZ()), me.getZ())))); return Skills.Status.BUSY;
             }
             if (r < 0) { Log.d("UITGANG", "geen veilige weg naar buiten vanaf " + me.toShortString()); return Skills.Status.fail("Ik vind geen veilige weg uit het gat bij " + me.toShortString() + "."); }
             path = search.path.stream().map(a -> new BlockPos(a[0], a[1], a[2])).toList(); search = null; i = 1;
