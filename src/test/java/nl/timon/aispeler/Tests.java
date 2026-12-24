@@ -947,6 +947,17 @@ public class Tests {
                 ok(rand != null && rand.getLast()[0] == -3 && WorldMap.shore(new int[] { 0, 1, 0 }, vrij, q -> 0, 10, 40_000) == null, "alleen land naast lava: dan dat; geen land: null");
             }
             ok(WorldMap.dimOf("minecraft_the_nether.bin.gz").equals("minecraft:the_nether") && WorldMap.dimOf("minecraft_overworld.bin.gz").equals("minecraft:overworld"), "de kaart van de nether wordt teruggevonden na een herstart");
+            {   // De lijn volgen: hoogte hoort bij hoe ver ik vooruit ben; het stuurpunt ligt iets verder en nooit voorbij het eind.
+                double[] la = { 0, 10, 0 }, lb = { 10, 20, 0 };
+                var g = Skills.Fly.onLine(la, lb, new double[] { 5, 10, 1 }, 2);
+                var e = Skills.Fly.onLine(la, lb, new double[] { 9.9, 20, 0 }, 5);
+                var up = Skills.Fly.onLine(new double[] { 0, 0, 0 }, new double[] { 0, 8, 0 }, new double[] { 0, 4, 0 }, 2);
+                ok(Math.abs(g[1] - 15) < 1e-6 && Math.abs(g[2]) < 1e-6 && g[3] > 6 && g[4] > 16 && e[3] == 10 && e[4] == 20 && Math.abs(up[1] - 4) < 1e-6 && Math.abs(up[4] - 6) < 1e-6, "vliegen langs de lijn");
+                // Onder een plafond met een rand: de route houdt mijn hele lengte vrij.
+                long[] dak = new long[64]; for (int y = 6; y < 10; y++) for (int z = 0; z < 16; z++) for (int x = 6; x < 10; x++) { int i = y << 8 | z << 4 | x; dak[i >> 6] |= 1L << (i & 63); }
+                WorldMap.map("test:dak").put(WorldMap.key(0, 0, 0), new WorldMap.Section(dak, new long[64]));
+                ok(!WorldMap.clear("test:dak", new int[] { 2, 5, 8 }, new int[] { 14, 5, 8 }) && WorldMap.clear("test:dak", new int[] { 2, 4, 8 }, new int[] { 14, 4, 8 }) && WorldMap.clear("test:dak", new int[] { 2, 10, 8 }, new int[] { 14, 10, 8 }), "onder en over een dakrand met mijn hele lengte");
+            }
             {   // Gangstappen samen: recht 3, trap 2, bocht niet.
                 var pt = List.of(new int[][] { { 0, 0, 0 }, { 1, 0, 0 }, { 2, 0, 0 }, { 3, 0, 0 }, { 4, 0, 0 }, { 4, 0, 1 }, { 4, -1, 2 }, { 4, -2, 3 }, { 4, -3, 4 } });
                 ok(Resources.Dig.batchEnd(pt, 1, 3) == 3 && Resources.Dig.batchEnd(pt, 4, 3) == 4 && Resources.Dig.batchEnd(pt, 5, 3) == 5 && Resources.Dig.batchEnd(pt, 6, 3) == 7 && Resources.Dig.batchEnd(pt, 8, 3) == 8 && Resources.Dig.batchEnd(pt, 1, 1) == 1, "gangstappen samen hakken");

@@ -326,12 +326,15 @@ public final class WorldMap {
         // Een blok afstand van lava en vuur, ook van een lavafall naast de route (gezien 23-12: dwars erdoor, dood in het lavameer).
         for (int x = x0 - 1; x <= x0 + s; x++) for (int y = y0 - 1; y <= y0 + s; y++) for (int z = z0 - 1; z <= z0 + s; z++)
             if (danger(dim, x, y, z)) return -1;
+        // Muren, plafonds en randen er vlak naast, boven of onder: mag, maar liever met een blok ruimte rondom.
+        boolean tight = false;
+        for (int x = x0 - 1; x <= x0 + s && !tight; x++) for (int y = y0 - 1; y <= y0 + s && !tight; y++) for (int z = z0 - 1; z <= z0 + s && !tight; z++) { var so = solid(dim, x, y, z); tight = so != null && so; }
         // Lava onder de cel: minder dan 5 blocks erboven niet, daarboven iets liever nog wat hoger.
         int gap = 10;
         for (int[] q : new int[][] { { x0, z0 }, { x0 + 1, z0 + 1 }, { x0 + 1, z0 }, { x0, z0 + 1 } }) gap = Math.min(gap, lavaGap(dim, q[0], y0, q[1], 10));
         if (gap < ABOVE_LAVA) return LOW;
         if (gap < 8) return 3;
-        return wet ? 6 : unknown ? 2.5 : 1; // onder water vliegen is traag en hij kan er blijven hangen
+        return wet ? 6 : unknown ? 2.5 : tight ? 1.6 : 1; // onder water vliegen is traag en hij kan er blijven hangen
     }
     /** Gevaar op of vlak naast dit punt, of lava eronder zonder vloer ertussen. */
     static boolean hot(String dim, int x, int y, int z) {
@@ -366,7 +369,10 @@ public final class WorldMap {
                 var q = new int[] { p[0] + dx, p[1] + dy, p[2] + dz };
                 if (Math.abs(q[0] - from[0]) > 40 || Math.abs(q[1] - from[1]) > 40 || Math.abs(q[2] - from[2]) > 40 || !fr.test(q)) continue;
                 if (dx != 0 && dz != 0 && !(fr.test(new int[] { p[0] + dx, p[1], p[2] }) && fr.test(new int[] { p[0], p[1], p[2] + dz }))) continue;
-                double ng = gn + Math.sqrt(dx * dx + dy * dy + dz * dz) + (wet.test(q) ? 4 : 0); long k = id.applyAsLong(q);
+                double ng = gn + Math.sqrt(dx * dx + dy * dy + dz * dz) + (wet.test(q) ? 4 : 0);
+                // Liever niet strak langs een muur of onder een rand door.
+                for (int[] o : new int[][] { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 } }) if (!fr.test(new int[] { q[0] + o[0], q[1] + o[1], q[2] + o[2] })) { ng += .4; break; }
+                long k = id.applyAsLong(q);
                 if (ng < g.getOrDefault(k, Double.MAX_VALUE) - 1e-9) { g.put(k, ng); prev.put(k, n); open.add(new E(k, ng + h.applyAsDouble(q))); }
             }
         }
@@ -411,7 +417,7 @@ public final class WorldMap {
             double t = steps == 0 ? 0 : (double) i / steps;
             double x = a[0] + .5 + dx * t, y = a[1] + dy * t, z = a[2] + .5 + dz * t;
             // Met de breedte van mijn lichaam, niet alleen de middellijn (gezien: hij schampte een boom en bleef ertegenaan vliegen).
-            for (double ow : new double[] { -.35, .35 }) for (double od : new double[] { -.35, .35 }) for (double oy : new double[] { 0, .9, 1.75 }) {
+            for (double ow : new double[] { -.45, .45 }) for (double od : new double[] { -.45, .45 }) for (double oy : new double[] { 0, .9, 1.95 }) {
                 int bx = (int) Math.floor(x + ow), by = (int) Math.floor(y + oy), bz = (int) Math.floor(z + od);
                 var so = solid(dim, bx, by, bz);
                 if (so == null && unknownBlocks) return false;

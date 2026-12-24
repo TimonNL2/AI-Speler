@@ -1544,6 +1544,31 @@ final class Skills {
         /** Hoe precies (horizontaal) ik er moet zijn: standaard 0,6; in een schacht van één blok 0,15. */
         double precision = .6;
         Fly precise(double p) { precision = p; return this; }
+        /** Een stuk van een geplande route: de lijn is al nagekeken. Anders zoek ik zelf een weg als de rechte lijn niet vrij is. */
+        boolean raw;
+        private Task detour; private int detours, lineCheck, wallT; private Vec3 lineFrom;
+        /** Waar op de lijn a-b ik ben en waar ik heen stuur: {punt op de lijn x, y, z, stuurpunt x, y, z}. Het stuurpunt ligt lead
+         * blokken verder. Op de horizontale voortgang gemeten: stijgen en dalen moet gelijk op gaan met vooruitgaan. */
+        static double[] onLine(double[] a, double[] b, double[] p, double lead) {
+            double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], flat = Math.hypot(dx, dz), len = Math.sqrt(flat * flat + dy * dy);
+            double t = len < 1e-6 ? 1 : flat > 1 ? ((p[0] - a[0]) * dx + (p[2] - a[2]) * dz) / (flat * flat) : ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy + (p[2] - a[2]) * dz) / (len * len);
+            t = Math.max(0, Math.min(1, t));
+            double u = len < 1e-6 ? 1 : Math.min(1, t + lead / len);
+            return new double[] { a[0] + dx * t, a[1] + dy * t, a[2] + dz * t, a[0] + dx * u, a[1] + dy * u, a[2] + dz * u };
+        }
+        /** Kan ik hier al vooruit terwijl ik nog niet op de hoogte van de lijn zit? Mijn hele hitbox, de komende blokken, en alles
+         * tussen mijn hoogte en de lijn (anders kom ik onder een dakrand uit en stijg ik ertegenaan). */
+        private boolean roomToLine(Minecraft c, Vec3 dir, double far) {
+            var p = c.player; var box = p.getBoundingBox().deflate(.02);
+            double fx = target.x - lineFrom.x, fz = target.z - lineFrom.z, flat = Math.hypot(fx, fz); if (flat < 1e-6) return true;
+            for (double k = .5; k <= far; k += .5) {
+                double x = p.getX() + dir.x * k, z = p.getZ() + dir.z * k;
+                double t = Math.max(0, Math.min(1, ((x - lineFrom.x) * fx + (z - lineFrom.z) * fz) / (flat * flat)));
+                double y = lineFrom.y + (target.y - lineFrom.y) * t;
+                if (!c.level.noCollision(p, box.move(dir.x * k, 0, dir.z * k).expandTowards(0, y - p.getY(), 0))) return false;
+            }
+            return true;
+        }
         /** Naar een vast punt. */
         static Fly to(Minecraft c, int x, int y, int z, String title) {
             var p = c.player;
@@ -1610,6 +1635,20 @@ final class Skills {
                     return Status.fail("Lava of vuur op mijn vliegroute; ik zoek een andere weg.");
                 }
             }
+            // Eerst uitproberen met mijn hele hitbox: is de rechte lijn niet vrij (muur, plafond, dakrand), dan een route eromheen.
+            if (detour != null) {
+                var ds = detour.tick(c, h);
+                if (ds.state() != State.BEZIG) detour = null;
+                return ds;
+            }
+            if (!raw && !escaping && detours < 3 && lineCheck++ % 5 == 0 && p.position().distanceTo(target) > 1.5 && !FlyRoute.bodyFree(c, target, 48)) {
+                detours++; stop(c, h);
+                detour = FlyRoute.of(c, BlockPos.containing(target), title);
+                if (detour instanceof Fly f) f.precise(precision); else ((FlyRoute) detour).precise(precision);
+                Log.d("VLIEGROUTE", "rechte lijn niet vrij naar " + BlockPos.containing(target).toShortString() + ": eromheen");
+                return Status.BUSY;
+            }
+            if (lineFrom == null || p.position().distanceTo(lineFrom) > 4 && offLine(p.position(), lineFrom, target) > 3) lineFrom = p.position();
             // Hoger of lager kan niet (plafond of grond): dan is de juiste plek horizontaal goed genoeg.
             if (ey > .3 && p.verticalCollision && p.getDeltaMovement().y >= -0.01) blockedUp++; else if (ey <= .3) blockedUp = 0;
             if (ey < -.3 && p.onGround()) blockedDown++; else if (ey >= -.3) blockedDown = 0;
@@ -1631,22 +1670,38 @@ final class Skills {
             }
             prevV = v;
             double brake = through && Math.abs(ey) < 1.5 ? 0 : brakeDistance(sp, glide) + .3;
-            if (hd > 4) turn(c, Math.toDegrees(Math.atan2(-ex, ez)), 0, 3);
+            // De lijn zelf volgen, niet alleen het eindpunt: vooruit en omhoog gaan elk op hun eigen snelheid, dus anders vliegt hij
+            // een boog naast de nagekeken lijn (gezien 24-12: tegen muren en dakranden in de nether).
+            double sx = ex, sy = ey, sz = ez, gapY = 0;
+            if (!escaping) {
+                double[] pos = { p.getX(), p.getY(), p.getZ() }, a = { lineFrom.x, lineFrom.y, lineFrom.z }, b = { target.x, target.y, target.z };
+                var g = onLine(a, b, pos, Math.max(2, sp * 3));
+                if (!FlyRoute.bodyFree(c, new Vec3(g[3], g[4], g[5]), 6)) { var n = onLine(a, b, pos, .4); g[3] = n[3]; g[4] = n[4]; g[5] = n[5]; }
+                sx = g[3] - pos[0]; sy = g[4] - pos[1]; sz = g[5] - pos[2]; gapY = g[1] - pos[1];
+            }
+            double sd = Math.hypot(sx, sz);
+            if (hd > 4 && sd > .2) turn(c, Math.toDegrees(Math.atan2(-sx, sz)), 0, 3);
             // Bewegen ten opzichte van waar je kijkt (vooruit, achteruit, opzij), dus dichtbij niet omdraaien.
             double yr = Math.toRadians(p.getYRot());
-            double fwd = -Math.sin(yr) * ex + Math.cos(yr) * ez, right = -Math.cos(yr) * ex - Math.sin(yr) * ez;
+            double fwd = -Math.sin(yr) * sx + Math.cos(yr) * sz, right = -Math.cos(yr) * sx - Math.sin(yr) * sz;
             boolean go = hd > Math.max(Math.min(.35, precision), brake);
-            h.hold(c, Hands.Key.VOORUIT, go && fwd > .3 * hd && fwd > .25);
-            h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -.3 * hd && fwd < -.25);
-            h.hold(c, Hands.Key.RECHTS, go && right > .3 * hd && right > .25);
-            h.hold(c, Hands.Key.LINKS, go && right < -.3 * hd && right < -.25);
-            h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * hd);
+            // Nog niet op de hoogte van de lijn en daar is geen ruimte: eerst stijgen of dalen, dan pas vooruit.
+            if (go && !escaping && Math.abs(gapY) > .4 && sd > .1 && !roomToLine(c, new Vec3(sx / sd, 0, sz / sd), Math.min(hd, 3 + brakeDistance(sp, glide)))) go = false;
+            double dead = Math.min(.25, sd * .5);
+            h.hold(c, Hands.Key.VOORUIT, go && fwd > .3 * sd && fwd > dead);
+            h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -.3 * sd && fwd < -dead);
+            h.hold(c, Hands.Key.RECHTS, go && right > .3 * sd && right > dead);
+            h.hold(c, Hands.Key.LINKS, go && right < -.3 * sd && right < -dead);
+            h.hold(c, Hands.Key.SPRINT, go && hd > 3 && fwd > .9 * sd);
             coasting = !go;
             double vb = Math.abs(v.y) * (creative ? 2.5 : 1.5);
             // Tegen een muur of heuvel: omhoog terwijl je doorvliegt, zoals jij eroverheen vliegt.
-            boolean wall = go && p.horizontalCollision;
-            h.hold(c, Hands.Key.SPRING, wall || !yOk && ey > Math.max(.3, v.y > 0 ? vb : 0));
-            h.hold(c, Hands.Key.SNEAK, !wall && !yOk && ey < -Math.max(.3, v.y < 0 ? vb : 0));
+            // Alleen als dat al even duurt en er boven mij ruimte is, anders duwt hij zichzelf onder een rand vast.
+            if (go && p.horizontalCollision) wallT++; else wallT = 0;
+            boolean wall = wallT > 10 && c.level.noCollision(p, p.getBoundingBox().deflate(.02).expandTowards(0, 1.2, 0));
+            boolean climb = Math.abs(sy) > .3 && !(yOk && hd < 1);
+            h.hold(c, Hands.Key.SPRING, wall || climb && sy > Math.max(.3, v.y > 0 ? Math.min(vb, 1.5) : 0));
+            h.hold(c, Hands.Key.SNEAK, !wall && climb && sy < -Math.max(.3, v.y < 0 ? Math.min(vb, 1.5) : 0));
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
@@ -1872,7 +1927,7 @@ final class Skills {
             var from = c.player.blockPosition();
             if (WorldMap.clear(dim, from, to) && bodyFree(c, Vec3.atBottomCenterOf(to), 24)) { var d = new FlyRoute(to, title); d.legs = List.of(to); return d; }
             var near = near(c, to);
-            if (near == null && from.distSqr(to) < 12 * 12) return Fly.to(c, to.getX(), to.getY(), to.getZ(), title);
+            if (near == null && from.distSqr(to) < 12 * 12) { var f = Fly.to(c, to.getX(), to.getY(), to.getZ(), title); f.raw = true; return f; }
             var r = new FlyRoute(to, title);
             if (near != null) { r.legs = near; r.exact = true; Log.d("VLIEGROUTE", "blok voor blok: " + near.size() + " stukken naar " + to.toShortString()); }
             return r;
@@ -1989,15 +2044,15 @@ final class Skills {
             // dan meteen een andere route in plaats van ertegenaan te blijven vliegen (gezien 24-12: een boom in de nether).
             if (Fly.flying(c) && c.player.position().distanceTo(Vec3.atBottomCenterOf(wp)) > 1.5) {
                 if (c.player.horizontalCollision) bumps++; else if (bumps > 0) bumps--;
-                boolean hit = bumps > 10 || !exact && check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
-                if (hit && (replanAt == null || c.player.position().distanceTo(replanAt) > 3 || bumps > 10)) {
+                boolean hit = bumps > 4 || !exact && check % 4 == 0 && !bodyFree(c, Vec3.atBottomCenterOf(wp), 8);
+                if (hit && (replanAt == null || c.player.position().distanceTo(replanAt) > 3 || bumps > 4)) {
                     if (replanAt != null && c.player.position().distanceTo(replanAt) < 3) replans++; else replans = 0;
                     if (replans > 5) { Fly.stop(c, h); return Status.fail("Ik kom er niet door; er zit iets in de weg bij " + c.player.blockPosition().toShortString() + "."); }
-                    Log.d("VLIEGROUTE", (bumps > 10 ? "gebotst" : "blok in de weg") + " bij " + c.player.blockPosition().toShortString() + ": nieuwe route");
+                    Log.d("VLIEGROUTE", (bumps > 4 ? "gebotst" : "blok in de weg") + " bij " + c.player.blockPosition().toShortString() + ": nieuwe route");
                     Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; blocked = true; legs = null; fly = null; return Status.BUSY;
                 }
             }
-            if (fly == null) fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6);
+            if (fly == null) { fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6); fly.raw = true; }
             boolean last = leg == legs.size() - 1;
             var me = c.player.position();
             // Alleen voor een scherpe bocht afremmen; anders op volle vaart langs het punt.
@@ -2007,7 +2062,8 @@ final class Skills {
             }
             // Tussenpunten hoeven niet precies: binnen 1,5 blok is goed genoeg, dan meteen door.
             double pass = fly.through ? Math.max(1.5, c.player.getDeltaMovement().length() * 1.5) : 1.5;
-            if (!last && !exact && me.distanceToSqr(Vec3.atBottomCenterOf(wp)) < pass * pass) { leg++; fly = null; return Status.BUSY; }
+            // Een bocht alleen afsnijden als het volgende stuk van hier af echt vrij is voor mijn hele hitbox.
+            if (!last && !exact && me.distanceToSqr(Vec3.atBottomCenterOf(wp)) < pass * pass && bodyFree(c, Vec3.atBottomCenterOf(legs.get(leg + 1)), 24)) { leg++; fly = null; return Status.BUSY; }
             var s = fly.tick(c, h);
             if (s.state() == State.BEZIG) return s;
             fly = null;

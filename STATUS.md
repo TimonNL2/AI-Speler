@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.15
+
+- Veranderd: `Fly.onLine`, `roomToLine` en `detour` (rechte vluchten buiten de planner om); `WorldMap` met bredere marge en een voorkeur voor ruimte rondom.
+- Getest: bouw en controles.
+- Nog in het spel testen: vliegen op een plek met een laag plafond en randen (niet boven lava), en een stijgende route.
+
 ## 2026-12-24 0.15.14
 
 - Veranderd: `Resources.own` (diamonds, lapis, ancient debris) mag met zelfgraven uit. Bevat 0.15.13.1.
