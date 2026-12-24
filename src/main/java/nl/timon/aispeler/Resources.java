@@ -33,10 +33,18 @@ final class Resources {
             default -> null;
         };
     }
+    /** Zelf een pickaxe maken (gezet door Brain). */
+    static java.util.function.Supplier<Skills.Task> pickaxe;
+    /** Heb ik een pickaxe die ik mag gebruiken en die niet bijna op is? */
+    static boolean hasPickaxe() {
+        var p = net.minecraft.client.Minecraft.getInstance().player; if (p == null) return true;
+        for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); if (Workbench.id(s).endsWith("_pickaxe") && !Skills.mine(s) && s.getMaxDamage() - s.getDamageValue() > 40) return true; }
+        return false;
+    }
     static boolean hasSilk() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
         if (p == null) return false;
-        for (int i = 0; i < 36; i++) if (Skills.silk(p.getInventory().getItem(i))) return true;
+        for (int i = 0; i < 36; i++) if (Skills.lendSilk(p.getInventory().getItem(i))) return true;
         return false;
     }
     /** Hoeveel items één blok oplevert. */

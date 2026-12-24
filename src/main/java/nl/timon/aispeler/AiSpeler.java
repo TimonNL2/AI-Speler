@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.41.1";
+    static final String VERSION = "0.15.42";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -67,6 +67,7 @@ public final class AiSpeler implements ClientModInitializer {
     private int externalLeft;
     private final Map<String, Boolean> externalKeys = new HashMap<>();
 
+    static boolean lendNetherite() { return self != null && self.cfg.netheriteLenen; }
     static boolean digAllowed() { return self != null && self.cfg.zelfGraven; }
     static String prefix() { return self == null ? "@ai" : self.cfg.voorvoegsel; }
     static void question(String q) { lastQuestion = q; }
@@ -869,6 +870,11 @@ public final class AiSpeler implements ClientModInitializer {
             if (r != null) saveEscort(r); else { escort = null; tell("Oké, ik kijk niet meer mee; ik had de plek nog niet gezien."); }
             return;
         }
+        if (low.strip().matches("netherite (tools )?(lenen|gebruiken) (aan|uit)")) {
+            cfg.netheriteLenen = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
+            tell(cfg.netheriteLenen ? "Ik mag nu ook je netherite tools en wapens gebruiken." : "Ik blijf van je netherite tools en wapens af.");
+            return;
+        }
         if (low.strip().matches("zelf (graven|halen|hakken) (aan|uit)")) {
             cfg.zelfGraven = low.strip().endsWith("aan"); Config.write(configDir.resolve("instellingen.json"), cfg);
             var bx = ClientMods.minihudBoxes().stream().findFirst().orElse(null);
@@ -1024,8 +1030,8 @@ public final class AiSpeler implements ClientModInitializer {
         // "craft alle items van deze schematic": direct, zonder taalmodel.
         var mineOrder = lastQuestion == null ? Plan.mineOrder(text) : null;
         if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return; }
-        var gearOrder = lastQuestion == null ? Plan.gearOrder(text) : null;
-        if (gearOrder != null) { start(c, new Plan(List.of(gearOrder), "", null)); return; }
+        var gearOrder = lastQuestion == null ? Plan.gearOrders(text) : List.<Plan.Step>of();
+        if (!gearOrder.isEmpty()) { start(c, new Plan(gearOrder, "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) enchanten( en op de gear zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(false)), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).strip().matches("(boeken|books) op (de |mijn )?gear( zetten)?[.!]?")) { start(c, new Plan(List.of(new Plan.Boeken(true)), "", null)); return; }

@@ -490,7 +490,7 @@ public final class Brain {
         var target = !c.level.getBlockState(head).isAir() ? head : p.blockPosition();
         var st = c.level.getBlockState(target);
         if (!buried) { buried = true; Log.d("VEILIG", "ik stik in " + World.id(st).replace("minecraft:", "") + " bij " + target.toShortString() + ": weghakken"); }
-        int tool = Skills.bestTool(c, st);
+        int tool = Skills.bestTool(c, st, true);
         if (tool >= 0 && tool < 9 && p.getInventory().getSelectedSlot() != tool) hands.hotbar(c, tool);
         Skills.look(c, net.minecraft.world.phys.Vec3.atCenterOf(target), 30);
         hands.hold(c, Hands.Key.AANVAL, true);
@@ -987,6 +987,8 @@ public final class Brain {
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
+        // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
+        Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
         g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
         return g;
@@ -1375,6 +1377,7 @@ public final class Brain {
                 if (need > 0) tasks.add(new Skills.Chop(h.aantal(), h.straal()));
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
+            case Plan.Pak p when Skills.mineId(p.item()) && !AiSpeler.lendNetherite() -> Skills.failing("Je netherite tools pak ik niet. Mag het wel, zeg dan \"" + AiSpeler.prefix() + " netherite lenen aan\".");
             case Plan.Pak p when p.plek() != null -> {
                 // Een vaste kist (coördinaten of naam): precies daar pakken, niet de dichtstbijzijnde (gezien: stone uit een
                 // opslagkist gepakt in plaats van uit de uitvoerkist van de smelter).

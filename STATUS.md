@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.42
+
+- Tijdelijke regel van timon (24-12): de bot gebruikt zijn netherite tools en wapens nu niet, later wel (`netheriteLenen`, standaard uit).
+- Nieuw: `Plan.GearSet.diamond` en `Plan.gearOrders` (tools voor zichzelf en een extra armor set in één opdracht).
+- Veranderd: `Skills.mineId`, gebruikt in `Skills.Chest` (pakken), `bestTool`, `weapon`, `Repair`, `Gather.spares`, `Resources.hasSilk` en `Plan.Pak`; `Resources.pickaxe` maakt een iron pickaxe.
+- Gevolg: eigen netherite tools die `GearSet` thuis in een kist legt, pakt hij niet terug.
+- Getest: bouw en controles.
+- Beperking: valt het spel uit tijdens de eerste stap van een dubbele gear-opdracht, dan gaat "verder" alleen met die stap door; de tweede moet dan opnieuw gegeven worden.
+- Nog in het spel testen: diamond tools en extra armor set op het tweede account, testronde 3.
+
 ## 2026-12-24 0.15.41.1
 
 - Veranderd: `Skills.lendSilk` en `Skills.mine` (netherite overslaan); Gather en de kistscan gebruiken die. Getest: bouw en controles. Nog in het spel: alt zonder netherite, ice met een diamond Silk Touch pickaxe.

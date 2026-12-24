@@ -185,27 +185,43 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** Hele sets gear van niets tot netherite, van begin tot eind zelf (timon 24-12: "ik wil het aan mijn bot vragen").
      * extra: niet om aan te trekken maar voor in een kist; verder: een onderbroken opdracht afmaken. */
-    record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder) implements Step {
+    record GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder, boolean diamond) implements Step {
+        GearSet(int aantal, boolean armor, boolean tools, boolean extra, boolean verder) { this(aantal, armor, tools, extra, verder, false); }
         public String titel() {
-            String w = armor && tools ? "netherite gear set" : armor ? "netherite armor set" : "netherite tool set";
+            String w = (diamond ? "diamond " : "netherite ") + (armor && tools ? "gear set" : armor ? "armor set" : "tool set");
             return (verder ? "Verder met: " : "Maken: ") + aantal + "x " + (extra ? "extra " : "") + w + " (enchanted)";
         }
     }
     private static final Map<String, Integer> AANTAL = Map.ofEntries(Map.entry("een", 1), Map.entry("één", 1), Map.entry("wat", 2), Map.entry("paar", 2), Map.entry("twee", 2),
         Map.entry("drie", 3), Map.entry("vier", 4), Map.entry("vijf", 5), Map.entry("zes", 6));
     private static final Set<String> GEAR_WORDS = Set.of("kan", "kun", "wil", "je", "jij", "ik", "even", "graag", "alsjeblieft", "aub", "maak", "maken", "craft", "regel", "voor", "mij", "me", "mijn", "de", "het",
-        "nog", "extra", "ectra", "nieuwe", "nieuw", "opnieuw", "volledige", "volle", "complete", "full", "hele", "netherite", "armor", "armour", "gear", "set", "sets", "tools", "tool", "en", "met",
+        "nog", "extra", "ectra", "nieuwe", "nieuw", "opnieuw", "volledige", "volle", "complete", "full", "hele", "netherite", "diamond", "eigen", "daarna", "jezelf", "armor", "armour", "gear", "set", "sets", "tools", "tool", "en", "met",
         "ook", "ben", "dood", "alles", "alle", "enchanted", "enchants", "erbij", "dan", "nu", "a", "stuks", "gewoon", "weer", "helemaal", "begin");
     /** Herkent een gear-opdracht in gewone taal ("maak 2 extra armor sets", "ik ben dood, maak mijn gear opnieuw"), of null.
      * Alleen als elk woord erbij past, zodat "maak een kist voor mijn gear" gewoon naar het taalmodel gaat. */
+    /** Eén of meer gear-opdrachten in één zin: "maak diamond tools en een extra diamond armor set" wordt twee stappen. Leeg = geen. */
+    static List<Step> gearOrders(String text) {
+        var parts = text.split("(?i)\\s*(,|\\ben)?\\s*\\bdaarna\\b\\s*|\\s*(,|\\ben\\b)\\s*(?=(een |nog een |\\d+ )?extra\\b)");
+        if (parts.length > 1) {
+            var out = new ArrayList<Step>(); boolean diamond = text.toLowerCase(Locale.ROOT).contains("diamond") && !text.toLowerCase(Locale.ROOT).contains("netherite");
+            for (var p : parts) {
+                var g = gearOrder(p.toLowerCase(Locale.ROOT).contains("maak") ? p : "maak " + p);
+                if (g == null) { out.clear(); break; }
+                out.add(diamond ? new GearSet(g.aantal(), g.armor(), g.tools(), g.extra(), g.verder(), true) : g);
+            }
+            if (!out.isEmpty()) return out;
+        }
+        var one = gearOrder(text); return one == null ? List.of() : List.of(one);
+    }
     static GearSet gearOrder(String text) {
-        int n = 0; boolean set = false, plural = false, armor = false, gear = false, tools = false, extra = false, mine = false, make = false;
+        boolean diamond = false; int n = 0; boolean set = false, plural = false, armor = false, gear = false, tools = false, extra = false, mine = false, make = false;
         for (String w : text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}0-9]+", " ").strip().split(" ")) {
             if (w.matches("\\d{1,2}")) { n = Integer.parseInt(w); continue; }
             if (AANTAL.containsKey(w)) { n = Math.max(n, AANTAL.get(w)); continue; }
             if (!GEAR_WORDS.contains(w)) return null;
             switch (w) {
                 case "set" -> set = true;
+                case "diamond" -> diamond = true;
                 case "sets" -> { set = true; plural = true; }
                 case "armor", "armour" -> armor = true;
                 case "gear" -> gear = true;
@@ -217,10 +233,11 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
         }
         if (!(set || gear || armor || tools) || !(make || set || mine || text.strip().equalsIgnoreCase("gear"))) return null;
+        if (diamond && !make) return null;
         if (n == 0) n = plural ? 2 : 1;
         n = Math.max(1, Math.min(10, n));
         boolean all = gear || !armor && !tools;
-        return new GearSet(n, all || armor, all || tools, (extra || n > 1) && !(mine && n == 1), false);
+        return new GearSet(n, all || armor, all || tools, (extra || n > 1) && !(mine && n == 1), false, diamond);
     }
     /** Books enchanten op de table en nuttige enchants met het anvil op de netherite gear zetten. */
     record Boeken(boolean alleenOpZetten) implements Step {
@@ -516,7 +533,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
                 yield new Mijn(it.contains("lapis") ? "lapis_lazuli" : "diamond", integer(s, "aantal", 1, 640)); }
             case "gear_set", "armor_set" -> {
                 String soort = s.has("soort") ? string(s, "soort", 20, true) : "alles";
-                yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false);
+                yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false, s.has("materiaal") && string(s, "materiaal", 20, true).contains("diamond"));
             }
             case "verzamel_materialen", "materialen" -> new Materialen(s.has("naam") ? string(s, "naam", 80, true) : "", s.has("shulkers") && s.get("shulkers").getAsBoolean(), s.has("shulker_label") ? string(s, "shulker_label", 40, true) : "", s.has("kist") ? string(s, "kist", 40, true) : "");
             case "breek_blok", "breek" -> new Breek(pos(s, "pos", ctx));

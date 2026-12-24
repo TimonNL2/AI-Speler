@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.42
+
+- Nieuw: diamond gear zonder netherite. "@ai maak diamond tools en een extra diamond armor set" maakt eerst tools voor hemzelf (sword, Fortune pickaxe, Silk Touch pickaxe, axe, shovel) en daarna een extra set voor in een kist, allebei met alle enchants en Mending.
+- Netherite tools en wapens blijven voorlopig van jou: hij pakt ze niet uit een kist en hakt of vecht er niet mee. Uitzondering: als hij stikt onder zand of gravel. Mag het later wel: "@ai netherite lenen aan" (en "uit").
+- Heeft hij geen pickaxe die hij mag gebruiken, dan maakt hij eerst zelf een iron pickaxe. Voor gear maakt hij ook een iron sword als hij geen zwaard heeft.
+
 ## 0.15.41.1
 
 - Netherite tools en wapens leent hij nooit uit een kist: die zijn van jou. Voor Silk Touch zoekt hij een pickaxe van een ander materiaal.

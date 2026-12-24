@@ -1204,6 +1204,10 @@ public class Tests {
         ok(Biomes.search((x, y, z) -> "plains", iceW, 0, 0, List.of()) == null && Biomes.under("minecraft:moss_block") && Biomes.knows("minecraft:warped_stem") && Resources.blockFor("minecraft:powder_snow_bucket").equals("minecraft:powder_snow"), "biomes: niets gevonden is null");
         ok(Brain.notHere("Geen vrijliggend moss_block gevonden (niet bij je basis). 0 gehaald.") && Brain.notHere("Geen warped boom binnen 96 blokken.") && !Brain.notHere("Ik kom niet verder; er zit iets in de weg."), "meekijken: niet in de buurt is iets anders dan vastzitten");
         ok(WorldMap.leftover("server-x-kaart-minecraft_overworld.tmp.bin.gz") && WorldMap.leftover("server-x-kaart-minecraft_overworld.bin.gz.tmp") && !WorldMap.leftover("server-x-kaart-minecraft_overworld.bin.gz"), "halve kaartbestanden herkennen");
+        ok(Skills.mineId("netherite_pickaxe") && Skills.mineId("minecraft:netherite_sword") && !Skills.mineId("netherite_ingot") && !Skills.mineId("netherite_scrap") && !Skills.mineId("netherite_upgrade_smithing_template") && !Skills.mineId("diamond_pickaxe"), "netherite tools en wapens blijven van timon");
+        var go = Plan.gearOrders("maak diamond tools en een extra diamond armor set");
+        ok(go.equals(List.of(new Plan.GearSet(1, false, true, false, false, true), new Plan.GearSet(1, true, false, true, false, true))), "tools en een extra armor set in één opdracht: " + go);
+        ok(Plan.gearOrders("maak een extra armor set").equals(List.of(new Plan.GearSet(1, true, false, true, false))) && Plan.gearOrders("diamond set").isEmpty() && Plan.gearOrders("maak een kist en een extra deur").isEmpty(), "gewone gear-opdracht blijft één stap");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

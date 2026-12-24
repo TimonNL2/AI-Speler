@@ -80,6 +80,7 @@ final class Gather implements Skills.Task {
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
+    private int pickaxes;
     java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed;
     /** Wat op een reis thuis kan blijven: van elke soort gereedschap alles behalve het beste stuk, en bij pickaxes ook het beste
      * met Silk Touch. Op identiteit, zodat van twee gelijke stukken er altijd één bij me blijft. */
@@ -88,7 +89,7 @@ final class Gather implements Skills.Task {
         if (c.player == null) return out;
         var tools = new ArrayList<ItemStack>(); var spec = new ArrayList<int[]>(); var kinds = new ArrayList<String>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) {
-            String k = toolKind(Workbench.id(s)); if (s.isEmpty() || k == null) continue;
+            String k = toolKind(Workbench.id(s)); if (s.isEmpty() || k == null || Skills.mine(s)) continue; // timons netherite telt niet mee
             int v = tier(Workbench.id(s)) * 10; for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
             tools.add(s); kinds.add(k); spec.add(new int[] { v, Stations.level(s, "minecraft:silk_touch") > 0 ? 1 : 0 });
         }
@@ -573,6 +574,10 @@ final class Gather implements Skills.Task {
                 // Silk Touch nodig (ice, grass) en geen bij me: eerst een Silk Touch tool uit een kist halen (gezien: "ik mis 9x
                 // ice" terwijl de pickaxe in een kist bij de base lag).
                 var nbk = Resources.blockFor(m.getKey());
+                if (nbk != null && !Resources.hasPickaxe() && Resources.pickaxe != null && pickaxes++ < 2) {
+                    var mk = Resources.pickaxe.get();
+                    if (mk != null) { Log.d("GATHER", "geen pickaxe die ik mag gebruiken: ik maak een iron pickaxe"); say.accept("Ik heb geen pickaxe die ik mag gebruiken, dus ik maak eerst een iron pickaxe."); get.add(new Skills.Optional(mk, "Iron pickaxe maken")); continue; }
+                }
                 if (nbk != null && Skills.silkNeeded(nbk) && !Resources.hasSilk()) {
                     var sb = silkChest(c);
                     if (sb != null && silkFetches++ < 2) {

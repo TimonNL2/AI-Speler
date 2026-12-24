@@ -27,7 +27,7 @@ final class GearSet implements Skills.Task {
 
     /** De stand van een opdracht, zoals op schijf. */
     static final class State {
-        String server = ""; int aantal, klaar, ronde; boolean armor, tools, extra, afleveren; long begin, setBegin, gewijzigd;
+        String server = ""; int aantal, klaar, ronde; boolean armor, tools, extra, afleveren, diamond; long begin, setBegin, gewijzigd;
         /** Mijn eigen gear in de inventaris bij het begin (soort + enchants → aantal): die telt niet voor een extra set. */
         Map<String, Integer> eigen = new HashMap<>();
         Map<String, Long> tijd = new LinkedHashMap<>();
@@ -59,7 +59,7 @@ final class GearSet implements Skills.Task {
     static Plan.GearSet open(String server) {
         where = server;
         var s = load();
-        return s == null ? null : new Plan.GearSet(s.aantal, s.armor, s.tools, s.extra, true);
+        return s == null ? null : new Plan.GearSet(s.aantal, s.armor, s.tools, s.extra, true, s.diamond);
     }
 
     private final Brain b; private final Plan.GearSet order; private State st;
@@ -103,18 +103,18 @@ final class GearSet implements Skills.Task {
 
     private void begin(Minecraft c) {
         var old = load();
-        boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra();
+        boolean same = old != null && old.armor == order.armor() && old.tools == order.tools() && old.extra == order.extra() && old.diamond == order.diamond();
         if (order.verder() && old != null) {
             st = old;
             // De tijd dat het stil lag telt niet mee.
             long idle = Math.max(0, System.currentTimeMillis() - st.gewijzigd); st.begin += idle; st.setBegin += idle;
             b.sayGear("Ik ga verder met set " + (st.klaar + 1) + " van " + st.aantal + "."); }
         else {
-            st = new State(); st.server = where; st.aantal = order.aantal(); st.armor = order.armor(); st.tools = order.tools(); st.extra = order.extra();
+            st = new State(); st.server = where; st.aantal = order.aantal(); st.armor = order.armor(); st.tools = order.tools(); st.extra = order.extra(); st.diamond = order.diamond();
             st.begin = st.setBegin = System.currentTimeMillis();
             var got = Gear.assign(c, pieces(st.armor, st.tools), null);
             // Heb ik zelf al een hele set netherite, dan is "maak een netherite set" er een extra.
-            if (!st.extra && Arrays.stream(got).allMatch(s -> s != null && Gear.id(s).contains("netherite") && s.isEnchanted())) { st.extra = true; b.sayGear("Je hebt zelf al een hele set, dus ik maak er een extra voor in een kist."); }
+            if (!st.extra && !st.diamond && Arrays.stream(got).allMatch(s -> s != null && Gear.id(s).contains("netherite") && s.isEnchanted())) { st.extra = true; b.sayGear("Je hebt zelf al een hele set, dus ik maak er een extra voor in een kist."); }
             // Dezelfde opdracht opnieuw gegeven: halve stukken van de vorige keer horen bij de set, niet bij mij.
             if (same) st.eigen = old.eigen;
             else for (var s : Gear.all(c)) if (valuable(s)) st.eigen.merge(sig(s), 1, Integer::sum);
@@ -122,12 +122,13 @@ final class GearSet implements Skills.Task {
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
         var pcs = pieces(st.armor, st.tools); int left = st.aantal - st.klaar, n = pcs.size() * left;
         int dia = 0; for (var p : pcs) dia += Math.max(0, left - b.known(p)) * diamonds(p);
+        if (st.diamond) n = 0; // geen netherite: geen templates, scrap of gold nodig
         int scrap = scrapAll(c), tmpl = stock(c, TEMPLATE);
         int dup = tmpl > 0 ? Math.max(0, n - tmpl) : 0;
         Log.d("GEARSET", "nodig: " + (dia + 7 * dup) + " diamonds (" + stock(c, DIAMOND) + "), " + n + " templates (" + tmpl + "), " + 4 * n + " scrap (" + scrap + "), " + 4 * n + " gold (" + stock(c, GOLD) + ")");
         var miss = new ArrayList<String>();
         if (stock(c, DIAMOND) < dia + 7 * dup) miss.add((dia + 7 * dup - stock(c, DIAMOND)) + " diamonds");
-        if (tmpl == 0) miss.add(n + " netherite upgrade templates (ik heb er minstens 1 nodig om er meer van te maken)");
+        if (tmpl == 0 && n > 0) miss.add(n + " netherite upgrade templates (ik heb er minstens 1 nodig om er meer van te maken)");
         if (stock(c, GOLD) < 4 * n) miss.add((4 * n - stock(c, GOLD)) + " gold ingots");
         if (scrap < 4 * n) b.sayGear("Voor " + left + " set" + (left == 1 ? "" : "s") + " haal ik nog " + (4 * n - scrap) + " ancient debris uit de nether.");
         if (!miss.isEmpty()) b.sayGear("Ik mis nog: " + String.join(", ", miss) + ". Ik begin alvast en maak wat kan.");
@@ -136,7 +137,7 @@ final class GearSet implements Skills.Task {
     /** Netherite scrap in wat voor vorm dan ook, in mijn inventaris en in kisten. */
     private int scrapAll(Minecraft c) { return stock(c, SCRAP) + stock(c, DEBRIS) + 4 * stock(c, INGOT); }
     /** Stukken van deze set die nog geen netherite zijn. */
-    private int todo(Minecraft c) { int n = 0; for (var s : Gear.assign(c, pieces(st.armor, st.tools), only())) if (s == null || !Gear.id(s).contains("netherite")) n++; return n; }
+    private int todo(Minecraft c) { if (st.diamond) return 0; int n = 0; for (var s : Gear.assign(c, pieces(st.armor, st.tools), only())) if (s == null || !Gear.id(s).contains("netherite")) n++; return n; }
 
     /** Per stuk van de set wat er nog aan gevraagde enchants mist (met Mending); leeg = alles zit erop. */
     private List<String> missing(Minecraft c) {
@@ -178,7 +179,7 @@ final class GearSet implements Skills.Task {
                 var miss = missing(c); int now = score(c);
                 if (!miss.isEmpty()) {
                     if (now > bestScore) { bestScore = now; noGain = 0; } else noGain++;
-                    if (noGain >= 4) { save(); return Skills.Status.fail("Set " + (st.klaar + 1) + " heeft nog niet alle enchants, dus ik maak er nog geen netherite van. Er mist: " + String.join("; ", miss) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
+                    if (noGain >= 4) { save(); return Skills.Status.fail("Set " + (st.klaar + 1) + " heeft nog niet alle enchants, dus " + (st.diamond ? "hij is nog niet af" : "ik maak er nog geen netherite van") + ". Er mist: " + String.join("; ", miss) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
                     redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen");
                     Log.d("GEARSET", "nog niet alle enchants (" + String.join("; ", miss) + "): nog een ronde" + (noGain > 0 ? ", " + noGain + "x zonder winst" : ""));
                     save(); return Skills.Status.BUSY;
@@ -216,6 +217,9 @@ final class GearSet implements Skills.Task {
                 return Skills.Status.BUSY;
             }
         }
+        // Eerst iets om mee te hakken en te slaan (een vers account heeft niets, en timons netherite mag niet).
+        if (!gearDone && !st.thuis && !Resources.hasPickaxe() && f("pickaxe maken") < 2) { fails.merge("pickaxe maken", 1, Integer::sum); start("pickaxe maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_pickaxe", 1)), "Iron pickaxe maken")); return Skills.Status.BUSY; }
+        if (!gearDone && !st.thuis && count(c, s -> Gear.id(s).endsWith("_sword") && !Skills.mine(s)) == 0 && f("zwaard maken") < 2) { fails.merge("zwaard maken", 1, Integer::sum); start("zwaard maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("iron_sword", 1)), "Iron sword maken")); return Skills.Status.BUSY; }
         // 1. Templates bijmaken (7 diamonds, 1 netherrack en 1 template worden 2 templates), alleen met diamonds die over zijn.
         int need = 0; for (var s : Gear.assign(c, pcs, only())) if (s == null) need++;
         int diaNeed = 0; { var got = Gear.assign(c, pcs, only()); for (int k = 0; k < got.length; k++) if (got[k] == null && b.known(pcs.get(k)) == 0) diaNeed += diamonds(pcs.get(k)); }
@@ -252,9 +256,9 @@ final class GearSet implements Skills.Task {
         if (tmpl > 0 && tmpl < todo && stock(c, DIAMOND) >= diaNeed + 7 && f("template bijmaken") < 3) { start("template bijmaken", new DupTemplate(b)); return Skills.Status.BUSY; }
         // 2. Diamond stukken maken en enchanten.
         if (!gearDone && f("enchanten") < 2) { start("enchanten", new Gear(b, pcs, only(), Long.MAX_VALUE)); return Skills.Status.BUSY; }
-        if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet, dus ik maak er geen netherite van. " + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
+        if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet" + (st.diamond ? ". " : ", dus ik maak er geen netherite van. ") + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
         // 3. Naar netherite.
-        if (!netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, only())); return Skills.Status.BUSY; }
+        if (!st.diamond && !netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, only())); return Skills.Status.BUSY; }
         // Nog niet alles? Een nieuwe ronde lost vaak op wat eerst door een toeval mislukte.
         if (todo > 0 && !st.reisKlaar && st.ronde + 1 < MAX_ROUNDS && !late && (stock(c, TEMPLATE) > 0 && scrapAll(c) >= 4 || need > 0 && stock(c, DIAMOND) >= diaNeed && diaNeed > 0)) {
             st.ronde++; gearDone = netheriteDone = false; fails.clear(); save();
@@ -265,7 +269,7 @@ final class GearSet implements Skills.Task {
         var sb = new StringBuilder(); int neth = 0, any = 0;
         for (var s : Gear.assign(c, pcs, only())) if (s != null) { any++; if (Gear.id(s).contains("netherite")) neth++; sb.append(sb.isEmpty() ? "" : ", ").append(Gear.id(s).replace("minecraft:", "").replace('_', ' ')).append(" [").append(Stations.enchants(s)).append("]"); }
         if (any == 0) return Skills.Status.fail("Van set " + (st.klaar + 1) + " is niets gelukt. " + String.join("; ", problems) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
-        st.sets.add(neth + " van " + pcs.size() + " netherite: " + sb);
+        st.sets.add((st.diamond ? any : neth) + " van " + pcs.size() + (st.diamond ? " diamond: " : " netherite: ") + sb);
         Log.d("GEARSET", "set " + (st.klaar + 1) + " klaar: " + st.sets.getLast());
         st.afleveren = true; fails.clear(); save();
         return Skills.Status.BUSY;

@@ -117,12 +117,14 @@ final class Skills {
 
     /** Kiest het beste gereedschap. Staat het in de hotbar, dan drukt hij de cijfertoets. Zo niet, dan geeft hij de
      * inventarisplek terug zodat {@link ToHotbar} het eerst naar de hotbar haalt. Sloopt geen bijna kapot gereedschap. */
-    static int bestTool(Minecraft c, BlockState state) {
+    static int bestTool(Minecraft c, BlockState state) { return bestTool(c, state, false); }
+    /** Met nood (ik stik onder zand of gravel) mag alles, anders nooit zijn netherite. */
+    static int bestTool(Minecraft c, BlockState state, boolean nood) {
         var inv = c.player.getInventory();
         int best = -1; double bestScore = 1.0001;
         for (int i = 0; i < 36; i++) {
             var s = inv.getItem(i);
-            if (s.isEmpty()) continue;
+            if (s.isEmpty() || !nood && mine(s)) continue;
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= 8) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
@@ -137,11 +139,13 @@ final class Skills {
     }
     /** Silk Touch tool die ik mag lenen: nooit netherite (timon: zijn netherite tools blijven van hem). */
     static boolean lendSilk(ItemStack s) { return silk(s) && !mine(s); }
-    /** Netherite tools en wapens zijn van timon zelf: de bot leent ze nooit uit een kist. */
+    /** Netherite tools en wapens zijn van timon zelf (24-12: "die wil ik zelf blijven gebruiken"): niet uit een kist pakken en niet
+     * mee hakken of slaan, tot hij "netherite lenen aan" zegt. Ingots, scrap, templates en armor vallen hier niet onder. */
     static boolean mine(ItemStack s) {
         var k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem());
-        return k != null && k.getPath().startsWith("netherite_");
+        return k != null && mineId(k.getPath()) && !AiSpeler.lendNetherite();
     }
+    static boolean mineId(String path) { return path.replace("minecraft:", "").matches("netherite_(pickaxe|axe|shovel|hoe|sword|spear)"); }
     static boolean silk(ItemStack s) {
         for (var e : s.getEnchantments().keySet()) if (e.is(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH)) return true;
         return false;
@@ -1313,7 +1317,8 @@ final class Skills {
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.amount = amount; this.titel = titel;
             var g = putGuard;
-            this.what = take || g == null ? what : what.and(st -> g.test(box, st));
+            // Uit een kist nooit timons netherite tools, welke taak het ook vraagt.
+            if (take) this.what = what.and(st -> !mine(st)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
         }
         /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
@@ -3231,11 +3236,11 @@ final class Skills {
                 if (p.experienceLevel >= levels) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Level " + p.experienceLevel + " gehaald in de xp-farm."); }
                 // Het zwaard uit de inventaris naar de hotbar (timon slaat de guardians met zijn diamond sword).
                 // Liefst het zwaard (gezien: hij sloeg met de axe terwijl het zwaard in de inventaris lag).
-                boolean swordInBar = false; for (int k = 0; k < 9; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) swordInBar = true;
-                if (!swordInBar) for (int k = 9; k < 36; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) { fetch = new ToHotbar(k); return Status.BUSY; }
+                boolean swordInBar = false; for (int k = 0; k < 9; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword") && !mine(inv.getItem(k))) swordInBar = true;
+                if (!swordInBar) for (int k = 9; k < 36; k++) if (BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword") && !mine(inv.getItem(k))) { fetch = new ToHotbar(k); return Status.BUSY; }
                 // Weinig levens: niet blijven staan (gezien 23-12: van 20 naar 5).
                 if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
-                if (weapon(c) < 0) for (int k = 9; k < 36; k++) { var st = inv.getItem(k); String sid = BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); if (sid.endsWith("_sword") || sid.endsWith("_axe")) { fetch = new ToHotbar(k); return Status.BUSY; } }
+                if (weapon(c) < 0) for (int k = 9; k < 36; k++) { var st = inv.getItem(k); String sid = BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(); if (!mine(st) && (sid.endsWith("_sword") || sid.endsWith("_axe"))) { fetch = new ToHotbar(k); return Status.BUSY; } }
                 int w = weapon(c);
                 if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
                 return hit(c, h);
@@ -3305,7 +3310,7 @@ final class Skills {
     static int weapon(Minecraft c) {
         var inv = c.player.getInventory(); int best = -1; double bs = 0;
         for (int i = 0; i < 9; i++) {
-            var s = inv.getItem(i); if (s.isEmpty()) continue;
+            var s = inv.getItem(i); if (s.isEmpty() || mine(s)) continue;
             String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
             double sc = id.endsWith("_sword") ? 10 : id.endsWith("_axe") ? 8 : id.equals("trident") || id.equals("mace") ? 9 : 0;
             if (sc == 0) continue;
