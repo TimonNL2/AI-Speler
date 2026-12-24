@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.89 gang stap voor stap
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.88: de route werkt (23 stappen in 0,15 s), maar `Mine` zette onbereikbare cellen op "later" en ging door met diepere cellen ("geen pad").
+- **Wat veranderde**
+  - `Route.stepCells`: per stap een `Mine` van die cellen, en dan `Walk` naar `path[i]` (0,45).
+  - Mislukt een stap, dan opnieuw rekenen (`reroutes`, 3 keer).
+  - Ook `unstick` rekent opnieuw.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** de hele gang tot de debris.
+
 ## 2026-12-24 · KLAAR · 0.9.88 A* naar debris
 
 - **Door** Claude

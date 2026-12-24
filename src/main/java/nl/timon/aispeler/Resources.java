@@ -386,6 +386,7 @@ final class Resources {
         public void reset() { if (mine != null) mine.reset(); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
+            if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
             if (mine == null) return false;
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
@@ -393,6 +394,19 @@ final class Resources {
             if (start < 0) start = have(c);
             int got = have(c) - start;
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
+            if (steps != null) {
+                if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
+                var st = steps.tick(c, h);
+                if (st.state() == Skills.State.BEZIG) return st;
+                steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                if (st.state() == Skills.State.MISLUKT) {
+                    // Niet meteen opgeven: opnieuw rekenen vanaf waar ik nu sta (3 keer per debris).
+                    int n = reroutes.merge(stepsGoal, 1, Integer::sum);
+                    Log.d("GRAVEN", "gangstap lukte niet (" + st.info() + "), opnieuw rekenen (" + n + ")");
+                    if (n > 3) tried.add(stepsGoal);
+                    mine = null; return Skills.Status.BUSY;
+                }
+            }
             if (mine == null || mine.empty()) {
                 var found = debris() ? findDebris(c) : find(c, goal * per(item) - got);
                 if (found.isEmpty() && debris() && pending) return Skills.Status.BUSY; // nog aan het rekenen
@@ -521,13 +535,22 @@ final class Resources {
             if (res == 0) { pending = true; return List.of(); }
             route = null;
             if (res < 0) { tried.add(r.goal); Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
-            way = r.tunnel(c);
-            Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + way.size() + " blocks hakken");
+            way = List.of();
+            Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
+            // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
+            // hij door naar diepere blocks die hij niet kon zien).
+            var seq = new ArrayList<Skills.Task>();
+            for (int i = 1; i < r.path.size(); i++) {
+                final var cells = r.stepCells(c, i); final var at = r.path.get(i); final int si = i;
+                if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(2)); m.tunnel.addAll(cells); m.noFly = true; return m; }));
+                seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
+            }
+            steps = seq.isEmpty() ? null : new Skills.Seq(seq); stepsGoal = r.goal;
             var out = new ArrayList<BlockPos>(); out.add(r.goal);
             for (var dir : Direction.values()) { var q = r.goal.relative(dir); if (is(World.id(lvl.getBlockState(q))) && !hotNear(lvl, q, 2)) out.add(q.immutable()); }
             return out;
         }
-        boolean pending; private Route route;
+        boolean pending; private Route route; private Skills.Task steps; private BlockPos stepsGoal; private final Map<BlockPos, Integer> reroutes = new HashMap<>();
         /** A* door steen: alleen te lopen stappen (rechtdoor of één trede op/af met ruimte voor je hoofd), vaste vloer,
          * elk blok minstens 2 van lava. Bestaande gang (lucht) is goedkoop. */
         static final class Route {
@@ -565,6 +588,15 @@ final class Resources {
                     }
                 }
                 return 0;
+            }
+            List<BlockPos> stepCells(Minecraft c, int i) {
+                var a = path.get(i - 1); var n = path.get(i);
+                var cells = new ArrayList<BlockPos>();
+                if (n.getY() > a.getY()) cells.add(a.above(2));
+                if (n.getY() < a.getY()) cells.add(n.above(2));
+                cells.add(n.above()); cells.add(n);
+                cells.removeIf(q -> c.level.getBlockState(q).isAir());
+                return cells;
             }
             /** De blokken om te hakken, op volgorde, per stap van boven naar beneden. */
             List<BlockPos> tunnel(Minecraft c) {
