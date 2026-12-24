@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.25.1
+
+- Veranderd: `Resources.Dig` zoekt hooguit één keer per seconde voordat hij opgeeft.
+- Getest: bouw en controles.
+- Nog in het spel testen: moss_block afgraven op een bekende plek.
+
 ## 2026-12-24 0.15.25
 
 - Gezien op 0.15.23: quartz 16 per minuut; bij "mikken" was de aanvalstoets maar 58% van de tijd ingedrukt. Twee pauzes van 13 en 17 s: vizier 1 graad naast de rand van het blok.

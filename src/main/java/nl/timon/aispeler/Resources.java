@@ -562,7 +562,7 @@ final class Resources {
      * of label die ik ken (je basis, je machines) en niet hoger dan waar het natuurlijk ligt. */
     static final class Dig implements Skills.Task {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
-        private int start = -1, searches, strips; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
+        private int start = -1, searches, strips; private long lastSearch; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
         private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
         static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
@@ -652,7 +652,12 @@ final class Resources {
                 }
                 if (found.isEmpty() && !poor.isEmpty()) { poor.clear(); return Skills.Status.BUSY; }
                 if (found.isEmpty()) {
-                    if (++searches > 2) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
+                    // Eén zoekbeurt per seconde (gezien: drie keer zoeken in 0,17 s direct na aankomst, toen de chunks er nog
+                    // niet waren, en dan "geen moss_block").
+                    long nowMs = System.currentTimeMillis();
+                    if (nowMs - lastSearch < 1000) return Skills.Status.BUSY;
+                    lastSearch = nowMs;
+                    if (++searches > 3) return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden " + (area != null ? "in je MiniHUD-box" : "(niet bij je basis)") + ". " + got + " gehaald.");
                     return Skills.Status.BUSY;
                 }
                 searches = 0; tried.addAll(found);
