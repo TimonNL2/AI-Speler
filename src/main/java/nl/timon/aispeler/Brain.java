@@ -540,7 +540,8 @@ public final class Brain {
                 // Daarna te voet terug naar waar ik buiten stond (gezien: na het slapen vliegen aan in het huisje en tegen
                 // het plafond duwen tot alles mislukte).
                 var out = p.blockPosition().mutable(); for (int k = 0; k < 40 && c.level.getBlockState(out.below()).getCollisionShape(c.level, out.below()).isEmpty(); k++) out.move(0, -1, 0);
-                extra.push(new Skills.Walk(out.immutable(), 2, "waar ik voor het slapen stond"));
+                // Verder dan 12 blokken: Go loopt eerst de deur uit en vliegt dan.
+                extra.push(Skills.Fly.canFly(c) && out.distSqr(b) > 12 * 12 ? new Skills.Go(out.immutable(), "waar ik voor het slapen stond") : new Skills.Walk(out.immutable(), 2, "waar ik voor het slapen stond"));
                 extra.push(new Skills.Sleep(b)); }
         }
         // Bijzaken: eten.
@@ -1384,7 +1385,7 @@ public final class Brain {
             case Plan.Opruimen o -> storeTask(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
-            case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), m.omhoog(), m.zuid(), m.titel())
+            case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())
                 : new Skills.Go(c.player.blockPosition().offset(m.oost(), m.omhoog(), m.zuid()), null);
             case Plan.Onthoud o -> {
                 var p = c.player.blockPosition();
@@ -1401,6 +1402,15 @@ public final class Brain {
         };
     }
 
+    /** "vlieg 6 omlaag" boven een rivier: stoppen boven het water (gezien: hij vloog erin en botste 5 keer). */
+    private static int dry(Minecraft c, int oost, int omhoog, int zuid) {
+        if (omhoog >= 0) return omhoog;
+        var me = c.player.blockPosition();
+        for (int dy = 0; dy > omhoog; dy--) if (!c.level.getFluidState(me.offset(oost, dy - 1, zuid)).isEmpty() && c.level.getFluidState(me.offset(oost, dy, zuid)).isEmpty()) {
+            Log.d("VLIEGEN", "vloeistof onder mij: ik ga " + -dy + " omlaag in plaats van " + -omhoog); return dy;
+        }
+        return omhoog;
+    }
     static String itemId(net.minecraft.world.item.ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).toString(); }
     static boolean container(Minecraft c) {
         return c.gui.screen() instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu);

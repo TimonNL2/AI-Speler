@@ -1939,7 +1939,12 @@ final class Skills {
             boolean roof = false;
             for (int k = 2; k <= 8 && !roof; k++) roof = !l.getBlockState(me.above(k)).getCollisionShape(l, me.above(k)).isEmpty();
             if (!roof) return null;
-            var r = Pathfinder.find(new World(l), World.feet(c), n -> l.canSeeSky(new BlockPos(n.x(), n.y() + 1, n.z())), World.node(to), 6000);
+            return toSky(c, World.feet(c), World.node(to));
+        }
+        /** Vanaf hier lopend naar de eerste plek met open lucht (null: niet gevonden). */
+        static BlockPos toSky(Minecraft c, Pathfinder.Node from, Pathfinder.Node to) {
+            var l = c.level;
+            var r = Pathfinder.find(new World(l), from, n -> l.canSeeSky(new BlockPos(n.x(), n.y() + 1, n.z())), to, 6000);
             if (!r.complete() || r.path().isEmpty()) return null;
             var n = r.path().getLast(); return new BlockPos(n.x(), n.y(), n.z());
         }
@@ -3021,7 +3026,7 @@ final class Skills {
     /** Slapen tot het ochtend is (timon 23-12: 's nachts eerst slapen, dan hoeft hij niet zo veel mobs te killen).
      * Lukt het niet (mobs in de buurt, andere spelers wakker), dan gewoon door; nooit blijven hangen. */
     static final class Sleep implements Task {
-        final BlockPos bed; private Walk walk; private int ticks, inBed, clicks, bedStill; private double bedBest;
+        final BlockPos bed; private Task fly; private boolean flown; private Walk walk; private int ticks, inBed, clicks, bedStill, flyT; private double bedBest;
         Sleep(BlockPos bed) { this.bed = bed; }
         public String titel() { return "Slapen tot het ochtend is"; }
         public void reset() { walk = null; }
@@ -3035,6 +3040,23 @@ final class Skills {
             }
             if (inBed > 0) { Log.d("SLAPEN", "wakker, het is ochtend"); return Status.done(""); }
             if (!night(c)) return Status.done("");
+            // Verder weg: vliegen tot voor de deur (gezien: 22 s lopen naar het bed en terug, midden in een vlucht).
+            if (fly != null) {
+                var s = fly.tick(c, h);
+                if (s.state() == State.BEZIG) { ticks--; if (++flyT < 20 * 30) return s; }
+                fly = null; Fly.stop(c, h); return Status.BUSY;
+            }
+            if (!flown) {
+                flown = true;
+                if (Fly.canFly(c) && c.player.blockPosition().distSqr(bed) > 12 * 12) {
+                    var door = c.level.canSeeSky(bed.above()) ? bed : null;
+                    for (var d : Direction.Plane.HORIZONTAL) for (int k = 1; k <= 2 && door == null; k++) {
+                        var q = bed.relative(d, k);
+                        if (c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty()) door = Go.toSky(c, World.node(q), World.node(c.player.blockPosition()));
+                    }
+                    if (door != null) { fly = new Go(door, "het bed"); return Status.BUSY; }
+                }
+            }
             if (c.player.blockPosition().distSqr(bed) > 2 * 2) {
                 if (walk == null) { walk = new Walk(bed, 1.8, "het bed"); bedBest = Double.MAX_VALUE; bedStill = 0; }
                 // Vast tegen een muur (gezien bij de uitgang van de hal): na 10 s zonder vooruitgang gewoon doorgaan.
