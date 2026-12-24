@@ -1832,10 +1832,10 @@ final class Skills {
         return best;
     }
     static final class Follow implements Task {
-        private final List<int[]> points; private final String title; private int i, stuck; private Vec3 last; private Fly enable;
+        private final List<int[]> points; private final String title; private int i, stuck, bestAt = -1; private double best; private Fly enable;
         Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
         public String titel() { return "Jouw route naar " + (title != null ? title : "het doel") + " (" + Math.min(i + 1, points.size()) + "/" + points.size() + ")"; }
-        public void reset() { stuck = 0; last = null; }
+        public void reset() { stuck = 0; bestAt = -1; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
@@ -1851,18 +1851,27 @@ final class Skills {
             }
             double ex = w[0] + .5 - p.getX(), ez = w[2] + .5 - p.getZ(), ey = w[1] - p.getY(), hd = Math.hypot(ex, ez);
             boolean flying = Fly.flying(c);
-            if (hd < (i == points.size() - 1 ? .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
+            boolean end = i == points.size() - 1;
+            if (hd < (end ? flying ? 1 : .6 : 1.1) && Math.abs(ey) < (flying ? .8 : 1.3)) { i++; stuck = 0; return Status.BUSY; }
             double yaw = Math.toDegrees(Math.atan2(-ex, ez));
             turn(c, yaw, flying ? 0 : 8, 4);
             double err = Math.abs(wrap(yaw - p.getYRot()));
-            h.hold(c, Hands.Key.VOORUIT, err < 45 && hd > .3);
+            // Vliegend bij het laatste punt: eerst goed draaien, dan pas vooruit, en vlakbij in tikjes (gezien: hij cirkelde er een minuut omheen).
+            boolean slow = flying && end && hd < 5;
+            h.hold(c, Hands.Key.VOORUIT, err < (slow ? 10 : 45) && hd > .3 && (!slow || hd > 2.5 || p.tickCount % 4 == 0));
             h.hold(c, Hands.Key.SPRINT, err < 20 && (i < points.size() - 2) && !p.isInWater());
             if (flying) {
                 h.hold(c, Hands.Key.SPRING, ey > .4 || p.horizontalCollision);
                 h.hold(c, Hands.Key.SNEAK, ey < -.4 && !p.horizontalCollision);
             } else h.hold(c, Hands.Key.SPRING, ey > .5 && hd < 2.5 || p.horizontalCollision && p.onGround() || p.isInWater() && ey >= 0);
-            if (last == null || p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
-            else if (++stuck > 60) { Fly.stop(c, h); return Status.fail("Vast op jouw route."); }
+            // Vooruitgang is dichter bij het punt komen, niet alleen bewegen.
+            double dist = Math.hypot(hd, ey);
+            if (bestAt != i || dist < best - .3) { bestAt = i; best = dist; stuck = 0; }
+            else if (++stuck > 80) {
+                Fly.stop(c, h);
+                if (end && dist < 4) return Status.done(""); // dichtbij genoeg, de volgende stap loopt het laatste stukje
+                return Status.fail("Vast op jouw route.");
+            }
             return Status.BUSY;
         }
     }

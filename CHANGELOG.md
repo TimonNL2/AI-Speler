@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Niet meer rondjes vliegen aan het eind van een route:** bij het laatste punt draait hij eerst goed en vliegt hij er dan in kleine tikjes naartoe. Komt hij 4 seconden niet dichterbij, dan gaat hij door met de volgende stap.
+
 ## 0.13.0
 
 Voor Minecraft 26.3 met Fabric API.

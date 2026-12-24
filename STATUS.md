@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.1 rondjes aan het eind van een route
+
+- **Door** Claude
+- **Aanleiding** Gezien in het spel met 0.13.0: `Skills.Follow` cirkelde een minuut om het laatste routepunt.
+- **Wat veranderde** Langzaam aanvliegen bij het laatste punt; vooruitgang telt als dichterbij komen.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.13.0 mijntrap gerepareerd
 
 - **Door** Claude
