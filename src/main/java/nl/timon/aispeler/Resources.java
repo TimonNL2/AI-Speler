@@ -406,6 +406,12 @@ final class Resources {
                         for (double k = 1; k <= 2.5 && open; k += .5) { var q = net.minecraft.core.BlockPos.containing(eye.add(d.scale(k))); open = c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
                         if (open) { back = eye.add(d.scale(4)).add(0, -.5, 0); break; }
                     }
+                    // In een smalle trap (gezien op y 6 bij diamonds): schuin omhoog, de trap weer op.
+                    if (back == null) for (var dir : Direction.Plane.HORIZONTAL) {
+                        var a = p.blockPosition().relative(dir).above(); var b = p.blockPosition().relative(dir, 2).above(2); boolean open = true;
+                        for (var q : List.of(a, a.above(), b, b.above(), p.blockPosition().above(2))) if (!c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty()) open = false;
+                        if (open) { back = net.minecraft.world.phys.Vec3.atCenterOf(b).add(0, .6, 0); break; }
+                    }
                     if (back == null) return Skills.Status.fail("Geen ruimte om iets weg te gooien.");
                 }
                 if (Skills.look(c, back, 8) || t > 30) turned = true; return Skills.Status.BUSY;
@@ -462,7 +468,7 @@ final class Resources {
     /** Een mijnreis in de overworld (diamonds, lapis): ver van alle kisten en labels een plek met natuurlijke grond zoeken, een
      * trap omlaag graven, de ores halen, en door de gang weer omhoog. Lukt het daar niet, dan de volgende plek (3 keer). */
     static final class Deep implements Skills.Task {
-        static final int AWAY = 110;
+        static final int AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
         private int phase, start = -1, spots; private Skills.Task sub; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
@@ -518,7 +524,9 @@ final class Resources {
                         if (s.state() != Skills.State.KLAAR || c.player.blockPosition().distSqr(entry) > 6 * 6) { phase = 0; return Skills.Status.BUSY; }
                         spots++; phase = 2; entry = c.player.blockPosition();
                         Log.d("GRAVEN", "ik begin een gang naar " + name() + " bij " + entry.toShortString());
-                        sub = new Dig(item, block, goal - got / per(item), base); return Skills.Status.BUSY;
+                        var dg = new Dig(item, block, goal - got / per(item), base); dg.away = 110;
+                        // Bovengronds is er ruimte: eerst al het puin weg.
+                        sub = Toss.stacks(c, Dig::stone) > 1 ? new Skills.Seq(List.of(new Skills.Optional(new Toss(30, Dig::stone), "Puin weggooien"), dg)) : dg; return Skills.Status.BUSY;
                     }
                     var g = ground(c, entry);
                     if (g == null) { phase = 0; return Skills.Status.BUSY; }
@@ -593,8 +601,13 @@ final class Resources {
             int got = have(c) - start;
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
-            if (toss != null) { if (toss.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; toss = null; }
-            if (debris() && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: netherrack weggooien"); return Skills.Status.BUSY; }
+            if (toss != null) {
+                var ts = toss.tick(c, h); if (ts.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
+                // Lukte het niet (geen ruimte in de gang), dan eerst 30 s doorgraven (gezien: elke tik opnieuw, 284 keer).
+                if (Toss.free(c) < 4) { tossWait = System.currentTimeMillis() + 30_000; Log.d("GRAVEN", "puin weggooien lukte nu niet" + (ts.info().isBlank() ? "" : " (" + ts.info() + ")") + ", later nog eens"); }
+                toss = null;
+            }
+            if (debris() && System.currentTimeMillis() > tossWait && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: puin weggooien"); return Skills.Status.BUSY; }
             if (steps != null) {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
@@ -616,11 +629,11 @@ final class Resources {
                     var plan = strip(c);
                     if (plan != null) {
                         strips++; searches = 0;
-                        Log.d("GRAVEN", "nog geen " + block.replace("minecraft:", "") + " te bereiken: gang " + strips + " van " + plan.size() + " blokken vanaf " + c.player.blockPosition().toShortString());
-                        var bb = new AABB(plan.getFirst()).minmax(new AABB(plan.getLast())).inflate(2);
-                        mine = new Skills.Mine(plan, st -> is(World.id(st)), "Gang graven voor " + block.replace("minecraft:", "").replace('_', ' '), bb);
-                        mine.tunnel.addAll(plan); mine.noFly = true; mine.pickOnly = Skills.item(item);
-                        return Skills.Status.BUSY;
+                        Log.d("GRAVEN", "nog geen " + block.replace("minecraft:", "") + " te bereiken: gang " + strips + " van " + (plan.size() - 1) + " stappen vanaf " + c.player.blockPosition().toShortString() + " naar " + plan.getLast().toShortString());
+                        // Stap voor stap: hakken en meteen meelopen (gezien: als één lijst blocks bleef hij boven aan de trap staan).
+                        var r = new Route(plan.getFirst(), plan.getLast()); r.path = plan;
+                        steps = stepsFor(c, r); stepsGoal = plan.getLast();
+                        if (steps != null) return Skills.Status.BUSY;
                     }
                 }
                 if (found.isEmpty()) {
@@ -760,7 +773,9 @@ final class Resources {
             }
             return seq.isEmpty() ? null : new Skills.Seq(seq);
         }
-        private Toss toss;
+        /** Bij een mijnreis: zo ver blijf ik horizontaal van alles wat ik ken, ook tijdens het graven. */
+        int away;
+        private Toss toss; private long tossWait;
         /** Puin dat weg mag tijdens het graven: ook gewone steen en dirt. */
         static boolean stone(net.minecraft.world.item.ItemStack s) { return Toss.rubble(s) || STONE.contains(World.id(net.minecraft.world.level.block.Block.byItem(s.getItem()).defaultBlockState())); }
         static final Set<String> STONE = Set.of("minecraft:cobblestone", "minecraft:cobbled_deepslate", "minecraft:stone", "minecraft:deepslate", "minecraft:dirt", "minecraft:granite", "minecraft:diorite", "minecraft:andesite", "minecraft:tuff");
@@ -898,8 +913,10 @@ final class Resources {
             if (aim != null) { int dx = aim.getX() - feet.getX(), dz = aim.getZ() - feet.getZ(); dirs.sort(Comparator.comparingInt(d -> -(d.getStepX() * dx + d.getStepZ() * dz))); }
             else if (lastStrip != null) { dirs.remove(lastStrip); dirs.addFirst(lastStrip); }
             for (var dir : dirs) {
-                var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0;
-                for (int k = 0; k < 24; k++) {
+                var out = new ArrayList<BlockPos>(); var at = feet; int steps = 0; out.add(feet.immutable());
+                // Nog ver boven de laag: één lange trap, dat scheelt opnieuw zoeken.
+                int len = feet.getY() > hi() + 16 ? 64 : 24;
+                for (int k = 0; k < len; k++) {
                     BlockPos nx = null;
                     // Liefst een trede omlaag (tot y 15); kan dat niet, dan rechtdoor.
                     for (var opt : at.getY() > level() ? List.of(at.relative(dir).below(), at.relative(dir)) : List.of(at.relative(dir))) {
@@ -910,13 +927,13 @@ final class Resources {
                         if (ok && !nearBase(opt) && !built(lvl, opt)) { nx = opt; break; }
                     }
                     if (nx == null) break;
-                    for (int up = (nx.getY() < at.getY() ? 2 : 1); up >= 0; up--) if (!lvl.getBlockState(nx.above(up)).isAir()) out.add(nx.above(up).immutable()); // van boven naar beneden
+                    out.add(nx.immutable());
                     at = nx; steps++;
                 }
                 if (steps >= 2 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
                 if (steps >= 2 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
             }
-            if (best != null && !best.isEmpty()) { lastStrip = lastDir; return best; }
+            if (best != null && best.size() > 1) { lastStrip = lastDir; return best; }
             return null;
         }
         private Direction lastStrip, lastDir;
@@ -952,7 +969,7 @@ final class Resources {
         private boolean inArea(BlockPos p) { return p.getX() >= area.x1() && p.getX() <= area.x2() && p.getY() >= area.y1() && p.getY() <= area.y2() && p.getZ() >= area.z1() && p.getZ() <= area.z2(); }
         private boolean nearBase(BlockPos p) {
             // 48 blokken van je basis, kisten en labels (was 20; gezien op Stonehaven: hij wilde dirt halen op 40 blokken).
-            for (var b : base) if (b.distSqr(p) < 48 * 48) return true;
+            for (var b : base) if (b.distSqr(p) < 48 * 48 || Math.hypot(b.getX() - p.getX(), b.getZ() - p.getZ()) < away) return true;
             return false;
         }
         /** Staat er iets gebouwds vlakbij (planken, glas, steen­bewerkingen, rails, redstone, wol...)? Dan niet: dat is van jou. */

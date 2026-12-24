@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.0
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Diamonds minen loopt niet meer vast in de trap:** puin weggooien lukte niet in een smalle trap en dat bleef hij elke tik proberen. Nu gooit hij het schuin omhoog de trap op, en lukt dat niet, dan graaft hij eerst door. Vóór de trap gooit hij boven al het puin weg.
+- **Hij loopt mee naar beneden:** elke tree hakken en er meteen op gaan staan, in één lange trap.
+- **Verder van je spullen:** ook tijdens het graven blijft hij 110 blocks van alle kisten en labels die hij kent.
+- **Vechten met het wapen:** hij wisselt opnieuw als hij bij een aanval nog eten in de hand heeft.
+
 ## 0.12.0
 
 Voor Minecraft 26.3 met Fabric API.

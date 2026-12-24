@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.0 mijntrap gerepareerd
+
+- **Door** Claude
+- **Aanleiding** Eerste test van `mine 5 diamonds` op Stonehaven (0.11.1): vast op y 6 in een lus van `Toss`, en hij bleef boven aan de trap staan.
+- **Wat veranderde** `Dig.strip` geeft nu een pad dat via `stepsFor` stap voor stap gaat; `Toss` gooit ook schuin omhoog; wachttijd na mislukken; `Dig.away`; `Defend` wisselt opnieuw naar het wapen. Samengevoegd met 0.12.0.
+- **Getest** `java Build.java`. Een plek zoeken, terug omhoog door de gang en terugvliegen werkten in het spel.
+- **Nog testen in het spel** `mine 5 diamonds`, `mine 32 lapis`, daarna een extra armor set.
+
 ## 2026-12-24 · KLAAR · 0.12.0 pumpkin: geen spawn eggs, bows kopen
 
 - **Door** Claude (thread pumpkin-materialen)

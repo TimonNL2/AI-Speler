@@ -2596,7 +2596,7 @@ final class Skills {
             if (best == null) { if (++calm > 40) return Status.done(""); return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
-            if (w >= 0 && w != switched && p.getInventory().getSelectedSlot() != w) { h.hotbar(c, w); switched = w; return Status.BUSY; }
+            if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
             look(c, best.getBoundingBox().getCenter(), 4);
             if (bd > 3.0 * 3.0) return Status.BUSY; // wacht tot hij dichtbij is, niet achter hem aan rennen
             boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
