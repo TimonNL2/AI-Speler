@@ -753,6 +753,8 @@ public class Tests {
         var vijf = Plan.materials("haal de materials voor 5x de schematic WaystoneTeleporter1W en stop alles in shulkerboxen in de kist waystone");
         ok(vijf.keer() == 5 && vijf.naam().equals("WaystoneTeleporter1W") && "waystone".equals(vijf.kist()), "5x een schematic: " + vijf);
         ok(Plan.materials("verzamel de slime farm schematic drie keer").keer() == 3 && Plan.materials("haal de materials van de schematic Pumpkin 2x2-from-abfielder").keer() == 1, "keer in woorden, 2x2 is geen aantal");
+        var een = Plan.quickList("verzamel 64 sand in kist t1 vers");
+        ok(een != null && een.kist().equals("t1") && een.vers() && een.items().get("sand") == 64, "lijst met één soort en een kist: " + een);
         var m2 = Plan.materials("verzamel de materialen van de schematic");
         ok(m2.naam().isEmpty() && !m2.shulkers(), "zonder naam: de geselecteerde schematic");
         ok(Plan.materials("craft alles van schematic kasteel2.litematic").naam().equals("kasteel2"), "naam na het woord schematic");

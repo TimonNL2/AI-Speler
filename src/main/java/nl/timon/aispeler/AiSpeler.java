@@ -1075,6 +1075,9 @@ public final class AiSpeler implements ClientModInitializer {
             if (go != null) {
                 var at = Plan.coords(go);
                 if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return; }
+                // "ga naar de nether": dat is een dimensie, geen plek. Naar het dichtstbijzijnde portaal (gezien 24-12: hij vloog
+                // naar timons waypoint "nether mob switch", 90.000 blokken ver in de overworld).
+                if (go.matches("(?:the\\s+)?(?:nether|overworld|end)")) go = "nether portal";
                 var pos = context(c).place(go);
                 if (pos != null) { start(c, new Plan(List.of(new Plan.GaNaar(go, pos)), "", null)); return; }
             }
@@ -1289,6 +1292,8 @@ public final class AiSpeler implements ClientModInitializer {
                 if (!lab.isEmpty()) { var ch = lab.get(0); return new Plan.Pos(ch.x(), ch.y(), ch.z()); }
                 // Een waypoint uit Xaero's Minimap met die naam.
                 var wp = Xaero.find(waypoints, n, dim);
+                // Een waypoint dat maar deels zo heet en heel ver weg ligt: niet zomaar heen.
+                if (wp != null && !wp.name().equalsIgnoreCase(n.strip()) && Math.abs((long) wp.x() - c.player.getBlockX()) + Math.abs((long) wp.z() - c.player.getBlockZ()) > 5000) wp = null;
                 if (wp != null) return new Plan.Pos(wp.x(), wp.y() != null ? wp.y() : c.player.getBlockY(), wp.z());
                 // "de nether portal": het dichtstbijzijnde portaal dat ik zag in deze dimensie.
                 if (n.contains("portal") || n.contains("portaal")) {
