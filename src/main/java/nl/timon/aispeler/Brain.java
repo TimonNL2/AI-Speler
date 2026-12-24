@@ -425,7 +425,12 @@ public final class Brain {
         // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
         if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
             var b = Skills.bed(c, 48, q -> memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
-            if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c); extra.push(new Skills.Sleep(b)); }
+            if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c);
+                // Daarna te voet terug naar waar ik buiten stond (gezien: na het slapen vliegen aan in het huisje en tegen
+                // het plafond duwen tot alles mislukte).
+                var out = p.blockPosition().mutable(); for (int k = 0; k < 40 && c.level.getBlockState(out.below()).getCollisionShape(c.level, out.below()).isEmpty(); k++) out.move(0, -1, 0);
+                extra.push(new Skills.Walk(out.immutable(), 2, "waar ik voor het slapen stond"));
+                extra.push(new Skills.Sleep(b)); }
         }
         // Bijzaken: eten.
         int food = p.getFoodData().getFoodLevel();

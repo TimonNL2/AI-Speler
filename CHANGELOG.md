@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Na het slapen te voet naar buiten:** hij loopt eerst terug naar waar hij stond voordat hij ging slapen, en gaat pas daarna verder. Eerder zette hij in een huisje vliegen aan en bleef hij tegen het plafond duwen.
+
 ## 0.10.4
 
 Voor Minecraft 26.3 met Fabric API.

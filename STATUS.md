@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.5 na het slapen te voet terug
+
+- **Door** Claude
+- **Aanleiding** Test: na het slapen in een villager-huisje zette hij vliegen aan en duwde hij tegen het plafond tot alle pogingen mislukten.
+- **Wat veranderde** Vóór `Sleep` zet hij een `Walk` op de stapel, naar de grond onder de plek waar hij stond.
+- **Getest** `java Build.java`.
+
 ## 2026-12-24 · KLAAR · 0.10.4 val in de xp farm voorkomen
 
 - **Door** Claude
