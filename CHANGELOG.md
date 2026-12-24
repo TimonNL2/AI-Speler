@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.9.87
+
+Voor Minecraft 26.3 met Fabric API. Veiliger graven naar debris.
+
+- **Gang naar debris:** de gang begint alleen vlak bij hem: hooguit 6 stappen, door lucht die nergens binnen 3 blocks van lava of vuur ligt. Anders graaft hij vanaf zijn voeten zelf een gang. Eerder liep hij naar een begin 20 blocks verderop aan de lavakant.
+- **Lopen in de nether:** hij loopt niet naast lava of vuur, ook niet een block ernaast.
+- **Weg van het vuur:** hij kiest een plek op vaste grond, zonder lava binnen 3 blocks, zo ver mogelijk van het vuur. Is die er niet, dan blijft hij staan.
+- **Debris zoeken** is begrensd, zodat het spel niet meer 17 s vastloopt.
+
 ## 0.9.86
 
 Voor Minecraft 26.3 met Fabric API. De gang naar debris kan hij nu ook echt lopen.

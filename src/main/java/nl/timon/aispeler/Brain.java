@@ -334,9 +334,17 @@ public final class Brain {
                 burnSince = now; burnHealth = p.getHealth();
                 var hz = hazardAt(c); Log.d("VEILIG", "in brand" + hazard(c) + ", ik ga er weg");
                 if (hz != null) {
-                    var me = p.blockPosition(); int dx = Integer.signum(me.getX() - hz.getX()), dz = Integer.signum(me.getZ() - hz.getZ());
-                    if (dx == 0 && dz == 0) dx = 1;
-                    extra.push(new Skills.Walk(me.offset(dx * 4, 0, dz * 4), 1.0, "weg van het vuur"));
+                    // Een veilige plek kiezen: vaste grond, geen lava binnen 3, zo ver mogelijk van het vuur. Geen? Dan blijven
+                    // staan (gezien: "weg van het vuur" liep zo de lava in).
+                    var me = p.blockPosition(); BlockPos best = null; double bd = -1;
+                    for (int dx = -4; dx <= 4; dx += 2) for (int dz = -4; dz <= 4; dz += 2) for (int dy = -1; dy <= 1; dy++) {
+                        var q = me.offset(dx, dy, dz);
+                        if (!c.level.getBlockState(q).isAir() || !c.level.getBlockState(q.above()).isAir() || c.level.getBlockState(q.below()).isAir()) continue;
+                        if (Resources.Dig.hotNear(c.level, q, 3) || Resources.Dig.fireNear(c.level, q, 1)) continue;
+                        double d = q.distSqr(hz); if (d > bd) { bd = d; best = q; }
+                    }
+                    if (best != null) extra.push(new Skills.Walk(best, 1.0, "weg van het vuur"));
+                    else Log.d("VEILIG", "geen veilige plek om heen te gaan, ik blijf staan");
                 }
             } else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
         } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }

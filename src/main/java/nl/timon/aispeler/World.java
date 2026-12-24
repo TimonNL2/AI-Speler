@@ -47,7 +47,17 @@ final class World implements Pathfinder.Grid {
         var s = at(x, y, z);
         return s.isFaceSturdy(level, mp, Direction.UP) || !s.getCollisionShape(level, mp).isEmpty() && s.getCollisionShape(level, mp).max(Direction.Axis.Y) >= .5;
     }
-    @Override public boolean danger(int x, int y, int z) { return danger(at(x, y, z)); }
+    @Override public boolean danger(int x, int y, int z) {
+        if (danger(at(x, y, z))) return true;
+        // In de nether: ook niet vlak naast lava of vuur lopen (gezien: van een helling in de lava gestapt).
+        if (level.dimension().equals(net.minecraft.world.level.Level.NETHER))
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 0; dy++) {
+                if (dx == 0 && dz == 0 && dy == 0) continue;
+                var s = at(x + dx, y + dy, z + dz);
+                if (lava(s) || s.is(Blocks.FIRE) || s.is(Blocks.SOUL_FIRE)) return true;
+            }
+        return false;
+    }
     @Override public boolean water(int x, int y, int z) { var f = at(x, y, z).getFluidState(); return f.is(Fluids.WATER) || f.is(Fluids.FLOWING_WATER); }
 
     static boolean danger(BlockState s) {

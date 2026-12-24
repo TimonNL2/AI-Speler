@@ -496,7 +496,7 @@ final class Resources {
                 mp.set(feet.getX() + x, y, feet.getZ() + z);
                 if (!lvl.hasChunkAt(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 raw++;
-                if (tried.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue;
+                if (tried.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
                 cands.add(mp.immutable());
             }
             cands.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + 3.0 * (b.getY() - feet.getY()) * (b.getY() - feet.getY())));
@@ -521,19 +521,21 @@ final class Resources {
         private int debrisLog;
         /** Kortste gang van 2 hoog door breekbaar steen van de lucht naar p (p zelf niet), of null. */
         /** Lucht die vanaf mijn voeten bereikbaar is (vliegend, 48 blocks om mij heen, hooguit 80.000 vakjes). */
+        /** Lucht vlak bij mij (hooguit 6 stappen, nergens binnen 3 van lava of vuur): alleen daar mag een gang beginnen.
+         * Gezien: een begin 20 blocks verderop aan de lavakant, en lopend erheen stapte hij de lava in. */
         static Set<Long> reachableAir(Minecraft c) {
             var lvl = c.level; var feet = c.player.blockPosition();
-            var seen = new HashSet<Long>(); var q = new ArrayDeque<BlockPos>();
-            q.add(feet); seen.add(feet.asLong()); seen.add(feet.above().asLong());
-            while (!q.isEmpty() && seen.size() < 80_000) {
-                var cur = q.poll();
+            var seen = new HashSet<Long>(); var dist = new HashMap<Long, Integer>(); var q = new ArrayDeque<BlockPos>();
+            q.add(feet); seen.add(feet.asLong()); seen.add(feet.above().asLong()); dist.put(feet.asLong(), 0);
+            while (!q.isEmpty() && seen.size() < 4000) {
+                var cur = q.poll(); int d = dist.get(cur.asLong());
+                if (d >= 6) continue;
                 for (var dir : Direction.values()) {
                     var n = cur.relative(dir);
-                    if (Math.abs(n.getX() - feet.getX()) > 48 || Math.abs(n.getZ() - feet.getZ()) > 48 || n.getY() < 4 || n.getY() > 126) continue;
                     if (seen.contains(n.asLong())) continue;
                     var st = lvl.getBlockState(n);
-                    if (!st.isAir()) continue;
-                    seen.add(n.asLong()); q.add(n);
+                    if (!st.isAir() || hotNear(lvl, n, 3) || fireNear(lvl, n, 1)) continue;
+                    seen.add(n.asLong()); dist.put(n.asLong(), d + 1); q.add(n);
                 }
             }
             return seen;
@@ -544,7 +546,7 @@ final class Resources {
             var prev = new HashMap<BlockPos, BlockPos>(); var dist = new HashMap<BlockPos, Integer>();
             var q = new ArrayDeque<BlockPos>(); q.add(p); dist.put(p, 0);
             BlockPos end = null;
-            while (!q.isEmpty() && end == null) {
+            while (!q.isEmpty() && end == null && dist.size() < 3000) { // begrensd: eerder 17 s stilstand in het spel
                 var cur = q.poll(); int d = dist.get(cur);
                 // Alleen te lopen stappen: rechtdoor, of één schuin omhoog of omlaag (een trap), nooit een schacht.
                 for (var hd : new Direction[] { Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST }) for (int dyv = -1; dyv <= 1; dyv++) {

@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.9.87 begin vlakbij, nooit naast lava lopen
+
+- **Door** Claude
+- **Aanleiding** Test van 0.9.86: de trap werkt, maar hij stond 1,5 s in lava (levens 19-20). Hij liep naar een ver begin van een gang, raakte in brand, en vluchtte de lava in. Ook liep het spel 17 s vast.
+- **Wat veranderde**
+  - `reachableAir`: hooguit 6 stappen, en niets binnen 3 van lava of binnen 1 van vuur.
+  - `World.danger` in de nether: ook naast lava of vuur.
+  - Vluchten uit vuur kiest een veilige plek, of blijft staan.
+  - `bfsTunnel` hooguit 3000 vakjes. `burnt` 5 in plaats van 10 blocks.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** debris graven vanuit de gang.
+
 ## 2026-12-24 · KLAAR · 0.9.86 gang te lopen
 
 - **Door** Claude
