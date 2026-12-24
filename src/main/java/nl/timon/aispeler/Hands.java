@@ -191,6 +191,11 @@ public final class Hands {
         if (key == InputConstants.UNKNOWN || key.getType() != InputConstants.Type.KEYBOARD) return "Onbekende toets: " + name + ".";
         var o = c.options;
         for (var m : List.of(o.keyChat, o.keyCommand, o.keyDrop)) if (key(m).equals(key)) return "Die toets opent de chat of gooit iets weg; die druk ik niet in.";
+        // De vliegtoets terwijl ik vlieg zet het uit: nooit zonder veilige grond vlak onder mij, wie er ook om vraagt.
+        if (down && c.player != null && name.equals(ClientMods.flightKey()) && Skills.Fly.flying(c) && !Skills.Land.floor(c, 3)) {
+            Log.d("VEILIG", "vliegen blijft aan: geen veilige grond onder mij bij " + c.player.blockPosition().toShortString());
+            return "Vliegen blijft aan: er is geen veilige grond vlak onder mij.";
+        }
         c.keyboardHandler.keyPress(c.getWindow().handle(), down ? 1 : 0, new net.minecraft.client.input.KeyEvent(key.getValue(), 0, 0));
         return "";
     }

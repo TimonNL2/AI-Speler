@@ -806,7 +806,7 @@ final class Skills {
                 if (++moving > 20 * 20) return Status.fail(at.toShortString() + " is niet te bereiken om dicht te maken");
                 if (move == null) move = reach(c, at);
                 var s = move.tick(c, h);
-                if (s.state() != State.BEZIG) move = s.state() == State.MISLUKT && !(move instanceof Fly) && Fly.canFly(c) ? Fly.to(c, at.getX(), at.getY() + 2, at.getZ(), "Naar de lava") : null;
+                if (s.state() != State.BEZIG) { move = null; if (s.state() == State.MISLUKT) return Status.fail("van vaste grond kom ik niet bij " + at.toShortString() + " om het dicht te maken"); }
                 return Status.BUSY;
             }
             if (move != null) { Walk.stop(c, h); Fly.stop(c, h); move = null; }

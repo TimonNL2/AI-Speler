@@ -190,6 +190,42 @@ public final class Brain {
         Log.d("VEILIG", path.isEmpty() ? "geen " + (strict ? "veilig " : "") + "land binnen 40 blokken gevonden" : "land bij " + path.getLast().toShortString() + ", " + (path.size() - 1) + " blokken weg (" + (System.nanoTime() - t) / 1_000_000 + " ms)");
         return path;
     }
+    private static final List<Hands.Key> MOVE = List.of(Hands.Key.VOORUIT, Hands.Key.ACHTERUIT, Hands.Key.LINKS, Hands.Key.RECHTS);
+    private boolean moving() { return MOVE.stream().anyMatch(hands::holding) || hands.holding(Hands.Key.SNEAK); }
+    /** De laatste controle, voor elke beweging van elke taak (timon 24-12): waar brengen de toetsen die nu ingedrukt zijn mij heen?
+     * Komt mijn lichaam binnen de remweg in lava, of stap ik van een rand waar lava onder ligt, dan gaan ze los. */
+    private void safeMove(Minecraft c) {
+        var p = c.player;
+        if (p == null || p.isInLava() || lavaSince != 0 || Hands.physicalMoveKey(c)) return;
+        int f = (hands.holding(Hands.Key.VOORUIT) ? 1 : 0) - (hands.holding(Hands.Key.ACHTERUIT) ? 1 : 0), r = (hands.holding(Hands.Key.RECHTS) ? 1 : 0) - (hands.holding(Hands.Key.LINKS) ? 1 : 0);
+        if (f == 0 && r == 0) return;
+        double yr = Math.toRadians(p.getYRot()), n = Math.hypot(f, r), dx = (-Math.sin(yr) * f - Math.cos(yr) * r) / n, dz = (Math.cos(yr) * f - Math.sin(yr) * r) / n;
+        var v = p.getDeltaMovement(); double speed = Math.hypot(v.x, v.z); boolean fly = Skills.Fly.flying(c);
+        double reach = fly ? Skills.Fly.brakeDistance(speed, Skills.Fly.glide) + 2 * speed + 1 : 1 + 4 * speed;
+        var box = p.getBoundingBox().deflate(.02);
+        for (double k = .25; k <= reach; k += .25) {
+            var b = box.move(dx * k, 0, dz * k);
+            if (!c.level.noCollision(p, p.onGround() ? b.move(0, 1.05, 0) : b)) return; // een muur: daar kom ik niet voorbij
+            boolean hot = false; double m = fly ? .3 : 0;
+            for (var q : BlockPos.betweenClosed(BlockPos.containing(b.minX - m, b.minY, b.minZ - m), BlockPos.containing(b.maxX + m, b.maxY, b.maxZ + m))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) { hot = true; break; }
+            if (!hot && !fly && k <= 1.25) hot = dropsInLava(c, p.getX() + dx * k, p.getY(), p.getZ() + dz * k);
+            if (!hot) continue;
+            for (var key : MOVE) hands.hold(c, key, false);
+            hands.hold(c, Hands.Key.SPRINT, false);
+            if (System.currentTimeMillis() - moveT > 2000) { moveT = System.currentTimeMillis(); var t = current(c); Log.d("VEILIG", "deze stap eindigt in lava (" + String.format(java.util.Locale.ROOT, "%.1f", k) + " blokken voor me bij " + p.blockPosition().toShortString() + "): niet doen" + (t == null ? "" : " · " + t.titel())); }
+            return;
+        }
+    }
+    private long moveT;
+    private static boolean dropsInLava(Minecraft c, double x, double y, double z) {
+        var q = BlockPos.containing(x, y + .1, z);
+        for (int d = 0; d <= 40; d++) {
+            var b = q.below(d);
+            if (c.level.getFluidState(b).is(net.minecraft.tags.FluidTags.LAVA)) return true;
+            if (!c.level.getBlockState(b).getCollisionShape(c.level, b).isEmpty() || !c.level.getFluidState(b).isEmpty()) return false;
+        }
+        return false;
+    }
     private long guardT; private boolean guardUp;
     /** Na elke stap van een taak: nooit zakken naar lava zonder vloer ertussen, en te laag erboven weer omhoog. Welke taak er ook
      * loopt (gezien: landen of zakken met sneak boven lava). */
@@ -389,7 +425,7 @@ public final class Brain {
         hands.hold(c, Hands.Key.AANVAL, true);
         return true;
     }
-    void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp) lavaFloor(c); }
+    void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || moving()) { safeMove(c); lavaFloor(c); } }
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; dim = dimension;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {

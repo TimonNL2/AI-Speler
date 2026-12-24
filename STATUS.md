@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.18
+
+- Veranderd: `Brain.safeMove` na elke tik over de ingedrukte toetsen (vangt ook wat buiten de routeplanner om beweegt: `Walk`, `Follow`, `Unstuck`, `Rise`, `Assume`, `UseSpot`, `Mine` en de lokale koppeling); `Hands.pressRaw` weigert vliegen uit te zetten zonder grond; `Plug` niet meer zwevend.
+- Getest: bouw en controles.
+- Nog in het spel testen: gewoon lopen en minen in de overworld zonder valse "deze stap eindigt in lava"; daarna de nether.
+
 ## 2026-12-24 0.15.17
 
 - Veranderd: `Land.floor` (landen alleen boven veilige grond), `Skills.shore/landGrade/toGround`, `Walk` begint niet in de lucht, `Brain.strictLand`, `Dig.footing/overLava`. Bevat 0.15.16.1.
