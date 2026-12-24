@@ -217,6 +217,16 @@ final class OwnStore implements Skills.Task {
 
     // ---- books eruit
     static boolean book(ItemStack s) { return s.is(Items.ENCHANTED_BOOK); }
+    /** Los materiaal halen, maar alleen uit mijn eigen kisten dichtbij; null = daar ligt het niet. */
+    static Skills.Task fetch(Brain b, Minecraft c, String id, int n) {
+        var tasks = new ArrayList<Skills.Task>(); int left = n;
+        for (var at : boxes(b, c)) {
+            var ch = at.closerThan(c.player.blockPosition(), 64) ? Memory.current.chestAt(b.dim(), at.getX(), at.getY(), at.getZ()) : null;
+            int take = ch == null ? 0 : Math.min(left, ch.items().getOrDefault(id, 0)); if (take <= 0) continue;
+            tasks.add(new Skills.Chest(at, true, Skills.item(id), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit mijn eigen opslag")); left -= take;
+        }
+        return tasks.isEmpty() ? null : new Skills.Seq(tasks);
+    }
     /** Books pakken uit deze kist; wat erbij komt mag ik in deze opdracht gebruiken. */
     static Skills.Task books(BlockPos at, java.util.function.Supplier<Predicate<ItemStack>> want, int max, String why) {
         var had = new HashMap<String, Integer>();

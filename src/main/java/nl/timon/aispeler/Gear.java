@@ -513,7 +513,7 @@ final class Gear implements Skills.Task {
             } else if (k == 60 && table) {
                 int free = Math.max(0, Resources.Toss.free(c) - 3); // drie vakken vrij voor wat er bij het enchanten bijkomt
                 if (free > 0) for (var f : List.of("minecraft:dirt", "minecraft:cobblestone", "minecraft:netherrack", "minecraft:cobbled_deepslate")) {
-                    t = b.fetchTask(c, f, free * 64, 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; } // alleen vlakbij
+                    t = OwnStore.fetch(b, c, f, free * 64); if (t != null) { key = "vakken vullen met " + f.replace("minecraft:", ""); break; } // nooit uit timons kisten (24-12: 68 dirt)
                 }
             }
             if (t != null) { var tt = new Skills.Optional(t, key); start(key, tt); return tt; }

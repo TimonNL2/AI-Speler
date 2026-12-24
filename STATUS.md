@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.56
+
+- `Gear.prep` haalt opvulblokken via `OwnStore.fetch` (gezien: 68 dirt uit kisten van de speler). Getest: bouw en controles.
+
 ## 2026-12-24 0.15.55
 
 - Aanleiding uit het spel: de shovel-opdracht op 0.15.51 mislukte (crafting table 30 keer op dezelfde plek, noodplan werd een gear set, vast onder de grond).

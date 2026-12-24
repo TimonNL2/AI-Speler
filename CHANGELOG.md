@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.56
+
+- Blokken om lege vakken te vullen vóór de xp farm haalt hij alleen nog uit zijn eigen opslag, nooit uit jouw kisten.
+
 ## 0.15.55
 
 - Een gear-opdracht hakt niet meer met het stuk dat jij krijgt, en ook niet met jouw shovel, axe of hoe van dezelfde soort.
