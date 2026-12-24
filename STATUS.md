@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.42.2
+
+- Veranderd: `Resources.blockFor` en `Biomes.WHERE` voor glowstone, sugar_cane, cactus, pumpkin, kelp, sea_pickle, snow_block. Getest: bouw en controles. Nog in het spel: testrondes met deze items (kelp en sea pickle onder water, sugar cane naast water).
+
 ## 2026-12-24 0.15.42.1
 
 - Veranderd: `Routes.learn(Path...)`; `adoptMemory` schrijft `<naam>.van`; stijl/routes leren telt de oude opnamemap mee. Oorzaak: na overnemen leerde hij routes alleen uit de nieuwe (lege) opnamemap en overschreef 537 KB met 786 bytes. Getest: bouw en controles. Nog in het spel: routes blijven heel na herstart met de alt.

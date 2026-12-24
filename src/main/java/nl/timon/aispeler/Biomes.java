@@ -24,7 +24,10 @@ final class Biomes {
         Map.entry("jungle_log", at("jungle", "bamboo_jungle", "sparse_jungle")), Map.entry("acacia_log", at("savanna", "savanna_plateau")), Map.entry("dark_oak_log", at("dark_forest")),
         Map.entry("cherry_log", at("cherry_grove")), Map.entry("mangrove_log", at("mangrove_swamp")), Map.entry("pale_oak_log", at("pale_garden")),
         Map.entry("warped_stem", at("warped_forest")), Map.entry("crimson_stem", at("crimson_forest")), Map.entry("soul_sand", at("soul_sand_valley")), Map.entry("soul_soil", at("soul_sand_valley")),
-        Map.entry("basalt", at("basalt_deltas", "soul_sand_valley")), Map.entry("blackstone", at("basalt_deltas")));
+        Map.entry("basalt", at("basalt_deltas", "soul_sand_valley")), Map.entry("blackstone", at("basalt_deltas")),
+        Map.entry("sugar_cane", at("river", "swamp", "beach", "desert")), Map.entry("cactus", at("desert", "badlands")),
+        Map.entry("pumpkin", at("plains", "sunflower_plains", "savanna", "taiga", "meadow")), Map.entry("kelp", at("ocean", "lukewarm_ocean", "cold_ocean", "deep_ocean")),
+        Map.entry("sea_pickle", at("warm_ocean")), Map.entry("snow_block", at("snowy_slopes", "grove", "frozen_peaks", "jagged_peaks")));
     static final int RADIUS = 4500, STEP = 32;
 
     private static volatile CompletableFuture<BiomeResolver[]> gen; private static long seed;

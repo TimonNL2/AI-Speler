@@ -30,6 +30,10 @@ final class Resources {
             case "quartz" -> "minecraft:nether_quartz_ore";
             case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
+            // timon 24-12: "zorg ook dat hij items doet die ik niet in kisten heb"
+            case "glowstone_dust", "glowstone" -> "minecraft:glowstone"; // nether, aan het plafond; geeft 2-4 dust
+            case "sugar_cane", "cactus", "pumpkin", "kelp", "sea_pickle" -> "minecraft:" + id;
+            case "snowball", "snow_block" -> "minecraft:snow_block"; // met een shovel: 4 snowballs per blok
             default -> null;
         };
     }
@@ -48,7 +52,7 @@ final class Resources {
         return false;
     }
     /** Hoeveel items één blok oplevert. */
-    static int per(String item) { return item.endsWith("clay_ball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : 1; }
+    static int per(String item) { return item.endsWith("clay_ball") || item.endsWith("snowball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : item.endsWith("glowstone_dust") ? 2 : 1; }
     /** Zit diep in de overworld: daarvoor graaf ik een eigen gang, ver van alles wat ik ken. */
     static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore");
     static boolean deep(String item) { var b = blockFor(item); return b != null && DEEP.contains(b); }
@@ -296,7 +300,7 @@ final class Resources {
         }
     }
     /** Alleen in de nether te vinden. */
-    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:ancient_debris", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil");
+    static final Set<String> NETHER = Set.of("minecraft:warped_stem", "minecraft:crimson_stem", "minecraft:nether_quartz_ore", "minecraft:ancient_debris", "minecraft:netherrack", "minecraft:blackstone", "minecraft:basalt", "minecraft:soul_sand", "minecraft:soul_soil", "minecraft:glowstone");
     /** Je kisten in de nether: daar niet graven. */
     static List<BlockPos> netherBases() {
         var m = Memory.current; var out = new ArrayList<BlockPos>();

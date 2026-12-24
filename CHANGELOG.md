@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.42.2
+
+- Nieuwe items die hij zelf uit de wereld haalt: glowstone dust (nether), sugar cane, cactus, pumpkin, kelp, sea pickle en snowballs. Hij weet in welke biomes die groeien.
+
 ## 0.15.42.1
 
 - Overgenomen geheugen: routes leert hij uit de opnames van allebei de accounts, zodat de oude routes niet verdwijnen. Was het routebestand al gekrompen, dan leert hij het opnieuw.
