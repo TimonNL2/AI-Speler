@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.13.5
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Chests naast lava** onthoudt hij nu, zodat hij er ook van ver weg en na een herstart niet meer heen vliegt.
+- **Niet meer vast in de trading hall:** na een kort stukje vliegen laat hij alle looptoetsen los.
+- **Bookshelves** zoekt hij alleen bij librarians.
+- **Geen gear op de grond:** bij de enchanting table, grindstone, anvil en smithing table houdt hij vakken vrij in de inventory.
+- **Enchanted books** haalt hij alleen uit chests bij je base, niet voor één book uit de xp farm.
+
 ## 0.13.4
 
 Voor Minecraft 26.3 met Fabric API.

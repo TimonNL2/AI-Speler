@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.13.5 veiliger en vlotter inkopen
+
+- **Door** Claude
+- **Aanleiding** Met 0.13.4 lukten ruimte maken, books uit chests en iron verkopen (192 iron, 48 emeralds). Daarna bleven toetsen hangen in de hal, zocht hij bookshelves bij toolsmiths en vloog hij richting een chest naast lava.
+- **Wat veranderde** `Memory.heet` en `Brain.takeOk`, `Walk.stop`, `Trade` (bookshelf), `Station.reach` (vakken vrijhouden), `Gear.shop`.
+- **Getest** `java Build.java`. Nog niet in het spel.
+
 ## 2026-12-24 · BEZIG · 0.13.4 inkopen voor een set
 
 - **Door** Claude

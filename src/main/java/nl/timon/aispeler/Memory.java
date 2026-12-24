@@ -53,6 +53,8 @@ final class Memory {
         Set<String> pakketten = new TreeSet<>();
         /** Pakket-shulker (ID) → naam van de schematic waarvoor hij gevuld is (om een onafgemaakte opdracht te hervatten). */
         Map<String, String> pakketVan = new TreeMap<>();
+        /** Kisten met lava of vuur ernaast: ook van ver weg en na een herstart niet heen. */
+        Set<String> heet = new TreeSet<>();
         /** Labels van kisten waar ik resultaten in leg ("ai test"): daar haal ik voor een volgende opdracht niets uit. */
         Set<String> doelLabels = new TreeSet<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
@@ -277,6 +279,8 @@ final class Memory {
     }
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
     /** Onthoudt dat in kisten met dit label resultaten komen. */
+    boolean hot(Chest ch) { return data.heet.contains(key(ch.dim(), ch.x(), ch.y(), ch.z())); }
+    void hot(Chest ch, boolean on) { String k = key(ch.dim(), ch.x(), ch.y(), ch.z()); if (on ? data.heet.add(k) : data.heet.remove(k)) dirty = true; }
     void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
     boolean mayTake(Chest ch) {
         String lb = label(ch.dim(), ch.x(), ch.y(), ch.z());

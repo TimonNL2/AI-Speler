@@ -306,7 +306,13 @@ public final class Brain {
         } catch (java.io.IOException | RuntimeException e) { }
     }
     /** Mag ik hieruit pakken: jouw regels, en geen lava of vuur vlakbij. */
-    private boolean takeOk(Memory.Chest ch) { return memory.mayTake(ch) && !(ch.dim().equals(dim) && World.hot(Minecraft.getInstance().level, new BlockPos(ch.x(), ch.y(), ch.z()))); }
+    private boolean takeOk(Memory.Chest ch) {
+        if (!memory.mayTake(ch)) return false;
+        var lvl = Minecraft.getInstance().level; var at = new BlockPos(ch.x(), ch.y(), ch.z());
+        // Alleen te zien als dat stuk wereld geladen is; daarna onthouden (gezien: hij vloog er van 800 blocks ver weer heen).
+        if (ch.dim().equals(dim) && lvl != null && lvl.hasChunkAt(at)) memory.hot(ch, World.hot(lvl, at));
+        return !memory.hot(ch);
+    }
     private long burnSince; private float burnHealth;
     /** Het dichtstbijzijnde vuur-, lava- of magmablok binnen 3 blokken, of null. */
     static BlockPos hazardAt(Minecraft c) {
