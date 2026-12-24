@@ -509,7 +509,12 @@ final class Resources {
                     Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
                     sub = cruise(arrival, "het portaal terug");
                     // Diep in een gang (debris)? Eerst via een te lopen gang omhoog naar het portaal, niet vliegend langs lava.
-                    if (c.player.getBlockY() < arrival.getY() - 8) { final var back = sub; sub = new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), back))); }
+                    if (c.player.getBlockY() < arrival.getY() - 8) {
+                        java.util.function.Supplier<Skills.Task> tunnel = () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), cruise(arrival, "het portaal terug"))));
+                        // Na quartz en dergelijke ligt alles open: eerst vliegen (gezien 24-12: 5 keer vast in een gang van 184 stappen,
+                        // daarna vliegend in 12 s bij het portaal). Alleen na debris zit ik echt in een gang.
+                        sub = block.endsWith("ancient_debris") ? tunnel.get() : new Skills.Else(sub, tunnel);
+                    }
                     phase = 3; return Skills.Status.BUSY;
                 }
                 case 3 -> { // terug naar het portaal in de nether

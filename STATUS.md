@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.40
+
+- Gezien op 0.15.39: testronde 2 gaf 6 van de 6 soorten zonder hulp, 1347 s waarvan 361 s stil. Op de terugweg van quartz 5 keer vast in een gang van 184 stappen; vliegend was hij er in 12 s.
+- Veranderd: `Skills.Else` in `Resources.Nether` (eerst vliegen, dan een gang), `Skills.Chest` wacht op bevestiging van de server.
+- Getest: bouw en controles.
+- Nog in het spel testen: testronde 3. Het spel ligt stil tot timon de laptop klaar heeft.
+
 ## 2026-12-24 0.15.39.1
 
 - Veranderd: `AiSpeler.adoptMemory` (geheugennaam per serveradres, oud geheugen per account wordt gekopieerd; `.ip`-bestand per geheugen); `Gather.silkChest` meet vanaf de basis binnen `RANGE` en legt de geleende pickaxe terug.

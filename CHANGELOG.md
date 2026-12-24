@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.40
+
+- Terug uit de nether vliegt hij eerst; pas als dat niet lukt graaft hij een gang. Na ancient debris begint hij wel met de gang.
+- Na het pakken of wegleggen wacht hij ruim een halve seconde tot de server het bevestigt en telt dan pas. Ging het niet goed, dan probeert hij het nog één keer.
+
 ## 0.15.39.1
 
 - Geheugen hoort nu bij de server, niet bij het account. Een alt op dezelfde server kent meteen dezelfde kisten, plekken, routes en kaart. Het oude geheugen per account wordt bij de eerste keer automatisch overgenomen (kopie).

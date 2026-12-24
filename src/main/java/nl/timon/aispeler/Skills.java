@@ -1302,7 +1302,7 @@ final class Skills {
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
-        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned;
+        private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned, redone; private int settle;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
             this.box = box; this.take = take; this.amount = amount; this.titel = titel;
             var g = putGuard;
@@ -1374,7 +1374,11 @@ final class Skills {
                     if (++clicks > 96) break;
                     return Status.BUSY;
                 }
+                // Even wachten tot de server het bevestigt: hij draait een klik soms terug (gezien 24-12: "echt 1", maar de pickaxe zat
+                // 8 s later nog in mijn inventaris). Komt er iets terug, dan ziet hij dat hierna en telt hij het goed.
+                if (clicks > 0 && settle < 4) { settle++; return Status.BUSY; }
                 int real = Math.abs(count(c, what) - base);
+                if (real < moved && real < amount && !direct && !redone && clicks < 90) { redone = direct = true; moved = real; settle = 0; lastSlot = -1; return Status.BUSY; }
                 if (!take) lastFull = menu.slots.stream().noneMatch(q -> q.container != c.player.getInventory() && q.getItem().isEmpty()) ? box : null;
                 // Niets gevonden om te pakken: de inhoud kan nog onderweg zijn van de server (gezien: "geklikt 0", en daarna
                 // lag het er gewoon). Eén keer een seconde wachten en opnieuw kijken.
@@ -3063,6 +3067,26 @@ final class Skills {
                 return new Seq(List.of(new PlaceAt(at, st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker"),
                     new Fail("Jouw shulker kon niet terug in de kist; ik heb hem bij de kist neergezet (" + at.toShortString() + ").")));
             }));
+    }
+    /** Doet main; lukt dat niet (of hangt hij twee keer vast), dan de andere manier. */
+    static final class Else implements Task {
+        private Task cur; private java.util.function.Supplier<Task> other; private int stucks;
+        Else(Task main, java.util.function.Supplier<Task> other) { cur = main; this.other = other; }
+        public String titel() { return cur.titel(); }
+        public String doing() { return cur.doing(); }
+        public void reset() { cur.reset(); }
+        private boolean swap(String why) {
+            if (other == null) return false;
+            Log.d("STAP", "lukt niet (" + why + "): " + cur.titel() + ", nu op een andere manier");
+            cur = other.get(); other = null; return true;
+        }
+        @Override public boolean unstick(String why) { return ++stucks <= 2 && cur.unstick(why) || swap(why) || cur.unstick(why); }
+        @Override public int gained(Minecraft c) { return cur.gained(c); }
+        public Status tick(Minecraft c, Hands h) {
+            var s = cur.tick(c, h);
+            if (s.state() == State.MISLUKT && swap(s.info())) { Walk.stop(c, h); Fly.stop(c, h); return Status.BUSY; }
+            return s;
+        }
     }
     /** Doet main; mislukt die, dan eerst opruimen (cleanup) en daarna toch de fout van main teruggeven. */
     static final class OnFail implements Task {
