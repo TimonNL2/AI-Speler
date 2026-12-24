@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.37.1
+
+- Heeft hij Silk Touch nodig (ice, grass) en niet bij zich, dan haalt hij de Silk Touch pickaxe zelf uit een bekende kist. Kan dat niet, dan zegt hij dat hij een Silk Touch pickaxe mist (niet "ik mis ice").
+
 ## 0.15.37
 
 - Een afgebroken shulker laat hij niet meer liggen: lukt lopen niet (een hek ertussen), dan vliegt hij eroverheen. Hij blijft het proberen zolang de shulker er ligt, hooguit 4 minuten.

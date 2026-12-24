@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.37.1
+
+- Veranderd: kistscan telt "tool:silk_touch"; `Gather.silkChest` en een Silk Touch-ophaalstap voor zelf halen.
+- Getest: bouw en controles.
+- Nog in het spel testen: ice in de lijst-opdracht zonder Silk Touch op zak (kist moet een keer geopend zijn met de mod).
+
 ## 2026-12-24 0.15.37
 
 - Gezien op 0.15.35: een shulker achter een hek bleef liggen na het breken, en een volle kist gaf "Niets weggelegd" zonder een andere kist te kiezen.

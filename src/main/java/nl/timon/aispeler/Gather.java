@@ -179,6 +179,17 @@ final class Gather implements Skills.Task {
     /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
     boolean fresh;
     private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
+    private int silkFetches;
+    /** Dichtstbijzijnde bekende kist met een Silk Touch tool (zie de kistscan: "tool:silk_touch"). */
+    private BlockPos silkChest(Minecraft c) {
+        BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim) || ch.items().getOrDefault("tool:silk_touch", 0) <= 0) continue;
+            var p = new BlockPos(ch.x(), ch.y(), ch.z()); double d = p.distSqr(c.player.blockPosition());
+            if (d < bd) { bd = d; best = p; }
+        }
+        return best;
+    }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
     private final Set<BlockPos> placed = new HashSet<>();
@@ -544,6 +555,19 @@ final class Gather implements Skills.Task {
                     int tot = totalFor(all, m.getKey());
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
                     if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
+                }
+                // Silk Touch nodig (ice, grass) en geen bij me: eerst een Silk Touch tool uit een kist halen (gezien: "ik mis 9x
+                // ice" terwijl de pickaxe in een kist bij de base lag).
+                var nbk = Resources.blockFor(m.getKey());
+                if (nbk != null && Skills.silkNeeded(nbk) && !Resources.hasSilk()) {
+                    var sb = silkChest(c);
+                    if (sb != null && silkFetches++ < 2) {
+                        Log.d("GATHER", "Silk Touch nodig voor " + m.getKey() + ": eerst de pickaxe uit de kist bij " + sb.toShortString());
+                        say.accept("Voor " + m.getKey().replace("minecraft:", "") + " heb ik Silk Touch nodig: ik pak de pickaxe uit de kist.");
+                        get.add(new Skills.Chest(sb, true, Skills::silk, 1, "Silk Touch pickaxe pakken"));
+                        continue;
+                    }
+                    if (sb == null) say.accept("Voor " + m.getKey().replace("minecraft:", "") + " mis ik een Silk Touch pickaxe (niet bij me en in geen kist die ik ken).");
                 }
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;

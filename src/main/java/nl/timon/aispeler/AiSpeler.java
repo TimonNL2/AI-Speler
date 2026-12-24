@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.37";
+    static final String VERSION = "0.15.37.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -590,6 +590,7 @@ public final class AiSpeler implements ClientModInitializer {
                         if (cont != null && !Memory.packetItem(slot.getItem())) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                         // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
                         if (Skills.shulker(slot.getItem()) && Gather.empty(slot.getItem())) items.merge("shulker:leeg", 1, Integer::sum);
+                        if (Skills.silk(slot.getItem())) items.merge("tool:silk_touch", 1, Integer::sum); // voor ice/grass: zelf ophalen
                         if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
                     }
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
