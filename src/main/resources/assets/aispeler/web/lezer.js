@@ -120,7 +120,7 @@ const Lezer = (() => {
     if (!regel || regel.sc < 0.2) return null;
     beste.yx = regel.y;
     // "Facing: " is kort: een lettergrootte die 2% te groot is past daar nog prima, maar leest achteraan de lange regel
-    // verkeerde cijfers. Gezien 24-12: 1.906 in plaats van 1.875 maakte van z -3071.5 steeds -11165.7. Daarom een rij groottes
+    // verkeerde cijfers. Gezien 24-12: 1.906 in plaats van 1.875 maakte van 4 cijfers steeds 5 andere. Daarom een rij groottes
     // proberen en die nemen waarbij de hele regel het best past.
     const kan = [];
     for (let f = 0.955; f < 1.046; f += 0.005) { const q = { ...beste, s: beste.s * f }; delete q.kolom; const r = ontcijfer(b, q); if (r) kan.push({ q, r }); }
@@ -190,7 +190,7 @@ const Lezer = (() => {
           const sc = q.sc + m(ch, q.cx);
           const r = { t: q.t + ch, cx: q.cx + breedte(ch), sc, deel: q.deel, fase: ch === "." ? 2 : ch === "-" ? 1 : q.fase === 2 ? 3 : 1, n: ch === "-" || ch === "." ? q.n : q.n + 1 };
           if (r.fase === 3) {
-            // Achter de regel staat niets: anders wint "-3.1" van "-3071.5", want de rest van het getal telde nergens mee.
+            // Achter de regel staat niets: anders wint "-1.2" van "-1034.2", want de rest van het getal telde nergens mee.
             if (q.deel === 2) { r.tekst = r.sc; r.sc += leeg(b, p, r.cx, 14, p.yx); r.vol = r.cx + 14; klaar.push(r); continue; }
             const v = DEEL[q.deel + 1]; r.sc += tekst(b, p, v, r.cx, p.yx); r.t += v; r.cx += lengte(v); r.deel++; r.fase = 0; r.n = 0;
           }
