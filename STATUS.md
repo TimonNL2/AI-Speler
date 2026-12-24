@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · KLAAR · 0.10.8 fijn pad naar de plek
+
+- **Door** Claude
+- **Aanleiding** Test van 0.10.7: `Assume` mislukte 6x. Het lichaam bleef ook in as-modus aan een hekpaal haken.
+- **Wat veranderde** `Assume.finePath()`: een BFS over een raster van 0,1 block (±3 blocks rond de plek) met `level.noCollision` voor de echte hitbox. Hij volgt alleen de knikken, met sneak. Lukt het niet, dan valt hij terug op de as-modus.
+- **Getest** `java Build.java`.
+- **Nog testen in het spel** van de nis naar de plek zonder script.
+
 ## 2026-12-24 · KLAAR · 0.10.7 ophalen met volle inventory
 
 - **Door** Claude

@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.10.8
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Om een hekpaal heen naar de plek:** komt hij bij het precies gaan staan niet dichterbij, dan zoekt hij in stapjes van 0,1 block een weg met zijn echte breedte en loopt die met sneak. Eerder bleef zijn lichaam in de xp farm achter een hekpaal hangen.
+
 ## 0.10.7
 
 Voor Minecraft 26.3 met Fabric API.

@@ -1865,7 +1865,7 @@ final class Skills {
         final Memory.Spot spot; private int t, noGain; private double bestD = 1e9; private boolean axis, zFirst;
         Assume(Memory.Spot spot) { this.spot = spot; }
         public String titel() { return "Op de plek gaan staan (" + spot.houding() + ")"; }
-        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; }
+        public void reset() { t = 0; noGain = 0; bestD = 1e9; axis = false; gap = null; fine = null; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > 20 * 30) { stopAll(c, h); return Status.fail("Kon niet precies op de plek gaan staan."); }
@@ -1905,8 +1905,18 @@ final class Skills {
                 double d = Math.hypot(spot.x() - p.getX(), spot.z() - p.getZ());
                 if (d > .2) {
                     // Schuin op de plek af liep hij in de xp farm 30 s vast in een hek-hoek. Geen voortgang: één as tegelijk.
-                    if (d < bestD - .05) { bestD = d; noGain = 0; } else if (++noGain == 10) { axis = true; zFirst = !zFirst; }
+                    if (d < bestD - .05) { bestD = d; noGain = 0; } else if (++noGain == 10) {
+                        // Vast tegen iets (hekpaal): een fijn pad zoeken met mijn echte breedte. Lukt dat niet, één as tegelijk.
+                        fine = finePath(c); fi = 0;
+                        if (fine == null) { axis = true; zFirst = !zFirst; } else Log.d("PLEK", "fijn pad: " + fine.size() + " punten");
+                    }
                     double dx = spot.x() - p.getX(), dz = spot.z() - p.getZ();
+                    if (fine != null) {
+                        while (fi < fine.size() - 1 && Math.hypot(fine.get(fi)[0] - p.getX(), fine.get(fi)[1] - p.getZ()) < .15) fi++;
+                        var w = fine.get(fi); steer(c, h, w[0], w[1]); h.hold(c, Hands.Key.SNEAK, true);
+                        if (noGain > 100) { fine = null; noGain = 0; bestD = d; axis = true; }
+                        return Status.BUSY;
+                    }
                     if (axis) {
                         boolean doZ = zFirst ? Math.abs(dz) > .15 : Math.abs(dx) <= .15;
                         if (doZ) steer(c, h, p.getX(), spot.z()); else steer(c, h, spot.x(), p.getZ());
@@ -1923,7 +1933,40 @@ final class Skills {
             }
             return turn(c, spot.yaw(), spot.pitch(), .6) ? Status.done("") : Status.BUSY;
         }
-        private BlockPos gap; private Fly flyOn;
+        private BlockPos gap; private Fly flyOn; private List<double[]> fine; private int fi;
+        /** Kleinste stapjes (0,1 block) met mijn echte hitbox rond de plek: om een hekpaal heen in plaats van ertegen. */
+        private List<double[]> finePath(Minecraft c) {
+            var p = c.player; var box = p.getBoundingBox().deflate(.01, 0, .01).move(0, .01, 0);
+            final double st = .1; final int R = 30; // ±3 blocks rond de plek
+            double ox = spot.x(), oz = spot.z();
+            int sx = (int) Math.round((p.getX() - ox) / st), sz = (int) Math.round((p.getZ() - oz) / st);
+            if (Math.abs(sx) > R || Math.abs(sz) > R) return null;
+            int W = 2 * R + 1; int[] prev = new int[W * W]; java.util.Arrays.fill(prev, -2);
+            var q = new java.util.ArrayDeque<Integer>(); int start = (sx + R) * W + (sz + R), goal = R * W + R;
+            prev[start] = -1; q.add(start);
+            int[][] dirs = {{1,0},{-1,0},{0,1},{0,-1},{1,1},{1,-1},{-1,1},{-1,-1}};
+            while (!q.isEmpty() && prev[goal] == -2) {
+                int cur = q.poll(); int cx = cur / W - R, cz = cur % W - R;
+                for (var d : dirs) {
+                    int nx = cx + d[0], nz = cz + d[1]; if (Math.abs(nx) > R || Math.abs(nz) > R) continue;
+                    int ni = (nx + R) * W + (nz + R); if (prev[ni] != -2) continue;
+                    double wx = ox + nx * st, wz = oz + nz * st;
+                    if (!c.level.noCollision(p, box.move(wx - p.getX(), 0, wz - p.getZ()))) { prev[ni] = -3; continue; }
+                    prev[ni] = cur; q.add(ni);
+                }
+            }
+            if (prev[goal] < -1) return null;
+            var pts = new ArrayList<double[]>();
+            for (int k = goal; k != -1 && k != start; k = prev[k]) pts.add(0, new double[]{ox + (k / W - R) * st, oz + (k % W - R) * st});
+            // Alleen de knikken houden.
+            var out = new ArrayList<double[]>();
+            for (int k = 0; k < pts.size(); k++) {
+                if (k == 0 || k == pts.size() - 1) { out.add(pts.get(k)); continue; }
+                var a = pts.get(k - 1); var b = pts.get(k); var n = pts.get(k + 1);
+                if (Math.abs((b[0] - a[0]) - (n[0] - b[0])) > 1e-6 || Math.abs((b[1] - a[1]) - (n[1] - b[1])) > 1e-6) out.add(b);
+            }
+            return out.isEmpty() ? null : out;
+        }
         /** Een open kolom vlak bij de plek, van mijn hoogte tot op de hoogte van de plek. */
         private BlockPos gap(Minecraft c) {
             var p = c.player; var l = c.level; int y0 = (int) Math.floor(spot.y() + .01), y1 = (int) Math.floor(p.getY() + .01);
