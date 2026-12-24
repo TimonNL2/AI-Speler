@@ -1230,6 +1230,8 @@ public class Tests {
             var sn = new DigOut.Search(0, 16, 0, (x, y, z) -> y >= 64 ? 0 : z == 0 && x >= 0 && x <= 30 && (y == 16 || y == 17) ? 0 : 1, (x, y, z) -> y >= 64 ? 1 : 0, 64); sn.openOnly = true; int rn; do rn = sn.step(400); while (rn == 0);
             ok(ro == 1 && so.path.stream().allMatch(q -> stair.at(q[0], q[1], q[2]) == 0) && so.path.getLast()[0] > 60 && rn == -1, "naar boven door mijn eigen trap: " + ro + " " + so.path.size() + " " + rn);
         }
+        ok(Skills.Replan.chest("Bij die kist is lava of vuur; ik pak het ergens anders.") && Skills.Replan.chest("Ik kan niet bij de kist komen, hij is niet te bereiken.")
+            && !Skills.Replan.chest("Om 2x iron_pickaxe te craften mis ik 5x iron_ingot, en ik ken geen kist waar dat in zit.") && !Skills.Replan.chest(null), "andere kist als deze niet kan");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

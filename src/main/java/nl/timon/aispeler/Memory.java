@@ -282,6 +282,7 @@ final class Memory {
     /** Mag de AI hieruit halen? Niet uit invoer van een machine en niet uit "niet aanraken". */
     /** Onthoudt dat in kisten met dit label resultaten komen. */
     boolean hot(Chest ch) { return data.heet.contains(key(ch.dim(), ch.x(), ch.y(), ch.z())); }
+    void hotAt(String dim, int x, int y, int z) { if (data.heet.add(key(dim, x, y, z))) dirty = true; }
     void hot(Chest ch, boolean on) { String k = key(ch.dim(), ch.x(), ch.y(), ch.z()); if (on ? data.heet.add(k) : data.heet.remove(k)) dirty = true; }
     void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
     boolean mayTake(Chest ch) {

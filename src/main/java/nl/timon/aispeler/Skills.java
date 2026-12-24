@@ -1339,6 +1339,7 @@ final class Skills {
             // ingots de put van je iron farm in, met lava naast de kist). Deze kist slaat hij daarna over.
             if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && World.hot(c.level, box)) {
                 Open.UNREACHABLE.add(box.immutable());
+                if (Memory.current != null) Memory.current.hotAt(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ());
                 Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
                 return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
             }
@@ -2851,6 +2852,23 @@ final class Skills {
             }
         return null;
     }
+    /** Waar ik hier een werkbank neerzet, of null. Onder de grond alleen waar ik vanaf mijn plek bij kan. */
+    static BlockPos tableSpot(Minecraft c) {
+        if (!Resources.Kit.below(c)) { var s = freeSpot(c); return s != null ? s : tightSpot(c); }
+        var t = tightSpot(c); if (t != null) return t;
+        var s = freeSpot(c); return s != null && placeAim(c, s) != null ? s : null;
+    }
+    /** In een smalle gang zonder plek: op ooghoogte één blok uit de wand hakken, daar past de werkbank in. Null = kan hier niet. */
+    static Task niche(Minecraft c) {
+        var f = c.player.blockPosition();
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            var p = f.relative(d).above(); var under = p.below();
+            if (c.level.getBlockState(p).isAir() || !Resources.Dig.diggable(c, p) || c.level.getBlockState(under).getCollisionShape(c.level, under).isEmpty()) continue;
+            var m = new Mine(List.of(p), st -> false, "Plek maken voor de werkbank", new AABB(p).inflate(2)); m.tunnel.add(p); m.noFly = true; m.noPickup = true; m.hand = true;
+            return new Optional(m, "Plek voor de werkbank");
+        }
+        return null;
+    }
     /** Een plek voor een werkbank in een smalle gang of trap: direct naast mij, ook een trede hoger of lager. */
     static BlockPos tightSpot(Minecraft c) {
         var lvl = c.level; var f = c.player.blockPosition(); var body = c.player.getBoundingBox();
@@ -2858,9 +2876,8 @@ final class Skills {
             var p = f.relative(d).above(dy); var s = lvl.getBlockState(p); var under = lvl.getBlockState(p.below());
             if (!s.canBeReplaced() || !s.getFluidState().isEmpty() || under.getCollisionShape(lvl, p.below()).isEmpty()) continue;
             if (lvl.getBlockEntity(p.below()) != null || World.usable(under) || body.intersects(new AABB(p))) continue;
-            // Een trede hoger of lager: de ruimte ertussen moet open zijn, anders kan ik er niet bij.
-            if (dy > 0 && !lvl.getBlockState(f.above(2)).getCollisionShape(lvl, f.above(2)).isEmpty() && !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
-            if (dy < 0 && !lvl.getBlockState(p.above()).getCollisionShape(lvl, p.above()).isEmpty()) continue;
+            // Alleen een plek die ik hiervandaan echt kan aanklikken (gezien 24-12: een plek achter deepslate).
+            if (placeAim(c, p) == null) continue;
             return p.immutable();
         }
         return null;
@@ -3493,6 +3510,24 @@ final class Skills {
     }
 
     /** Een bijzaak: lukt het niet, dan gewoon door (niet de hele stap laten mislukken). */
+    /** Maakt de taak opnieuw als een kist onderweg niet lukte (lava ernaast, niet bereikbaar): het nieuwe plan slaat die kist over. */
+    static final class Replan implements Task {
+        private final java.util.function.Supplier<Task> make; private final int max; private Task cur; private int tries;
+        Replan(java.util.function.Supplier<Task> make, int max) { this.make = make; this.max = max; cur = make.get(); }
+        static boolean chest(String why) { return why != null && why.matches("(?is).*(lava of vuur|geen weg naar de kist|\\bkist\\b.*(bereik|open|niet bij)|(bereik|open|niet bij).*\\bkist\\b).*"); }
+        public String titel() { return cur.titel(); }
+        public String doing() { return cur.doing(); }
+        public void reset() { cur.reset(); }
+        @Override public boolean unstick(String why) { return cur.unstick(why); }
+        @Override public int gained(Minecraft c) { return cur.gained(c); }
+        @Override public boolean defer(String why) { return cur.defer(why); }
+        public Status tick(Minecraft c, Hands h) {
+            var s = cur.tick(c, h);
+            if (s.state() != State.MISLUKT || tries >= max || !chest(s.info())) return s;
+            tries++; h.releaseAll(c); Hands.closeScreen(c); Log.d("STAP", cur.titel() + " lukte niet (" + s.info() + "): opnieuw plannen zonder die kist (" + tries + ")");
+            cur = make.get(); return Status.BUSY;
+        }
+    }
     static final class Optional implements Task {
         final Task inner; final String title;
         @Override public boolean unstick(String why) { return inner.unstick(why); }

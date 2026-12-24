@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private Skills.Task sub; private int approach;
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
         public String titel() { return "Craften: " + r.result().replace("minecraft:", "").replace('_', ' ') + " (nog " + left + "x)"; }
         public void reset() { sub = null; batch = 0; wait = 0; check = -1; }
@@ -98,7 +98,8 @@ final class Workbench {
                     }
                     return Skills.Status.fail("Geen werkbank in de buurt en ik heb er geen bij me.");
                 }
-                var spot = Skills.freeSpot(c); if (spot == null) spot = Skills.tightSpot(c);
+                var spot = Skills.tableSpot(c);
+                if (spot == null && !dugNiche && Resources.Kit.below(c)) { dugNiche = true; sub = Skills.niche(c); if (sub != null) { Log.d("CRAFT", "geen plek voor de werkbank: ik hak er een in de wand"); return Skills.Status.BUSY; } }
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
                 OWN.add(spot.immutable());

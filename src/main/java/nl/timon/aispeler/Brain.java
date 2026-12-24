@@ -1252,7 +1252,8 @@ public final class Brain {
                 var at = new BlockPos(ch.x(), ch.y(), ch.z());
                 if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));
             }
-            here.sort(Comparator.comparingDouble(s -> s.getKey().distSqr(me)));
+            // Een kist waar ik eerder niet bij kon komt achteraan.
+            here.sort(Comparator.<Source>comparingInt(s -> Skills.Open.UNREACHABLE.contains(s.getKey()) ? 1 : 0).thenComparingDouble(s -> s.getKey().distSqr(me)));
             out.addAll(here);
         }
         // Dubbele kist: beide helften kunnen nog in het geheugen staan. Alleen de eerste nemen (anders telt hij dubbel).
@@ -1333,6 +1334,10 @@ public final class Brain {
 
     private Skills.Task make(Minecraft c, Plan.Step st) {
         Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
+        if (st instanceof Plan.Maak) return new Skills.Replan(() -> build(Minecraft.getInstance(), st), 3);
+        return build(c, st);
+    }
+    private Skills.Task build(Minecraft c, Plan.Step st) {
         return switch (st) {
             // Verplaatsen gaat vliegend (zoals jij), als vliegen kan; anders lopen. Dichtbij op de grond gewoon lopen.
             case Plan.GaNaar g when !dim.equals("minecraft:overworld") && overworldOnly(g) ->

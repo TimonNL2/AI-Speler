@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.48
+
+- Crafting table onder de grond: alleen op een plek die hij vanaf zijn plek kan aanklikken. Is die er niet, dan hakt hij eerst een blok uit de wand.
+- Ligt er lava of vuur bij een kist, of kan hij er niet bij, dan maakt hij bij het craften een nieuw plan met de volgende kist. Kisten bij lava onthoudt hij meteen.
+- Kan hij geen goede pickaxe krijgen, dan begint hij niet aan een mijnreis.
+
 ## 0.15.47
 
 - Diep onder de grond zoekt hij eerst een open weg naar boven (zijn eigen trap of een grot). Pas als die er niet is hakt hij.

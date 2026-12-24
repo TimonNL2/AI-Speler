@@ -766,7 +766,10 @@ final class Resources {
             switch (phase) {
                 case 0 -> { // erheen, hoog in de lucht
                     if (!kitted) { kitted = true; kit = Kit.before(c, block); }
-                    if (kit != null) { var s = kit.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; kit = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
+                    if (kit != null) { var s = kit.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; kit = null; Skills.Mine.release(c, h);
+                        // Zonder pickaxe die de ore aankan heeft de reis geen zin (gezien 24-12: hij vertrok met een bijna lege).
+                        if (Kit.uses(c, block)[0] < 10) return Skills.Status.fail("Ik heb geen goede pickaxe voor " + name() + " en ik kan er geen maken.");
+                        return Skills.Status.BUSY; }
                     if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; phase = 1; return Skills.Status.BUSY; }
                     if (todo.isEmpty() || spots >= 3) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
@@ -890,7 +893,7 @@ final class Resources {
                     craftWait = System.currentTimeMillis() + 5_000;
                 }
                 // Iets overhouden voor de weg terug: die ligt meestal open, maar er kan gravel of een blok in de weg zitten.
-                if (left[0] <= 0 || left[0] + left[1] <= 25) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn pickaxe is bijna op en ik kan hier geen nieuwe maken. " + got + " gehaald."); }
+                if (left[0] <= 0 || left[0] + left[1] <= 25 && Kit.below(c)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn pickaxe is bijna op en ik kan hier geen nieuwe maken. " + got + " gehaald."); }
             }
             // Bijna vol met netherrack (gezien: 6 stapels na 4 minuten): weggooien in plaats van naar huis.
             if (toss != null) {

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 0.15.48
+
+- In het spel bevestigd met 0.15.47: 12 van de 15 diamonds zonder hulp, en de weg terug door zijn eigen gang.
+- Verbeterd: `Skills.tableSpot` en `niche` (werkbank in een gang), `Skills.Replan` rond `Plan.Maak`, `Memory.hotAt`, `Deep` stopt zonder goede pickaxe.
+- Open: 3x "Geen pad gevonden naar Gang in", loste hij zelf op.
+- Getest: bouw en controles. Nog in het spel testen: craften in een gang, en een andere kist kiezen bij lava.
+
 ## 2026-12-24 0.15.47
 
 - Gezien op de laptop (0.15.46): pickaxe brak tijdens recht omhoog hakken op y 16, daarna met de hand zwevend hakken zonder dat er iets brak.
