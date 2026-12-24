@@ -923,6 +923,15 @@ public class Tests {
         }
         for (var no : List.of("craft alle items van deze schematic", "maak een kist voor mijn gear", "netherite", "diamond set", "haal mijn gear uit de kist", "maak 64 chests", "ja", "2"))
             ok(Plan.gearOrder(no) == null, "geen gear-opdracht: " + no);
+        ok(new Plan.Mijn("diamond", 20).equals(Plan.mineOrder("mine 20 diamonds")) && new Plan.Mijn("lapis_lazuli", 64).equals(Plan.mineOrder("ga lapis minen")) && Plan.mineOrder("mine dit gebied") == null
+            && Plan.mineOrder("maak 2 diamond blocks") == null, "mijnopdracht voor diamonds en lapis: " + Plan.mineOrder("mine 20 diamonds") + " " + Plan.mineOrder("ga lapis minen"));
+        { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
+          ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
+        ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");
+        p = Crafting.plan(Map.of("minecraft:diamond_helmet", 1), Map.of(), all);
+        ok(p.missing().equals(Map.of("minecraft:diamond", 5)), "diamond helmet zonder diamonds mist 5 diamonds: " + p.missing());
+        p = Crafting.plan(Map.of("minecraft:diamond_helmet", 1), Map.of("minecraft:diamond_block", 1), all);
+        ok(p.missing().isEmpty(), "diamond helmet uit een diamond block: " + p.missing());
         ok(GearSet.pieces(true, false).size() == 4 && GearSet.pieces(true, true).size() == 9 && GearSet.pieces(true, false).stream().mapToInt(GearSet::diamonds).sum() == 24, "armor set: 4 stukken, 24 diamonds");
         ok(Gear.base("minecraft:netherite_helmet").equals("minecraft:diamond_helmet") && GearSet.minutes(95 * 60_000L).equals("1 uur 35 min"), "netherite telt als hetzelfde stuk, tijd in uren en minuten");
         { var r = GearSet.DupTemplate.recipe(all.get(GearSet.TEMPLATE)); var ch = r == null ? List.<String>of() : GearSet.DupTemplate.chosen(r);

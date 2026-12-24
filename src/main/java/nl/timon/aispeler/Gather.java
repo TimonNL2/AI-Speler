@@ -374,7 +374,8 @@ final class Gather implements Skills.Task {
             // select box in de overworld hakken").
             var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
             boolean mayObtain = AiSpeler.digAllowed() || box != null;
-            for (var m : (mayObtain ? toObtain(p) : Map.<String, Integer>of()).entrySet()) {
+            for (var m : toObtain(p).entrySet()) {
+                if (!mayObtain && !Resources.deep(m.getKey())) continue; // diamonds en lapis: ver van de base, dat mag altijd
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
                 int amount = Math.min(m.getValue(), room);

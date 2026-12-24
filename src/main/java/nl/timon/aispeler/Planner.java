@@ -28,6 +28,7 @@ final class Planner {
         {"actie":"verzamel_materialen","naam":"<schematic, leeg = geselecteerde>","shulkers":<true als hij shulkerboxen wil>,"shulker_label":"<label van de kisten of shulkers waar het in moet, letterlijk zoals hij het zegt, ook een reeks zoals 'sh1 tot sh5'>","kist":"<label van de kist waar hij daarna de gevulde shulkers in moet leggen, of leeg>"}  (alle items van een Litematica-schematic uit kisten en shulkers halen, craften/smelten/zagen wat ontbreekt, in zijn gelabelde kisten/shulkers, of in eigen nieuwe kisten of shulkerboxen)
         {"actie":"gebruik_farm","naam":"<farm uit 'Farms en precieze plekken'>","minuten":<n>}  (precies op de plek, houding en kijkrichting, en doen wat de speler daar doet)
         {"actie":"repareer"}  (naar de xp-farm, mobs slaan tot gereedschap met Mending weer heel is; gebeurt ook vanzelf als het bijna op is)
+        {"actie":"mine_erts","item":"diamond"|"lapis_lazuli","aantal":<n>}  (zelf diep in de grond minen, ver van de base; alleen diamonds en lapis)
         {"actie":"gear_set","aantal":<sets>,"soort":"armor"|"tools"|"alles","extra":true|false}  (hele sets netherite gear maken, enchanten en afleveren; doet alles zelf: ancient debris, templates, books, anvil. extra=true: voor in een kist, false: voor de speler zelf)
         {"actie":"opruimen"}  (inventaris gesorteerd in kisten: elk item naar een kist waar het al in zit, de rest naar "opslag"; gereedschap en eten blijven)
         {"actie":"wacht","seconden":<n>}

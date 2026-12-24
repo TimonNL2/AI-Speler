@@ -126,7 +126,7 @@ final class Gear implements Skills.Task {
             if (!bad(work)) { fails.merge("opnieuw " + k, 1, Integer::sum); Log.d("GEAR", nice + " heeft [" + sig + "], geen Protection: opnieuw enchanten"); }
             start("grindstone", new Skills.Seq(List.of(nearXp(c), new Stations.Grind(same, nice)))); return;
         }
-        if (count(c, "minecraft:lapis_lazuli") < 3) { var t = b.fetchTask(c, "minecraft:lapis_lazuli", 64); start("lapis halen", t != null ? t : Skills.failing("Ik ken geen kist met lapis lazuli.")); return; }
+        if (count(c, "minecraft:lapis_lazuli") < 3) { var t = b.fetchTask(c, "minecraft:lapis_lazuli", 64); if (t == null) t = b.mineTask("minecraft:lapis_lazuli", 32); start("lapis halen", t != null ? t : Skills.failing("Ik ken geen kist met lapis lazuli.")); return; }
         // Elk stuk kost 3 levels en moet er 30 hebben. Een paar extra levels scheelt een ronde, veel extra kost juist tijd.
         if (c.player.experienceLevel < 30) { int todo = 0; for (var s : assign(c, pieces, only)) if (s == null || !s.isEnchanted()) todo++; toFarm(c, 30 + 3 * Math.min(2, Math.max(0, todo - 1))); return; }
         if (unwear(c, work)) return;
@@ -349,7 +349,7 @@ final class Gear implements Skills.Task {
             final String INGOT = GearSet.INGOT, SCRAP = GearSet.SCRAP, DEBRIS = GearSet.DEBRIS, TEMPLATE = GearSet.TEMPLATE;
             int scrapAll = have(c, SCRAP) + have(c, DEBRIS) + b.known(SCRAP) + b.known(DEBRIS) + 4 * (have(c, INGOT) + b.known(INGOT));
             // Eerst alle ancient debris.
-            if (scrapAll < 4 * todo.size() && f("debris graven") < 3) { 
+            if (only == null && scrapAll < 4 * todo.size() && f("debris graven") < 3) { 
                 if (scrapAll == lastScrap) fails.merge("debris graven", 1, Integer::sum); // de vorige reis leverde niets op
                 lastScrap = scrapAll;
                 start("debris graven", debrisTrip(b, c, 4 * todo.size() - scrapAll, true)); return Skills.Status.BUSY;
@@ -688,6 +688,8 @@ final class Gear implements Skills.Task {
     /** Armor aantrekken: inventaris open, shift-klik op elk stuk. */
     static final class Wear implements Skills.Task {
         int t;
+        /** Alleen deze stukken aantrekken. */
+        java.util.function.Predicate<ItemStack> what = s -> true;
         public String titel() { return "Gear aantrekken"; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done("Aantrekken: niet alles lukte."); }
@@ -695,7 +697,7 @@ final class Gear implements Skills.Task {
             var screen = c.gui.screen();
             boolean need = false;
             for (var s : p.getInventory().getNonEquipmentItems()) {
-                var eq = s.isEmpty() ? null : p.getEquipmentSlotForItem(s);
+                var eq = s.isEmpty() || !what.test(s) ? null : p.getEquipmentSlotForItem(s);
                 if (eq != null && eq.isArmor() && p.getItemBySlot(eq).isEmpty()) need = true;
             }
             if (!need) { if (screen != null) Hands.closeScreen(c); return Skills.Status.done("Gear aangetrokken."); }
@@ -703,7 +705,7 @@ final class Gear implements Skills.Task {
             if (t % 4 != 0) return Skills.Status.BUSY;
             for (var sl : inv.getMenu().slots) {
                 var s = sl.getItem();
-                if (sl.container != p.getInventory() || s.isEmpty() || sl.getContainerSlot() >= 36) continue;
+                if (sl.container != p.getInventory() || s.isEmpty() || sl.getContainerSlot() >= 36 || !what.test(s)) continue;
                 var eq = p.getEquipmentSlotForItem(s);
                 if (eq.isArmor() && p.getItemBySlot(eq).isEmpty()) { Hands.click(c, sl, true); return Skills.Status.BUSY; }
             }

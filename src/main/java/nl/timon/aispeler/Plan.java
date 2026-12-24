@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet {
+    sealed interface Step permits GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn {
         String titel();
         default boolean risico() { return false; }
     }
@@ -215,6 +215,15 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return alleenOpZetten ? "Books op de gear zetten" : "Books enchanten en op de gear zetten"; }
     }
     /** Iets verkopen voor emeralds bij de villagers (geen librarians). */
+    record Mijn(String item, int aantal) implements Step {
+        public String titel() { return "Minen: " + aantal + "x " + item.replace('_', ' '); }
+    }
+    /** "mine 20 diamonds", "haal 64 lapis uit de grond": direct minen, of null. */
+    static Mijn mineOrder(String text) {
+        var m = java.util.regex.Pattern.compile("(?:kan je |kun je |ga )?(?:mine|min|mijn|graaf|delf|ga)(?:en)? (?:even |nog )?(?:(\\d{1,3}) )?(diamonds?|diamanten|lapis(?: lazuli)?)(?: minen| mijnen)?[.!?]?").matcher(text.toLowerCase(Locale.ROOT).strip());
+        if (!m.matches()) return null;
+        return new Mijn(m.group(2).startsWith("lapis") ? "lapis_lazuli" : "diamond", Math.max(1, m.group(1) == null ? m.group(2).startsWith("lapis") ? 64 : 24 : Integer.parseInt(m.group(1))));
+    }
     record Verkoop(int emeralds, String item) implements Step {
         public String titel() { return "Verkopen: " + item + " voor " + emeralds + " emeralds"; }
     }
@@ -453,6 +462,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "mine_erts" -> { String it = string(s, "item", 40, true); yield new Mijn(it.contains("lapis") ? "lapis_lazuli" : "diamond", integer(s, "aantal", 1, 640)); }
             case "gear_set", "armor_set" -> {
                 String soort = s.has("soort") ? string(s, "soort", 20, true) : "alles";
                 yield new GearSet(s.has("aantal") ? integer(s, "aantal", 1, 10) : 1, !soort.equals("tools"), !soort.equals("armor"), s.has("extra") && s.get("extra").getAsBoolean(), false);

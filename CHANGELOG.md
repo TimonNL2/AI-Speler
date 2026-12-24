@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.11.1
+
+Voor Minecraft 26.3 met Fabric API.
+
+- **Zelf diamonds en lapis minen:** "@ai mine 20 diamonds" of "@ai mine 64 lapis". Hij zoekt natuurlijke grond op minstens 110 blocks van al je kisten en labels, graaft een trap omlaag, haalt de ores (met je Fortune pickaxe) en loopt door de gang weer omhoog. Hij blijft 2 blocks van lava en graaft niet naast water. Voor een gear set doet hij dit vanzelf als er diamonds te weinig zijn.
+- **Je eigen gear gaat niet mee naar de nether:** bij een extra set legt hij jouw gear eerst in een kist bij de base en zegt hij welke kist dat is. Hij gaat in de nieuwe diamond set met een losse diamond pickaxe. Terug bij de base trekt hij jouw gear weer aan.
+- Voor emeralds haalt hij ook iron blocks uit elkaar als er te weinig ingots zijn.
+- **Opgelost:** een titelscherm dat over de wereld heen bleef staan, houdt hem niet meer tegen.
+
 ## 0.11.0
 
 Voor Minecraft 26.3 met Fabric API.

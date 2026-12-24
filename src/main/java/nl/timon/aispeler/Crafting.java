@@ -57,7 +57,11 @@ final class Crafting {
      * vóór oven. Zo kiest hij voor ijzer een ijzerblok uit je kist en niet "smelt een ijzeren schep". */
     private static Recipe choose(List<Recipe> options, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack) {
         if (options.isEmpty()) return null;
-        if (options.size() == 1) return options.getFirst();
+        if (options.size() == 1) {
+            var o = options.getFirst(); var cells = o.cells().stream().filter(cl -> !cl.isEmpty()).toList();
+            // Alleen uit een blok te halen (diamond block) en dat blok heb ik niet: dan mist het item zelf.
+            return o.count() >= 9 && cells.size() == 1 && cells.getFirst().stream().allMatch(i -> avail.getOrDefault(i, 0) == 0) ? null : o;
+        }
         Recipe best = null; long bestScore = Long.MAX_VALUE;
         for (var r : options.subList(0, Math.min(options.size(), 12))) {
             if (r.cells().stream().anyMatch(cell -> !cell.isEmpty() && cell.stream().allMatch(stack::contains))) continue; // kringloop

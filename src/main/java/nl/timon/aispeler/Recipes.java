@@ -23,6 +23,8 @@ final class Recipes {
         for (var e : new TreeMap<>(recipeJson).entrySet()) {
             try {
                 var r = recipe(JsonParser.parseString(e.getValue()).getAsJsonObject(), tags, cache);
+                // Diamond of lapis ore smelten doet niemand: missen is dan "diamond", en dat kan hij zelf minen.
+                if (r != null && r.kind().equals(SMELT) && (r.result().equals("minecraft:diamond") || r.result().equals("minecraft:lapis_lazuli"))) continue;
                 if (r != null) out.computeIfAbsent(r.result(), k -> new ArrayList<>()).add(r);
             } catch (RuntimeException ignored) { /* vreemd recept: overslaan */ }
         }

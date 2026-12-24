@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.11.0";
+    static final String VERSION = "0.11.1";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -961,6 +961,8 @@ public final class AiSpeler implements ClientModInitializer {
             return;
         }
         // "craft alle items van deze schematic": direct, zonder taalmodel.
+        var mineOrder = lastQuestion == null ? Plan.mineOrder(text) : null;
+        if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return; }
         var gearOrder = lastQuestion == null ? Plan.gearOrder(text) : null;
         if (gearOrder != null) { start(c, new Plan(List.of(gearOrder), "", null)); return; }
         if (lastQuestion == null && text.toLowerCase(java.util.Locale.ROOT).matches("(maak |craft )?(nieuwe |mijn |een )?(uitrusting|diamond set)( maken)?[.!]?")) { start(c, new Plan(List.of(new Plan.Uitrusting()), "", null)); return; }

@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-24 · BEZIG · 0.11.1 zelf minen, eigen gear thuis
+
+- **Door** Claude
+- **Aanleiding** timon: "zorg dat hij ook diamonds en lapis kan mijnen". En timons eigen netherite gear mag niet verloren gaan in de nether.
+- **Wat veranderde**
+  - `Resources.Deep`: mijnreis in de overworld, met `Dig` in diepe stand (`lo/hi/level`). Mag ook als zelfgraven uit staat, want hij blijft 110 blocks van alles wat hij kent. `Plan.Mijn`, `Plan.mineOrder`.
+  - `GearSet`: diamonds minen bij tekort; volgorde bij een extra set is nu diamond stukken, dan eigen gear in een kist (`prepareTrip`), debris, eigen gear terug (`ownBack`), netherite. De kisten staan in `gearorder.json`.
+  - `Brain.tick` haalt een TitleScreen over een levende wereld weg.
+- **Getest** `java Build.java`. Nog niet in het spel.
+- **Nog testen in het spel** eerst `mine 5 diamonds`, dan het wegleggen en terugpakken van de eigen gear, dan pas de nether.
+
 ## 2026-12-24 · BEZIG · 0.11.0 hele gear sets met één opdracht
 
 - **Door** Claude

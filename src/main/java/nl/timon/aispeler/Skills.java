@@ -110,6 +110,8 @@ final class Skills {
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
+            // Ores met Fortune: meer diamonds en lapis per blok.
+            if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             if (right && score > bestScore) { bestScore = score; best = i; }
         }

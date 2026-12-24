@@ -366,6 +366,8 @@ public final class Brain {
         if (rescuing && plan != null && !paused && !waitingHelp) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht"); }
         if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
         var p = c.player;
+        // Een titelscherm bovenop een wereld waar ik gewoon in zit (gezien na een popup van een mod: 65 s stil): weg ermee.
+        if (p != null && c.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) { c.gui.setScreen(null); return; }
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
         // Weinig levens: stoppen, behalve als ik nog word aangevallen. Dan verdedig ik me eerst, want stilstaan is erger.
@@ -716,7 +718,14 @@ public final class Brain {
             // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots.
             var fe = fetchTask(c, iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
             if (fe != null) tasks.add(new Skills.Optional(fe, "Iron halen om te verkopen"));
-            if (fe != null || Skills.count(c, Skills.item(iron)) > 0)
+            // Te weinig ingots, wel iron blocks: die uit elkaar halen.
+            int short9 = (miss * 4 - known(iron) - Skills.count(c, Skills.item(iron)) + 8) / 9;
+            var fb = short9 > 0 ? fetchTask(c, "minecraft:iron_block", Math.min(short9, 40)) : null;
+            if (fb != null) tasks.add(new Skills.Optional(new Skills.Seq(List.of(fb, new Skills.Later("Iron blocks uit elkaar", () -> {
+                var mc = Minecraft.getInstance(); int nb = Skills.count(mc, Skills.item("minecraft:iron_block"));
+                return nb == 0 ? new Skills.Wait(0) : Skills.craft(mc, iron, nb * 9);
+            }))), "Iron blocks"));
+            if (fb != null || fe != null || Skills.count(c, Skills.item(iron)) > 0)
                 tasks.add(new Skills.Later("Iron verkopen", () -> {
                     int now = Skills.count(Minecraft.getInstance(), Skills.item(em));
                     return now >= n ? new Skills.Wait(0) : new Skills.Optional(new Stations.Sell(iron, n - now, hall), "Iron verkopen");
@@ -738,6 +747,8 @@ public final class Brain {
     /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */
     BlockPos home() { var p = placeLike("base1"); return p != null ? p : placeLike("base", "basis", "thuis"); }
     String dim() { return dim; }
+    /** Diamonds of lapis zelf minen, ver van alles wat ik ken; null als dat hier niet kan. */
+    Skills.Task mineTask(String item, int n) { return n <= 0 || !Resources.deep(item) ? null : Resources.obtain(item, n, baseSpots()); }
     Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
     /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
     Skills.Task fetchTask(Minecraft c, String id, int n) { return fetchTask(c, id, n, 3000); }
@@ -777,13 +788,14 @@ public final class Brain {
         return new Skills.Seq(tasks);
     }
     /** De dichtstbijzijnde kist die ik ken binnen r blokken waar ik in mag (om rommel in te leggen). */
-    BlockPos chestNear(Minecraft c, int r) {
+    BlockPos chestNear(Minecraft c, int r) { return chestNear(c, r, Set.of()); }
+    BlockPos chestNear(Minecraft c, int r, Set<BlockPos> not) {
         var me = c.player.blockPosition(); BlockPos best = null; double bd = (double) r * r;
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me);
             if (d >= bd) continue;
-            if (World.hot(c.level, q)) continue; // nooit een kist naast lava of vuur
+            if (not.contains(q) || World.hot(c.level, q)) continue; // nooit een kist naast lava of vuur
             String bid = World.id(c.level.getBlockState(q)); // geen hopper (gezien: een volle hopper als "kist")
             if (c.level.hasChunkAt(q) && !(bid.endsWith("chest") && !bid.endsWith("ender_chest") || bid.endsWith("barrel"))) continue;
             bd = d; best = q;
@@ -1038,10 +1050,10 @@ public final class Brain {
                     if (left > 0) {
                         // Zelf halen (hout hakken, steen): als dat mag, of binnen je MiniHUD-box (timon 23-12).
                         var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
-                        Skills.Task get = AiSpeler.digAllowed() || box != null ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
+                        Skills.Task get = AiSpeler.digAllowed() || box != null || Resources.deep(e.getKey()) ? Resources.obtain(e.getKey(), left, baseSpots(), AiSpeler.digAllowed() ? null : box) : null;
                         if (get != null) {
-                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : " in je MiniHUD-box (" + box.text() + ")") + ".");
-                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() ? " in box " + box.text() : ""));
+                            say.accept("Ik mis " + left + "x " + it + "; dat haal ik zelf" + (AiSpeler.digAllowed() ? "" : Resources.deep(e.getKey()) ? " (ver van je base)" : " in je MiniHUD-box (" + box.text() + ")") + ".");
+                            Log.d("MAAK", "zelf halen: " + left + "x " + it + (box != null && !AiSpeler.digAllowed() && !Resources.deep(e.getKey()) ? " in box " + box.text() : ""));
                             tasks.add(get);
                         } else lacking.add(left + "x " + it);
                     }
@@ -1138,6 +1150,7 @@ public final class Brain {
             case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
             case Plan.Uitrusting u -> new Gear(this);
             case Plan.Netherite u -> new Gear.Netherite(this);
+            case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Diamonds en lapis minen kan alleen in de overworld."); }
             case Plan.GearSet gs -> new GearSet(this, gs);
             case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
             case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));
