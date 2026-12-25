@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 00:30, 0.15.65.46
+
+- Veranderd: los-lijst zet zelf de doelkist neer. Getest in het spel op .45: "los" herkend, maar stopte zonder kist. In het spel nog testen.
+
 ## 2026-12-26 00:20, 0.15.65.45
 
 - Veranderd: lijst "los" in de doelkist. Getest: alleen de parser (Tests). In het spel nog testen.
