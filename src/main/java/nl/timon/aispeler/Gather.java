@@ -761,7 +761,7 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "zelf halen voor " + item + ": " + amount + "x " + m.getKey() + " (poging " + (tries + 1) + ")");
             }
             // Geen string voor de bows van een dispenser: bows kopen bij de fletcher (er is geen spider farm).
-            if (get.isEmpty() && item.equals("minecraft:dispenser") && p.missing().containsKey("minecraft:string") && obtainTries.getOrDefault("minecraft:bow", 0) < 1) {
+            if (item.equals("minecraft:dispenser") && (p.missing().containsKey("minecraft:string") || p.missing().containsKey("minecraft:bow")) && obtainTries.getOrDefault("minecraft:bow", 0) < 2) {
                 BlockPos hall = null;
                 for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
                 if (hall != null && Skills.count(c, Skills.item("minecraft:emerald")) > 0) {
@@ -783,11 +783,16 @@ final class Gather implements Skills.Task {
                 return Skills.Status.BUSY;
             }
             // Geen plek in mijn inventaris: eerst wegleggen wat niet voor deze opdracht is (in een opslagkist).
+            // Per item opnieuw tellen (gezien 25-12: na drie keer eerder op de dag "past niet" met 9 vrije vakken).
+            if (!item.equals(clearsFor)) { clearsFor = item; clears = 0; }
             if (p.missing().isEmpty() && clearInv != null && clears < 3) {
                 clears++;
                 say.accept("Mijn inventaris is te vol. Eerst leg ik wat ik hiervoor niet nodig heb in een kist.");
                 Log.d("GATHER", "inventaris vol bij " + item + " (vrij " + free + "): wegleggen");
-                batch = clearInv.get(); batchItem = null; fetching = false;
+                // Legt dat niets weg (alles lijkt nodig), dan de tweede keer ook puin en rommel weggooien (gezien 25-12: twee keer
+                // "wegleggen" in 0,1 s, daarna dispensers overgeslagen).
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !wanted(Workbench.id(st)) && (Resources.Dig.stone(st) || st.is(net.minecraft.world.item.Items.ROTTEN_FLESH) || st.is(net.minecraft.world.item.Items.DIRT) || st.is(net.minecraft.world.item.Items.GRAVEL) || st.is(net.minecraft.world.item.Items.NETHERRACK));
+                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), new Skills.Optional(new Resources.Toss(free + 9, junk), "Puin weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
             String why = p.missing().isEmpty() ? "past niet in mijn inventaris" : "ik mis " + String.join(", ", p.missing().entrySet().stream().map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList());
@@ -892,6 +897,11 @@ final class Gather implements Skills.Task {
         // anders dan breken de dupers"). Hij wacht dus bij de smelter tot het klaar is.
         if (false && more && filling == null) { t.defer = true; filling = t; }
         return t;
+    }
+    /** Bows nooit zelf maken: altijd ruilen bij de fletcher (timon 25-12: "als hij string nodig heeft voor bows moet hij gewoon traden"). */
+    static Map<String, List<Crafting.Recipe>> noBow(Map<String, List<Crafting.Recipe>> recipes) {
+        if (!recipes.containsKey("minecraft:bow")) return recipes;
+        var copy = new HashMap<>(recipes); copy.put("minecraft:bow", List.of()); return copy;
     }
     static Map<String, List<Crafting.Recipe>> noWebString(Map<String, List<Crafting.Recipe>> recipes) {
         var l = recipes.get("minecraft:string");
@@ -1246,6 +1256,7 @@ final class Gather implements Skills.Task {
         // cobwebs farmen; als hij string nodig heeft voor bows moet hij gewoon traden"). Voor al het andere blijft string "missend",
         // dan koopt hij bows bij de fletcher.
         if (!item.equals("minecraft:string")) recipes = noWebString(recipes);
+        if (!item.equals("minecraft:bow")) recipes = noBow(recipes);
         var stations = new LinkedHashMap<String, Integer>(); Map.Entry<String, Integer> fuel = null;
         Crafting.Result plan = null;
         // Twee rondes: een oven of steenzaag die ik moet maken, heeft zelf ook een werkbank nodig.
@@ -1440,7 +1451,7 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:string"))) recipes = noWebString(recipes); base = c.player.blockPosition(); Skills.Open.forget();
+        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:string"))) recipes = noWebString(recipes); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:bow"))) recipes = noBow(recipes); base = c.player.blockPosition(); Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));

@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 18:55, 0.15.65.34
+
+- Veranderd: noBow, Strip verplaatst en haalt een bucket, Gather gooit puin weg bij een volle inventaris.
+- Getest in het spel op .33 (zonder ingrijpen): 5/7 soorten in 48,5 min, 21,5 min stil. Mis: gray concrete (bucket, plek), dispensers (volle inventaris). Nog open: wachten op 1 ingot bij de smelter, lang uit de mineshaft klimmen, vlucht-vecht-lus bij 15-17 hp.
+
 ## 2026-12-25 17:55, 0.15.65.33
 
 - Veranderd: storeLabel, nearest zonder hoppers/lava, leg-met-coördinaten, breek zonder ja. Getest in het spel op .30/.32: 8 testkisten in een rij, 7 cobwebs weg. Open: t1 kwam in test1 terecht, test7/t9/t12/ai test/tweede test4 niet meegenomen, shulker 196 kwijt.

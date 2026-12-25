@@ -638,6 +638,7 @@ public final class Brain {
             return new Skills.Seq(List.of(new Skills.Chest(pos, true, st -> !itemId(st).equals(want), Math.min(other, 20 * 64), "Uitvoerkist leeghalen"),
                 storeTask(mc, outOnly)));
         };
+        if (Stations.Strip.fetchItem == null) Stations.Strip.fetchItem = id -> make(Minecraft.getInstance(), new Plan.Pak(id, 1, null));
         if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
             if (memory == null || st.isEmpty()) return true;
             String l = label(Minecraft.getInstance(), pos);

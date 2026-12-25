@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.34
+
+- Bows maakt hij nooit zelf: altijd ruilen bij de fletcher, ook als string op de lijst staat (cobweb-string bleef voor de string zelf).
+- Concrete: te krap bij de kisten, dan eerst naar open grond (tot 3 keer); geen bucket bij zich, dan een uit de kist halen.
+- Inventaris vol terwijl wegleggen niets doet: de tweede keer ook puin en rommel weggooien in plaats van het item overslaan.
+
 ## 0.15.65.33
 
 - Wegleggen nooit in een doelkist (zoals "materials") of een kist met "niet aanraken" (gezien: spullen uit test2 in "materials").
