@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 20:40, 0.15.65.38
+
+- Veranderd: Gather.CHEAP niet uit verre kisten. Nog testen: item frames.
+
 ## 2026-12-25 20:30, 0.15.65.37
 
 - Veranderd: homeAtEnd, verre kist overslaan, shulker-verplaatsen op naam en uit een kist, bow-telling.

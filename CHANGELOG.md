@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.38
+
+- Sticks, planks, torches, ladders en crafting tables in een verre kist tellen niet als voorraad: die craft hij uit wat dichtbij ligt (gezien: 700 blokken vliegen voor 3 sticks).
+
 ## 0.15.65.37
 
 - Lijst klaar ver van de base: eerst terug, dan de doelkist (die werd van ver weg niet gezien en de shulker bleef los staan).

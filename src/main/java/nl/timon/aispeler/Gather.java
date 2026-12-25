@@ -397,13 +397,17 @@ final class Gather implements Skills.Task {
         return q != null && Math.max(Math.abs(ch.x() - q.tx()), Math.abs(ch.z() - q.tz())) <= 2000;
     }
     private Map<String, Integer> available(Minecraft c) { return available(c, true); }
+    static final Set<String> CHEAP = Set.of("minecraft:stick", "minecraft:torch", "minecraft:crafting_table", "minecraft:ladder", "minecraft:oak_planks", "minecraft:spruce_planks", "minecraft:birch_planks", "minecraft:jungle_planks", "minecraft:acacia_planks", "minecraft:dark_oak_planks", "minecraft:mangrove_planks", "minecraft:cherry_planks", "minecraft:bamboo_planks", "minecraft:crimson_planks", "minecraft:warped_planks");
     private Map<String, Integer> available(Minecraft c, boolean nether) {
         var m = inventory(c);
         for (var g : GUARDED) if (guarded(g)) m.remove(g); // ook niet de wither roses die ik toevallig bij me heb
         for (var ch : memory.chests()) {
             if (!source(ch) || !nether && (netherSource(ch) || far(ch))) continue;
+            final boolean farCh = far(ch);
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
             ch.items().forEach((k, v) -> {
+                // Goedkoop te craften uit wat hier ligt: daar niet ver voor vliegen (gezien 25-12: 700 blokken voor 3 sticks, en vast).
+                if (farCh && CHEAP.contains(k.replace("@shulker", ""))) return;
                 // Een lege shulker die zelf op de lijst staat (shulker_box als materiaal) telt wel mee.
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
                 // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
