@@ -1282,7 +1282,10 @@ final class Skills {
         private int pickups; private long lastSearch;
         private Task approach; private int treeLogs, treeT; private List<BlockPos> treeBlocks = List.of();
         private boolean match(BlockState s) { return logId == null ? World.log(s) : World.id(s).equals(logId); }
+        /** Zo ver blijf ik met hakken van kisten, labels en de basis. */
+        static final int BASE = 64; private boolean told;
         private List<BlockPos> findTree(Minecraft c) {
+            int guarded = 0;
             var feet = c.player.blockPosition();
             var mp = new BlockPos.MutableBlockPos();
             var bottoms = new ArrayList<BlockPos>();
@@ -1294,10 +1297,13 @@ final class Skills {
                 if (!match(s) || rejected.contains(mp)) continue;
                 // De onderste stam van een boom staat op aarde of gras.
                 if (match(c.level.getBlockState(mp.below()))) continue;
+                // Nooit bij je basis (gezien 25-12: twee oaks naast base1 en je smelter gehakt). Alleen in je eigen MiniHUD-box wel.
+                if (area == null && Resources.nearBases(mp, BASE)) { guarded++; continue; }
                 bottoms.add(mp.immutable());
             }
             bottoms.sort(Comparator.comparingDouble(b -> b.distSqr(feet) + Math.pow(b.getY() - feet.getY(), 2)));
-            for (var best : bottoms.subList(0, Math.min(12, bottoms.size()))) {
+            if (guarded > 0 && !told) { told = true; Log.d("HAKKEN", guarded + " bomen binnen " + BASE + " blokken van je basis laat ik staan"); }
+            for (var best : bottoms.subList(0, Math.min(40, bottoms.size()))) {
                 // Alle stammen van deze boom, van onder naar boven.
                 var out = new ArrayList<BlockPos>(); var seen = new HashSet<BlockPos>(); var q = new ArrayDeque<BlockPos>();
                 q.add(best); seen.add(best);
@@ -1317,6 +1323,7 @@ final class Skills {
                     }
                 }
                 if (!leaves) { rejected.addAll(out); continue; }
+                if (area == null && out.stream().anyMatch(b -> Resources.Dig.built(c.level, b))) continue; // naast iets gebouwds: geplant of van jou
                 out.sort(Comparator.comparingInt(BlockPos::getY));
                 return out;
             }

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 bomen bij de basis (nog geen versie)
+
+- Gezien op 0.15.65.2: `Skills.Chop` hakte twee oaks vlak bij de basis. Chop kende geen basislijst, `Dig` wel.
+- Nu: nooit binnen 64 blokken van kisten, labels of een plek met de naam base/smelter, en nooit een boom binnen 2 blokken van iets gebouwds. Alleen in je eigen MiniHUD-box mag het wel.
+- `Resources.nearBases` kijkt nu ook naar labels en die plekken, en alleen in deze dimensie.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.2
 
 Testronde 2 op 0.15.65.1 (laptop, alt):

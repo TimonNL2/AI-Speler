@@ -425,12 +425,23 @@ final class Resources {
     /** Lege buckets halen of craften (gezet door Brain). */
     static java.util.function.IntFunction<Skills.Task> buckets;
 
-    /** Ligt dit bij een van je kisten (je basis)? */
+    /** Ligt dit bij een van je kisten, labels of een plek die "base..." heet, in deze dimensie? */
     static boolean nearBases(BlockPos at, int r) {
-        var m = Memory.current; if (m == null) return false;
-        for (var ch : m.chests()) if (new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(at) < (double) r * r) return true;
+        var m = Memory.current; var l = Minecraft.getInstance().level; if (m == null || l == null) return false;
+        String dim = l.dimension().identifier().toString(); double rr = (double) r * r; long now = System.currentTimeMillis();
+        // Hooguit eens per seconde verzamelen: dit wordt per zoekbeurt duizenden keren gevraagd.
+        if (now - spotsAt > 1000 || !dim.equals(spotsDim) || m != spotsOf) {
+            var out = new ArrayList<BlockPos>();
+            for (var ch : m.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+            for (var q : m.labelledSpots(dim)) out.add(new BlockPos(q[0], q[1], q[2]));
+            for (var p : m.places().entrySet()) if (baseName(p.getKey()) && p.getValue().dim().equals(dim)) out.add(new BlockPos(p.getValue().x(), p.getValue().y(), p.getValue().z()));
+            spots = out; spotsAt = now; spotsDim = dim; spotsOf = m;
+        }
+        for (var q : spots) if (q.distSqr(at) < rr) return true;
         return false;
     }
+    private static List<BlockPos> spots = List.of(); private static long spotsAt; private static String spotsDim = ""; private static Memory spotsOf;
+    static boolean baseName(String n) { return n.toLowerCase(Locale.ROOT).matches("(mijn )?(base|basis|huis|home|smelter)\\s*\\d*"); }
     /** Ver vliegen in de nether: eerst omhoog naar y 95, op die hoogte erheen en dan omlaag. Laag in een rechte lijn liep hij
      * vast tegen netherrack (gezien op Stonehaven: twee keer op y 67; op y 88-98 kwam hij er wel langs). */
     static Skills.Task cruise(BlockPos to, String title) {
