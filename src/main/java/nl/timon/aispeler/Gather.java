@@ -1150,7 +1150,14 @@ final class Gather implements Skills.Task {
         final var sp = spot;
         // Het label pas als de kist er staat: een label op een lege plek ruimt het geheugen na 2 s weer op (gezien: "materials"
         // stond daarna zonder label in het geheugen).
-        get.add(new Skills.Later("klaar", () -> { ours.remove(sp); memory.label(dim, sp.getX(), sp.getY(), sp.getZ(), storeIn); return new Skills.Wait(0); }));
+        // Kwam de kist een blok verderop ("elders", gezien 26-12: -2987 in plaats van -2988), dan die het label geven.
+        get.add(new Skills.Later("klaar", () -> {
+            ours.remove(sp); var lvl = Minecraft.getInstance().level; BlockPos at = sp;
+            if (!(lvl.getBlockEntity(sp) instanceof Container)) for (var q : BlockPos.betweenClosed(sp.offset(-2, -1, -2), sp.offset(2, 1, 2))) {
+                var lb = memory.label(dim, q.getX(), q.getY(), q.getZ());
+                if (World.id(lvl.getBlockState(q)).equals("minecraft:chest") && (lb == null || lb.isBlank()) && memory.chestAt(dim, q.getX(), q.getY(), q.getZ()) == null) { at = q.immutable(); Log.d("GATHER", "kist kwam op " + at.toShortString() + " in plaats van " + sp.toShortString()); break; }
+            }
+            memory.label(dim, at.getX(), at.getY(), at.getZ(), storeIn); return new Skills.Wait(0); }));
         return get;
     }
     private Skills.Task putAway(Minecraft c, BlockPos at) {
