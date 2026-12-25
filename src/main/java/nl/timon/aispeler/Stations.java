@@ -294,6 +294,13 @@ final class Stations {
                 if (t != null) { sub = t; Log.d("SMELTER", "uitvoerkist bijna vol: eerst leeghalen"); }
                 var p = PENDING.get(m.out());
                 if (p != null && System.currentTimeMillis() - p[1] > 20 * 60_000L) { PENDING.remove(m.out()); p = null; }
+                // Al lang (2,5 min) iets in de smelter en er komt niets uit: hij staat stil (gezien 25-12: steeds opnieuw "er zit nog
+                // 115x van eerder", dus de wachttijd begon telkens opnieuw en de gewone oven kwam nooit). Meteen naar een gewone oven.
+                if (p != null && System.currentTimeMillis() - p[1] > 150_000L) {
+                    Log.d("SMELTER", "er zit al " + (System.currentTimeMillis() - p[1]) / 1000 + " s " + p[0] + "x in de smelter zonder uitvoer: hij staat stil, de rest doe ik in een gewone oven");
+                    SLOW.put(m.out() + "|" + in, System.currentTimeMillis()); PENDING.remove(m.out());
+                    return Skills.Status.fail("De smelter staat stil (" + m.in().toShortString() + "): ik smelt " + in.replace("minecraft:", "") + " in een gewone oven.");
+                }
                 if (p != null && p[0] >= want) { put = true; Log.d("SMELTER", "er zit nog " + p[0] + "x van eerder in de smelter: niet opnieuw vullen"); }
             }
             if (sub != null) {

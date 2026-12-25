@@ -661,7 +661,8 @@ public final class Brain {
                 if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }
         // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
-        if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
+        // Niet met een kist open (gezien 25-12: naar bed met de kist nog open, daarna "Kist ging dicht voordat ik klaar was").
+        if (extra.isEmpty() && ++sleepCheck % 100 == 0 && c.gui.screen() == null && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
             var b = Skills.bed(c, 48, q -> !Skills.Sleep.skip(q) && memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && Math.abs(ch.x() - q.getX()) <= 12 && Math.abs(ch.y() - q.getY()) <= 6 && Math.abs(ch.z() - q.getZ()) <= 12));
             if (b != null) { lastSleep = System.currentTimeMillis(); Log.d("SLAPEN", "het is nacht, eerst slapen in het bed bij " + b.toShortString()); hands.releaseAll(c);
                 // Daarna te voet terug naar waar ik buiten stond (gezien: na het slapen vliegen aan in het huisje en tegen

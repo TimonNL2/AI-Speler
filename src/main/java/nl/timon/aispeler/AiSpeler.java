@@ -545,6 +545,8 @@ public final class AiSpeler implements ClientModInitializer {
     /** Alles stoppen: de taak, het nadenken, de AI die zelf speelt, en meekijken. Eén knop (F10), "@ai stop" of de webinterface. */
     void stopAll(Minecraft c, String why) {
         boolean any = brain.active() || externalLeft > 0 || thinking != null || agent != null || pendingPlan != null;
+        // Een kist of mijn inventaris met planken in het craftveld bleef open staan (gezien 25-12): dicht, dan komt alles terug.
+        if (c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) Hands.closeScreen(c);
         brain.stop(why); endExternal(c); thinking = null; pratend = false; nogTeDoen.clear(); pendingPlan = null; straks = null; lopend = null; agent = null; agentThinking = false; lastQuestion = null; rijOpslaan();
         if (!any) tell(why + " (er liep niets).");
     }

@@ -759,6 +759,8 @@ final class Gather implements Skills.Task {
                 var noBoxes = new HashMap<>(available(c, false)); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
                 var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
                 infra = false;
+                var wood = sp.missing().isEmpty() ? null : woodFor(c, sp.missing());
+                if (wood != null) { batch = wood; batchItem = null; fetching = false; return Skills.Status.BUSY; }
                 if (sp.missing().isEmpty() && !sp.steps().isEmpty()) {
                     infra = true;
                     shulkerCrafts++;
@@ -965,10 +967,21 @@ final class Gather implements Skills.Task {
         if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) {
             // Geen kist te halen: er een maken (planken uit stammen als het moet).
             var cp = Crafting.plan(Map.of("minecraft:chest", 1), available(c, false), recipes);
-            if (!cp.missing().isEmpty() || cp.steps().isEmpty()) { Log.d("GATHER", "geen kist voor \"" + storeIn + "\": niet te halen of te maken (mist " + Log.items(cp.missing()) + ")"); return null; }
+            if (!cp.missing().isEmpty() || cp.steps().isEmpty()) {
+                var wood = woodFor(c, cp.missing());
+                if (wood != null) {
+                    // Eerst hout hakken, dan opnieuw rekenen (pas daarna weet ik welke logs ik heb).
+                    get.add(wood);
+                    get.add(new Skills.Later("kist maken", () -> {
+                        var cp2 = Crafting.plan(Map.of("minecraft:chest", 1), available(c, false), recipes);
+                        if (!cp2.missing().isEmpty()) return new Skills.Fail("Nog steeds geen hout voor een kist.");
+                        var l = new ArrayList<Skills.Task>(); for (var st : cp2.steps()) l.add(Stations.step(st)); return new Skills.Seq(l); }));
+                } else { Log.d("GATHER", "geen kist voor \"" + storeIn + "\": niet te halen of te maken (mist " + Log.items(cp.missing()) + ")"); return null; }
+            } else {
             var inv = inventory(c);
             for (var r : cp.raw().entrySet()) { int nd = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, get); }
             for (var st : cp.steps()) get.add(Stations.step(st));
+            }
         }
         newChests++; ours.add(spot); badSpots.add(spot); newChestSpots.add(spot);
         say.accept("Ik ken geen kist \"" + storeIn + "\" met plek, dus ik zet er zelf een neer op " + spot.toShortString() + ".");
@@ -1221,6 +1234,17 @@ final class Gather implements Skills.Task {
             if (part.isEmpty() || Resources.portal(c, roof) == null) continue;
             need = netherTrip(id, need, new ArrayList<>(part), roof, tasks);
         }
+    }
+    /** Ontbreekt er alleen hout (logs) voor een kist of shulker: hakken, genoeg voor een paar kisten tegelijk. Anders null.
+     * Gezien 25-12: "geen kist: mist 2x dark_oak_log" en meteen "geen lege shulkerbox meer, ik kan er geen maken". */
+    private int woodTrips;
+    private Skills.Task woodFor(Minecraft c, Map<String, Integer> missing) {
+        if (missing.isEmpty() || woodTrips >= 3 || !missing.keySet().stream().allMatch(k -> Resources.log(k) || k.endsWith("_planks"))) return null;
+        var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
+        if (!AiSpeler.digAllowed() && box == null) return null;
+        var t = Resources.obtain("minecraft:oak_log", 16, baseSpots(), AiSpeler.digAllowed() ? null : box);
+        if (t != null) { woodTrips++; Log.d("GATHER", "geen hout voor kist of shulker (" + Log.items(missing) + "): 16 logs hakken"); say.accept("Ik heb geen hout voor een kist. Ik hak eerst wat logs."); }
+        return t;
     }
     /** Hoeveel van deze grondstof de rest van de lijst nog nodig heeft (wat er niet al ligt). */
     private int restRaw(Minecraft c, String id) {
