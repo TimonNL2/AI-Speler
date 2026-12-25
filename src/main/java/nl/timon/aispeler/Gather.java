@@ -764,6 +764,9 @@ final class Gather implements Skills.Task {
                     // Dezelfde sleutels als toObtain (quartz, niet nether_quartz_ore; ice, niet packed_ice): anders was het
                     // totaal 0 en vloog hij voor 9 quartz, waarna obtainTries de tweede reis (368 observers) blokkeerde.
                     int tot = totalFor(all, m.getKey());
+                    // Hout: alle soorten logs in het plan samen in één keer (gezien 25-12: drie houttochten, 16, 23 en 5, terwijl het
+                    // plan al 20 oak en 24 dark oak noemde; elke soort log is goed voor planks en sticks).
+                    if (m.getKey().endsWith("_log")) { int logs = 0; for (var en1 : toObtain(all).entrySet()) if (en1.getKey().endsWith("_log") && !en1.getKey().contains("stripped")) logs += en1.getValue(); tot = Math.max(tot, logs); }
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
                     if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }

@@ -502,6 +502,9 @@ final class Stations {
                 if (p != null && System.currentTimeMillis() - p[1] > 20 * 60_000L) { PENDING.remove(m.out()); p = null; }
                 // Al lang (2,5 min) iets in de smelter en er komt niets uit: hij staat stil (gezien 25-12: steeds opnieuw "er zit nog
                 // 115x van eerder", dus de wachttijd begon telkens opnieuw en de gewone oven kwam nooit). Meteen naar een gewone oven.
+                // Een paar stuks over (de marge van een vorige stap, of al uit de uitvoer gepakt): geen stilstand (gezien 25-12: "2x
+                // zonder uitvoer" waren de 2 extra logs van de lanterns, en dan ging hij voor niets een eigen oven maken).
+                if (p != null && p[0] <= 4 && System.currentTimeMillis() - p[1] > 150_000L) { PENDING.remove(m.out()); p = null; }
                 if (p != null && System.currentTimeMillis() - p[1] > 150_000L) {
                     Log.d("SMELTER", "er zit al " + (System.currentTimeMillis() - p[1]) / 1000 + " s " + p[0] + "x in de smelter zonder uitvoer: hij staat stil, de rest doe ik in een gewone oven");
                     markSlow(m, in); PENDING.remove(m.out());
