@@ -955,7 +955,7 @@ public final class Brain {
     /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
     private String coachTick(Minecraft c, Skills.Task run) {
         long now = System.currentTimeMillis(); collectAdvice();
-        boolean skip = !extra.isEmpty() || unsafe(c) || Stations.MachineSmelt.active() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
+        boolean skip = !extra.isEmpty() || unsafe(c) || Stations.MachineSmelt.active() || Skills.Wait.active() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
             || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || stationary(run);
         if (skip) { watch.pause(now); coachFrom = null; return ""; }
         var p = c.player; int inv = items(c), got = run.gained(c);

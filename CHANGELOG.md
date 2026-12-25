@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.30
+
+- Meekijken grijpt niet meer in tijdens wachten, ook niet als het wachten diep in een stap zit (gezien: bij de smelter na 2 minuten "opnieuw", 111 iron bleef in de smelter liggen).
+
 ## 0.15.65.29
 
 - xp farm geeft twee keer een minuut geen mobs: 10 minuten niet opnieuw heen, en hij zegt het (geen eindeloos heen en weer).

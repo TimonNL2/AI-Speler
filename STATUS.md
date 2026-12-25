@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 17:15, 0.15.65.30
+
+- Veranderd: Wait.active() zet Meekijken stil. Getest in het spel op .29: repareren van sword en beide pickaxes in de xp farm werkt. Nog testen: smelter-wachten tot het eind.
+
 ## 2026-12-25 16:55, 0.15.65.29
 
 - Veranderd: Repair.dry na twee lege farmrondes; Kit.spare 50 voor betoverde tools. Getest in het spel op .28: 3x Mending gekocht en op Fortune pickaxe, silk touch pickaxe en sword gezet. xp farm gaf geen mobs (oorzaak onbekend).

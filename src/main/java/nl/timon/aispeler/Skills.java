@@ -3808,6 +3808,10 @@ final class Skills {
         private final int ticks; private int left;
         Wait(int seconds) { ticks = left = seconds * 20; }
         public String titel() { return "Wachten (" + (left + 19) / 20 + " s)"; }
-        public Status tick(Minecraft c, Hands h) { return --left <= 0 ? Status.done("") : Status.BUSY; }
+        /** Wanneer een Wait het laatst tikte (ook diep in een reeks): dan is stilstaan de bedoeling. */
+        static volatile long lastT;
+        static boolean active() { return System.currentTimeMillis() - lastT < 1000; }
+        public String doing() { return "wacht"; }
+        public Status tick(Minecraft c, Hands h) { lastT = System.currentTimeMillis(); return --left <= 0 ? Status.done("") : Status.BUSY; }
     }
 }
