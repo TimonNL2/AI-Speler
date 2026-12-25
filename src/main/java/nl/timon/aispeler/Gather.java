@@ -626,6 +626,18 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "eigen werkbank op " + t.toShortString() + " opruimen");
                 tasks.add(new Skills.Mine(List.of(t), st -> World.id(st).equals("minecraft:crafting_table"), "Eigen werkbank opruimen", new net.minecraft.world.phys.AABB(t).inflate(1)));
             }
+            // Shulkers waar ik klaar mee ben, gaan altijd in een kist, ook lege (timon 25-12: "dat hij shulker ook altijd in kisten
+            // stopt als hij er klaar mee is"). Niet in de doelkist van een andere opdracht.
+            int emptyBoxes = 0; for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st) && empty(st)) emptyBoxes++;
+            if (emptyBoxes > 0) {
+                Log.d("GATHER", emptyBoxes + " lege shulker" + (emptyBoxes == 1 ? "" : "s") + " in een kist leggen");
+                var stb = new Skills.Store(st -> Skills.shulker(st) && empty(st), 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); },
+                    () -> Skills.failing("Geen kist met plek voor de lege shulkers."));
+                stb.labelOf = pos -> { String l = memory.label(dim, pos.getX(), pos.getY(), pos.getZ());
+                    if (l != null && !l.isBlank() && memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT))) return "niet aanraken";
+                    return l == null || l.isBlank() ? "opslag" : Memory.role(l); };
+                tasks.add(new Skills.Optional(stb, "Lege shulkers wegleggen"));
+            }
             if (!tasks.isEmpty()) { batch = new Skills.Seq(tasks); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         }
         if (idx >= items.size()) { var t = recount(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
