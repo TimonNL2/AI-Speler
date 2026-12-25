@@ -1241,6 +1241,19 @@ final class Gather implements Skills.Task {
     private int woodTrips;
     private Skills.Task woodFor(Minecraft c, Map<String, Integer> missing) {
         if (missing.isEmpty() || woodTrips >= 3 || !missing.keySet().stream().allMatch(k -> Resources.log(k) || k.endsWith("_planks"))) return null;
+        // Eerst logs uit een kist (je tree farm), ook bij "vers"; pas als er nergens logs liggen zelf hakken (gezien 25-12: hij
+        // hakte kleine oaks vlak bij je base en naast je smelter).
+        infra = true;
+        try {
+            var av = available(c, true);
+            for (var lg : List.of("minecraft:oak_log", "minecraft:spruce_log", "minecraft:birch_log", "minecraft:dark_oak_log", "minecraft:jungle_log", "minecraft:acacia_log", "minecraft:cherry_log", "minecraft:mangrove_log", "minecraft:pale_oak_log")) {
+                int inv = inventory(c).getOrDefault(lg, 0);
+                if (av.getOrDefault(lg, 0) - inv < 4) continue;
+                var tasks = new ArrayList<Skills.Task>();
+                fetch(c, lg, Math.min(16, av.get(lg) - inv), tasks);
+                if (!tasks.isEmpty()) { woodTrips++; Log.d("GATHER", "geen hout voor kist of shulker: " + lg + " uit een kist"); return new Skills.Seq(tasks); }
+            }
+        } finally { infra = false; }
         var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
         if (!AiSpeler.digAllowed() && box == null) return null;
         var t = Resources.obtain("minecraft:oak_log", 16, baseSpots(), AiSpeler.digAllowed() ? null : box);
