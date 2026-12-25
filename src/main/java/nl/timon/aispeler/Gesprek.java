@@ -70,6 +70,7 @@ final class Gesprek {
         """ + Planner.SYSTEM.substring(Planner.SYSTEM.indexOf("{\"actie\":\"ga_naar\""), Planner.SYSTEM.indexOf("{\"actie\":\"vraag_gebruiker\"")) + """
         {"actie":"craft","item":"<item-id>","aantal":<n>}  (één soort item maken of halen, ook wat ervoor ontbreekt)
         {"actie":"vaardigheid","naam":"<naam van een les of vaardigheid>"}
+        Bij verzamel_materialen, craft en verwerk mag "oven":true: dan smelt je in een gewone furnace en niet in zijn smelter. Glass maken is craft glass, niet verwerk sand.
         {"actie":"gebruik_blok","pos":[x,y,z]}  (rechtsklik op één blok)
         {"actie":"koop","item":"<item-id>","aantal":<n>}  (met emeralds kopen bij een villager, bijvoorbeeld bow bij de fletcher)
         Bij verzamel_materialen mag ook: "keer":<hoe vaak de schematic, standaard 1>, "overslaan":["<item-id>"], "vervang":{"<item-id>":"<ander item-id>"} (* mag, zoals bij lijst), "aantallen":{"<item-id>":<n>}
@@ -100,6 +101,8 @@ final class Gesprek {
     /** Wat er al is, om het antwoord mee na te kijken. farms: naam → heeft een les met stappen. */
     record Stand(String bezig, List<String> schematics, Map<String, Boolean> farms) { static final Stand LEEG = new Stand("", List.of(), Map.of()); }
     private static final Pattern OPHOUDEN = Pattern.compile("\\b(stop\\w*|niet meer|hoeft? (?:\\w+ )?niet|zitten|in plaats van|ipv|bedoel\\w*|vergeet|annuleer\\w*|toch|verkeerd\\w*|kappen|weg)\\b");
+    /** Hij wil een gewone furnace en niet zijn eigen smelter (gezien 25-12: dat ging verloren). */
+    private static final Pattern OVEN = Pattern.compile("\\b(?:gewone|losse|normale|eigen) (?:furnace|oven)\\w*|(?:niet (?:met|in|via)|zonder) (?:de |mijn |me |m'n )?smelter|smelter (?:staat stil|is kapot|doet het niet|werkt niet)");
     private static final Pattern STOPMET = Pattern.compile("\\bstop(?:pen)? (?:maar |nu |even |ff )*met (?:de |die |dat |het )?([\\p{L}0-9_]{4,})");
     private static final Pattern AF = Pattern.compile("\\b(?:materials?|materialen|mats|spullen|items|shulkers?)\\s+(?:van|voor|in|bij)\\s+(?:de |het |mijn |me |die )?([\\p{L}0-9 ]{3,28}?)(?=\\s+(?:dan|even|ff|af|en|nu|maar|voor|want|daar|zijn|is|staan)\\b|[.,!?\\n]|$)");
     private static final Pattern KIST = Pattern.compile("\\bkist(?:je)? (?:met (?:de )?(?:naam|label|tag) )?([\\p{L}0-9 _-]+?)(?= (?:stop\\w*|doen|doe|leggen|leg|zetten|zet|gooien|gooi|en|als|maar|dan|die|want|van|voor|bij|gebruik\\w*|zo|met)\\b|[.,!?\\n]|$)");
@@ -159,6 +162,7 @@ final class Gesprek {
                 String k = VideoLes.text(s, "kist", 40).toLowerCase(Locale.ROOT); var m = KIST.matcher(b);
                 while (m.find()) if (m.group(1).startsWith(k + " ") && m.group(1).split(" ").length <= 4) { s.addProperty("kist", m.group(1)); break; }
             }
+            if (OVEN.matcher(b).find() && Set.of("verzamel_materialen", "craft", "maak", "verwerk", "smelt").contains(a)) s.addProperty("oven", true);
             uit.add(s);
         }
         // "Zet hem bij de xp farm neer om te hitten": hem ben ik, niet de spullen in mijn inventaris.
@@ -230,6 +234,6 @@ final class Gesprek {
      * herkenning, want die pakt er één stukje uit en laat de rest vallen. */
     static boolean praat(String tekst) {
         String t = tekst.strip();
-        return t.contains("?") || t.matches("(?s).*[.!;\\n]\\s+\\S.*") || t.split("\\s+").length > 28 || PRAAT.matcher(t).find();
+        return t.contains("?") || OVEN.matcher(t.toLowerCase(Locale.ROOT)).find() || t.matches("(?s).*[.!;\\n]\\s+\\S.*") || t.split("\\s+").length > 28 || PRAAT.matcher(t).find();
     }
 }

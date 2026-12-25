@@ -107,16 +107,16 @@ public final class Brain {
         return true;
     }
     /** Half werk dat even opzij gaat voor iets anders. */
-    record Rest(Plan plan, int step, Skills.Task task) {
+    record Rest(Plan plan, int step, Skills.Task task, long ms, boolean oven) {
         String titel() { return task != null ? task.titel() : plan.steps().get(Math.min(step, plan.steps().size() - 1)).titel(); }
     }
     Rest opzij() {
         if (plan == null) return null;
-        var r = new Rest(plan, step, task); stopQuiet(Minecraft.getInstance()); return r;
+        var r = new Rest(plan, step, task, bezigMs(), geenSmelter); stopQuiet(Minecraft.getInstance()); return r;
     }
     void hervat(Rest r, Memory m) {
         start(new Plan(r.plan().steps(), r.plan().uitleg(), null), m, true);
-        step = r.step(); task = r.task();
+        step = r.step(); task = r.task(); orderT -= r.ms(); geenSmelter = r.oven();
         if (task instanceof Gather g) { g.reconnected(m); Gather.current = g; } else if (task != null) task.reset();
         say.accept("Ik ga verder met: " + r.titel() + ".");
     }
@@ -124,6 +124,8 @@ public final class Brain {
     /** Is er net een opdracht op een gewone manier afgelopen? Eén keer waar, zodat de volgende uit de wachtrij kan beginnen. */
     boolean netKlaar() { boolean k = klaar; klaar = false; return k; }
     long bezigMs() { return plan == null ? 0 : System.currentTimeMillis() - orderT; }
+    /** "Met een gewone furnace, niet met mijn smelter": geldt voor de opdracht die nu loopt. */
+    static volatile boolean geenSmelter;
     private Plan.Aanpassen aanpassen;
     void start(Plan p, Memory m) { start(p, m, false); }
     private void start(Plan p, Memory m, boolean stil) {
@@ -131,7 +133,7 @@ public final class Brain {
         stopQuiet(Minecraft.getInstance());
         lostPlan = null; lostTask = null;
         workDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString(); undone = 0; homed = false; orderAt = Minecraft.getInstance().player == null ? null : Minecraft.getInstance().player.blockPosition(); orderDim = Minecraft.getInstance().level == null ? "" : Minecraft.getInstance().level.dimension().identifier().toString();
-        orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
+        geenSmelter = false; orderTicks = orderStill = 0; orderT = System.currentTimeMillis(); orderName = p.steps().isEmpty() ? "" : p.steps().getFirst().titel();
         plan = p; step = 0; partial = false; stepRetries = 0; task = null; paused = false; memory = m; info = ""; hands.settle();
         if (!stil) say.accept("Ik begin: " + p.steps().stream().map(Plan.Step::titel).reduce((a, b) -> a + " → " + b).orElse(""));
     }
@@ -1570,7 +1572,7 @@ public final class Brain {
                     return storeTask(mc, what);
                 })));
             }
-            case Plan.Aanpassen a -> { aanpassen = a; yield new Skills.Wait(0); }
+            case Plan.Aanpassen a -> { if (a.oven()) geenSmelter = true; if (!a.overslaan().isEmpty() || !a.vervang().isEmpty() || !a.aantallen().isEmpty()) aanpassen = a; yield new Skills.Wait(0); }
             case Plan.Bij b -> {
                 var at = new BlockPos(b.pos().x(), b.pos().y(), b.pos().z());
                 // Pas ter plekke kijken welk blok of welke kist het is; van ver weg zijn de chunks niet geladen.
@@ -1731,6 +1733,7 @@ public final class Brain {
                 if (spot == null || !spot.dim().equals(dim)) yield Skills.failing("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\".");
                 yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), g.naam()), new Skills.Assume(spot), new Skills.UseSpot(spot, g.naam(), g.minuten() * 60)));
             }
+            case Plan.Verwerk v when geenSmelter && Plan.SMELT.containsKey(v.item().replace("minecraft:", "")) -> build(c, new Plan.Maak(Plan.SMELT.get(v.item().replace("minecraft:", "")), v.aantal()));
             case Plan.Verwerk v -> {
                 var link = Machines.forItem(memory.machines(), dim, v.item());
                 // Kent geen machine dit recept, dan eerst jouw kisten met label "smelter invoer"/"smelter uitvoer" (de dichtstbijzijnde).
