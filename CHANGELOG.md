@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.15
+
+- Met "smelter uit" haalt hij ook niets uit de invoer- en uitvoerkisten van de smelter. Hij blijft er dus weg terwijl je hem repareert of laat vollopen.
+
 ## 0.15.65.14
 
 - "@ai ruim de base op 189 257 259 260": alleen de shulkers met die nummers gaan in een kist.

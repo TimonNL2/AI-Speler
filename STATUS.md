@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.15
+
+- Veranderd: "smelter uit" geldt ook voor de kisten van de smelter. Gezien in testronde 10: hij haalde cobblestone uit de uitvoerkist.
+- Getest: alleen met de controles in Build.
+
 ## 2026-12-25 0.15.65.14
 
 Opruimen van base1, op vraag van timon:
