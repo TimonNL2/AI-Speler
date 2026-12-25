@@ -359,6 +359,9 @@ final class Gather implements Skills.Task {
         // Je kisten in de nether tellen ook mee, als ik een portaal ken (timon 23-12: nether bricks uit zijn kisten daar).
         if (netherSource(ch)) return memory.mayTake(ch) && !Skills.Open.UNREACHABLE.contains(p);
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
+        // "Kom niet snel bij de losse kist" (2 keer mislukt): niet meer als voorraad tellen (gezien 25-12: elke test rekende hij op
+        // 5 paper uit dezelfde onbereikbare kist en maakte hij voor de laatste bookshelf een extra tocht).
+        if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) return false;
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
         if (World.hot(Minecraft.getInstance().level, p)) return false;
         // "Smelter uit": ook de kisten van de smelter niet als voorraad (gezien 25-12: hij haalde cobblestone uit de uitvoerkist
