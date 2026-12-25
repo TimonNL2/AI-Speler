@@ -210,20 +210,25 @@ final class Stations {
     static final class Strip implements Skills.Task {
         final String in, out; final int want; private int start = -1, fails, phase; private net.minecraft.core.BlockPos spot; private Skills.Task sub; private Skills.ToHotbar fetch;
         Strip(Crafting.Step s) { in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
-        public String titel() { return "Strippen: " + out.replace("minecraft:", "") + " (" + got() + "/" + want + ")"; }
+        /** Laatst bezig met een cobweb voor string: dan kiest bestTool het sword in plaats van de shears. */
+        static volatile long webT;
+        private boolean web() { return in.equals("minecraft:cobweb"); }
+        public String titel() { return (web() ? "String maken: " : "Strippen: ") +  ""  + out.replace("minecraft:", "") + " (" + got() + "/" + want + ")"; }
         private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(net.minecraft.client.Minecraft.getInstance(), Skills.item(out)) - start); }
         public void reset() { sub = null; fetch = null; phase = 0; spot = null; }
         private net.minecraft.core.BlockPos pick(net.minecraft.client.Minecraft c) {
             var me = c.player.blockPosition();
-            for (int r = 2; r <= 3; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            // Ook tussen bomen of op een helling een plek vinden (gezien 25-12: "Geen plek om een log neer te zetten").
+            for (int r = 2; r <= 4; r++) for (int dy : new int[] { 0, -1, 1 }) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
-                var q = me.offset(dx, 0, dz);
+                var q = me.offset(dx, dy, dz);
                 if (c.level.getBlockState(q).isAir() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), net.minecraft.core.Direction.UP) && !World.hot(c.level, q)) return q;
             }
             return null;
         }
         public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) {
             if (start < 0) start = Skills.count(c, Skills.item(out));
+            if (web() && phase == 2) webT = System.currentTimeMillis();
             if (got() >= want) return Skills.Status.done("");
             if (fails > 4) return Skills.Status.fail("Strippen lukte niet (" + got() + "/" + want + " " + out.replace("minecraft:", "") + ").");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; if (s.state() == Skills.State.MISLUKT) fails++; return Skills.Status.BUSY; }
@@ -244,6 +249,7 @@ final class Stations {
                     sub = new Skills.PlaceAt(spot, Skills.item(in), in.replace("minecraft:", "") + " om te strippen");
                 }
                 case 1 -> {
+                    if (web()) { phase = 2; return Skills.Status.BUSY; }
                     var st = c.level.getBlockState(spot);
                     int slot = -1; var inv = c.player.getInventory();
                     for (int i = 0; i < 36; i++) { var it = inv.getItem(i); if (Workbench.id(it).endsWith("_axe") && !Skills.mine(it) && !GearSet.reserved(c, it)) { if (slot < 0 || i < 9 && slot >= 9) slot = i; } }
@@ -255,6 +261,13 @@ final class Stations {
                 }
                 default -> {
                     var p = spot;
+                    if (web()) {
+                        webT = System.currentTimeMillis();
+                        boolean sword = false; for (var it : c.player.getInventory().getNonEquipmentItems()) sword |= Workbench.id(it).endsWith("_sword") && !Skills.mine(it);
+                        if (!sword) return Skills.Status.fail("Ik heb geen sword om string uit een cobweb te slaan.");
+                        sub = new Skills.Seq(List.of(Skills.area(p, p, bs -> World.id(bs).equals("minecraft:cobweb"), "Cobweb kapotslaan voor string"), new Skills.Optional(new Skills.PickUp(p), "Oprapen")));
+                        return Skills.Status.BUSY;
+                    }
                     if (!World.id(c.level.getBlockState(p)).equals(out)) Log.d("STRIPPEN", "blok werd niet gestript: " + World.id(c.level.getBlockState(p)));
                     sub = new Skills.Seq(List.of(Skills.area(p, p, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), "Gestript blok hakken"), new Skills.Optional(new Skills.PickUp(p), "Oprapen")));
                 }

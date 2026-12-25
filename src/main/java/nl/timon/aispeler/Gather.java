@@ -573,7 +573,9 @@ final class Gather implements Skills.Task {
             if (shulkers && label.isEmpty()) for (var r : memory.packetsFor(name)) {
                 if (!r.dim().equals(dim) || r.plek().equals("neergezet") || r.plek().equals("inventaris") || r.plek().equals("onbekend")) continue;
                 var from = new BlockPos(r.x(), r.y(), r.z());
-                if (Memory.labelIn(memory.label(dim, r.x(), r.y(), r.z()), storeIn) || from.distSqr(base) > 64 * 64) continue;
+                String flb = memory.label(dim, r.x(), r.y(), r.z());
+                if (Memory.labelIn(flb, storeIn) || from.distSqr(base) > 64 * 64) continue;
+                if (flb != null && !flb.isBlank() && memory.targets().contains(flb.strip().toLowerCase(java.util.Locale.ROOT))) continue; // doelkist van een andere opdracht
                 var to = labelChestWithRoom(c, from);
                 if (to == null) continue;
                 planned.merge(to, 1, Integer::sum);
@@ -625,6 +627,11 @@ final class Gather implements Skills.Task {
         if (fill() && item.endsWith("shulker_box") && !outChest.containsKey(item)) {
             var loose = looseChest(c);
             if (loose != null) { outChest.put(item, loose); Log.d("GATHER", item + " past niet in een shulker: los in de kist op " + loose.toShortString()); }
+            else if (!lastPass) {
+                // Nog geen kist om hem los in te leggen: achteraan, dan staat de doelkist er wel. Nooit in een shulker proberen.
+                Log.d("GATHER", item + ": nog geen kist om hem los in te leggen, later");
+                if (!revisit.contains(item)) revisit.add(item); idx++; return Skills.Status.BUSY;
+            } else { missing.put(item, rest); problems.add(item.replace("minecraft:", "") + ": geen kist om hem los in te leggen"); idx++; return Skills.Status.BUSY; }
         }
         if (outChest.containsKey(item) && item.endsWith("shulker_box")) key = item;
         // Waar het heen gaat: een bak met jouw label, een shulker die ik neerzet, of een nieuwe kist.
@@ -916,6 +923,10 @@ final class Gather implements Skills.Task {
             double d = q.distSqr(me);
             if (d < bd) { bd = d; best = q; }
         }
+        // Net zelf neergezet en nog niet geopend (gezien 25-12: kist test5 stond er al, maar was nog niet in het geheugen; de lege
+        // shulker_box ging toen in een shulker, "gevraagd 2, geklikt 0", 6x).
+        if (best == null && !storeIn.isEmpty()) for (var q : newChestSpots) if (World.id(c.level.getBlockState(q)).endsWith("chest") && planned.getOrDefault(q, 0) < 26) { best = q; break; }
+        if (best == null && !storeIn.isEmpty() && base != null) best = labelChestWithRoom(c, base);
         return best;
     }
     /** Kist met het doellabel en nog plek, dichtst bij at. */
@@ -1013,6 +1024,10 @@ final class Gather implements Skills.Task {
     private Skills.Task putAway(Minecraft c, BlockPos at) {
         var rec = memory.shulkerAt(dim, at.getX(), at.getY(), at.getZ());
         String id = rec == null ? "" : rec.id();
+        // Een lege shulker die ik neerzette (geen nummer, er ging niets in): alleen oppakken, niet in de kist (gezien 25-12: 5x
+        // "kreeg ik niet in de kist", terwijl ze gewoon in mijn inventaris zaten).
+        if (rec == null)
+            return Skills.pickUpShulker(at, "Lege shulker oppakken");
         // Kisten met dat label met plek (ook een die ik net zelf neerzette).
         BlockPos best = labelChestWithRoom(c, at);
         // Geen kist met dat label (of allemaal vol): zelf een kist neerzetten en hem dat label geven (timon 23-12: "alle items
@@ -1261,13 +1276,17 @@ final class Gather implements Skills.Task {
         // hakte kleine oaks vlak bij je base en naast je smelter).
         infra = true;
         try {
-            var av = available(c, true);
+            // Eerst dichtbij (binnen het bereik van je base), pas dan van ver (gezien 25-12: 4 min heen en weer naar kisten
+            // 700 blokken weg voor één shulker, terwijl er oak logs bij de base lagen).
+            for (boolean farOk : new boolean[] { false, true }) {
+            var av = available(c, farOk);
             for (var lg : List.of("minecraft:oak_log", "minecraft:spruce_log", "minecraft:birch_log", "minecraft:dark_oak_log", "minecraft:jungle_log", "minecraft:acacia_log", "minecraft:cherry_log", "minecraft:mangrove_log", "minecraft:pale_oak_log")) {
                 int inv = inventory(c).getOrDefault(lg, 0);
                 if (av.getOrDefault(lg, 0) - inv < 4) continue;
                 var tasks = new ArrayList<Skills.Task>();
                 fetch(c, lg, Math.min(16, av.get(lg) - inv), tasks);
-                if (!tasks.isEmpty()) { woodTrips++; Log.d("GATHER", "geen hout voor kist of shulker: " + lg + " uit een kist"); return new Skills.Seq(tasks); }
+                if (!tasks.isEmpty()) { woodTrips++; Log.d("GATHER", "geen hout voor kist of shulker: " + lg + " uit een kist" + (farOk ? " (ver weg)" : "")); return new Skills.Seq(tasks); }
+            }
             }
         } finally { infra = false; }
         var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
@@ -1384,6 +1403,12 @@ final class Gather implements Skills.Task {
                 // Staat het pakket volgens het geheugen in een kist, maar zag ik die kist daarna zonder shulkers? Dan is het weg
                 // (gezien: timon haalde de hele pumpkin-set eruit; de bot telde 12061 items als klaar).
                 if (!r.plek().equals("neergezet") && !r.plek().equals("inventaris") && !r.plek().equals("onbekend")) {
+                    // Al afgeleverd in de kist van een andere opdracht (gezien 25-12: een nieuwe lijst naar test5 telde test4 mee en
+                    // ging die leeghalen): die blijft daar en telt niet mee.
+                    String plb = memory.label(r.dim(), r.x(), r.y(), r.z());
+                    if (plb != null && !plb.isBlank() && (storeIn.isEmpty() || !Memory.labelIn(plb, storeIn)) && memory.targets().contains(plb.strip().toLowerCase(java.util.Locale.ROOT))) {
+                        Log.d("GATHER", "pakket " + r.id() + " ligt al in kist \"" + plb + "\": hoort bij die opdracht, telt niet mee"); continue;
+                    }
                     var ch = memory.chestAt(r.dim(), r.x(), r.y(), r.z());
                     if (ch != null && ch.items().keySet().stream().noneMatch(k -> k.startsWith("shulker") || k.endsWith("@shulker") || k.endsWith("shulker_box"))) {
                         Log.d("GATHER", "pakket " + r.id() + " staat niet meer in de kist bij " + r.x() + " " + r.y() + " " + r.z() + ": telt niet mee");

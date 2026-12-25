@@ -33,6 +33,8 @@ final class Recipes {
             for (String k : List.of("_log", "_wood")) strip(out, w + k);
         for (String w : List.of("crimson", "warped")) for (String k : List.of("_stem", "_hyphae")) strip(out, w + k);
         strip(out, "bamboo_block");
+        // String: een cobweb neerzetten en met een sword kapotslaan (timon heeft geen spider farm; gezien 25-12: dispensers bleven weg).
+        out.computeIfAbsent("minecraft:string", k -> new ArrayList<>()).add(new Crafting.Recipe("minecraft:string", 1, 1, 1, List.of(List.of("minecraft:cobweb")), STRIP));
         // Werkbank eerst, dan steenzaag, dan oven: craften is het snelst.
         for (var l : out.values()) l.sort(Comparator.comparingInt(r -> switch (r.kind()) { case CRAFT -> 0; case CUT -> 1; default -> 2; }));
         return out;

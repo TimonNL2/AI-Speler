@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.10
+
+Testronde 6 op 0.15.65.9 (shulker loader naar test5), gestopt na 10 min:
+- hij telde de shulkers in test4 mee en ging test4 leeghalen;
+- de shulker_box ging in een shulker;
+- string en ink sac ontbraken.
+
+Getest: alleen met de controles in Build (664). Nog in het spel testen:
+- een hele nieuwe lijst;
+- string uit cobwebs;
+- de eigen furnace;
+- smelter uit/aan.
+
 ## 2026-12-25 nether quartz en terugweg (nog geen versie)
 
 - Ores naast vuur dat niet uitging slaat hij ook op een volgende reis over (tot een herstart). Aders zonder vuur gaan voor, uitslaan duurt hooguit 25 s, en na twee mislukte keren probeert hij het niet meer.

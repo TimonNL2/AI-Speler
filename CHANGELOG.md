@@ -2,6 +2,23 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.10
+
+- "@ai smelter uit" / "@ai smelter aan": de grote smelter blijvend niet gebruiken, ook na een herstart. "Smelter aan" vergeet ook wat hij over stilstand wist.
+- Smelten in een gewone furnace gaat alleen nog in een furnace die hij zelf neerzette (timon: "maak wel even een nieuwe eigen furnace"). Die van jou gebruikt hij niet.
+- Shulkers die al in de doelkist van een andere opdracht liggen, tellen niet mee voor een nieuwe opdracht. Hij haalt die kist ook niet meer leeg.
+- Een shulker_box op de lijst gaat los in de doelkist, ook als die kist net is neergezet. Is er nog geen kist, dan komt het item achteraan. Hij probeert hem nooit meer in een shulker.
+- Lege shulkers die hij zelf neerzette, raapt hij op zonder een valse melding.
+- String: hij zet een cobweb neer en slaat die kapot met een sword (dus dispensers kunnen nu).
+- Strippen vindt makkelijker een plek, ook tussen bomen.
+- Hout voor een kist of shulker eerst uit kisten dichtbij, pas daarna van ver.
+- Van de gear-branch:
+  - vuur bij ore;
+  - de grootte van een nether-trip;
+  - nether_quartz_ore als item;
+  - een vastzitter bij een dorpskist;
+  - de terugweg uit de nether.
+
 ## 0.15.65.9
 
 - Grote smelter: na het vullen blijft hij in de buurt tot het klaar is (timon: anders breken de carpet dupers). Hij gaat niet meer intussen iets anders doen.

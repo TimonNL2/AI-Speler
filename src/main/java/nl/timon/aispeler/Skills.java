@@ -132,7 +132,9 @@ final class Skills {
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
-            if (World.id(state).equals("minecraft:cobweb")) score = Workbench.id(s).equals("minecraft:shears") ? 200 : 0; // een sword geeft string
+            if (World.id(state).equals("minecraft:cobweb")) score = System.currentTimeMillis() - Stations.Strip.webT < 3000
+                ? (Workbench.id(s).endsWith("_sword") ? 200 : 0) // voor string juist het sword
+                : Workbench.id(s).equals("minecraft:shears") ? 200 : 0; // een sword geeft string
             if (World.id(state).endsWith("_leaves") && Workbench.id(s).equals("minecraft:shears")) score = System.currentTimeMillis() - Wide.leavesT < 3000 ? 200 : 0; // anders spaar ik ze
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             // Ore met Silk Touch blijft ore: alleen als ik niets anders heb (gezien 25-12: 70 nether_quartz_ore in plaats van quartz).
