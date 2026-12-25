@@ -2,6 +2,24 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.16
+
+Opruimen op 0.15.65.15:
+- shulkers 189, 257, 259 en 260 in kisten;
+- testkist t1 in de rij, test1 met hulp;
+- t8 mislukte. Oorzaken:
+  - de rijplek lag in een bebouwde strook;
+  - 28 vrije vakken nodig;
+  - een open menu werd leeggehaald.
+
+Testronde 10 en 11:
+- black glass is compleet via squids;
+- string uit cobwebs werkt (1/1).
+
+timon (14:35): de shulkers 192, 193, 196 en 88 mogen ook worden opgeruimd, 194 en 195 met wither roses niet. De grote smelter mag weer.
+
+Getest: alleen met de controles in Build (705).
+
 ## 2026-12-25 lopen langs fences en neerzetten van opzij (nog geen versie)
 
 - Een fence, wall of dichte fence gate telt bij het looppad als muur: hij loopt eromheen. Een houten gate doet hij nog steeds open.

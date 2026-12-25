@@ -2,6 +2,22 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.16
+
+- Kistenrij: hij zoekt zelf een vlak, leeg stuk gewone grond bij base1 (17 bij 8) en onthoudt dat als "kistenrij". Gezien: de strook naast base1 had hekken, logs en kisten.
+- Kist verplaatsen:
+  - hij heeft maar zoveel vakken nodig als er in de kist zit;
+  - lukt neerzetten in de rij niet, dan zet hij de kist terug op de oude plek, met alles erin;
+  - een menu dat nog open stond doet hij eerst dicht (gezien: hij haalde de verkeerde kist leeg).
+- "ruim de base op 189 257" werkt ook met de nummers na "op".
+- String en strippen:
+  - op een open plek;
+  - verder waar het blok echt terechtkwam;
+  - eerst ruimte maken als de inventaris vol is.
+- Van de gear-branch:
+  - lopen gaat om hekken en muren heen (niet erop springen);
+  - neerzetten lukt ook van een blok lager.
+
 ## 0.15.65.15
 
 - Met "smelter uit" haalt hij ook niets uit de invoer- en uitvoerkisten van de smelter. Hij blijft er dus weg terwijl je hem repareert of laat vollopen.
