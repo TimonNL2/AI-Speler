@@ -34,7 +34,7 @@ final class Resources {
             case "lapis_lazuli" -> "minecraft:lapis_ore";
             case "raw_iron" -> "minecraft:iron_ore"; // geen iron in de kisten: zelf minen en smelten
             case "coal" -> "minecraft:coal_ore";
-            case "quartz" -> "minecraft:nether_quartz_ore";
+            case "quartz", "nether_quartz_ore" -> "minecraft:nether_quartz_ore"; // het ore-blok zelf: met Silk Touch
             case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
             // timon 24-12: "zorg ook dat hij items doet die ik niet in kisten heb"
@@ -155,6 +155,13 @@ final class Resources {
         for (int i = 0; i < 36; i++) if (Skills.lendSilk(p.getInventory().getItem(i))) return true;
         return false;
     }
+    /** Alleen te halen met Silk Touch: het blok zelf (ice), of een ore als blok. */
+    static boolean needsSilk(String item) { var b = blockFor(item); return b != null && (Skills.silkNeeded(b) || oreItem(item, b)); }
+    static boolean oreItem(String item, String block) { return block.endsWith("_ore") && block.equals(item.startsWith("minecraft:") ? item : "minecraft:" + item); }
+    /** Net nog bezig met een ore die heel moet blijven: dan juist wel met Silk Touch (zie Skills.bestTool). */
+    static volatile long oreT;
+    /** Uit de nether iets meer dan nodig, dat scheelt een tweede reis (gezien 25-12: 64 gehaald, 68 nodig). */
+    static int margin(int n) { return n < 16 ? n : n + Math.max(8, n / 8); }
     /** Hoeveel items één blok oplevert. */
     static int per(String item) { return item.endsWith("clay_ball") || item.endsWith("snowball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : item.endsWith("glowstone_dust") ? 2 : 1; }
     /** Zit diep in de overworld: daarvoor graaf ik een eigen gang, ver van alles wat ik ken. */
@@ -183,7 +190,7 @@ final class Resources {
         boolean wide = area == null && over && AiSpeler.digAllowed() && !Biomes.under(block) && !DEEP.contains(block) && !(Skills.underwater(block) && !Skills.diver(Minecraft.getInstance()));
         java.util.function.UnaryOperator<java.util.function.Supplier<Skills.Task>> seen = mk -> wide ? () -> roam(item, block, 0, mk.get(), mk) : mk;
         if (block.equals("minecraft:powder_snow")) { java.util.function.Supplier<Skills.Task> mk = () -> new Scoop(left.getAsInt()); var f = Find.of(block, seen.apply(mk)); return wide ? roam(item, block, EXPLORE, f, mk) : f; }
-        if (Skills.silkNeeded(block) && !hasSilk()) return null;
+        if (needsSilk(item) && !hasSilk()) return null;
         // Eerst hier (of in je box), dan bij een plek die je voor dit materiaal noemde ("onthoud birch op x y z"). Die plek is je
         // toestemming om daar te hakken of te graven, ook buiten de box (wel nooit bij je basis of naast iets gebouwds).
         if (block.endsWith("_log")) {
@@ -198,9 +205,9 @@ final class Resources {
             // Ancient debris wel: dat vraag je alleen met een gear-opdracht of bij naam, en het is nergens anders te krijgen.
             if (!AiSpeler.digAllowed() && !own(item)) return null;
             var nb = netherBases();
-            if (here.equals("minecraft:the_nether")) return Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : netherDig(item, block, (n + per(item) - 1) / per(item), nb));
+            if (here.equals("minecraft:the_nether")) return Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : netherDig(item, block, (margin(n) + per(item) - 1) / per(item), nb));
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
-            var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
+            var trip = new Nether(item, block, ((block.endsWith("_stem") || block.endsWith("ancient_debris") ? n : margin(n)) + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
         }
         int blocks = (n + per(item) - 1) / per(item);
         if (DEEP.contains(block)) return Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:overworld") ? new Deep(item, block, blocks, base) : null;
@@ -216,7 +223,7 @@ final class Resources {
         int[] s0 = { Dig.haveOf(Minecraft.getInstance(), item, block) };
         java.util.function.Supplier<Skills.Task> mk = () -> { int have = Dig.haveOf(Minecraft.getInstance(), item, block); if (have < s0[0]) s0[0] = have; return new Dig(item, block, Math.max(1, blocks - (have - s0[0]) / per(item)), base); };
         return new Wide.Roam(block.replace("minecraft:", ""), List.of(block), 32, 118, 40, 0, c -> Dig.haveOf(c, item, block),
-            (c, q) -> besideAir(c, q) != null && !nearBases(q, 64) && !Dig.built(c.level, q) && !Dig.hotNear(c.level, q, 6), mk.get(),
+            (c, q) -> !Dig.avoid(q) && besideAir(c, q) != null && !nearBases(q, 64) && !Dig.built(c.level, q) && !Dig.hotNear(c.level, q, 6), mk.get(),
             q -> { var at = besideAir(Minecraft.getInstance(), q); return new Skills.Seq(List.of(cruise(at == null ? q : at, block.replace("minecraft:", "")), new Skills.Later(block.replace("minecraft:", ""), mk))); });
     }
     /** Een vrije plek van 2 hoog naast (of onder) dit blok. */
@@ -550,10 +557,11 @@ final class Resources {
         static Skills.Task home(Skills.Task first, BlockPos portal) {
             return new Skills.Else(first, () -> new Skills.Else(new Skills.Later("Mijn eigen weg terug", () -> {
                 var way = Crumbs.toPortal(Minecraft.getInstance());
-                if (way == null || way.getLast().distSqr(portal) > 24 * 24) return new Skills.Fail("mijn spoor begint niet bij dit portaal");
+                var end = way == null ? null : way.getLast();
+                if (end == null || portal.distSqr(new BlockPos(end[0], end[1], end[2])) > 24 * 24) return new Skills.Fail("mijn spoor begint niet bij dit portaal");
                 Log.d("NETHER", "langs mijn eigen weg terug naar het portaal: " + way.size() + " vakjes");
-                return new Skills.Seq(List.of(new Skills.Follow(Routes.thin(way.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList()), "het portaal"), new Skills.Later("het portaal terug", () -> new Skills.Go(portal, "het portaal terug"))));
-            }), () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(portal), cruise(portal, "het portaal terug"))))));
+                return new Skills.Seq(List.of(new Skills.Follow(Routes.thin(way), "het portaal"), new Skills.Later("het portaal terug", () -> new Skills.Go(portal, "het portaal terug"))));
+            }), () -> new Skills.Else(cruise(portal, "het portaal terug"), () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(portal), cruise(portal, "het portaal terug")))))));
         }
         public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
         public void reset() { if (sub != null) sub.reset(); }
@@ -1031,6 +1039,10 @@ final class Resources {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
         private int start = -1, searches, strips; private long lastSearch; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
+        /** Ores naast vuur dat niet uitging: ook op een volgende reis overslaan (gezien 25-12: elke reis dezelfde 5 aders, 2 ore in 4 minuten). */
+        private static final Set<BlockPos> FIRED = java.util.Collections.synchronizedSet(new HashSet<>());
+        private static int douseFails;
+        static boolean avoid(BlockPos p) { synchronized (burnt) { return FIRED.contains(p) || burnt.stream().anyMatch(b -> b.distSqr(p) < 10 * 10); } }
         private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
         static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
             for (var q : BlockPos.betweenClosed(p.offset(-r, -2, -r), p.offset(r, 4, r))) {
@@ -1054,13 +1066,13 @@ final class Resources {
             }
             return new ArrayList<>(out);
         }
-        private Skills.Task douse; private boolean noted; private int stucks, rounds, roundGot = -1;
+        private Skills.Task douse; private long douseT; private boolean noted; private int stucks, rounds, roundGot = -1;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
         int have(Minecraft c) { return haveOf(c, item, block); }
         /** Ook het ore-blok zelf telt (Silk Touch): dat smelt hij later (gezien 25-12: 0/24 quartz met 70 ore bij zich). */
         static int haveOf(Minecraft c, String item, String block) {
             int n = Skills.count(c, Skills.item(item));
-            return block.endsWith("_ore") ? n + Skills.count(c, Skills.item(block)) + Skills.count(c, Skills.item(block.replace("minecraft:", "minecraft:deepslate_"))) : n;
+            return block.endsWith("_ore") && !oreItem(item, block) ? n + Skills.count(c, Skills.item(block)) + Skills.count(c, Skills.item(block.replace("minecraft:", "minecraft:deepslate_"))) : n;
         }
         private Skills.Task shears; private int shearsTries;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
@@ -1091,6 +1103,7 @@ final class Resources {
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
+            if (oreItem(item, block)) oreT = System.currentTimeMillis();
             if (block.endsWith("_leaves")) {
                 Wide.leavesT = System.currentTimeMillis();
                 // Shears op: nieuwe halen of craften (gezien 25-12: 5 minuten met een sword op leaves geslagen, daar valt niets uit).
@@ -1217,17 +1230,20 @@ final class Resources {
                 // Eerst de gang stap voor stap; de debris pas daarna (gezien: de debris-Mine liep al door steen heen).
                 if (steps != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
                 var f = fires(c.level, found.size() > 16 ? found.subList(0, 16) : found, 5);
-                if (!f.isEmpty()) { douse = new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
+                // Ging het hier al twee keer niet uit, dan niet weer proberen: de ores naast het vuur vallen meteen af.
+                if (!f.isEmpty()) { douseT = System.currentTimeMillis(); douse = douseFails >= 2 ? new Skills.Wait(1) : new Skills.Douse(f); Log.d("GRAVEN", f.size() + " vuur bij " + found.getFirst().toShortString() + ": eerst uitslaan"); }
             }
             if (douse != null) {
                 var ds = douse.tick(c, h);
-                if (ds.state() == Skills.State.BEZIG) return ds;
+                if (ds.state() == Skills.State.BEZIG && System.currentTimeMillis() - douseT < 25_000) return ds; // langer is geen ader waard
+                h.hold(c, Hands.Key.AANVAL, false); Skills.Walk.stop(c, h);
                 douse = null; Skills.Mine.release(c, h);
                 // Nog vuur vlak bij de ore (gezien: hetzelfde vuur bleef terugkomen en hij liep er toch in): deze plek laten.
                 if (mine != null && !fires(c.level, mine.targets(), 3).isEmpty()) {
                     // Alleen de ores vlak bij het vuur laten; de rest van de ader gewoon halen (gezien: 16 quartz overgeslagen om één vuur).
-                    var hot = fires(c.level, mine.targets(), 3); int all = mine.targets().size();
+                    douseFails++; var hot = fires(c.level, mine.targets(), 3); int all = mine.targets().size();
                     var near = mine.targets().stream().filter(q -> hot.stream().anyMatch(f -> f.distSqr(q) <= 2.5 * 2.5)).toList();
+                    FIRED.addAll(near);
                     if (near.size() < all && mine.drop(near::contains) > 0) { Log.d("GRAVEN", "vuur ging niet uit: " + near.size() + " van de " + all + " ores daar laat ik zitten"); return Skills.Status.BUSY; }
                     var at = mine.targets().iterator().next();
                     burnt.add(at.immutable()); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
@@ -1305,8 +1321,10 @@ final class Resources {
                 // Liever een ader dan één los blok: per ontbrekende buur (tot 6) telt het als een stukje verder weg.
                 if (buried()) { int nb = 0; for (var n : BlockPos.betweenClosed(mp.offset(-1, -1, -1), mp.offset(1, 1, 1))) if (is(World.id(lvl.getBlockState(n)))) nb++; d += Math.max(0, 7 - nb) * 40; }
                 if (d >= bd) continue;
-                if (!ok(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 10 * 10)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
+                if (!ok(c, mp) || built(lvl, mp) || hotNear(lvl, mp, 5) || avoid(mp)) continue; // niet naast vuur of lava (gezien: 10x in hetzelfde vuur bij quartz)
                 if (damp(lvl, mp)) continue;
+                // Vuur erbij: liever een ader zonder, uitslaan kost tijd.
+                if (NETHER.contains(block) && !fires(lvl, List.of(mp), 3).isEmpty()) { d += 1600; if (d >= bd) continue; }
                 // Een gangetje kan alleen vanaf vaste grond, en boven open lava hak ik niets zonder vaste grond onder mij.
                 var entry = way.isEmpty() ? mp.immutable() : way.getFirst(); BlockPos ft = null;
                 if (!way.isEmpty() || overLava(c, entry)) { ft = footing(c, entry); if (ft == null) continue; }

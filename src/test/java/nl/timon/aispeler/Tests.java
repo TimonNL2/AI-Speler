@@ -1437,6 +1437,10 @@ public class Tests {
         ok(Resources.baseName("base1") && Resources.baseName("Smelter") && !Resources.baseName("birch bos") && !Resources.baseName("lava vindplaats") && Skills.Chop.BASE >= 48, "bomen bij de basis laat hij staan");
         ok(Skills.mustFlee(9, 1, false) && Skills.mustFlee(12, 3, false) && !Skills.mustFlee(12, 1, false) && Skills.mustFlee(20, 1, true) && Skills.mustFlee(5, 0, false) && !Skills.mustFlee(9, 0, false), "weinig levens of een creeper: weg in plaats van vechten");
         ok("minecraft:oak_leaves".equals(Resources.blockFor("minecraft:oak_leaves")) && Resources.blockFor("minecraft:oak_sapling") == null, "leaves haalt hij zelf, met shears");
+        ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("nether_quartz_ore")) && Resources.needsSilk("minecraft:nether_quartz_ore") && !Resources.needsSilk("minecraft:quartz") && Resources.needsSilk("ice"), "het quartz ore-blok zelf: met Silk Touch");
+        ok(Resources.margin(68) == 76 && Resources.margin(4) == 4 && Resources.margin(400) == 450, "nether: iets meer meenemen dan nodig");
+        var flown = new ArrayList<int[]>(); for (int k = 0; k < 9; k++) Crumbs.add(flown, new int[] { k * 2, 70, 0, k < 5 ? 1 : 0 }, 99);
+        var flownBack = Crumbs.back(flown, flown.size() - 1); ok(flownBack.getLast()[3] == 1 && flownBack.getFirst()[3] == 0 && flownBack.size() == 17, "spoor uit de nether onthoudt waar ik vloog");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

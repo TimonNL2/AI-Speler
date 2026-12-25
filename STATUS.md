@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 nether quartz en terugweg (nog geen versie)
+
+- Ores naast vuur dat niet uitging slaat hij ook op een volgende reis over (tot een herstart). Aders zonder vuur gaan voor, uitslaan duurt hooguit 25 s, en na twee mislukte keren probeert hij het niet meer.
+- Uit de nether neemt hij een achtste meer mee dan nodig (minstens 8).
+- "nether_quartz_ore" als item: met een Silk Touch pickaxe.
+- Losse kist (dorp) waar hij niet snel bij kan: na 10 s overslaan.
+- Terug uit de nether: het spoor onthoudt waar hij vloog en raakt op lange reizen het begin niet meer kwijt. Nog een keer vliegen gaat voor een gang.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.9
 
 - Veranderd:

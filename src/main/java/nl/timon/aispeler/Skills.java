@@ -137,6 +137,7 @@ final class Skills {
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             // Ore met Silk Touch blijft ore: alleen als ik niets anders heb (gezien 25-12: 70 nether_quartz_ore in plaats van quartz).
             if (right && World.id(state).endsWith("_ore") && silk(s)) score = 1.5 + speed / 1000;
+            if (World.id(state).endsWith("_ore") && System.currentTimeMillis() - Resources.oreT < 3000) score = right && silk(s) ? 100 + speed : 0; // het ore-blok zelf is gevraagd
             // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
             if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
             if (right && score > bestScore) { bestScore = score; best = i; }
@@ -1559,6 +1560,8 @@ final class Skills {
             // Dichtbij (binnen 24 blokken) en na 30 s nog niet open: niet blijven duwen, deze kist overslaan.
             // Alleen de tijd dichtbij telt (eerst 200 blokken lopen duurt zelf al langer dan 30 s).
             if (box.distSqr(c.player.blockPosition()) < 24 * 24) total++;
+            // Een losse kist (dorp, mineshaft) waar ik niets anders ken: na 10 s laten en deze sessie niet meer (gezien 25-12: 45 s voor 2 planks).
+            if (total == 20 * 10 && c.gui.screen() == null && Memory.current != null && !Store.nearKnown(c, box)) { FAILS.put(box.immutable(), 2); return Status.fail("Ik kom niet snel bij de losse kist bij " + box.toShortString() + "; die sla ik over."); }
             if (total > 20 * 30 && box.distSqr(c.player.blockPosition()) < 24 * 24 && c.gui.screen() == null)
                 return Status.fail("Ik kom na 30 s nog niet bij de kist bij " + box.toShortString() + ".");
             // Mikken lukte niet: eerst dichterbij lopen, ook al "ziet" hij hem van hier.

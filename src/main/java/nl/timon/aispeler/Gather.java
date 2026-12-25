@@ -689,7 +689,7 @@ final class Gather implements Skills.Task {
                     var mk = Resources.pickaxe.get();
                     if (mk != null) { Log.d("GATHER", "geen pickaxe die ik mag gebruiken: ik maak een iron pickaxe"); say.accept("Ik heb geen pickaxe die ik mag gebruiken, dus ik maak eerst een iron pickaxe."); get.add(new Skills.Optional(mk, "Iron pickaxe maken")); continue; }
                 }
-                if (nbk != null && Skills.silkNeeded(nbk) && !Resources.hasSilk()) {
+                if (nbk != null && Resources.needsSilk(m.getKey()) && !Resources.hasSilk()) {
                     var sb = silkChest(c);
                     if (sb != null && silkFetches++ < 2) {
                         Log.d("GATHER", "Silk Touch nodig voor " + m.getKey() + ": eerst de pickaxe uit de kist bij " + sb.toShortString());
@@ -853,7 +853,8 @@ final class Gather implements Skills.Task {
             var st = steps.get(i); String r = st.recipe().result();
             if (Resources.blockFor(r) != null && !Resources.log(r) && !RARE.contains(r) && !tried.contains(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
         }
-        p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null) out.put(k, v); });
+        // Quartz al geprobeerd: niet nog een reis voor hetzelfde ore, maar dan met Silk Touch. Alleen als het blok zelf op de lijst staat.
+        p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null && !(k.endsWith("nether_quartz_ore") && tried.contains("minecraft:quartz"))) out.put(k, v); });
         return out;
     }
     /** Hoeveel van dit item ik voor de hele lijst zelf moet halen: als ontbrekende grondstof of als tussenproduct dat ik

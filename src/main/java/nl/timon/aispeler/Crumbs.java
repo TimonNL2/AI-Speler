@@ -12,14 +12,15 @@ final class Crumbs {
     private static List<int[]> way; private static String who = ""; private static int saved;
 
     /** Eén stap erbij. Kwam ik hier al (of pal ernaast), dan vervalt alles daarna; na een sprong begint het opnieuw. */
-    static void add(List<int[]> way, int[] p) {
+    static void add(List<int[]> way, int[] p) { add(way, p, MAX); }
+    static void add(List<int[]> way, int[] p, int max) {
         if (!way.isEmpty()) {
             var last = way.getLast(); int d = dist(last, p); if (d == 0) return;
             if (d > 8) way.clear();
         }
         for (int i = 0; i < way.size() - 1; i++) if (dist(way.get(i), p) <= 1) { way.subList(i + 1, way.size()).clear(); break; }
         if (way.isEmpty() || dist(way.getLast(), p) > 0) way.add(p);
-        if (way.size() > MAX) way.removeFirst();
+        if (way.size() > max) way.removeFirst();
     }
     static int dist(int[] a, int[] b) { return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]); }
     /** De vakjes van a naar b (zonder a), één tegelijk: omhoog eerst, omlaag als laatste, zoals op een trap. */
@@ -40,10 +41,10 @@ final class Crumbs {
         if (c.player == null || c.level == null) return;
         // In de nether: het spoor vanaf het portaal waar ik uit kwam, voor de weg terug.
         if (c.level.dimension().identifier().toString().equals("minecraft:the_nether")) {
-            var n = c.player.blockPosition(); var q = new int[] { n.getX(), n.getY(), n.getZ() };
+            var n = c.player.blockPosition(); var q = new int[] { n.getX(), n.getY(), n.getZ(), Skills.Fly.flying(c) ? 1 : 0 }; // gevlogen stukken ook terug vliegen
             if (World.id(c.level.getBlockState(n)).endsWith("nether_portal")) { nether.clear(); from = true; }
             if (!nether.isEmpty() && dist(nether.getLast(), q) > 8) from = false; // een sprong: het begin klopt niet meer
-            if (from) { if (nether.size() < 4 * MAX) add(nether, q); else from = false; }
+            if (from) { if (nether.size() < 4 * MAX) add(nether, q, 4 * MAX); else from = false; }
             return;
         }
         nether.clear(); from = false;
@@ -58,10 +59,9 @@ final class Crumbs {
     }
     private static final List<int[]> nether = new ArrayList<>(); private static boolean from;
     /** Mijn weg terug naar het portaal waar ik uit kwam, of null als ik geen heel spoor heb. */
-    static List<BlockPos> toPortal(Minecraft c) {
+    static List<int[]> toPortal(Minecraft c) {
         if (!from || nether.size() < 4) return null;
-        var out = new ArrayList<BlockPos>(); for (var q : back(nether, nether.size() - 1)) out.add(new BlockPos(q[0], q[1], q[2]));
-        return out;
+        return back(nether, nether.size() - 1);
     }
     /** Mijn weg naar buiten vanaf hier, of null als mijn spoor hier niet in de buurt komt of niet boven begint. */
     static List<BlockPos> out(Minecraft c) {
