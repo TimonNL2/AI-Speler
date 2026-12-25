@@ -270,7 +270,7 @@ final class MendTools implements Skills.Task {
             }
             if (Skills.Repair.dry()) {
                 // Eerst de tool uit de offhand terug (gezien 25-12: de Fortune pickaxe bleef in de offhand), dan eerlijk melden.
-                if (!dryTold) { dryTold = true; b.sayGear("De xp farm geeft nu geen mobs (twee keer een minuut niets). Staat hij aan? Ik probeer het over 10 minuten weer."); }
+                if (!dryTold) { dryTold = true; b.sayGear("De xp farm geeft nu geen mobs (twee keer een minuut niets). Waarschijnlijk is er iemand in de nether, dan despawnen ze. Ik probeer het over 10 minuten weer."); }
                 var e = end(c, h, off); if (e.state() == Skills.State.BEZIG) return e;
                 return Skills.Status.fail("Niet gerepareerd: de xp farm gaf geen mobs.");
             }
