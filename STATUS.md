@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 rest van testronde 3 (nog geen versie)
+
+- Meekijken grijpt niet in terwijl de smelter loopt: die bewaakt zelf de tijd.
+- In een huis: eerst te voet door de deur naar buiten, pas daarna een weg zoeken of hakken.
+- Leaves: nieuw, met shears (ook craften), niet bij de basis.
+- Quartz en andere nether blocks: ligt het niet binnen 48 blokken, dan zoekt hij in alles wat daar geladen is.
+- Vliegtoets doet niets: eerst een open menu sluiten, en na 3 keer een minuut lopen.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.5
 
 Testronde 3 op 0.15.65.4 (laptop, alt):

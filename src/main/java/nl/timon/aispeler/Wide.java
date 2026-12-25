@@ -435,11 +435,16 @@ final class Wide {
         left.getAsInt();
         var roam = new Roam("cobweb", List.of("minecraft:cobweb"), -60, 200, 10, 10, have,
             (c, q) -> !Resources.nearBases(q, 48) && !spawner(c, q, 20) && !Resources.Dig.hotNear(c.level, q, 4) && beside(c, q) != null, null, q -> new Webs(q, left));
-        return new Skills.Seq(List.of(new Skills.Later("Shears pakken", () -> {
-            if (Skills.count(Minecraft.getInstance(), Skills.item("minecraft:shears")) > 0) return new Skills.Wait(1);
-            var t = shears == null ? null : shears.get(); return t != null ? t : new Skills.Fail("Ik heb geen shears voor cobweb.");
-        }), roam));
+        return new Skills.Seq(List.of(needShears("cobweb"), roam));
     }
+    static Skills.Task needShears(String what) {
+        return new Skills.Later("Shears pakken", () -> {
+            if (Skills.count(Minecraft.getInstance(), Skills.item("minecraft:shears")) > 0) return new Skills.Wait(1);
+            var t = shears == null ? null : shears.get(); return t != null ? t : new Skills.Fail("Ik heb geen shears voor " + what + ".");
+        });
+    }
+    /** Wanneer ik het laatst leaves aan het verzamelen was: dan altijd met de shears, anders vallen er geen leaves. */
+    static volatile long leavesT;
     /** De cobwebs op één plek: van boven landen, een gang erheen, met de shears weghalen. */
     static final class Webs implements Skills.Task {
         private final BlockPos at; private final IntSupplier left; private Skills.Task sub; private int phase; private boolean direct;

@@ -25,6 +25,7 @@ final class Resources {
             case "lava_bucket" -> "minecraft:lava"; // scheppen, alleen vanaf vaste grond (timon 24-12)
             case "water_bucket" -> "minecraft:water";
             case "obsidian" -> "minecraft:obsidian"; // water over een lavaplas, vanaf vaste grond
+            case "oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "pale_oak_leaves", "azalea_leaves" -> "minecraft:" + id; // met shears
             case "cobweb" -> "minecraft:cobweb"; // met shears uit een mineshaft
             case "powder_snow_bucket" -> "minecraft:powder_snow"; // met een lege bucket scheppen
             case "bamboo" -> "minecraft:bamboo";
@@ -197,7 +198,7 @@ final class Resources {
             // Ancient debris wel: dat vraag je alleen met een gear-opdracht of bij naam, en het is nergens anders te krijgen.
             if (!AiSpeler.digAllowed() && !own(item)) return null;
             var nb = netherBases();
-            if (here.equals("minecraft:the_nether")) return Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : new Dig(item, block, (n + per(item) - 1) / per(item), nb));
+            if (here.equals("minecraft:the_nether")) return Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(n, 96, block) : netherDig(item, block, (n + per(item) - 1) / per(item), nb));
             if (!here.equals("minecraft:overworld") || portal(c, false) == null) return null;
             var trip = new Nether(item, block, (n + per(item) - 1) / per(item), nb); trip.roof = false; return trip; // op het dak groeit geen erts
         }
@@ -206,7 +207,22 @@ final class Resources {
         if (area != null) return Seek.of(item, block, () -> { var d = new Dig(item, block, blocks, List.of()); d.area = area; return d; }, () -> new Dig(item, block, blocks, base));
         java.util.function.Supplier<Skills.Task> mk = () -> new Dig(item, block, (left.getAsInt() + per(item) - 1) / per(item), base);
         var t = Seek.of(item, block, seen.apply(mk), seen.apply(mk));
-        return wide ? roam(item, block, EXPLORE, t, mk) : t;
+        var all = wide ? roam(item, block, EXPLORE, t, mk) : t;
+        return block.endsWith("_leaves") ? new Skills.Seq(List.of(Wide.needShears("leaves"), all)) : all;
+    }
+    /** Graven in de nether: eerst dichtbij, dan alles wat geladen is (gezien 25-12: korte reis zonder quartz, want rond het portaal was het op). */
+    private static Skills.Task netherDig(String item, String block, int blocks, Collection<BlockPos> base) {
+        if (block.endsWith("ancient_debris")) return new Dig(item, block, blocks, base);
+        int[] s0 = { Skills.count(Minecraft.getInstance(), Skills.item(item)) };
+        java.util.function.Supplier<Skills.Task> mk = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (have < s0[0]) s0[0] = have; return new Dig(item, block, Math.max(1, blocks - (have - s0[0]) / per(item)), base); };
+        return new Wide.Roam(block.replace("minecraft:", ""), List.of(block), 32, 118, 40, 0, c -> Skills.count(c, Skills.item(item)),
+            (c, q) -> besideAir(c, q) != null && !nearBases(q, 64) && !Dig.built(c.level, q) && !Dig.hotNear(c.level, q, 6), mk.get(),
+            q -> { var at = besideAir(Minecraft.getInstance(), q); return new Skills.Seq(List.of(cruise(at == null ? q : at, block.replace("minecraft:", "")), new Skills.Later(block.replace("minecraft:", ""), mk))); });
+    }
+    /** Een vrije plek van 2 hoog naast (of onder) dit blok. */
+    private static BlockPos besideAir(Minecraft c, BlockPos q) {
+        for (var d : Direction.values()) { var a = d == Direction.DOWN ? q.below(2) : q.relative(d); if (c.level.getBlockState(a).isAir() && c.level.getBlockState(a.above()).isAir()) return a; }
+        return null;
     }
     /** Zoveel keer 256 blokken verder vliegen als het nergens ligt. */
     private static final int EXPLORE = 10;
@@ -679,7 +695,7 @@ final class Resources {
                         }
                         Skills.Walk.stop(c, h);
                         arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
-                        sub = work != null ? work.get() : Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : new Dig(item, block, goal, base));
+                        sub = work != null ? work.get() : Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : netherDig(item, block, goal, base));
                     }
                     var s = sub.tick(c, h);
                     // Te weinig levens in de nether: meteen terug (geen tweede poging daar).
@@ -1059,6 +1075,7 @@ final class Resources {
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
+            if (block.endsWith("_leaves")) Wide.leavesT = System.currentTimeMillis();
             if (start < 0) { start = have(c); spent0 = Kit.spent; }
             int got = have(c) - start + (deepDiamond() ? Kit.spent - spent0 : 0);
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }

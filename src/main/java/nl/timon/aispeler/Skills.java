@@ -133,6 +133,7 @@ final class Skills {
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
             if (World.id(state).equals("minecraft:cobweb")) score = Workbench.id(s).equals("minecraft:shears") ? 200 : 0; // een sword geeft string
+            if (World.id(state).endsWith("_leaves") && Workbench.id(s).equals("minecraft:shears")) score = System.currentTimeMillis() - Wide.leavesT < 3000 ? 200 : 0; // anders spaar ik ze
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
             // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
             if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
@@ -1888,8 +1889,10 @@ final class Skills {
             return p.getAbilities().flying || ClientMods.flying(ClientMods.active());
         }
         /** Kan hij zelf vliegen aanzetten? (creative, of er is een vliegtoets bekend) */
+        /** De vliegtoets deed 3 keer niets: een minuut lopen in plaats van blijven drukken (gezien 25-12: 46 keer, 2,5 minuut stil). */
+        private static volatile long noFlightUntil; private static volatile int flightFails;
         static boolean canFly(Minecraft c) {
-            return flying(c) || c.player.getAbilities().mayfly || ClientMods.flightKey() != null;
+            return flying(c) || c.player.getAbilities().mayfly || ClientMods.flightKey() != null && System.currentTimeMillis() > noFlightUntil;
         }
         /** Remweg bij deze snelheid: creative-vliegen glijdt lang door, Meteor Flight stopt bijna meteen. */
         static double brakeDistance(double speed, boolean creative) { return brakeDistance(speed, glide); }
@@ -1898,7 +1901,7 @@ final class Skills {
          * doel schieten en heen en weer pendelen. */
         static double glide = 0.91;
         static double brakeDistance(double speed, double keep) { return speed * keep / Math.max(.05, 1 - keep); }
-        private Vec3 prevV; private boolean coasting; private int unseen, drift, settled;
+        private Vec3 prevV; private boolean coasting; private int screens, unseen, drift, settled;
         /** Zo ver kijk ik vooruit naar lava en vuur: mijn remweg plus vijf tikken reactie, minstens 8 blokken. */
         static double lookAhead(double speed) { return Math.max(8, brakeDistance(speed, glide) + 5 * speed + 2.5); }
         public Status tick(Minecraft c, Hands h) {
@@ -1907,6 +1910,8 @@ final class Skills {
             if (!flying(c)) {
                 // Zelf vliegen aanzetten, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative).
                 stop(c, h);
+                // Met een menu open doet de toets niets.
+                if (c.gui.screen() != null && toggle == 0 && screens++ < 20) { Hands.closeScreen(c); return Status.BUSY; }
                 toggle++;
                 String key = ClientMods.flightKey();
                 if (key != null) {
@@ -1915,9 +1920,11 @@ final class Skills {
                 } else if (p.getAbilities().mayfly) {
                     h.hold(c, Hands.Key.SPRING, toggle == 1 || toggle == 5);
                 } else return Status.fail("Ik kan vliegen niet aanzetten: ik ken je vliegtoets niet. Zet Flight één keer zelf aan met je toets, dan onthoud ik hem.");
+                if (toggle > 40 && ++flightFails >= 3) { flightFails = 0; noFlightUntil = System.currentTimeMillis() + 60_000; Log.d("VLIEGROUTE", "de vliegtoets doet niets (" + (c.gui.screen() == null ? "geen menu open" : c.gui.screen().getClass().getSimpleName()) + "): een minuut lopen"); }
                 if (toggle > 40) return Status.fail("Vliegen ging niet aan" + (key != null ? " met toets " + key.toUpperCase(Locale.ROOT) : "") + ".");
                 return Status.BUSY;
             }
+            flightFails = 0; noFlightUntil = 0; screens = 0;
             if (toggle > 0) { toggle = 0; h.hold(c, Hands.Key.SPRING, false); }
             double ex = target.x - p.getX(), ez = target.z - p.getZ(), ey = target.y - p.getY(), hd = Math.hypot(ex, ez);
             // Vooruitkijken: lava of vuur op de weg (ook een lavafall)? Remmen en niet verder (gezien 23-12: dwars door een

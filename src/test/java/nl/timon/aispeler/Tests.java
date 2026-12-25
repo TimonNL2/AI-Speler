@@ -1431,6 +1431,7 @@ public class Tests {
         ok(Skills.inside(20, 2, true, false) && !Skills.inside(20, 20, true, false) && !Skills.inside(20, 2, true, true) && Skills.inside(20, 20, false, true), "ingang: boven de handelshal is niet binnen, een open farm wel");
         ok(Resources.baseName("base1") && Resources.baseName("Smelter") && !Resources.baseName("birch bos") && !Resources.baseName("lava vindplaats") && Skills.Chop.BASE >= 48, "bomen bij de basis laat hij staan");
         ok(Skills.mustFlee(9, 1, false) && Skills.mustFlee(12, 3, false) && !Skills.mustFlee(12, 1, false) && Skills.mustFlee(20, 1, true) && Skills.mustFlee(5, 0, false) && !Skills.mustFlee(9, 0, false), "weinig levens of een creeper: weg in plaats van vechten");
+        ok("minecraft:oak_leaves".equals(Resources.blockFor("minecraft:oak_leaves")) && Resources.blockFor("minecraft:oak_sapling") == null, "leaves haalt hij zelf, met shears");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

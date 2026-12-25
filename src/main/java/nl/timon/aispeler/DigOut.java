@@ -100,6 +100,7 @@ final class DigOut implements Skills.Task {
     public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
     public void reset() { if (stairs) sub.reset(); else sub = null; }
 
+    private boolean walked;
     private int look(Minecraft c, BlockPos q) {
         var l = c.level; if (!World.has(l, q)) return -1;
         var st = l.getBlockState(q);
@@ -135,6 +136,11 @@ final class DigOut implements Skills.Task {
             stairs = false; sub = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
             if (s.state() == Skills.State.KLAAR && !deep(c)) return Skills.Status.done("");
             return Skills.Status.BUSY;
+        }
+        // Onder een dak op de grond (een huis): te voet door de deur naar buiten (gezien 25-12: 2 minuten vast in een village house).
+        if (!up && !walked && c.level.dimension().identifier().toString().equals("minecraft:overworld") && c.player.onGround() && !c.level.canSeeSky(me.above())) {
+            walked = true; var f = World.feet(c); var out = Skills.Go.toSky(c, f, f);
+            if (out != null) { Log.d("UITGANG", "onder een dak: te voet naar buiten bij " + out.toShortString()); h.releaseAll(c); stairs = true; sub = new Skills.Walk(out, .8, "buiten"); return Skills.Status.BUSY; }
         }
         if (path == null) {
             if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");

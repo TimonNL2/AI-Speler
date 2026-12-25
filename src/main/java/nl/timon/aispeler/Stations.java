@@ -286,10 +286,14 @@ final class Stations {
         /** Alleen ophalen wat ik er eerder in deed. */
         static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
         private boolean collecting, stalled;
+        /** De smelter bewaakt zelf hoe lang het duurt (en gaat na 150 s naar een furnace): meekijken blijft er dan af. */
+        private static volatile long activeT;
+        static boolean active() { return System.currentTimeMillis() - activeT < 2000; }
         private MachineSmelt(Machine m, String in, String out, int want) { this.m = m; this.in = in; this.out = out; this.want = want; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
         public void reset() { if (sub != null) sub.reset(); }
         public Skills.Status tick(Minecraft c, Hands h) {
+            activeT = System.currentTimeMillis();
             if (start < 0) start = Skills.count(c, Skills.item(out));
             int before = got;
             got = Math.max(0, Skills.count(c, Skills.item(out)) - start);
