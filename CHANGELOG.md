@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.19
+
+- "@ai zet mending op je tools": pakt eerst emeralds en daarna iron voor het ruilen uit de bekende kisten (timon 25-12 gaf toestemming), en mined alleen wat dan nog ontbreekt. Doelkisten en kisten met "niet aanraken" blijven dicht.
+
 ## 0.15.65.18
 
 - Zonder opdracht, gepauzeerd en terwijl hij van buiten bestuurd wordt: zelf vluchten, terugslaan, creepers weglokken en eten (gear). Vluchten al bij 12 levens.

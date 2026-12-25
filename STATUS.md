@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 15:20, 0.15.65.19
+
+- Veranderd: MendTools pakt emeralds en iron uit de kisten voordat het gaat minen.
+- Getest: alle controles. Nog in het spel testen: "@ai zet mending op je tools" met emeralds in de kisten.
+
 ## 2026-12-25 15:10, 0.15.65.18
 
 - Veranderd: bewaker zonder opdracht (gear, fa61a5d), kistenrij kleiner/verder, shulkers niet bij de smelter, geen shulker boxes uit de eigen doelkist, breek-commando zonder "op".

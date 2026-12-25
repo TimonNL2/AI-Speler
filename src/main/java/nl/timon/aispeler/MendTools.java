@@ -97,6 +97,15 @@ final class MendTools implements Skills.Task {
         // 2. Kopen: alles in één keer, of wat er nu te betalen is als er niets meer bij komt.
         int n = todo.size(), plain = count(c, BOOK), em = count(c, EM), price = Gear.price(Gear.MENDING, 1);
         int miss = cost(n, plain, price) - em, now = afford(n, plain, price, em);
+        // timon 25-12: "ja tuurlijk en pak iron voor traden enzo". Eerst emeralds en daarna iron uit de kisten die ik ken, pas dan zelf minen.
+        if (miss > 0 && f("emeralds pakken") == 0) {
+            fails.put("emeralds pakken", 1); before = em;
+            start("emeralds pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("emerald", Math.min(miss, 27 * 64), null)), "Emeralds uit de kisten pakken")); return Skills.Status.BUSY;
+        }
+        if (miss > 0 && f("iron pakken") == 0) {
+            int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
+            if (ironNeed > 0) { fails.put("iron pakken", 1); start("iron pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_ingot", Math.min(ironNeed, 27 * 64), null)), "Iron uit de kisten pakken")); return Skills.Status.BUSY; }
+        }
         boolean dry = f("minen") >= 2 && count(c, RAW) + count(c, IRON) < IRON_PRICE || f("verkopen") >= 4 || f("smelten") >= 3 && count(c, IRON) < IRON_PRICE;
         if (now > 0 && (now == n || dry || f("verkopen") > 0) && f("kopen") < 3) {
             if (plain < now) {
