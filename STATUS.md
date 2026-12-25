@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 fixes testronde 2, bewegen en zoeken (nog geen versie)
+
+- Gang (`TunnelTo`): begint midden op het blok, rekent na een mislukte stap opnieuw en graaft dan één stap per keer, zonder sprongetjes vliegen.
+- Cobweb: ligt de volgende binnen 90 blokken op ongeveer dezelfde diepte, dan graaft hij er rechtstreeks heen.
+- Zoeken onthoudt de vindplaats ("lava vindplaats" enzovoort) en gaat daar eerst heen voordat hij gaat verkennen.
+- Korte vluchten bij de basis gaan niet meer door de handelshal: een ingang met een dak telt alleen als je er echt onder zit.
+- Een kist die er niet meer staat vergeet hij zodra dat stuk wereld geladen is, en hij gaat er niet heen.
+- Na een gevecht 5 s doorwerken, tenzij hij opnieuw geraakt wordt.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.1
 
 Testronde 1 op 0.15.65 (laptop, alt):

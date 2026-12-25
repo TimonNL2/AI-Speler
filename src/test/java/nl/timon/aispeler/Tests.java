@@ -1423,6 +1423,7 @@ public class Tests {
         ok(circ > 100_000 && circ < 130_000, "meekijken: rondjes door hetzelfde stuk vallen op, ook als er niets te tellen is");
         ok("minecraft:obsidian".equals(Resources.blockFor("minecraft:obsidian")) && "minecraft:water".equals(Resources.blockFor("minecraft:water_bucket")), "obsidian en water buckets haalt hij zelf");
         ok(Brain.tooFar(63_951, -109_654) && !Brain.tooFar(1700, 900), "een verre reis begint nooit vanzelf");
+        ok(Skills.inside(20, 2, true, false) && !Skills.inside(20, 20, true, false) && !Skills.inside(20, 2, true, true) && Skills.inside(20, 20, false, true), "ingang: boven de handelshal is niet binnen, een open farm wel");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

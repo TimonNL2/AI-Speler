@@ -1349,6 +1349,11 @@ final class Skills {
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
+            // De kist staat er niet (meer): niet heen (gezien 25-12: voor oak_log eerst naar een lege plek).
+            if (take && screen == null && opened < 0 && World.has(c.level, box) && !(c.level.getBlockEntity(box) instanceof net.minecraft.world.Container)) {
+                if (Memory.current != null) Memory.current.chestGone(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ());
+                Log.d("OPENEN", "er staat geen kist meer op " + box.toShortString()); return Status.fail("Er staat geen kist meer op " + box.toShortString() + ".");
+            }
             // Lava of vuur bij de kist, nu het stuk wereld geladen is: niet heen (gezien op Stonehaven: hij vloog voor iron
             // ingots de put van je iron farm in, met lava naast de kist). Deze kist slaat hij daarna over.
             if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && World.hot(c.level, box)) {
@@ -2155,12 +2160,19 @@ final class Skills {
     /** Naar binnen of naar buiten via een ingang, of null als er geen past. Eerst naar buiten (uit de hal), dan pas
      * ergens anders naar binnen (gezien: van de villager hall naar de farm vloog hij recht tegen de muur van de hal). */
     static Task chainFor(Minecraft c, BlockPos from, BlockPos to) { return chainFor(c, from, to, null); }
+    /** Binnen bij deze ingang? Dichtbij, en is het een ruimte met een dak: dan alleen als ik daar ook onder zit (gezien 25-12:
+     * korte vluchten bij de basis gingen steeds door de handelshal eronder). */
+    static boolean inside(double dist, int dy, boolean roofed, boolean openSky) { return dist < 40 && (!roofed || dy <= 12 && !openSky); }
+    private static boolean inside(Minecraft c, BlockPos q, BlockPos last) {
+        boolean roofed = World.has(c.level, last) && !c.level.canSeeSky(last.above());
+        return inside(Math.sqrt(q.distSqr(last)), Math.abs(q.getY() - last.getY()), roofed, World.has(c.level, q) && c.level.canSeeSky(q.above()));
+    }
     static Task chainFor(Minecraft c, BlockPos from, BlockPos to, String skip) {
         var all = chains(c);
         for (var e : all.entrySet()) {
             var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
             var last = pts.getLast();
-            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
+            boolean fromIn = inside(c, from, last), toIn = inside(c, to, last);
             if (fromIn && !toIn) { // naar buiten: dezelfde punten andersom, vanaf het dichtstbijzijnde punt
                 int k = 0; double bd = Double.MAX_VALUE;
                 for (int i = 0; i < pts.size(); i++) { double d = pts.get(i).distSqr(from); if (d < bd) { bd = d; k = i; } }
@@ -2176,7 +2188,7 @@ final class Skills {
         for (var e : all.entrySet()) {
             var pts = e.getValue(); if (pts.isEmpty() || e.getKey().equals(skip)) continue;
             var last = pts.getLast();
-            boolean fromIn = from.distSqr(last) < 40 * 40, toIn = to.distSqr(last) < 40 * 40;
+            boolean fromIn = inside(c, from, last), toIn = inside(c, to, last);
             if (fromIn && toIn && to.distSqr(last) < 4 * 4 && from.distSqr(to) > 2 * 2) {
                 // Al binnen, maar nog niet op het eindpunt (bv. bij de tafel in de farm): vanaf het dichtstbijzijnde punt verder.
                 int k = 0; double bd = Double.MAX_VALUE;
@@ -3418,6 +3430,8 @@ final class Skills {
      * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
     static final class Defend implements Task {
         private int ticks, calm, far, switched = -1;
+        /** Wanneer het laatste gevecht klaar was. */
+        static volatile long ended;
         /** Net gestopt omdat ik er niet bij kon (een skeleton op afstand): even gewoon doorwerken. */
         static volatile long quiet;
         public String titel() { return "Mobs verjagen die mij aanvallen"; }
@@ -3427,7 +3441,7 @@ final class Skills {
             if (++ticks > 20 * 40) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
             LivingEntity best = null; double bd = 1e9;
             for (var e : attackers(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
-            if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) return Status.done(""); return Status.BUSY; }
+            if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)

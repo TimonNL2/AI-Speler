@@ -656,7 +656,9 @@ public final class Brain {
             // Vlak bij lava eerder reageren: een klap duwt mij er zo in. Dan eerst een stuk van de lava af en daar vechten.
             boolean edge = p.onGround() && World.hot(c.level, p.blockPosition());
             boolean flying = Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null; // vliegend ben ik ze zo kwijt
-            var a = flying || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : Skills.attackers(c, edge ? 10 : 5);
+            // Net gevochten en niet opnieuw geraakt: 5 s doorwerken (gezien 25-12: 3 keer onderbroken in 15 s).
+            boolean rest = System.currentTimeMillis() - Skills.Defend.ended < 5000 && p.hurtTime == 0;
+            var a = flying || rest || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : Skills.attackers(c, edge ? 10 : 5);
             if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend());
                 if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }
