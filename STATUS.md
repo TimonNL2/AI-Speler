@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 fixes testronde 1, bewegen en zoeken (nog geen versie)
+
+- Cobweb: het zoeken naar een gang ging eerst de hele oppervlakte af (`Dig.Route` met gewicht 1). Nu recht op het doel af, vanaf een plek zonder water, sand of gravel.
+- Sand langs een oever: na 10 keer "geen pad" of 10 s in het water laat hij dat stuk voorgoed. Nog een ronde alleen als de vorige echt wat opleverde.
+- Lava en water buckets: eerst de lege buckets, dan pas zoeken. Schept wat het dichtst bij zijn kijkrichting ligt en loopt precies naar het midden van het blok.
+- Verdedigen werkte nooit: de server stuurt niet door op wie een mob het gemunt heeft. Hij kijkt nu wie hem raakte en welke mob aanvalt. Vlak bij lava loopt hij eerst weg.
+- Nieuw: obsidian (water over een lavaplas gieten, alleen hakken wat nergens aan lava grenst) en water_bucket (niet binnen 6 blokken van lava).
+- Verre reizen: biomes tot 3000 blokken, en een nieuwe aanpak van het taalmodel mag niet verder dan dat.
+- Getest: bouw en controles, nog niet in het spel. Obsidian en verdedigen bij lava de eerste keer meekijken.
+
 ## 2026-12-25 leren van video's en gewoon praten (nog zonder versienummer)
 
 - Branch `claude/project-thread-0iqv91`, gebouwd op 0.15.65. Uitleg: [docs/VIDEOLEREN.md](docs/VIDEOLEREN.md).

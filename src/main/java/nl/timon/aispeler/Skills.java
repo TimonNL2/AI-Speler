@@ -594,6 +594,9 @@ final class Skills {
                 }
                 if (s.state() == State.MISLUKT) {
                     walk = null;
+                    // Steeds geen pad en niets gehakt: dit hele stuk is niet te bereiken (gezien 25-12: 899 keer "geen pad" langs een oever).
+                    if (broken != pathBroken) { pathBroken = broken; noPath = 0; }
+                    if (++noPath >= 10 && layerH == 0 && tunnel.isEmpty()) { blocked = true; blockedAt = current; todo.clear(); later.clear(); retried = true; current = null; Walk.stop(c, h); return Status.BUSY; }
                     // Lopend geen plek gevonden: als vliegen kan, vliegend naast het blok gaan staan.
                     if ((!noFly || through != null) && Fly.canFly(c) && flownFor != current) { flownFor = current; if (toSpot(c)) return Status.BUSY; }
                     // Later nog een keer: vaak zit er eerst een ander blok uit het gebied in de weg.
@@ -748,6 +751,8 @@ final class Skills {
             return false;
         }
         private boolean retried;
+        /** Te vaak geen pad: opgegeven bij dit blok. */
+        boolean blocked; BlockPos blockedAt; private int noPath, pathBroken;
         private Land land; private int landFailed, aimStuck, idleT; private Vec3 idleAt;
         /** In een gang: niet vliegen, alleen lopen (gezien: vliegend in de trap omhoog gebotst). */
         boolean noFly;
@@ -768,7 +773,7 @@ final class Skills {
             release(c, h);
             var near = items.stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(p))).get();
             if (wet) { if (!flyTo(c, h, near)) skipItems.add(near.getId()); return true; }
-            if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) collectWalk = new Walk(near.blockPosition(), .6, null);
+            if (collectWalk == null || collectWalk.target.distSqr(near.blockPosition()) > 2) { collectWalk = new Walk(near.blockPosition(), .6, null); collectWalk.quick = true; }
             var s = collectWalk.tick(c, h);
             // "Aangekomen" maar het ligt er nog (bv. een blok lager in een gat, buiten oppakbereik): niet blijven
             // staan wachten (dat gaf pauzes van 4 seconden), dit item overslaan en door met het volgende of met minen.
@@ -3385,7 +3390,12 @@ final class Skills {
         if (e.hasCustomName()) return false;
         if (e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerReference() != null) return false;
         boolean targets = e instanceof net.minecraft.world.entity.Mob m && m.getTarget() == p;
-        return targets || p.getLastHurtByMob() == le;
+        // De server stuurt niet door op wie een mob het gemunt heeft. Wel of hij aanvalt (armen of boog omhoog, creeper die
+        // sist) en wie mij net raakte. Daardoor verdedigde hij zich nooit (gezien 25-12 bij het lava scheppen).
+        if (targets || p.getLastHurtByMob() == le) return true;
+        var hurt = p.getLastDamageSource(); if (hurt != null && hurt.getEntity() == le) return true;
+        if (e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0) return true;
+        return e instanceof net.minecraft.world.entity.Mob m2 && m2.isAggressive() && p.hasLineOfSight(le);
     }
     static List<LivingEntity> attackers(Minecraft c, double r) {
         var p = c.player;
@@ -3407,7 +3417,9 @@ final class Skills {
     /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
      * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
     static final class Defend implements Task {
-        private int ticks, calm, switched = -1;
+        private int ticks, calm, far, switched = -1;
+        /** Net gestopt omdat ik er niet bij kon (een skeleton op afstand): even gewoon doorwerken. */
+        static volatile long quiet;
         public String titel() { return "Mobs verjagen die mij aanvallen"; }
         public void reset() { ticks = 0; calm = 0; }
         public Status tick(Minecraft c, Hands h) {
@@ -3415,12 +3427,19 @@ final class Skills {
             if (++ticks > 20 * 40) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
             LivingEntity best = null; double bd = 1e9;
             for (var e : attackers(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
-            if (best == null) { if (++calm > 40) return Status.done(""); return Status.BUSY; }
+            if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) return Status.done(""); return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
             look(c, best.getBoundingBox().getCenter(), 4);
-            if (bd > 3.0 * 3.0) return Status.BUSY; // wacht tot hij dichtbij is, niet achter hem aan rennen
+            if (bd > 3.0 * 3.0) {
+                // Een schutter komt niet naar mij toe: erheen als dat veilig kan. Lukt het na 6 s niet, dan door met het werk.
+                boolean go = best instanceof net.minecraft.world.entity.monster.RangedAttackMob && p.onGround() && Math.abs(best.getY() - p.getY()) < 1.5 && !World.hot(c.level, p.blockPosition()) && !World.hot(c.level, best.blockPosition());
+                h.hold(c, Hands.Key.VOORUIT, go);
+                if (++far > 120) { h.hold(c, Hands.Key.VOORUIT, false); quiet = System.currentTimeMillis() + 15_000; return Status.done(""); }
+                return Status.BUSY;
+            }
+            h.hold(c, Hands.Key.VOORUIT, false); far = 0; // wacht tot hij dichtbij is, niet achter hem aan rennen
             boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
             if (onMob && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
             return Status.BUSY;

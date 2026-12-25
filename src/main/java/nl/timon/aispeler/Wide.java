@@ -146,15 +146,15 @@ final class Wide {
     /** Zie ik deze lava vanaf dit oogpunt, dichtbij genoeg voor een bucket? */
     static boolean scoopable(Minecraft c, Vec3 eye, BlockPos lava) {
         var f = c.level.getFluidState(lava);
-        if (!f.isSource() || !f.is(net.minecraft.tags.FluidTags.LAVA) || eye.distanceTo(top(lava)) > 4.2) return false;
+        if (!f.isSource() || eye.distanceTo(top(lava)) > 4.2) return false;
         var hit = c.level.clip(new ClipContext(eye, top(lava), ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, c.player));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(lava);
     }
     /** De veiligste plek om deze lava vanaf te scheppen: zo ver mogelijk ervan af. */
     static BlockPos bank(Minecraft c, BlockPos lava) {
-        BlockPos best = null; double bd = 0;
+        BlockPos best = null; double bd = 0; double min = World.lava(c.level.getBlockState(lava)) ? 2 : 1;
         for (int dy = 1; dy <= 2; dy++) for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
-            double d = Math.hypot(dx, dz); if (d < 2 || d <= bd) continue;
+            double d = Math.hypot(dx, dz); if (d < min || d <= bd) continue;
             var s = lava.offset(dx, dy, dz);
             if (!stand(c, s) || !scoopable(c, new Vec3(s.getX() + .5, s.getY() + 1.27, s.getZ() + .5), lava)) continue;
             bd = d; best = s;
@@ -174,25 +174,40 @@ final class Wide {
     static boolean lavaSpot(Minecraft c, BlockPos q) {
         return c.level.getFluidState(q).isSource() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.above(2)).isAir()
             && (!c.level.dimension().identifier().toString().equals("minecraft:overworld") || c.level.canSeeSky(q.above()))
-            && !Resources.nearBases(q, 64) && !Resources.Dig.built(c.level, q) && bank(c, q) != null;
+            && (World.lava(c.level.getBlockState(q)) || !Resources.Dig.hotNear(c.level, q, 6)) && !Resources.nearBases(q, 64) && !Resources.Dig.built(c.level, q) && bank(c, q) != null;
     }
     static Skills.Task lava(int goal) {
         int[] start = { -1 }; ToIntFunction<Minecraft> have = c -> Skills.count(c, Skills.item("minecraft:lava_bucket"));
         IntSupplier left = () -> { int n = have.applyAsInt(Minecraft.getInstance()); if (start[0] < 0 || n < start[0]) start[0] = n; return goal - (n - start[0]); };
         left.getAsInt();
-        return new Roam("lava", List.of("minecraft:lava"), -64, 319, 5, 10, have, Wide::lavaSpot, null, q -> new Lava(q, left));
+        return fluid("lava", goal, have, left);
     }
-    /** Buckets vullen bij één lavaplas: ernaast landen, erheen lopen, gebukt blijven staan en scheppen. */
+    /** Water buckets: hetzelfde, maar dan met water aan de oppervlakte. */
+    static Skills.Task water(int goal) {
+        int[] start = { -1 }; ToIntFunction<Minecraft> have = c -> Skills.count(c, Skills.item("minecraft:water_bucket"));
+        IntSupplier left = () -> { int n = have.applyAsInt(Minecraft.getInstance()); if (start[0] < 0 || n < start[0]) start[0] = n; return goal - (n - start[0]); };
+        left.getAsInt();
+        return fluid("water", goal, have, left);
+    }
+    /** Eerst de lege buckets, dan pas zoeken: anders vloog hij van de gevonden plek terug naar huis en was hij die kwijt (gezien 25-12). */
+    private static Skills.Task fluid(String fluid, int goal, ToIntFunction<Minecraft> have, IntSupplier left) {
+        return new Skills.Seq(List.of(new Skills.Later("Buckets pakken", () -> {
+            int miss = goal - Skills.count(Minecraft.getInstance(), Skills.item("minecraft:bucket"));
+            var t = miss <= 0 || Resources.buckets == null ? null : Resources.buckets.apply(miss); return t != null ? new Skills.Optional(t, "Buckets pakken") : new Skills.Wait(1);
+        }), new Roam(fluid, List.of("minecraft:" + fluid), -64, 319, 5, 10, have, Wide::lavaSpot, null, q -> new Lava(q, left, fluid))));
+    }
+    /** Buckets vullen bij één lavaplas (of bij water): ernaast landen, erheen lopen, gebukt blijven staan en scheppen. */
     static final class Lava implements Skills.Task {
-        private final BlockPos first; private final IntSupplier left; private Skills.Task sub; private Skills.ToHotbar fetch; private BlockPos lava, bank; private int t, still, moves; private boolean asked, walking;
-        Lava(BlockPos first, IntSupplier left) { this.first = first; this.left = left; }
-        public String titel() { return "Lava scheppen (nog " + Math.max(0, left.getAsInt()) + ")"; }
+        private final BlockPos first; private final IntSupplier left; private final String fluid; private Skills.Task sub; private Skills.ToHotbar fetch; private BlockPos lava, bank; private int t, still, moves; private boolean asked, walking;
+        Lava(BlockPos first, IntSupplier left, String fluid) { this.first = first; this.left = left; this.fluid = fluid; }
+        private boolean is(Minecraft c, BlockPos q) { return World.id(c.level.getBlockState(q)).equals("minecraft:" + fluid); }
+        public String titel() { return (fluid.equals("lava") ? "Lava" : "Water") + " scheppen (nog " + Math.max(0, left.getAsInt()) + ")"; }
         public String doing() { return sub != null ? sub.doing() : "scheppen vanaf vaste grond"; }
         public void reset() { sub = null; fetch = null; t = 0; still = 0; }
-        @Override public int gained(Minecraft c) { return sub != null ? -1 : Skills.count(c, Skills.item("minecraft:lava_bucket")); }
+        @Override public int gained(Minecraft c) { return sub != null ? -1 : Skills.count(c, Skills.item("minecraft:" + fluid + "_bucket")); }
         private Skills.Status end(Minecraft c, Hands h, Skills.Status s) { h.hold(c, Hands.Key.SNEAK, false); Skills.Walk.stop(c, h); return s; }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (left.getAsInt() <= 0) return end(c, h, Skills.Status.done("Lava buckets gevuld."));
+            if (left.getAsInt() <= 0) return end(c, h, Skills.Status.done("Buckets gevuld."));
             if (sub != null) {
                 var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s;
                 sub = null; if (s.state() == Skills.State.MISLUKT) return end(c, h, s);
@@ -200,7 +215,7 @@ final class Wide {
             }
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; }
             if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
-            var inv = c.player.getInventory(); int slot = -1, full = Skills.count(c, Skills.item("minecraft:lava_bucket"));
+            var inv = c.player.getInventory(); int slot = -1, full = Skills.count(c, Skills.item("minecraft:" + fluid + "_bucket"));
             if (full > got) { moves = 0; taps = 0; } got = full;
             for (int i = 0; i < 36; i++) if (Workbench.id(inv.getItem(i)).equals("minecraft:bucket")) { slot = i; if (i < 9) break; }
             if (slot < 0) {
@@ -211,13 +226,18 @@ final class Wide {
             if (lava == null || !c.level.getFluidState(lava).isSource()) {
                 lava = null; t = 0; var p = c.player;
                 // Vanaf waar ik al veilig sta nog een stuk lava? Anders een andere plek aan deze plas.
-                if (bank != null && p.blockPosition().equals(bank) && stand(c, bank)) for (var q : BlockPos.betweenClosed(bank.offset(-4, -3, -4), bank.offset(4, 1, 4)))
-                    if (scoopable(c, p.getEyePosition(), q)) { lava = q.immutable(); break; }
+                // Liefst wat het dichtst bij mijn kijkrichting ligt (gezien 25-12: 1121 graden rondgedraaid bij het scheppen).
+                double bt = Double.MAX_VALUE; var eye = p.getEyePosition();
+                if (bank != null && p.blockPosition().equals(bank) && stand(c, bank)) for (var q : BlockPos.betweenClosed(bank.offset(-4, -3, -4), bank.offset(4, 1, 4))) {
+                    if (!is(c, q) || !scoopable(c, eye, q)) continue;
+                    double turn = Skills.Mine.turnCost(eye.x, eye.y, eye.z, p.getYRot(), p.getXRot(), top(q).x, top(q).y, top(q).z);
+                    if (turn < bt) { bt = turn; lava = q.immutable(); }
+                }
                 if (lava == null) {
                     double bd = Double.MAX_VALUE; bank = null; walking = false;
                     for (var q : BlockPos.betweenClosed(first.offset(-10, -2, -10), first.offset(10, 2, 10))) {
                         double d = q.distSqr(p.blockPosition());
-                        if (d < bd && World.has(c.level, q) && World.lava(c.level.getBlockState(q)) && lavaSpot(c, q)) { bd = d; lava = q.immutable(); }
+                        if (d < bd && World.has(c.level, q) && is(c, q) && lavaSpot(c, q)) { bd = d; lava = q.immutable(); }
                     }
                     if (lava == null && p.blockPosition().distSqr(first) > 60 * 60) lava = first;
                     if (lava == null || moves++ > 12) return end(c, h, Skills.Status.fail("Hier kan ik geen lava meer scheppen vanaf vaste grond."));
@@ -233,7 +253,7 @@ final class Wide {
                     if (c.player.blockPosition().distSqr(bank) > 20 * 20 || !c.player.onGround()) { sub = new Skills.Seq(List.of(Skills.travel(c, a, "vaste grond bij de lava"), new Skills.Land())); return Skills.Status.BUSY; }
                 }
                 if (moves++ > 30) return end(c, h, Skills.Status.fail("Ik kom niet op de vaste grond bij de lava."));
-                var w = new Skills.Walk(bank, .4, "de rand van de lava"); w.quick = true; sub = w; return Skills.Status.BUSY;
+                var w = new Skills.Walk(bank, .1, "de rand van " + (fluid.equals("lava") ? "de lava" : "het water")); w.quick = true; sub = w; return Skills.Status.BUSY;
             }
             // Alleen scheppen als ik echt stilsta op vaste grond.
             if (!stand(c, bank)) { lava = null; return Skills.Status.BUSY; }
@@ -247,11 +267,113 @@ final class Wide {
             if (Skills.lookAt(c, lava, top(lava), 2) && t % 8 == 0) {
                 var eye = c.player.getEyePosition();
                 var hit = c.level.clip(new ClipContext(eye, eye.add(c.player.getViewVector(1).scale(4.4)), ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, c.player));
-                if (c.level.getFluidState(hit.getBlockPos()).is(net.minecraft.tags.FluidTags.LAVA)) { h.tap(c, Hands.Key.GEBRUIK); t = 0; still = 0; if (++taps > 60) return end(c, h, Skills.Status.fail("De buckets worden hier niet vol.")); }
+                if (is(c, hit.getBlockPos())) { h.tap(c, Hands.Key.GEBRUIK); t = 0; still = 0; if (++taps > 60) return end(c, h, Skills.Status.fail("De buckets worden hier niet vol.")); }
             }
             return Skills.Status.BUSY;
         }
         private int taps, got;
+    }
+
+    // ------------------------------------------------------------------ obsidian
+    /** Een water bucket halen (gezet door Brain), of null. */
+    static Supplier<Skills.Task> waterBucket;
+    /** Obsidian maken: water over een lavaplas gieten vanaf vaste grond, water terugpakken, en alleen hakken wat nergens aan lava grenst. */
+    static Skills.Task obsidian(int goal) {
+        int[] start = { -1 }; ToIntFunction<Minecraft> have = c -> Skills.count(c, Skills.item("minecraft:obsidian"));
+        IntSupplier left = () -> { int n = have.applyAsInt(Minecraft.getInstance()); if (start[0] < 0 || n < start[0]) start[0] = n; return goal - (n - start[0]); };
+        left.getAsInt();
+        return new Skills.Seq(List.of(new Skills.Later("Water bucket pakken", () -> {
+            var c = Minecraft.getInstance();
+            if (Skills.bestTool(c, net.minecraft.world.level.block.Blocks.OBSIDIAN.defaultBlockState()) < 0) return new Skills.Fail("Ik heb geen diamond pickaxe voor obsidian.");
+            if (Skills.count(c, Skills.item("minecraft:water_bucket")) > 0) return new Skills.Wait(1);
+            var t = waterBucket == null ? null : waterBucket.get(); return t != null ? t : water(1);
+        }), new Roam("lava voor obsidian", List.of("minecraft:lava"), -64, 319, 5, 10, have, (c, q) -> lavaSpot(c, q) && pool(c, q) >= 6 && rim(c, q) != null, null, q -> new Obsidian(q, left))));
+    }
+    /** Hoeveel lava bronnen er in dit vlak vlakbij liggen. */
+    private static int pool(Minecraft c, BlockPos q) { int n = 0; for (var p : BlockPos.betweenClosed(q.offset(-4, 0, -4), q.offset(4, 0, 4))) if (World.lava(c.level.getBlockState(p)) && c.level.getFluidState(p).isSource()) n++; return n; }
+    /** {waar ik sta, het randblok waar het water op komt}: het randblok ligt naast de lava, ik sta er minstens 2 blokken vanaf. */
+    static BlockPos[] rim(Minecraft c, BlockPos lava) {
+        var l = c.level;
+        for (var q : BlockPos.betweenClosed(lava.offset(-5, 0, -5), lava.offset(5, 0, 5))) {
+            if (!l.getBlockState(q).isCollisionShapeFullBlock(l, q) || !l.getBlockState(q.above()).isAir()) continue;
+            boolean beside = false; for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) beside |= World.lava(l.getBlockState(q.relative(d)));
+            if (!beside) continue;
+            for (var s : BlockPos.betweenClosed(q.offset(-3, 1, -3), q.offset(3, 2, 3))) {
+                if (Math.hypot(s.getX() - q.getX(), s.getZ() - q.getZ()) < 1 || !stand(c, s)) continue;
+                var eye = new Vec3(s.getX() + .5, s.getY() + 1.27, s.getZ() + .5); var to = Vec3.atBottomCenterOf(q.above());
+                if (eye.distanceTo(to) > 4) continue;
+                var hit = l.clip(new ClipContext(eye, to.add(to.subtract(eye).scale(.05)), ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, c.player));
+                if (hit.getBlockPos().equals(q) && hit.getDirection() == net.minecraft.core.Direction.UP) return new BlockPos[] { s.immutable(), q.immutable() };
+            }
+        }
+        return null;
+    }
+    static final class Obsidian implements Skills.Task {
+        private final BlockPos at; private final IntSupplier left; private Skills.Task sub; private Skills.ToHotbar fetch; private BlockPos stand, rim; private int phase, t, still, walks;
+        Obsidian(BlockPos at, IntSupplier left) { this.at = at; this.left = left; }
+        public String titel() { return "Obsidian maken (nog " + Math.max(0, left.getAsInt()) + ")"; }
+        public String doing() { return sub != null ? sub.doing() : phase == 0 ? "water over de lava gieten" : "water wacht: het stroomt over de lava"; }
+        public void reset() { sub = null; fetch = null; t = 0; still = 0; }
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return phase >= 3 ? Skills.count(c, Skills.item("minecraft:obsidian")) : -1; }
+        private Skills.Status end(Minecraft c, Hands h, Skills.Status s) { h.hold(c, Hands.Key.SNEAK, false); Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return s; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var l = c.level; var p = c.player;
+            if (sub != null) {
+                var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+                sub = null; if (s.state() == Skills.State.MISLUKT) return end(c, h, s);
+                return Skills.Status.BUSY;
+            }
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; }
+            if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            if (left.getAsInt() <= 0 && phase != 1 && phase != 2) return end(c, h, Skills.Status.done("Obsidian gehaald."));
+            if (stand == null) {
+                var r = rim(c, at); if (r == null) return end(c, h, Skills.Status.fail("Geen veilige rand om water op te gieten."));
+                stand = r[0]; rim = r[1]; var a = arrive(c, stand); if (a == null) return end(c, h, Skills.Status.fail("Geen veilige plek om bij deze lava te landen."));
+                sub = new Skills.Seq(List.of(Skills.travel(c, a, "vaste grond bij de lava"), new Skills.Land())); return Skills.Status.BUSY;
+            }
+            boolean poured = World.id(l.getBlockState(rim.above())).equals("minecraft:water") && l.getFluidState(rim.above()).isSource();
+            if (phase == 0 && poured) { phase = 1; t = 0; }
+            if (phase == 1) { if (++t < 20 * 7) { h.hold(c, Hands.Key.SNEAK, false); Skills.Walk.stop(c, h); return Skills.Status.BUSY; } phase = 2; t = 0; }
+            if (phase == 2 && !poured) { phase = 3; t = 0; walks = 0; }
+            if (phase == 0 || phase == 2) {
+                if (!p.blockPosition().equals(stand)) {
+                    h.hold(c, Hands.Key.SNEAK, false); still = 0;
+                    if (walks++ > 5) { if (phase == 0) return end(c, h, Skills.Status.fail("Ik kom niet op de vaste grond bij de lava.")); phase = 3; t = 0; return Skills.Status.BUSY; }
+                    var w = new Skills.Walk(stand, .1, "de rand van de lava"); w.quick = true; sub = phase == 0 ? w : new Skills.Optional(w, "Water terugpakken"); return Skills.Status.BUSY;
+                }
+                if (phase == 0 && !stand(c, stand)) return end(c, h, Skills.Status.fail("Hier sta ik niet veilig."));
+                Skills.Walk.stop(c, h); h.hold(c, Hands.Key.SNEAK, true);
+                if (++t > 200) { if (phase == 0) return end(c, h, Skills.Status.fail("Water gieten lukte hier niet.")); phase = 3; t = 0; return Skills.Status.BUSY; }
+                if (!p.onGround() || Skills.Fly.flying(c) || phase == 0 && p.getDeltaMovement().horizontalDistance() > .02 || ++still < 5) return Skills.Status.BUSY;
+                String want = phase == 0 ? "minecraft:water_bucket" : "minecraft:bucket"; int slot = -1; var inv = p.getInventory();
+                for (int i = 0; i < 36; i++) if (Workbench.id(inv.getItem(i)).equals(want)) { slot = i; if (i < 9) break; }
+                if (slot < 0) { if (phase == 0) return end(c, h, Skills.Status.fail("Ik heb geen water bucket meer.")); phase = 3; t = 0; return Skills.Status.BUSY; }
+                if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
+                if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Skills.Status.BUSY; }
+                var aim = phase == 0 ? Vec3.atBottomCenterOf(rim.above()) : Vec3.atCenterOf(rim.above());
+                if (!Skills.lookAt(c, rim, aim, 1.5) || t % 8 != 0) return Skills.Status.BUSY;
+                // Alleen gieten als mijn vizier echt op de bovenkant van het randblok staat.
+                if (phase == 0 && !(c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(rim) && b.getDirection() == net.minecraft.core.Direction.UP)) return Skills.Status.BUSY;
+                h.tap(c, Hands.Key.GEBRUIK); return Skills.Status.BUSY;
+            }
+            h.hold(c, Hands.Key.SNEAK, false);
+            if (phase == 3) {
+                if (++t < 60) return Skills.Status.BUSY; // het water zakt weg
+                phase = 4; var found = new ArrayList<BlockPos>();
+                for (var q : BlockPos.betweenClosed(rim.offset(-8, -2, -8), rim.offset(8, 1, 8))) {
+                    if (!World.id(l.getBlockState(q)).equals("minecraft:obsidian")) continue;
+                    boolean lava = false; for (var d : net.minecraft.core.Direction.values()) lava |= World.lava(l.getBlockState(q.relative(d)));
+                    if (!lava) found.add(q.immutable());
+                }
+                if (found.isEmpty()) return end(c, h, Skills.Status.fail("Hier ligt geen obsidian die ik veilig kan hakken."));
+                found.sort(Comparator.comparingDouble(q -> q.distSqr(p.blockPosition())));
+                Log.d("ZOEKEN", found.size() + " obsidian veilig te hakken bij " + rim.toShortString());
+                sub = new Skills.Mine(new ArrayList<>(found.subList(0, Math.min(found.size(), left.getAsInt()))), st -> World.id(st).equals("minecraft:obsidian"), "Obsidian hakken", new AABB(rim).inflate(9, 3, 9));
+                return Skills.Status.BUSY;
+            }
+            return end(c, h, Skills.Status.fail("Deze plas is klaar."));
+        }
     }
 
     // ------------------------------------------------------------------ cobwebs
@@ -273,6 +395,19 @@ final class Wide {
             double d = q.distSqr(web); if (d >= bd || d < 2) continue;
             if (!l.getBlockState(q.below()).isCollisionShapeFullBlock(l, q.below()) || !l.getBlockState(q).isAir() || !l.getBlockState(q.above()).isAir()) continue;
             bd = d; best = q.immutable();
+        }
+        return best;
+    }
+    /** Een plek aan de oppervlakte vlak boven dit punt waar ik een trap omlaag kan beginnen: geen water, sand of gravel. */
+    static BlockPos entry(Minecraft c, BlockPos at) {
+        var l = c.level; BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (int dx = -48; dx <= 48; dx += 2) for (int dz = -48; dz <= 48; dz += 2) {
+            double d = Math.hypot(dx, dz); int x = at.getX() + dx, z = at.getZ() + dz;
+            if (d >= bd || !World.has(l, x >> 4, z >> 4)) continue;
+            var s = new BlockPos(x, l.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            if (World.log(l.getBlockState(s.below())) || !l.getBlockState(s.below()).isCollisionShapeFullBlock(l, s.below()) || damp(l, s.below()) || Resources.nearBases(s, 32) || Resources.Dig.built(l, s) || Resources.Dig.hotNear(l, s, 4)) continue;
+            boolean good = true; for (int k = 1; k <= 6 && good; k++) good = Resources.Dig.diggable(c, s.below(k));
+            if (good) { bd = d; best = s; }
         }
         return best;
     }
@@ -306,10 +441,10 @@ final class Wide {
             switch (phase++) {
                 case 0 -> {
                     if (c.player.blockPosition().distSqr(at) < 30 * 30 && c.player.onGround()) return Skills.Status.BUSY; // al onder de grond vlakbij
-                    int y = c.level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ());
-                    sub = new Skills.Seq(List.of(Skills.travel(c, new BlockPos(at.getX(), y + 1, at.getZ()), "boven de mineshaft"), new Skills.Optional(new Skills.Land(), "Landen")));
+                    var in = entry(c, at); if (in == null) return Skills.Status.fail("Hier kan ik nergens veilig omlaag graven.");
+                    sub = new Skills.Seq(List.of(Skills.travel(c, in, "boven de mineshaft"), new Skills.Optional(new Skills.Land(), "Landen")));
                 }
-                case 1 -> { var b = beside(c, at); if (b == null) return Skills.Status.fail("Ik kan nergens naast de cobweb staan."); sub = new Resources.TunnelTo(b); }
+                case 1 -> { var b = beside(c, at); if (b == null) return Skills.Status.fail("Ik kan nergens naast de cobweb staan."); var tt = new Resources.TunnelTo(b); tt.expand = 120_000; sub = tt; }
                 case 2 -> {
                     var found = new ArrayList<BlockPos>();
                     for (var q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 4, 6))) if (web(c, q) && !spawner(c, q, 18)) found.add(q.immutable());

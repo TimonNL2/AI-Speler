@@ -23,6 +23,8 @@ final class Resources {
                  "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
             case "clay_ball" -> "minecraft:clay";
             case "lava_bucket" -> "minecraft:lava"; // scheppen, alleen vanaf vaste grond (timon 24-12)
+            case "water_bucket" -> "minecraft:water";
+            case "obsidian" -> "minecraft:obsidian"; // water over een lavaplas, vanaf vaste grond
             case "cobweb" -> "minecraft:cobweb"; // met shears uit een mineshaft
             case "powder_snow_bucket" -> "minecraft:powder_snow"; // met een lege bucket scheppen
             case "bamboo" -> "minecraft:bamboo";
@@ -172,7 +174,10 @@ final class Resources {
         java.util.function.IntSupplier left = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (s0[0] < 0 || have < s0[0]) s0[0] = have; return Math.max(1, n - (have - s0[0])); };
         left.getAsInt();
         boolean over = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:overworld");
-        if (block.equals("minecraft:lava") || block.equals("minecraft:cobweb")) return !AiSpeler.digAllowed() || !over && block.endsWith("cobweb") ? null : block.endsWith("lava") ? Wide.lava(n) : Wide.webs(n);
+        if (List.of("minecraft:lava", "minecraft:water", "minecraft:obsidian", "minecraft:cobweb").contains(block)) {
+            if (!AiSpeler.digAllowed() || !over && !block.endsWith("lava")) return null;
+            return switch (block) { case "minecraft:lava" -> Wide.lava(n); case "minecraft:water" -> Wide.water(n); case "minecraft:obsidian" -> Wide.obsidian(n); default -> Wide.webs(n); };
+        }
         // Eerst alles bekijken wat geladen is, dan pas bekende plekken en biomes, en als laatste zelf verkennen.
         boolean wide = area == null && over && AiSpeler.digAllowed() && !Biomes.under(block) && !DEEP.contains(block) && !(Skills.underwater(block) && !Skills.diver(Minecraft.getInstance()));
         java.util.function.UnaryOperator<java.util.function.Supplier<Skills.Task>> seen = mk -> wide ? () -> roam(item, block, 0, mk.get(), mk) : mk;
@@ -762,6 +767,7 @@ final class Resources {
      * (en vliegt de volgende stap er gewoon heen). */
     static final class TunnelTo implements Skills.Task {
         final BlockPos to; private Dig.Route route; private Skills.Task steps; private Toss toss; private int tries, tosses;
+        int expand = 400_000;
         TunnelTo(BlockPos to) { this.to = to; }
         public String titel() { return "Door een gang naar " + to.toShortString(); }
         public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
@@ -781,7 +787,7 @@ final class Resources {
                 if (++tries > 3) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
                 return Skills.Status.BUSY;
             }
-            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to); route.maxG = 450; route.maxExpanded = 400_000; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
+            if (route == null) { route = new Dig.Route(c.player.blockPosition(), to, 2.2); route.maxG = 450; route.maxExpanded = expand; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
             int res = route.step(c, 5000);
             if (res == 0) return Skills.Status.BUSY;
             var r = route; route = null;
@@ -1120,11 +1126,11 @@ final class Resources {
                         if (steps != null) return Skills.Status.BUSY;
                     }
                 }
-                if (found.isEmpty() && !poor.isEmpty()) { poor.clear(); return Skills.Status.BUSY; }
+                if (found.isEmpty() && !poor.isEmpty() && again++ < 1) { poor.clear(); return Skills.Status.BUSY; }
                 // Niets nieuws meer, maar er liggen hier nog blokken die ik eerder oversloeg: nog een ronde, zolang er elke ronde iets
                 // bijkomt (en hooguit één ronde zonder opbrengst). Pas daarna ergens anders heen.
-                if (found.isEmpty() && !debris() && !tried.isEmpty() && rounds < 8 && got > roundGot) {
-                    int n = 0; for (var q : tried) if (World.has(c.level, q) && is(World.id(c.level.getBlockState(q)))) n++;
+                if (found.isEmpty() && !debris() && !tried.isEmpty() && rounds < 8 && got >= roundGot + (goal > 32 ? 16 : 1)) {
+                    int n = 0; for (var q : tried) if (World.has(c.level, q) && is(World.id(c.level.getBlockState(q))) && !damp(c.level, q) && gone.stream().noneMatch(b -> b.distSqr(q) < 12 * 12)) n++;
                     if (n > 0) { rounds++; roundGot = got; stucks = 0; tried.clear(); Log.d("GRAVEN", "er liggen hier nog " + n + " " + block.replace("minecraft:", "") + ": nog een ronde (" + rounds + ")"); return Skills.Status.BUSY; }
                 }
                 if (found.isEmpty()) {
@@ -1187,7 +1193,7 @@ final class Resources {
                 if (got > rateGot || rateT == 0) { if (got - rateGot >= 4 || rateT == 0) { rateT = 1; rateGot = got; dry = 0; nothing = 0; } }
                 // In het water terwijl dit blok niet onder water ligt: het gat is volgelopen. Niet daar blijven scheppen maar weg
                 // (gezien 24-12: "Uit het water" en "Naar de kant" om en om op een afgegraven strandrand).
-                if (!wet && c.player.isInWater()) { if (++wetT > 20 * 10) { wetT = 0; rateT = 20 * 60; Log.d("GRAVEN", "hier staat water: ik ga naar een droge plek"); } }
+                if (!wet && c.player.isInWater()) { if (++wetT > 20 * 10) { wetT = 0; rateT = 20 * 60; gone.add(c.player.blockPosition().immutable()); Log.d("GRAVEN", "hier staat water: ik ga naar een droge plek"); } }
                 if (++rateT > 20 * 60) {
                     rateT = 0; poor.add(c.player.blockPosition().immutable());
                     Log.d("VOORTGANG", "maar " + (got - rateGot) + "x " + item.replace("minecraft:", "") + " in 60 s: dit stuk (16 blokken) sla ik over");
@@ -1198,6 +1204,7 @@ final class Resources {
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return debris() && makeRoom(c) ? Skills.Status.BUSY : s;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
+            if (s.state() != Skills.State.BEZIG && mine.blocked && !debris()) { gone.add(mine.blockedAt); Log.d("GRAVEN", "geen pad naar deze blokken: dit stuk (12 blokken) laat ik voorgoed"); }
             if (s.state() != Skills.State.BEZIG) {
                 // Wat werd het echt: gehakt, blijven staan, of iets anders geworden (dan was het nooit ore: nep-ore van de server).
                 if (debris() && !seam.isEmpty()) {
@@ -1209,7 +1216,7 @@ final class Resources {
             return Skills.Status.BUSY;
         }
         /** Een groepje aan elkaar vast liggende blokken waarvan er minstens één aan de lucht grenst. */
-        private final List<BlockPos> poor = new ArrayList<>(); private int rateT, rateGot, dry, nothing, wetT;
+        private final List<BlockPos> poor = new ArrayList<>(); private int rateT, rateGot, dry, nothing, wetT, again; /** Volgelopen of onbereikbaar: niet nog eens. */ private final List<BlockPos> gone = new ArrayList<>();
         /** Zoveel blokken in één keer: van een groot stuk dirt of sand twee keer zoveel, dat scheelt zoeken en oprapen tussendoor. */
         static int patch(boolean ore, boolean wet) { return ore || wet ? 64 : 128; }
         /** Te dicht bij water voor een groot stuk: dat gat loopt vol. Een paar blokken mag wel. */
@@ -1232,7 +1239,7 @@ final class Resources {
                 mp.set(feet.getX() + x, feet.getY() + y, feet.getZ() + z);
                 if (!World.has(lvl, mp) || tried.contains(mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 double d = x * x + z * z + y * y * 3;
-                if (d >= bd || !poor.isEmpty() && poor.stream().anyMatch(b -> b.distSqr(mp) < 16 * 16) || nearBase(mp) || area != null && !inArea(mp)) continue;
+                if (d >= bd || !gone.isEmpty() && gone.stream().anyMatch(b -> b.distSqr(mp) < 12 * 12) || !poor.isEmpty() && poor.stream().anyMatch(b -> b.distSqr(mp) < 16 * 16) || nearBase(mp) || area != null && !inArea(mp)) continue;
                 boolean open = false;
                 for (var dir : Direction.values()) { var n = mp.relative(dir); if (lvl.getBlockState(n).isAir() || wet && World.id(lvl.getBlockState(n)).equals("minecraft:water")) { open = true; break; } }
                 // Ore in een muur (timon 23-12: "als quartz in een muur zit moet hij er naartoe hakken"): een kort gangetje mag.
@@ -1400,8 +1407,12 @@ final class Resources {
             final BlockPos start, goal; final PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
             final Map<Long, Long> prev = new HashMap<>(); final Map<Long, Double> g = new HashMap<>(); final Map<Long, Boolean> dig = new HashMap<>();
             int expanded; List<BlockPos> path = List.of(); double maxG = 90; int maxExpanded = 40_000;
-            Route(BlockPos start, BlockPos goal) { this.start = start; this.goal = goal; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
-            double h(BlockPos p) { return Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
+            /** Hakken kost per stap 2,2: met dat gewicht gaat het zoeken recht op het doel af. Met 1 bekeek hij eerst de hele oppervlakte
+             * (gezien 25-12: 14 keer 400.000 stappen en dan "geen veilige gang"). */
+            private final double weight;
+            Route(BlockPos start, BlockPos goal) { this(start, goal, 1); }
+            Route(BlockPos start, BlockPos goal, double weight) { this.start = start; this.goal = goal; this.weight = weight; g.put(start.asLong(), 0.0); open.add(new double[] { h(start), start.asLong() }); }
+            double h(BlockPos p) { return weight * Math.max(Math.abs(p.getX() - goal.getX()) + Math.abs(p.getZ() - goal.getZ()) - 1, Math.abs(p.getY() - goal.getY())); }
             boolean pass(Minecraft c, BlockPos q) {
                 return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) && !falling(c.level.getBlockState(q.above())) : diggable(c, q); });
             }

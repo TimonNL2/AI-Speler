@@ -28,7 +28,7 @@ final class Biomes {
         Map.entry("sugar_cane", at("river", "swamp", "beach", "desert")), Map.entry("cactus", at("desert", "badlands")),
         Map.entry("pumpkin", at("plains", "sunflower_plains", "savanna", "taiga", "meadow")), Map.entry("kelp", at("ocean", "lukewarm_ocean", "cold_ocean", "deep_ocean")),
         Map.entry("sea_pickle", at("warm_ocean")), Map.entry("snow_block", at("snowy_slopes", "grove", "frozen_peaks", "jagged_peaks")));
-    static final int RADIUS = 4500, STEP = 32;
+    static final int RADIUS = 3000, STEP = 32;
 
     private static volatile CompletableFuture<BiomeResolver[]> gen; private static long seed;
     static boolean knows(String block) { return WHERE.containsKey(block.replace("minecraft:", "")); }

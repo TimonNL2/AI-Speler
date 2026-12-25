@@ -49,6 +49,9 @@ public final class Brain {
         steps.removeIf(st -> st instanceof Plan.Vraag);
         // Een nieuwe aanpak helpt de mislukte stap, maar maakt de opdracht nooit groter (24-12: een shovel werd een hele gear set).
         var asked = plan.steps(); if (steps.removeIf(st -> Plan.enlarges(st, asked))) Log.d("MEEKIJKEN", "stap uit de nieuwe aanpak weggelaten: die maakt de opdracht groter");
+        // Een verre reis begint nooit vanzelf (gezien 25-12: "ga naar" een witch hut op 63.000 blokken voor string).
+        var pl = Minecraft.getInstance().player;
+        if (pl != null && steps.removeIf(st -> st instanceof Plan.GaNaar g && !asked.contains(g) && tooFar(g, pl.getX(), pl.getZ()))) Log.d("MEEKIJKEN", "stap uit de nieuwe aanpak weggelaten: te ver weg");
         if (steps.isEmpty()) { waitingHelp = true; unhelped(""); return; }
         // De mislukte stap daarna opnieuw: anders zei hij "Klaar" terwijl het eigenlijke werk nooit gebeurde.
         steps.addAll(plan.steps().subList(Math.min(step, plan.steps().size()), plan.steps().size()));
@@ -58,6 +61,12 @@ public final class Brain {
         say.accept("Nieuwe aanpak: " + String.join(" → ", extraSteps)
             + (p.uitleg() == null || p.uitleg().isBlank() ? "" : " (" + p.uitleg() + ")"));
     }
+    private boolean tooFar(Plan.GaNaar g, double x, double z) {
+        if (g.doel() != null) return tooFar(g.doel().x() - x, g.doel().z() - z);
+        var at = g.plek() == null || memory == null ? null : memory.place(g.plek());
+        return at != null && tooFar(at.x() - x, at.z() - z);
+    }
+    static boolean tooFar(double dx, double dz) { return Math.hypot(dx, dz) > 3000; }
     /** Geen oplossing: pauzeren zoals vroeger, met de reden. */
     void unhelped(String extraInfo) {
         if (!waitingHelp) return;
@@ -644,8 +653,12 @@ public final class Brain {
         // Bijzaken: mobs die mij aanvallen eerst verjagen (timon 23-12: hij werd aangevallen en deed niets terug).
         if (!(extra.peek() instanceof Skills.Defend) && defendWait-- <= 0) {
             defendWait = 5;
-            var a = Skills.attackers(c, 5);
-            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend()); }
+            // Vlak bij lava eerder reageren: een klap duwt mij er zo in. Dan eerst een stuk van de lava af en daar vechten.
+            boolean edge = p.onGround() && World.hot(c.level, p.blockPosition());
+            boolean flying = Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null; // vliegend ben ik ze zo kwijt
+            var a = flying || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : Skills.attackers(c, edge ? 10 : 5);
+            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend());
+                if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }
         // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
         if (extra.isEmpty() && ++sleepCheck % 100 == 0 && Skills.night(c) && System.currentTimeMillis() - lastSleep > 180_000 && memory != null) {
@@ -1041,6 +1054,7 @@ public final class Brain {
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
         Wide.shears = () -> { var t = fetchTask(c, "minecraft:shears", 1); return t != null ? t : make(c, new Plan.Maak("shears", 1)); };
+        Wide.waterBucket = () -> fetchTask(c, "minecraft:water_bucket", 1);
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
