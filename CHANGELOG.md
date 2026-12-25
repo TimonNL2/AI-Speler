@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.47
+
+- String voor een loom e.d. haalt hij uit cobwebs; alleen voor bows (dispensers) blijft het traden.
+- Een kist waar hij niet bij kan, onthoudt hij ook na een herstart (3 dagen, aispeler/onbereikbaar.txt).
+
 ## 0.15.65.46
 
 - Lijst "los": is er nog geen kist met dat label, dan zet hij er zelf een neer (zoals bij shulkers).

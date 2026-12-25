@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 00:45, 0.15.65.47
+
+- Veranderd: string uit cobwebs behalve voor bows, onbereikbare kisten blijven onthouden.
+- Getest in het spel op .46 (test18, los): 59/62 items in één opdracht, 22 min; los in een zelf neergezette kist werkt; leather 1 netherreis. Open: looms (string), vlammen-lus zonder lava. Niet getest: .47.
+
 ## 2026-12-26 00:30, 0.15.65.46
 
 - Veranderd: los-lijst zet zelf de doelkist neer. Getest in het spel op .45: "los" herkend, maar stopte zonder kist. In het spel nog testen.
