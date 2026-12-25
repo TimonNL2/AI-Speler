@@ -424,7 +424,7 @@ final class Gather implements Skills.Task {
 
     /** Ver van je base (base1/base/basis) maar binnen 1000 blokken: eerst daarheen, dan pas beginnen. Gezien 25-12: een opdracht die
      * in een veld begon zette de shulker daar neer. */
-    private Skills.Task homeTrip; private boolean homed;
+    private Skills.Task homeTrip; private boolean homed, stopHome; private String stopWhy;
     private BlockPos home() {
         for (var n : List.of("base1", "base", "basis", "thuis", "home")) {
             var p = memory.place(n);
@@ -447,6 +447,7 @@ final class Gather implements Skills.Task {
             if (hs.state() == Skills.State.BEZIG || hs.state() == Skills.State.OPSLAG_NODIG) return hs;
             homeTrip = null;
         }
+        if (stopWhy != null) { var w = stopWhy; stopWhy = null; return stop(w); }
         if (recipes == null && here) start(c); // in de nether begonnen: eerst terug, pas daar beginnen (base, kisten)
         // In een andere wereld dan de opdracht (bv. na een mislukte netherreis): eerst terug door het portaal, nergens
         // anders heen (gezien: hij vloog in de nether naar de plek van een kist uit de overworld).
@@ -1229,7 +1230,7 @@ final class Gather implements Skills.Task {
     private int newChests; private boolean cleaned;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
-        problems.add(why);
+        if (!problems.contains(why)) problems.add(why);
         // Wat al gevuld is niet laten staan: eerst nog terugleggen of in de kist met jouw label (gezien: shulker 94 met
         // 1416 items bleef op de grond staan na "Ik stop").
         if (!wrapping && (!storeIn.isEmpty() || !returnTo.isEmpty()) && ours.stream().anyMatch(q -> Minecraft.getInstance().level.getBlockState(q).getBlock().getClass().getSimpleName().contains("ShulkerBox"))) {
@@ -1238,6 +1239,13 @@ final class Gather implements Skills.Task {
             idx = items.size(); revisit.clear();
             say.accept("Ik stop met verzamelen: " + why + ". Wat al in shulkers zit, leg ik nog weg.");
             return Skills.Status.BUSY;
+        }
+        // Ook bij stoppen eerst terug naar de base (gezien 25-12: na "geen lege shulkerbox" bleef hij 950 blokken weg staan, net na
+        // twee skeletons).
+        var mc = Minecraft.getInstance();
+        if (!stopHome && base != null && mc.player != null && mc.level.dimension().identifier().toString().equals(dim) && mc.player.blockPosition().distSqr(base) > 64 * 64) {
+            stopHome = true; stopWhy = why; homeTrip = Skills.travel(mc, base, "terug naar de base");
+            Log.d("GATHER", "ik stop (" + why + "), eerst terug naar de base"); return Skills.Status.BUSY;
         }
         if (total() <= 0) { finished = true; return Skills.Status.fail("Ik stop: " + why + "."); }
         say.accept("Ik stop: " + why + "."); return Skills.Status.done(summary());
