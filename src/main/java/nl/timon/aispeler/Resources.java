@@ -60,7 +60,7 @@ final class Resources {
             return upgrade(diamondPick && Owned.active(), item, Skills.count(c, Skills.item("minecraft:diamond")), Skills.count(c, Skills.item("minecraft:diamond_pickaxe")) > 0);
         }
         /** Zoveel keer laat ik over: alleen bij enchanted en netherite tools. De rest mag gewoon op. */
-        static int spare(net.minecraft.world.item.ItemStack s) { return s.isEnchanted() || Workbench.id(s).contains("netherite_") ? 8 : 0; }
+        static int spare(net.minecraft.world.item.ItemStack s) { return s.isEnchanted() || Workbench.id(s).contains("netherite_") ? 50 : 0; } // 25-12: niet tot op de laatste klap, dan kan Mending hem nog redden
         /** Kan deze pickaxe dit blok oogsten? Diamond ore vanaf iron, ancient debris vanaf diamond, lapis ore vanaf stone. */
         static boolean fits(String pick, String block) {
             String p = pick.replace("minecraft:", ""), b = block.replace("minecraft:", "");

@@ -3389,6 +3389,9 @@ final class Skills {
     /** Staat in de xp-farm met het versleten gereedschap in de hand en slaat de mobs, zoals jij: richten, wachten tot de
      * aanval weer vol is, dan slaan. Mending herstelt het met de xp. Klaar als het weer (bijna) heel is. */
     static final class Repair implements Task {
+        /** De xp-farm gaf twee keer niets: tot dan niet opnieuw heen. */
+        static volatile long dryUntil; static int dryTries;
+        static boolean dry() { return System.currentTimeMillis() < dryUntil; }
         private final Item item; private final Memory.Spot spot; private int ticks, idle, blind; private ToHotbar fetch;
         private final net.minecraft.world.entity.EquipmentSlot armor;
         Repair(Item item, Memory.Spot spot) { this.item = item; this.spot = spot; this.armor = null; }
@@ -3456,7 +3459,11 @@ final class Skills {
             if (best == null) {
                 h.hold(c, Hands.Key.AANVAL, false);
                 if (spot != null) turn(c, spot.yaw(), spot.pitch(), 1.5); // jouw kijkrichting in de farm
-                if (++idle > 20 * 60) return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
+                if (++idle > 20 * 60) {
+                    // Twee keer op rij niets: de farm geeft nu niets (uit, mob switch). 10 minuten niet opnieuw, en het jou zeggen.
+                    if (++dryTries >= 2) { dryUntil = System.currentTimeMillis() + 10 * 60_000; dryTries = 0; }
+                    return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
+                }
                 return Status.BUSY;
             }
             idle = 0;

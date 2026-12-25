@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:55, 0.15.65.29
+
+- Veranderd: Repair.dry na twee lege farmrondes; Kit.spare 50 voor betoverde tools. Getest in het spel op .28: 3x Mending gekocht en op Fortune pickaxe, silk touch pickaxe en sword gezet. xp farm gaf geen mobs (oorzaak onbekend).
+
 ## 2026-12-25 16:45, 0.15.65.28
 
 - Veranderd: MendTools koopt eerst, smelt ore eerst; ToHotbar sluit een open menu; bestTool spaart versleten tools en silk touch op ores. Getest in het spel op .27: kisten (60 emeralds) en verkopen werken; kopen faalde op het open villagermenu. Nog testen: kopen, anvil, repareren.

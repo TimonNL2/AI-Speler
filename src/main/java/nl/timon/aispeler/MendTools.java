@@ -268,6 +268,7 @@ final class MendTools implements Skills.Task {
                 hitting = false; if (s.state() == Skills.State.MISLUKT) stands++; // niet op de plek of te weinig levens: opnieuw gaan staan
                 return Skills.Status.BUSY;
             }
+            if (Skills.Repair.dry()) { b.sayGear("De xp farm geeft nu geen mobs (twee keer een minuut niets). Staat hij aan? Ik repareer later."); return Skills.Status.done(""); }
             // Wat is het slechtst? De offhand eerst afmaken, armor als laatste (die krijgt intussen al xp mee).
             ItemStack best = may(off) ? off : null; int slot = -1;
             if (best == null) for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (may(s) && (best == null || wear(s) > wear(best))) { best = s; slot = i; } }

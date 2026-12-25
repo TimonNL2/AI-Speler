@@ -1048,6 +1048,8 @@ public final class Brain {
      * Met asked=true (opdracht "repareer") ook zonder dat het bijna op is, en met uitleg als het niet kan. */
     boolean repair(Minecraft c, boolean asked) {
         if (memory == null) return false;
+        if (!asked && Skills.Repair.dry()) return false;
+        if (asked && Skills.Repair.dry()) { say.accept("De xp farm gaf net twee keer geen mobs. Staat hij aan? Ik probeer het over " + Math.max(1, (Skills.Repair.dryUntil - System.currentTimeMillis()) / 60_000) + " minuten weer."); return false; }
         var inv = c.player.getInventory();
         net.minecraft.world.item.ItemStack worst = null;
         for (int i = 0; i < 36; i++) {
