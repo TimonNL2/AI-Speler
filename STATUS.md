@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.11
+
+Testronde 7 op 0.15.65.10, "shulkerbox loaders 1x8" (400 items): 14 van 15 soorten in 47 minuten, zonder hulp.
+- Werkte:
+  - smelter uit;
+  - een eigen furnace;
+  - de nether heen en terug in 51 s.
+- Fout:
+  - de doelkist mislukte één keer en hij probeerde het niet opnieuw;
+  - 8 dispensers ontbraken door een onbereikbare verre kist.
+- Beide zijn opgelost in deze versie. Nog in het spel testen.
+
 ## 2026-12-25 0.15.65.10
 
 Testronde 6 op 0.15.65.9 (shulker loader naar test5), gestopt na 10 min:

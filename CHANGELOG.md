@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.11
+
+- Lukt het neerzetten van de doelkist niet, dan probeert hij het aan het eind tot 3 keer op een andere plek. Lukt het dan nog niet, dan zegt hij dat.
+- Een kist waar hij bij het ophalen niet bij kwam, slaat hij de rest van de sessie over. Daarna rekent hij opnieuw, en craft hij bijvoorbeeld sticks uit hout dichtbij (gezien 25-12: steeds weer naar dezelfde verre kist voor de dispensers).
+
 ## 0.15.65.10
 
 - "@ai smelter uit" / "@ai smelter aan": de grote smelter blijvend niet gebruiken, ook na een herstart. "Smelter aan" vergeet ook wat hij over stilstand wist.

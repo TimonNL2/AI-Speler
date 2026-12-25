@@ -23,6 +23,8 @@ final class Gather implements Skills.Task {
     private final List<String> problems = new ArrayList<>();
     private final Deque<BlockPos> toPeek = new ArrayDeque<>();
     private Map<String, List<Crafting.Recipe>> recipes;
+    private int chestRetries;
+    private final java.util.Set<BlockPos> fetchFrom = new java.util.HashSet<>();
     private BlockPos base; private int idx, noProgress, fetchFails; private Skills.Task batch; private String batchItem; private boolean fetching, told;
     private int deliveredBefore, invBefore, makeFails;
     private final Map<String, Integer> obtainTries = new HashMap<>();
@@ -476,6 +478,13 @@ final class Gather implements Skills.Task {
                 boolean gained = invTotal(c) > invBefore;
                 if (s.state() == Skills.State.MISLUKT) problems.add(batchItem.replace("minecraft:", "") + " ophalen: " + s.info());
                 fetchFails = gained ? 0 : fetchFails + 1;
+                // Niets gekregen: de kisten van deze ophaalronde deze sessie overslaan, dan rekent hij opnieuw (craften uit wat er wel
+                // dichtbij ligt). Gezien 25-12: steeds weer naar dezelfde verre kist voor sticks, waar hij niet bij kwam.
+                if (!gained && s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
+                    double dd = q.distSqr(c.player.blockPosition());
+                    if (dd > 6 * 6 || s.info() != null && s.info().contains(q.toShortString())) { Skills.Open.UNREACHABLE.add(q); Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik deze sessie over: " + s.info()); }
+                }
+                fetchFrom.clear();
                 if (fetchFails >= 2) {
                     FAILED.put(batchItem, System.currentTimeMillis()); missing.put(batchItem, Math.max(0, want(batchItem) - delivered.getOrDefault(batchItem, 0)));
                     say.accept("Ik kon de spullen voor " + batchItem.replace("minecraft:", "") + " niet uit de kisten halen. Ik ga door met het volgende item.");
@@ -558,6 +567,26 @@ final class Gather implements Skills.Task {
             returning = true;
             for (var at : returnTo.keySet()) if (!toReturn.contains(at)) toReturn.add(at);
             if (!toReturn.isEmpty()) return Skills.Status.BUSY;
+        }
+        // De doelkist is er nog steeds niet (gezien 25-12: neerzetten mislukte één keer, "niet goed aanklikken", en de shulker bleef
+        // los staan): op een andere plek opnieuw, tot 3 keer.
+        if (idx >= items.size() && !storeIn.isEmpty() && !storing && chestRetries < 3 && labelChestWithRoom(c, base) == null) {
+            chestRetries++;
+            var t = newChest(c, new ArrayList<>());
+            if (t != null) {
+                Log.d("GATHER", "doelkist " + storeIn + " opnieuw neerzetten (poging " + chestRetries + ")");
+                final var seq = new Skills.Seq(t);
+                batch = new Skills.Task() {
+                    public String titel() { return seq.titel(); }
+                    public void reset() { seq.reset(); }
+                    public Skills.Status tick(Minecraft c2, Hands h2) {
+                        var st = seq.tick(c2, h2);
+                        if (st.state() == Skills.State.MISLUKT) { Log.d("GATHER", "doelkist lukte niet: " + st.info()); if (chestRetries >= 3) { problems.add("kist " + storeIn + " neerzetten lukte niet: " + st.info()); say.accept("De kist \"" + storeIn + "\" kon ik niet neerzetten; de shulkers blijven los staan."); } if (!newChestSpots.isEmpty()) { badSpots.add(newChestSpots.getLast()); ours.remove(newChestSpots.getLast()); } return Skills.Status.done(""); }
+                        return st;
+                    }
+                };
+                batchItem = null; fetching = false; return Skills.Status.BUSY;
+            }
         }
         if (idx >= items.size() && !storeIn.isEmpty() && !storing) {
             // Klaar: alleen de shulkers van deze opdracht (die ik neerzette en vulde) in de kist met jouw label.
@@ -765,6 +794,7 @@ final class Gather implements Skills.Task {
         Log.d("GATHER", "item " + item + ": nog " + rest + ", portie " + n + " → grondstoffen " + Log.items(raw) + " | stappen "
             + String.join(", ", plan.steps().stream().map(st -> st.crafts() + "x " + st.recipe().kind() + " " + st.recipe().result().replace("minecraft:", "")).toList())
             + " | in inventaris " + Log.items(inv.entrySet().stream().filter(x -> raw.containsKey(x.getKey())).collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue))));
+        fetchFrom.clear();
         for (var r : raw.entrySet()) {
             int need = r.getValue() - inv.getOrDefault(r.getKey(), 0);
             if (need > 0) fetch(c, r.getKey(), need, tasks);
@@ -1255,6 +1285,7 @@ final class Gather implements Skills.Task {
                 if (more > take) { Log.d("GATHER", "kist op afstand: " + more + "x " + id + " in één keer (nu " + need + " nodig)"); take = more; }
                 tasks.add(Resources.cruise(at, "je kist op afstand"));
             }
+            fetchFrom.add(at.immutable());
             tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
         }
