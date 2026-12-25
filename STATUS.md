@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.13
+
+timon wil een opgeruimde base1: kisten op een rij en shulkers in kisten. Zijn eigen kisten en shulkers blijven staan. Zijn grote smelter was half opgeblazen, waarschijnlijk door een creeper. Hij repareert hem zelf, en tot hij iets anders zegt staat "smelter uit" aan.
+
+- Getest: alleen met de controles in Build (703).
+- Nog in het spel testen:
+  - ruim de base op;
+  - de kistenrij;
+  - squids;
+  - creepers.
+
 ## 2026-12-25 creepers bij gebouwen (nog geen versie)
 
 - Aanleiding: de helft van de smelter opgeblazen terwijl de bot er 's nachts stil naast hing. Vliegend verdedigde hij zich nooit.

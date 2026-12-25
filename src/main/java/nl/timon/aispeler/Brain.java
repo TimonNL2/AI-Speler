@@ -1248,6 +1248,41 @@ public final class Brain {
         st.labelOf = pos -> { String l = memory == null ? "opslag" : label(c, pos); return own ? l.equalsIgnoreCase("armor sets") ? "opslag" : "niet aanraken" : l; };
         return st;
     }
+    /** Mijn eigen neergezette shulkers bij base1 (pakketten die ik vulde) oppakken en in een kist leggen, en daarna de lege die ik
+     * bij me heb. Shulkers van jou (geen pakket van mij) laat ik staan en noem ik. Kisten verplaats ik niet. */
+    private Skills.Task tidyBase(Minecraft c) {
+        if (memory == null) return Skills.failing("Ik ken deze wereld nog niet.");
+        var home = home(); var me = c.player.blockPosition(); var center = home != null ? home : me;
+        var tasks = new ArrayList<Skills.Task>(); var ids = new ArrayList<String>();
+        for (var r : memory.placedPackets(dim)) {
+            var at = new BlockPos(r.x(), r.y(), r.z());
+            if (at.distSqr(center) > 64 * 64) continue;
+            if (!World.id(c.level.getBlockState(at)).endsWith("shulker_box")) continue;
+            ids.add(r.id());
+            final String pr = r.print();
+            tasks.add(Skills.pickUpShulker(at, "Shulker " + r.id() + " oppakken"));
+            var st = new Skills.Store(s -> Skills.shulker(s) && Skills.shulkerPrint(s).equals(pr), 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); },
+                () -> Skills.failing("Geen kist met plek voor shulker " + r.id() + "."));
+            st.labelOf = pos -> { String l = label(c, pos); return memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT)) ? "niet aanraken" : l; };
+            tasks.add(new Skills.Optional(st, "Shulker " + r.id() + " in een kist"));
+        }
+        // Ook de lege shulkers die ik bij me heb.
+        var empties = new Skills.Store(s -> Skills.shulker(s) && Gather.empty(s), 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); },
+            () -> Skills.failing("Geen kist met plek voor de lege shulkers."));
+        empties.labelOf = pos -> { String l = label(c, pos); return memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT)) ? "niet aanraken" : l; };
+        tasks.add(new Skills.Optional(empties, "Lege shulkers in een kist"));
+        // Wat er verder als shulker op de grond staat en niet van mij is: noemen, niet aanraken.
+        var others = new ArrayList<String>();
+        for (var q : BlockPos.betweenClosed(center.offset(-40, -6, -40), center.offset(40, 10, 40))) {
+            if (!World.id(c.level.getBlockState(q)).endsWith("shulker_box")) continue;
+            var rec = memory.shulkerAt(dim, q.getX(), q.getY(), q.getZ());
+            if (rec != null && ids.contains(rec.id())) continue;
+            if (others.size() < 30) others.add(q.toShortString() + (rec == null ? "" : " (" + rec.id() + ")"));
+        }
+        Log.d("OPRUIMEN", "mijn shulkers: " + ids + " | niet van mij (blijven staan): " + others);
+        say.accept("Ik ruim " + ids.size() + " shulker" + (ids.size() == 1 ? "" : "s") + " van mij op" + (others.isEmpty() ? "." : ". Deze laat ik staan, ik weet niet of ze van mij zijn: " + String.join("; ", others) + "."));
+        return new Skills.Seq(tasks);
+    }
     /** Dubbel gereedschap in een opslagkist, voor een lange reis. */
     private Skills.Task toolStore(Minecraft c) {
         var st = new Skills.Store(s -> Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
@@ -1857,6 +1892,7 @@ public final class Brain {
             case Plan.Koop kp -> new Stations.Trade("minecraft:" + kp.enchant(), kp.level(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));
             case Plan.Gang g -> new Resources.TunnelTo(new BlockPos(g.x(), g.y(), g.z()));
             case Plan.Opruimen o -> storeTask(c);
+            case Plan.BaseOpruimen o -> tidyBase(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())

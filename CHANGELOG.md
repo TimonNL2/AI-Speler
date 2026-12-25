@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.13
+
+- Kisten en shulkers die hij voor een lijst neerzet, staan nu op één vaste plek bij base1, netjes op rijen. Dat is de plek "kistenrij" als je die noemt.
+- Shulkers waar hij klaar mee is, gaan altijd in een kist, ook de lege.
+- "@ai ruim de base op": hij pakt zijn eigen neergezette shulkers bij base1 op en legt ze in kisten. Shulkers die niet van hem zijn, laat hij staan en noemt hij.
+- Ink sacs: als ze niet in een kist liggen, slaat hij wilde squids in diep water, minstens 150 blokken van je bases.
+- Van de gear-branch:
+  - creepers bij je bouwwerken lokt hij weg, of hij vecht ze verderop;
+  - cobweb-plekken die hij overslaat, slaat hij echt over;
+  - in de nether komt hij eerst uit een gat;
+  - na een stop komt hij sneller uit een gang.
+
 ## 0.15.65.12
 
 - Concrete: hij zet de powder neer, giet er water op met een bucket, schept het water terug en hakt het blok (gezien 25-12: 94 gray concrete overgeslagen).

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag {
+    sealed interface Step permits Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen {
         String titel();
         default boolean risico() { return false; }
     }
@@ -379,6 +379,10 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Opruimen() implements Step {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
+    }
+    /** "ruim de base op": mijn eigen neergezette shulkers bij base1 oppakken en in kisten leggen (timon 25-12). */
+    record BaseOpruimen() implements Step {
+        public String titel() { return "Mijn shulkers bij de base opruimen"; }
     }
     record Onthoud(String naam) implements Step {
         public String titel() { return "Onthoud deze plek als " + naam; }

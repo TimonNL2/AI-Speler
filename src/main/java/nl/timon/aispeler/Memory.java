@@ -555,6 +555,12 @@ final class Memory {
     boolean packet(String id) { return id != null && !id.isBlank() && data.pakketten.contains(id); }
     void packet(String id, boolean on) { if (on ? data.pakketten.add(id) : data.pakketten.remove(id)) dirty = true; }
     void packetOf(String id, String naam) { if (id == null || naam == null || naam.isBlank()) return; data.pakketten.add(id); if (!naam.equals(data.pakketVan.put(id, naam))) dirty = true; }
+    /** Shulkers die ik vulde en die nog ergens neergezet staan (in deze dimensie). */
+    List<Shulkers.Rec> placedPackets(String dim) {
+        var out = new ArrayList<Shulkers.Rec>();
+        for (var r : data.shulkers.values()) if (r.plek().equals("neergezet") && r.dim().equals(dim) && data.pakketten.contains(r.id())) out.add(r);
+        return out;
+    }
     /** Pakketten die voor deze schematic gevuld zijn. */
     List<Shulkers.Rec> packetsFor(String naam) {
         var out = new ArrayList<Shulkers.Rec>();
