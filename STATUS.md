@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.7
+
+Testronde 4 op 0.15.65.6:
+- Cobblestone farm compleet: 433 items in 7 shulkers, in 1 u 56 min.
+  - Er waren nog 10 ingrepen nodig: brandstof, opslag, de weg terug uit de nether en tellen.
+- 4 cobweb in 4,5 min (was 23 min).
+- Geen gevechten gehad, dus verdedigen en vluchten zijn nog niet getest.
+
+Deze versie fixt de ingrepen. Nog in het spel te testen.
+
 ## 2026-12-25 testronde 4, minen en terugweg (nog geen versie)
 
 - Shears bijna op: hij haalt of craft nieuwe, bij leaves en bij cobweb.

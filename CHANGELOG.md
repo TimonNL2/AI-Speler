@@ -2,6 +2,19 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.7
+
+Fixes uit testronde 4:
+- Inventory vol en nergens een kist met plek: hij gooit puin weg dat niet op de lijst staat, in plaats van eindeloos te zoeken.
+- Wat de lopende lijst nodig heeft (bv. water buckets), legt hij bij een volle inventory niet meer weg.
+- Een lijst die in de nether begint, gaat eerst door het portaal terug en begint dan thuis.
+- Oven: ruim genoeg brandstof in één keer, en tot drie keer opnieuw halen.
+- Een stilstaande smelter: zijn eigen invoer haalt hij er weer uit.
+- Shears: bijna kapot betekent nieuwe halen of maken.
+- Terug uit de nether: eerst vliegen, dan zijn eigen spoor, dan een gang.
+- Quartz ore telt mee voor quartz. Silk Touch gebruikt hij als laatste keus.
+- Uit een gang loopt hij zijn eigen trap op.
+
 ## 0.15.65.6
 
 - Coach grijpt niet in terwijl hij op de smelter wacht.
