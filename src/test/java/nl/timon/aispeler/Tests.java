@@ -1101,6 +1101,7 @@ public class Tests {
         ok("minecraft:birch_log".equals(Resources.blockFor("minecraft:birch_log")) && "minecraft:stone".equals(Resources.blockFor("minecraft:cobblestone"))
             && "minecraft:andesite".equals(Resources.blockFor("minecraft:andesite")) && Resources.blockFor("minecraft:iron_ingot") == null && Resources.blockFor("minecraft:stripped_oak_log") == null
             && Resources.per("minecraft:clay_ball") == 4, "wat hij zelf kan halen");
+        ok("minecraft:sheep".equals(Resources.blockFor("minecraft:white_wool")) && "white".equals(Sheep.color("minecraft:white_wool")) && Sheep.color("minecraft:string") == null, "wool: wilde schapen scheren");
         ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("minecraft:quartz")) && Resources.NETHER.contains(Resources.blockFor("minecraft:quartz"))
             && !Resources.NETHER.contains(Resources.blockFor("minecraft:andesite")), "quartz haalt hij uit de nether");
         {   // Kaart: een muur in de weg, de vliegroute gaat eromheen.

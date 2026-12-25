@@ -74,6 +74,8 @@ final class Crafting {
             if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.matches(".*(eyeblossom|torchflower|pitcher_plant|wither_rose).*") && avail.getOrDefault(i, 0) == 0))) score += 3000;
             // Leather uit rabbit hide (4 per stuk, niet in huis): liever leather zelf, uit je kisten (gezien 25-12: "ik mis 56x rabbit_hide").
             if (r.result().equals("minecraft:leather") && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:rabbit_hide")) && avail.getOrDefault("minecraft:rabbit_hide", 0) < 4) score += 3000;
+            // White wool uit string alleen als die string er is: anders schapen scheren (gezien 25-12: "ik mis 47x string" voor beds).
+            if (r.result().equals("minecraft:white_wool") && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:string")) && avail.getOrDefault("minecraft:string", 0) < 4) score += 3000;
             // Wool verven alleen als het moet: voor een painting of bed is elke wool goed (gezien 25-12: dyes voor lime/magenta wool).
             if (r.result().endsWith("_wool") && !r.result().equals("minecraft:white_wool") && r.cells().stream().anyMatch(cl -> cl.stream().anyMatch(i -> i.endsWith("_dye")))) score += 3000;
             // Iron: is er niets van in huis, dan raw iron, want dat kan hij zelf minen.

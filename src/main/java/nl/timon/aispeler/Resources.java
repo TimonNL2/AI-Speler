@@ -27,6 +27,7 @@ final class Resources {
             case "obsidian" -> "minecraft:obsidian"; // water over een lavaplas, vanaf vaste grond
             case "oak_leaves", "birch_leaves", "spruce_leaves", "jungle_leaves", "acacia_leaves", "dark_oak_leaves", "mangrove_leaves", "cherry_leaves", "pale_oak_leaves", "azalea_leaves" -> "minecraft:" + id; // met shears
             case "cobweb" -> "minecraft:cobweb"; // met shears uit een mineshaft
+            case "white_wool", "black_wool", "gray_wool", "light_gray_wool", "brown_wool" -> "minecraft:sheep"; // wilde schapen scheren (zie Sheep)
             case "ink_sac" -> "minecraft:squid"; // geen blok: wilde squids slaan (zie Squids)
             case "powder_snow_bucket" -> "minecraft:powder_snow"; // met een lege bucket scheppen
             case "bamboo" -> "minecraft:bamboo";
@@ -187,6 +188,7 @@ final class Resources {
         java.util.function.IntSupplier left = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (s0[0] < 0 || have < s0[0]) s0[0] = have; return Math.max(1, n - (have - s0[0])); };
         left.getAsInt();
         boolean over = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:overworld");
+        if (block.equals("minecraft:sheep")) return AiSpeler.digAllowed() ? Sheep.obtain(item, n) : null;
         if (block.equals("minecraft:squid")) return AiSpeler.digAllowed() ? Squids.obtain(item, n) : null;
         if (List.of("minecraft:lava", "minecraft:water", "minecraft:obsidian", "minecraft:cobweb").contains(block)) {
             if (!AiSpeler.digAllowed() || !over && !block.endsWith("lava")) return null;
