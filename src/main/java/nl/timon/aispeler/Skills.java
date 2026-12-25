@@ -1662,6 +1662,9 @@ final class Skills {
                     int top = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ());
                     if (top - pos.getY() > 10 && Math.abs(p.getBlockY() - pos.getY()) > 6) continue;
                     if (Memory.current != null && Memory.current.forbidden(c.level.dimension().identifier().toString(), pos.getX(), pos.getY(), pos.getZ())) continue;
+                    // Een onbekende kist ver van alles wat ik van jou ken (een dorp): niet. Gezien 25-12: 's nachts volle lava buckets in
+                    // dorpskisten gelegd, en daar aangevallen.
+                    if (known.apply(pos) == null && Memory.current != null && !nearKnown(c, pos)) continue;
                     String lb = labelOf.apply(pos);
                     double sc;
                     if (lb.equals("opslag")) sc = score(Math.sqrt(d2), known.apply(pos), ours, phase);
@@ -1676,6 +1679,11 @@ final class Skills {
                 }
             }
             return best;
+        }
+        private static boolean nearKnown(Minecraft c, BlockPos pos) {
+            String dim = c.level.dimension().identifier().toString();
+            for (var ch : Memory.current.chests()) if (ch.dim().equals(dim) && Math.abs(ch.x() - pos.getX()) <= 32 && Math.abs(ch.z() - pos.getZ()) <= 32 && Math.abs(ch.y() - pos.getY()) <= 16 && !(ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ())) return true;
+            return false;
         }
         /** Ken ik binnen de straal een andere (niet volle) kist waar dit item al in zit? */
         private boolean elsewhere(Minecraft c, String id) {

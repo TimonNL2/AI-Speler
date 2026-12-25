@@ -48,11 +48,18 @@ final class Stations {
         return best;
     }
 
+    static boolean hopperAt(Minecraft c, BlockPos q) {
+        for (var d : net.minecraft.core.Direction.values()) if (World.id(c.level.getBlockState(q.relative(d))).equals("minecraft:hopper")) return true;
+        return !c.level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.minecart.MinecartHopper.class, new net.minecraft.world.phys.AABB(q.below()).inflate(.5)).isEmpty();
+    }
     static BlockPos find(Minecraft c, String block, int r) {
         var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
         var m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) for (int dy = -6; dy <= 6; dy++) for (int dz = -r; dz <= r; dz++) {
             if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals(block)) continue;
+            // Een oven met een hopper erboven, eronder of ernaast hoort bij een machine van jou: het resultaat zakt meteen weg
+            // (gezien 25-12: glass verdween in timons kist, "Oven deed 15 s niets", 0 van 104).
+            if ((block.endsWith("furnace") || block.endsWith("smoker")) && hopperAt(c, m.immutable())) continue;
             double d = m.distSqr(p);
             if (d < bd) { bd = d; best = m.immutable(); }
         }
