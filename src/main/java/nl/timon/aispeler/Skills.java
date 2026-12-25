@@ -3508,7 +3508,10 @@ final class Skills {
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
             look(c, best.getBoundingBox().getCenter(), 4);
-            if (bd > 3.0 * 3.0) {
+            // Heb ik hem in het vizier, dan is hij binnen bereik: meteen slaan. Een creeper gaat binnen 3 blokken sissen, dus niet wachten tot hij
+            // tegen mij aan staat; elke klap duwt hem weer weg.
+            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
+            if (bd > 3.0 * 3.0 && !onMob) {
                 // Komt hij niet naar mij toe (een schutter, of een zombie die iets anders zoekt): erheen als dat veilig kan. Lukt het na 6 s niet, dan door met het werk.
                 boolean go = !(best instanceof net.minecraft.world.entity.monster.Creeper) && (best instanceof net.minecraft.world.entity.monster.RangedAttackMob || far > 30) && p.onGround() && Math.abs(best.getY() - p.getY()) < 1.5 && !World.hot(c.level, p.blockPosition()) && !World.hot(c.level, best.blockPosition());
                 h.hold(c, Hands.Key.VOORUIT, go);
@@ -3516,7 +3519,6 @@ final class Skills {
                 return Status.BUSY;
             }
             h.hold(c, Hands.Key.VOORUIT, false); far = 0; // wacht tot hij dichtbij is, niet achter hem aan rennen
-            boolean onMob = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == best;
             if (onMob && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
             return Status.BUSY;
         }

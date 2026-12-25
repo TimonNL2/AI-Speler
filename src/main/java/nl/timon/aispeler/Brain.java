@@ -397,6 +397,7 @@ public final class Brain {
     /** Taken waarbij ik juist stil hoor te staan (xp-farm, enchanten, anvil, ruilen), ook als ze in een grotere taak zitten
      * (gezien 23-12: in de xp-farm tilde "loskomen" hem elke 10 s 4 blokken omhoog, weg van de mobs). */
     static boolean stationary(Skills.Task run) {
+        if (run instanceof Creepers.Away) return true;
         String t = run.titel();
         return t.contains("xp-farm") || t.contains("Enchanten") || t.contains("Anvil") || t.contains("Ruilen") || t.contains("Smithing") || t.contains("Grindstone") || t.contains("Op de plek gaan staan");
     }
@@ -608,7 +609,21 @@ public final class Brain {
         // Veiligheid eerst.
         // Weinig levens of een creeper: weg van de mobs, eten en daarna verder. Alleen stoppen als dat net niet hielp.
         boolean fleeing = extra.peek() instanceof Skills.Flee;
-        if (!fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && c.gui.screen() == null && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
+        // Een creeper bij iets gebouwds: niet afwachten maar hem er weglokken (25-12: de helft van je smelter opgeblazen). Ook als ik daar
+        // hang te wachten, met een kist open of al aan het vechten ben.
+        boolean luring = extra.peek() instanceof Creepers.Away;
+        if (!fleeing && !luring && tickNo++ % 5 == 0 && dim.equals("minecraft:overworld") && !p.isSleeping() && !p.isInLava() && !p.isUnderWater() && !DigOut.deep(c)
+            && Skills.Fly.canFly(c) && System.currentTimeMillis() - Creepers.Away.ended > 5000 && !mobFarm(p)) {
+            var cr = Creepers.danger(c);
+            if (cr != null) {
+                Log.d("VEILIG", "creeper op " + (int) cr.distanceTo(p) + " blokken bij iets gebouwds: ik lok hem weg"); hands.releaseAll(c);
+                if (extra.peek() instanceof Skills.Defend) extra.pop();
+                // Kist dicht: straks opent hij hem zelf weer en gaat verder.
+                if (c.gui.screen() instanceof AbstractContainerScreen<?>) { Hands.closeScreen(c); var was = extra.peek() != null ? extra.peek() : task; if (was != null) was.reset(); }
+                extra.push(new Creepers.Away(cr)); luring = true;
+            }
+        }
+        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && c.gui.screen() == null && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             if (Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); extra.push(new Skills.Flee()); fleeing = true;
@@ -662,7 +677,7 @@ public final class Brain {
         Hands.fallback(c);
 
         // Bijzaken: mobs die mij aanvallen eerst verjagen (timon 23-12: hij werd aangevallen en deed niets terug).
-        if (!(extra.peek() instanceof Skills.Defend) && !(extra.peek() instanceof Skills.Flee) && defendWait-- <= 0) {
+        if (!(extra.peek() instanceof Skills.Defend) && !(extra.peek() instanceof Skills.Flee) && !(extra.peek() instanceof Creepers.Away) && defendWait-- <= 0) {
             defendWait = 5;
             // Vlak bij lava eerder reageren: een klap duwt mij er zo in. Dan eerst een stuk van de lava af en daar vechten.
             boolean edge = p.onGround() && World.hot(c.level, p.blockPosition());
@@ -912,6 +927,13 @@ public final class Brain {
         if (!act(c, run, a, "De speler vroeg het")) return false;
         coach.taught(key, a); watch.reset(); Log.d("MEEKIJKEN", "van de speler: " + a.id + " bij " + key);
         return true;
+    }
+    private int tickNo;
+    /** In een mob farm horen creepers erbij: daar niet weglokken. */
+    private boolean mobFarm(net.minecraft.world.entity.player.Player p) {
+        var doing = extra.peek() != null ? extra.peek() : task;
+        return doing instanceof Skills.UseSpot || doing instanceof Skills.Repair || memory != null && memory.places().entrySet().stream().anyMatch(e -> e.getValue().dim().equals(dim)
+            && e.getKey().toLowerCase(Locale.ROOT).matches(".*(xp|mob|creeper).*") && p.blockPosition().distSqr(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z())) < 32 * 32);
     }
     static boolean notHere(String why) { return why.matches("(?i)(in de nether niets gevonden: )?geen (vrijliggend |powder snow |[a-z_ ]*boom ).*"); }
     private boolean act(Minecraft c, Skills.Task run, Coach.Act a, String why) {

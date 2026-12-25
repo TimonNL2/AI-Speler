@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 creepers bij gebouwen (nog geen versie)
+
+- Aanleiding: de helft van de smelter opgeblazen terwijl de bot er 's nachts stil naast hing. Vliegend verdedigde hij zich nooit.
+- Nieuw (`Creepers.java`): komt een creeper binnen 12 blokken bij iets gebouwds, dan gaat hij omhoog, lokt hem naar open grond (minstens 10 blokken vrij) en vecht daar. Lukt dat niet, dan blijft hij 40 blokken hoog tot de creeper weg is.
+- Vechten: slaat zodra een mob binnen bereik is in plaats van te wachten tot hij vlakbij staat.
+- Grens: alleen tijdens een opdracht en als hij kan vliegen. Zonder opdracht of op pauze doet hij niets.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 testronde 8, cobwebs en gaten (nog geen versie)
 
 - Cobwebs: een plek waar hij niet bij komt, of die zijn AI overslaat, slaat hij de hele sessie over (24 blokken eromheen). Na 8 minuten of 3 keer vast ook. Eerst mineshafts tot 70 blokken diep, pas daarna diepere.
