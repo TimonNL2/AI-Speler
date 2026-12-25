@@ -128,6 +128,9 @@ final class Skills {
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Resources.Kit.spare(s)) continue;
             // Een bijna versleten tool niet voor zachte blokken die ook met de hand gaan (gezien 25-12: bamboo met een sword, 84 schade in 40 s).
             if (s.isDamageableItem() && worn(s.getMaxDamage(), s.getDamageValue()) && !state.requiresCorrectToolForDrops() && state.getBlock().defaultDestroyTime() <= 1.0f) continue;
+            // Het sword is om te vechten: geen blokken mee breken (2 schade per blok; gezien 25-12: sword 356 -> 841 van 1561 voor ~130
+            // bamboo). Cobweb voor string is de uitzondering. Bamboo gaat met de axe.
+            if (!nood && Workbench.id(s).endsWith("_sword") && !World.id(state).equals("minecraft:cobweb")) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
