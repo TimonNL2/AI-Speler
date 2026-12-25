@@ -715,8 +715,19 @@ final class Gather implements Skills.Task {
             if (plan.missing().isEmpty() && Crafting.slots(hold, Gather::stackSize) <= free + slotsOf(c, hold) - (needShulker ? 2 : 1)) break;
             n = plan.missing().isEmpty() ? n / 2 : n - Math.max(1, n / 4);
         }
+        // Past alleen een klein deel omdat er iets ontbreekt dat ik zelf kan halen (hout voor sticks): eerst dat halen, dan de
+        // rest in één keer (gezien 25-12: item frames per stuk, met voor elke frame een netherreis voor 1 leather).
+        int fitN = n; var fitPlan = plan;
+        if (n > 0 && n < rest && n <= Math.max(1, rest / 2)) {
+            var full = planFor(c, item, rest, needChest, have);
+            if (!full.missing().isEmpty() && toObtain(full, obtainTries.keySet()).keySet().stream().anyMatch(k -> obtainTries.getOrDefault(k, 0) == 0)) {
+                Log.d("GATHER", "item " + item + ": portie " + n + " van " + rest + " is te klein, eerst zelf halen: " + Log.items(full.missing()));
+                n = 0;
+            }
+        }
+        portion:
         if (n <= 0 || plan == null) {
-            var p = Crafting.plan(Map.of(item, rest), have, recipes);
+            var p = Crafting.plan(Map.of(item, rest), have, noBambooSticks(recipes, have));
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
@@ -746,7 +757,7 @@ final class Gather implements Skills.Task {
                 if (nb != null) {
                     var remain = new LinkedHashMap<String, Integer>();
                     for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
-                    var all = Crafting.plan(remain, have, recipes);
+                    var all = Crafting.plan(remain, have, noBambooSticks(recipes, have));
                     // Dezelfde sleutels als toObtain (quartz, niet nether_quartz_ore; ice, niet packed_ice): anders was het
                     // totaal 0 en vloog hij voor 9 quartz, waarna obtainTries de tweede reis (368 observers) blokkeerde.
                     int tot = totalFor(all, m.getKey());
@@ -804,6 +815,7 @@ final class Gather implements Skills.Task {
                 obtainCounts.clear(); var inv0 = inventory(c); for (var k : obtainTries.keySet()) obtainCounts.put(k, inv0.getOrDefault(k, 0));
                 return Skills.Status.BUSY;
             }
+            if (fitN > 0 && fitPlan != null && fitPlan.missing().isEmpty()) { n = fitN; plan = fitPlan; break portion; } // niets te halen: dan toch de kleine portie
             // Geen plek in mijn inventaris: eerst wegleggen wat niet voor deze opdracht is (in een opslagkist).
             // Per item opnieuw tellen (gezien 25-12: na drie keer eerder op de dag "past niet" met 9 vrije vakken).
             if (!item.equals(clearsFor)) { clearsFor = item; clears = 0; }
