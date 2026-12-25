@@ -1027,6 +1027,10 @@ public class Tests {
         ok(all.get("minecraft:stone_bricks").stream().anyMatch(r -> r.kind().equals(Recipes.CUT)), "steenzaag");
         ok(all.get("minecraft:stone").stream().anyMatch(r -> r.kind().equals(Recipes.SMELT) && r.cells().get(0).contains("minecraft:cobblestone")), "steen uit keien smelten");
         ok(all.containsKey("minecraft:redstone_torch") && all.containsKey("minecraft:observer") && all.containsKey("minecraft:sticky_piston"), "redstone-onderdelen");
+        var stp = Crafting.plan(Map.of("minecraft:stripped_dark_oak_wood", 3), new HashMap<>(Map.of("minecraft:dark_oak_log", 8)), all);
+        ok(stp.missing().isEmpty() && stp.steps().stream().anyMatch(st -> st.recipe().kind().equals(Recipes.STRIP)), "stripped wood met een axe: " + stp);
+        var bd = Crafting.plan(Map.of("minecraft:black_dye", 4), new HashMap<>(Map.of("minecraft:ink_sac", 10)), all);
+        ok(bd.missing().isEmpty(), "black dye uit ink sac: " + bd);
         // Kist A + B uit de test van 19:43.
         var have = new HashMap<String, Integer>(Map.of("minecraft:oak_planks", 6, "minecraft:oak_slab", 6, "minecraft:iron_ingot", 213, "minecraft:stick", 5,
             "minecraft:redstone", 202, "minecraft:activator_rail", 5, "minecraft:cobblestone", 0, "minecraft:stone", 70, "minecraft:acacia_log", 3));

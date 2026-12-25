@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.9
+
+- Grote smelter: na het vullen blijft hij in de buurt tot het klaar is (timon: anders breken de carpet dupers). Hij gaat niet meer intussen iets anders doen.
+- Een stilstaande smelter onthoudt hij nu ook na een herstart van het spel (aispeler/smelter-stil.txt).
+- Lege shulkers uit de doelkist van een andere lijst (zoals "slime farm") pakt hij niet meer.
+- Black dye: wither roses tellen niet als voorraad, dus hij kiest het recept met ink sac.
+- Stripped logs en wood: hij zet de log neer, stript hem met een axe (nooit netherite), hakt hem en raapt hem op.
+
 ## 0.15.65.8
 
 - Op de terugweg uit de nether langs zijn eigen spoor stopte de opdracht met een fout (Index 3 out of bounds in Routes.thin). Dat is opgelost: zo'n spoor loopt hij nu gewoon terug.

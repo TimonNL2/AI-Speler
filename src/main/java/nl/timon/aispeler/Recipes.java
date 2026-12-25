@@ -12,7 +12,7 @@ import java.util.*;
  * oven en steenzaag. Gelezen uit de gegevens die in het spel zitten (data/minecraft/recipe en de item-tags),
  * dus ze kloppen altijd met deze Minecraft-versie. Het lezen zelf is puur tekstwerk, zodat het te testen is. */
 final class Recipes {
-    static final String CRAFT = "craft", SMELT = "smelt", CUT = "cut";
+    static final String CRAFT = "craft", SMELT = "smelt", CUT = "cut", STRIP = "strip";
 
     /** recipeJson: bestandsnaam → inhoud; tagJson: tagnaam (zonder #, bv. minecraft:planks) → inhoud. */
     static Map<String, List<Crafting.Recipe>> parse(Map<String, String> recipeJson, Map<String, String> tagJson) {
@@ -28,11 +28,19 @@ final class Recipes {
                 if (r != null) out.computeIfAbsent(r.result(), k -> new ArrayList<>()).add(r);
             } catch (RuntimeException ignored) { /* vreemd recept: overslaan */ }
         }
+        // Strippen met een axe: log of wood neerzetten, rechtsklikken, weer hakken (gezien 25-12: stripped_dark_oak_wood kon hij niet maken).
+        for (String w : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"))
+            for (String k : List.of("_log", "_wood")) strip(out, w + k);
+        for (String w : List.of("crimson", "warped")) for (String k : List.of("_stem", "_hyphae")) strip(out, w + k);
+        strip(out, "bamboo_block");
         // Werkbank eerst, dan steenzaag, dan oven: craften is het snelst.
         for (var l : out.values()) l.sort(Comparator.comparingInt(r -> switch (r.kind()) { case CRAFT -> 0; case CUT -> 1; default -> 2; }));
         return out;
     }
 
+    private static void strip(Map<String, List<Crafting.Recipe>> out, String from) {
+        out.computeIfAbsent("minecraft:stripped_" + from, k -> new ArrayList<>()).add(new Crafting.Recipe("minecraft:stripped_" + from, 1, 1, 1, List.of(List.of("minecraft:" + from)), STRIP));
+    }
     private static Crafting.Recipe recipe(JsonObject o, Map<String, JsonObject> tags, Map<String, List<String>> cache) {
         String type = o.get("type").getAsString().replace("minecraft:", "");
         String result; int count = 1;

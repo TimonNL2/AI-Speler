@@ -369,7 +369,11 @@ final class Gather implements Skills.Task {
         if (source(ch)) return true;
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
         if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p) || memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
-        String r = Memory.role(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()));
+        String lb = memory.label(ch.dim(), ch.x(), ch.y(), ch.z());
+        // De doelkist van een andere lijst blijft heel, ook de lege shulkers erin (gezien 25-12: 9 lege white shulker boxes
+        // uit "slime farm" gebruikt, terwijl die zelf op die lijst stonden).
+        if (lb != null && !lb.isBlank() && !Memory.labelIn(lb, storeIn) && memory.targets().contains(lb.strip().toLowerCase(java.util.Locale.ROOT))) return false;
+        String r = Memory.role(lb);
         return !r.equals("invoer") && !r.equals("niet aanraken");
     }
     static final int FAR = 2000;
@@ -387,6 +391,7 @@ final class Gather implements Skills.Task {
     private Map<String, Integer> available(Minecraft c) { return available(c, true); }
     private Map<String, Integer> available(Minecraft c, boolean nether) {
         var m = inventory(c);
+        for (var g : GUARDED) if (guarded(g)) m.remove(g); // ook niet de wither roses die ik toevallig bij me heb
         for (var ch : memory.chests()) {
             if (!source(ch) || !nether && (netherSource(ch) || far(ch))) continue;
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
@@ -395,8 +400,8 @@ final class Gather implements Skills.Task {
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
                 // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
                 if (k.endsWith("shulker_box")) return;
-                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); if (!freshSkip(id)) m.merge(id, Math.max(0, memory.shulkerStock(ch, id) - memory.enchantedIn(ch, id, true)), Integer::sum); return; }
-                if (freshSkip(k)) return;
+                if (k.endsWith("@shulker")) { String id = k.substring(0, k.length() - 8); if (!freshSkip(id) && !guarded(id)) m.merge(id, Math.max(0, memory.shulkerStock(ch, id) - memory.enchantedIn(ch, id, true)), Integer::sum); return; }
+                if (freshSkip(k) || guarded(k)) return; // wither roses: dan kiest het recept ink sac (gezien 25-12: black dye bleef weg)
                 if (!k.contains("#") && !k.contains(":leeg")) m.merge(k, Math.max(0, v - memory.enchantedIn(ch, k, false)), Integer::sum); }); // jouw items met enchants zijn geen voorraad
         }
         return m;
@@ -828,7 +833,9 @@ final class Gather implements Skills.Task {
     }
     private Stations.MachineSmelt smelt(Crafting.Step st, Stations.Machine mach, boolean more) {
         var t = new Stations.MachineSmelt(st, mach);
-        if (more && filling == null) { t.defer = true; filling = t; }
+        // Niet meer weggaan terwijl de smelter bezig is (timon 25-12: "als hij spullen erin doet moet hij in de buurt blijven
+        // anders dan breken de dupers"). Hij wacht dus bij de smelter tot het klaar is.
+        if (false && more && filling == null) { t.defer = true; filling = t; }
         return t;
     }
     /** Volgorde binnen "kan meteen": wat gesmolten moet worden eerst, dan draait de smelter terwijl hij de rest doet. */

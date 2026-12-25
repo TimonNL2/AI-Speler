@@ -2,6 +2,21 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.9
+
+- Veranderd:
+  - de bot blijft bij de grote smelter tot die klaar is;
+  - hij onthoudt een stilstaande smelter na een herstart;
+  - de doelkisten van andere lijsten blijven heel, ook hun lege shulkers;
+  - black dye maakt hij via ink sac;
+  - hij kan logs strippen met een axe.
+- Getest: alleen met de controles in Build (660 geslaagd).
+- Nog in het spel testen:
+  - strippen;
+  - de smelter na een herstart;
+  - wachten bij de smelter;
+  - een hele lijst zonder hulp.
+
 ## 2026-12-25 0.15.65.8
 
 Testronde 5 op 0.15.65.7: "auto shulker loader 2x2" (27 soorten, 336 items), 24 van 27 in 52 min. Bij het verzamelen was geen hulp nodig.

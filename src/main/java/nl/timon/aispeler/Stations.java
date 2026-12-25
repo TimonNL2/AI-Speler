@@ -18,6 +18,7 @@ final class Stations {
         return switch (s.recipe().kind()) {
             case Recipes.SMELT -> new Smelt(s);
             case Recipes.CUT -> new Cut(s);
+            case Recipes.STRIP -> new Strip(s);
             default -> new Workbench.Craft(s);
         };
     }
@@ -184,6 +185,63 @@ final class Stations {
     }
 
     /** De steenzaag: steen erin, het juiste recept aanklikken, resultaat eruit. */
+    /** Strippen met een axe: een log (of wood) naast me neerzetten, met de axe rechtsklikken, hakken en oprapen. Per stuk. */
+    static final class Strip implements Skills.Task {
+        final String in, out; final int want; private int start = -1, fails, phase; private net.minecraft.core.BlockPos spot; private Skills.Task sub; private Skills.ToHotbar fetch;
+        Strip(Crafting.Step s) { in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
+        public String titel() { return "Strippen: " + out.replace("minecraft:", "") + " (" + got() + "/" + want + ")"; }
+        private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(net.minecraft.client.Minecraft.getInstance(), Skills.item(out)) - start); }
+        public void reset() { sub = null; fetch = null; phase = 0; spot = null; }
+        private net.minecraft.core.BlockPos pick(net.minecraft.client.Minecraft c) {
+            var me = c.player.blockPosition();
+            for (int r = 2; r <= 3; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                var q = me.offset(dx, 0, dz);
+                if (c.level.getBlockState(q).isAir() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), net.minecraft.core.Direction.UP) && !World.hot(c.level, q)) return q;
+            }
+            return null;
+        }
+        public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) {
+            if (start < 0) start = Skills.count(c, Skills.item(out));
+            if (got() >= want) return Skills.Status.done("");
+            if (fails > 4) return Skills.Status.fail("Strippen lukte niet (" + got() + "/" + want + " " + out.replace("minecraft:", "") + ").");
+            if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; if (s.state() == Skills.State.MISLUKT) fails++; return Skills.Status.BUSY; }
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) return s;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) { Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++; phase = 0; spot = null; return Skills.Status.BUSY; }
+                phase++;
+                if (phase == 3) { phase = 0; spot = null; }
+                return Skills.Status.BUSY;
+            }
+            switch (phase) {
+                case 0 -> {
+                    if (Skills.count(c, Skills.item(in)) <= 0) return Skills.Status.fail("Ik heb geen " + in.replace("minecraft:", "") + " om te strippen.");
+                    spot = pick(c);
+                    if (spot == null) { fails++; return Skills.Status.fail("Geen plek om een log neer te zetten om te strippen."); }
+                    sub = new Skills.PlaceAt(spot, Skills.item(in), in.replace("minecraft:", "") + " om te strippen");
+                }
+                case 1 -> {
+                    var st = c.level.getBlockState(spot);
+                    int slot = -1; var inv = c.player.getInventory();
+                    for (int i = 0; i < 36; i++) { var it = inv.getItem(i); if (Workbench.id(it).endsWith("_axe") && !Skills.mine(it) && !GearSet.reserved(c, it)) { if (slot < 0 || i < 9 && slot >= 9) slot = i; } }
+                    if (slot < 0) return Skills.Status.fail("Ik heb geen axe om " + in.replace("minecraft:", "") + " te strippen.");
+                    if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
+                    if (World.id(st).equals(out)) { phase = 2; return Skills.Status.BUSY; }
+                    h.hotbar(c, slot);
+                    sub = new Skills.UseBlock(spot);
+                }
+                default -> {
+                    var p = spot;
+                    if (!World.id(c.level.getBlockState(p)).equals(out)) Log.d("STRIPPEN", "blok werd niet gestript: " + World.id(c.level.getBlockState(p)));
+                    sub = new Skills.Seq(List.of(Skills.area(p, p, bs -> !bs.isAir() && bs.getFluidState().isEmpty(), "Gestript blok hakken"), new Skills.Optional(new Skills.PickUp(p), "Oprapen")));
+                }
+            }
+            return Skills.Status.BUSY;
+        }
+    }
+
     static final class Cut extends Station {
         final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, scrolled, tries;
         Cut(Crafting.Step s) { super("minecraft:stonecutter", "steenzaag"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
@@ -253,7 +311,22 @@ final class Stations {
         /** Smelter + invoer die het laatst te traag ging: 20 minuten de gewone oven gebruiken (gezien op Stonehaven: 5 van 10
          * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
         static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Stilstand onthouden over een herstart heen (gezien 25-12: na een herstart vulde hij de stille smelter weer met 18 ore). */
+        private static java.nio.file.Path slowFile() {
+            try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("smelter-stil.txt"); } catch (Throwable t) { return null; } }
+        private static volatile boolean slowLoaded;
+        static void markSlow(Machine m, String in) {
+            SLOW.put(m.out() + "|" + in, System.currentTimeMillis());
+            var f = slowFile(); if (f == null) return;
+            try { var sb = new StringBuilder(); for (var e : SLOW.entrySet()) sb.append(e.getValue()).append(' ').append(e.getKey()).append('\n');
+                java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb); } catch (Exception e) { Log.d("SMELTER", "stilstand niet bewaard: " + e); }
+        }
+        private static void loadSlow() {
+            if (slowLoaded) return; slowLoaded = true; var f = slowFile(); if (f == null) return;
+            try { if (java.nio.file.Files.exists(f)) for (String l : java.nio.file.Files.readAllLines(f)) { int i = l.indexOf(' '); if (i > 0) SLOW.putIfAbsent(l.substring(i + 1), Long.parseLong(l.substring(0, i))); } } catch (Exception ignored) {}
+        }
         static boolean slow(Machine m, String in) {
+            loadSlow();
             // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).
             long now = System.currentTimeMillis(); String pre = m.out() + "|";
             for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 120 * 60_000L) return true;
@@ -314,7 +387,7 @@ final class Stations {
                 // 115x van eerder", dus de wachttijd begon telkens opnieuw en de gewone oven kwam nooit). Meteen naar een gewone oven.
                 if (p != null && System.currentTimeMillis() - p[1] > 150_000L) {
                     Log.d("SMELTER", "er zit al " + (System.currentTimeMillis() - p[1]) / 1000 + " s " + p[0] + "x in de smelter zonder uitvoer: hij staat stil, de rest doe ik in een gewone oven");
-                    SLOW.put(m.out() + "|" + in, System.currentTimeMillis()); PENDING.remove(m.out());
+                    markSlow(m, in); PENDING.remove(m.out());
                     // Eerst mijn invoer terug uit de invoerkist (gezien 25-12: 115 sand bleef erin, de oven kreeg een portie van 7).
                     stalled = true;
                     sub = new Skills.Chest(m.in(), true, Skills.item(in), (int) Math.min(p[0], 27 * 64), "Mijn " + in.replace("minecraft:", "") + " terug uit de smelter");
@@ -384,7 +457,7 @@ final class Stations {
                     return Skills.Status.BUSY;
                 }
                 Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
-                SLOW.put(m.out() + "|" + in, now); PENDING.remove(m.out());
+                markSlow(m, in); PENDING.remove(m.out());
                 // Niets uitgekomen: mijn invoer weer uit de invoerkist (gezien 25-12: 249 sand bleef in de smelter, hij ging nieuw graven).
                 if (got == 0 && !stalled && putTotal > 0) { stalled = true; sub = new Skills.Chest(m.in(), true, Skills.item(in), putTotal, "Mijn " + in.replace("minecraft:", "") + " terug uit de smelter"); return Skills.Status.BUSY; }
                 return got > 0 ? Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + ".")
