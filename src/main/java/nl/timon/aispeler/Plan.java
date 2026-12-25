@@ -79,8 +79,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     /** Alle items van de Litematica-schematic verzamelen en craften, elk in een eigen nieuwe kist. */
     /** Een eigen lijst losse items in één opdracht, in shulkers in de kist met dit label. vers: niets uit je voorraad, alles zelf halen. */
-    record Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers) implements Step {
-        public String titel() { return "Verzamel " + items.size() + " soorten" + (vers ? " (vers)" : "") + " in kist " + kist; }
+    record Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers, boolean los) implements Step {
+        Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers) { this(items, kist, vers, false); }
+        public String titel() { return "Verzamel " + items.size() + " soorten" + (vers ? " (vers)" : "") + (los ? " (los)" : "") + " in kist " + kist; }
     }
     /** keer: hoe vaak de schematic ("5x de waystone"); 1 = gewoon. */
     record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist, int keer) implements Step {
@@ -455,7 +456,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** "verzamel 4 warped_stem, 8 moss_block en 16 clay in kist test vers": een lijst van minstens twee items, of null. */
     static Lijst quickList(String text) {
         String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]$", "");
-        var m = java.util.regex.Pattern.compile("^(?:kan je |kun je |wil je )?(?:verzamel|haal)(?:en)? (.+?)(?: in (?:de )?kist (?:met (?:het )?label )?\"?([a-z0-9 _-]+?)\"?)?( vers| zelf)?$").matcher(t);
+        var m = java.util.regex.Pattern.compile("^(?:kan je |kun je |wil je )?(?:verzamel|haal)(?:en)? (.+?)(?: in (?:de )?kist (?:met (?:het )?label )?\"?([a-z0-9 _-]+?)\"?)?( vers| zelf)?$").matcher(t.replaceAll(" (los|zonder shulkers)\\b", ""));
         if (!m.matches()) return null;
         var items = new java.util.LinkedHashMap<String, Integer>();
         for (var part : m.group(1).split("\\s*(?:,|\\ben\\b)\\s*")) {
@@ -469,7 +470,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         // Eén soort mag ook, als er een kist bij staat (gezien 24-12: "verzamel 64 sand in kist t1 vers" ging naar het taalmodel
         // en dat zocht een plek "t1 vers").
         if (items.size() < 2 && m.group(2) == null) return null;
-        return new Lijst(items, m.group(2) == null ? "test" : m.group(2).strip(), m.group(3) != null);
+        // "los" of "zonder shulkers": alles los in de kist, geen shulkerboxes nodig (gezien 26-12: shells op, en lijsten konden niet).
+        boolean los = t.matches(".* (los|zonder shulkers)\\b.*");
+        return new Lijst(items, m.group(2) == null ? "test" : m.group(2).strip(), m.group(3) != null, los);
     }
     /** "verzamel 20 clay_ball", "haal 64 sand", "hak 32 oak logs": iets uit de wereld (of je kisten) halen, of null. Gezien: het
      * taalmodel maakte hier alleen "ga naar clay" van en zei toen "Klaar". */

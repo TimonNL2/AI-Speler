@@ -1954,8 +1954,8 @@ public final class Brain {
                 memory.target(l.kist());
                 var want = new LinkedHashMap<String, Integer>();
                 l.items().forEach((k, v) -> want.put("minecraft:" + k, v));
-                say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + ", in shulkers in de kist \"" + l.kist() + "\".");
-                var g = new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, true, "", l.kist());
+                say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + (l.los() ? ", los in de kist \"" : ", in shulkers in de kist \"") + l.kist() + "\".");
+                var g = l.los() ? new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, false, l.kist()) : new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, true, "", l.kist());
                 g.fresh = l.vers();
                 yield withStore(c, g);
             }

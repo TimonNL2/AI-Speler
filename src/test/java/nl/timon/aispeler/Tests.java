@@ -230,6 +230,8 @@ public class Tests {
         var lj = Plan.quickList("verzamel 4 warped_stem, 8 moss, 16 clay en 2 powder_snow_bucket in kist test vers");
         ok(lj != null && lj.items().size() == 4 && lj.items().get("clay_ball") == 16 && lj.items().get("moss_block") == 8 && lj.kist().equals("test") && lj.vers(), "lijst-opdracht met kist en vers");
         ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
+        var los = Plan.quickList("verzamel 6 white_bed, 8 torch in kist test17 vers los");
+        ok(los != null && los.los() && los.vers() && los.kist().equals("test17") && los.items().size() == 2 && !lj.los(), "lijst los in de kist");
         var qz = Plan.parse("{\"stappen\":[{\"actie\":\"mine_erts\",\"item\":\"quartz\",\"aantal\":900}]}", c);
         ok(qz.steps().get(0) instanceof Plan.Maak m && m.item().equals("quartz") && m.aantal() == 900, "mine_erts quartz wordt verzamelen, geen diamond");
         var dig = Plan.parse("{\"stappen\":[{\"actie\":\"graaf_gebied\",\"van\":[0,60,0],\"tot\":[9,55,9],\"blok\":\"minecraft:stone\"}]}", c);
