@@ -3506,7 +3506,8 @@ final class Skills {
                 if (spot != null) turn(c, spot.yaw(), spot.pitch(), 1.5); // jouw kijkrichting in de farm
                 if (++idle > 20 * 60) {
                     // Twee keer op rij niets: de farm geeft nu niets (uit, mob switch). 10 minuten niet opnieuw, en het jou zeggen.
-                    if (++dryTries >= 2) { dryUntil = System.currentTimeMillis() + 10 * 60_000; dryTries = 0; }
+                    // Ook na één keer even niet opnieuw (gezien 25-12: terug naar het werk en 2,5 min later weer naar de lege farm).
+                    if (++dryTries >= 2) { dryUntil = System.currentTimeMillis() + 10 * 60_000; dryTries = 0; } else dryUntil = System.currentTimeMillis() + 5 * 60_000;
                     return Status.fail("Geen mobs in de xp-farm gezien. Staat de farm aan en sta ik op de goede plek?");
                 }
                 return Status.BUSY;

@@ -72,6 +72,10 @@ final class Crafting {
             if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.contains("bamboo")))) score += 1;
             // Zeldzame bloemen die hij niet zelf vindt: liever de andere weg (gezien 25-12: gray dye via closed_eyeblossom i.p.v. black + white).
             if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.matches(".*(eyeblossom|torchflower|pitcher_plant|wither_rose).*") && avail.getOrDefault(i, 0) == 0))) score += 3000;
+            // Leather uit rabbit hide (4 per stuk, niet in huis): liever leather zelf, uit je kisten (gezien 25-12: "ik mis 56x rabbit_hide").
+            if (r.result().equals("minecraft:leather") && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:rabbit_hide")) && avail.getOrDefault("minecraft:rabbit_hide", 0) < 4) score += 3000;
+            // Wool verven alleen als het moet: voor een painting of bed is elke wool goed (gezien 25-12: dyes voor lime/magenta wool).
+            if (r.result().endsWith("_wool") && !r.result().equals("minecraft:white_wool") && r.cells().stream().anyMatch(cl -> cl.stream().anyMatch(i -> i.endsWith("_dye")))) score += 3000;
             // Iron: is er niets van in huis, dan raw iron, want dat kan hij zelf minen.
             if (score >= 1000 && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:raw_iron"))) score -= 500;
             if (score < bestScore) { bestScore = score; best = r; }
@@ -110,6 +114,8 @@ final class Crafting {
     private static String pick(List<String> cell, int qty, Map<String, Integer> avail, Map<String, List<Recipe>> recipes, Set<String> stack, int depth) {
         String best = null; int most = 0;
         for (var i : cell) { int a = avail.getOrDefault(i, 0); if (a >= qty) return i; if (a > most) { most = a; best = i; } }
+        // Elke kleur wool is goed: de kleur die er het meest is, anders white (nooit verven; zie choose).
+        if (cell.size() > 4 && cell.stream().allMatch(i -> i.endsWith("_wool"))) return best != null ? best : cell.contains("minecraft:white_wool") ? "minecraft:white_wool" : cell.getFirst();
         if (cell.size() > 1 && depth < 4) {
             for (var i : cell) {
                 if (stack.contains(i) || !recipes.containsKey(i)) continue;
