@@ -106,6 +106,8 @@ public class Tests {
         mem.verboden("wither skeleton", "minecraft:the_nether", 100, 64, 100, 20, 1); mem.chest("minecraft:the_nether", 110, 64, 100, "minecraft:red_shulker_box", Map.of("minecraft:obsidian", 64), 1); mem.chest(o, 5, 64, 5, "minecraft:chest", Map.of("minecraft:stone", 64), 1); mem.label(o, 5, 64, 5, "slime farm");
         ok(mem.forbidden("minecraft:the_nether", 110, 64, 100) && !mem.forbidden("minecraft:the_nether", 130, 64, 100) && !mem.forbidden(o, 100, 64, 100), "afblijven met eigen straal");
         ok(mem.chests().stream().noneMatch(ch -> ch.dim().endsWith("nether") && mem.mayTake(ch)), "shulkers daar niet pakken");
+        mem.target("klaar"); mem.blijfAf("Slime Farm"); var terugAf = Memory.fromJson(mem.toJson());
+        ok(terugAf.afblijven().equals(List.of("kist slime farm", "plek wither")) && terugAf.chests().stream().noneMatch(terugAf::mayTake) && terugAf.untarget("slime farm") && terugAf.afblijven().size() == 1, "afblijven noemt alleen wat de speler zei: " + terugAf.afblijven()); mem.untarget("slime farm");
         mem.target("slime farm"); ok(mem.chests().stream().noneMatch(mem::mayTake) && mem.untarget("Slime Farm") && mem.chests().stream().anyMatch(mem::mayTake), "kist met label afblijven en weer vrijgeven");
         ok(Memory.fromJson(mem.toJson()).forbidden("minecraft:the_nether", 81, 64, 100) && !Memory.fromJson(mem.toJson()).forbidden("minecraft:the_nether", 79, 64, 100), "straal onthouden");
     }

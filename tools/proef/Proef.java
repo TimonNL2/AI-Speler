@@ -65,7 +65,7 @@ public final class Proef {
         new Zin("kan je zo als je klaar bent ff 3 stacks bread uit base1 halen", PUMPKIN + LEEG, List.of("\"wanneer\":\"erna\"", "bread", "192"), List.of("\"op\":\"stop\"", "in_plaats_van")),
         new Zin("hoeveel van die lijst heb je nou eigenlijk al en hoelang duurt het nog", PUMPKIN + LEEG, List.of("31", "\"doe\":\\[\\]"), List.of("\"op\":\"")),
         new Zin("wil je de smelter temp schem 2 keer halen en in de kist smelter dingen stoppen. observers hoeft niet die heb ik nog", NIETS, List.of("smelter temp", "\"keer\":2", "\"kist\":\"smelter dingen\"", "overslaan.*observer"), List.of("\"op\":\"stop\"")),
-        new Zin("de slime farm mag je de spullen weer van gebruiken hoor", NIETS + "Uit kisten met deze labels pak je niets (klaargezet voor de speler): slime farm\n", List.of("mag_weer.*slime farm"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "\"op\":\"afblijven\"")),
+        new Zin("de slime farm mag je de spullen weer van gebruiken hoor", NIETS + "Hier moet je van de speler afblijven: kist slime farm\n", List.of("mag_weer.*slime farm"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"", "\"op\":\"afblijven\"")),
         new Zin("je staat nu al een tijdje tegen een muur aan te vliegen man", PUMPKIN + LEEG, List.of("andere_aanpak"), List.of("\"op\":\"stop\"", "\"op\":\"opdracht\"")),
         new Zin("koop ff 12 bows bij die villagers van mij", NIETS, List.of("\"koop\"", "\"bow\"", "12"), List.of("\"op\":\"stop\"")),
         new Zin("die observers mag je straks doen, pak nu eerst ff 2 stacks torches voor me", PUMPKIN + LEEG, List.of("torch", "128", "\"wanneer\":\"nu\""), List.of("\"op\":\"stop\"", "in_plaats_van", "overslaan")),
