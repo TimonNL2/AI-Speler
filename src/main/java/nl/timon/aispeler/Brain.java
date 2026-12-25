@@ -2030,6 +2030,9 @@ public final class Brain {
             case Plan.Koop kp -> new Stations.Trade("minecraft:" + kp.enchant(), kp.level(), kp.aantal(), placeLike("villager", "librarian", "trading", "handel"));
             case Plan.Gang g -> new Resources.TunnelTo(new BlockPos(g.x(), g.y(), g.z()));
             case Plan.Opruimen o -> storeTask(c);
+            // Eerst naar base1: van ver weg ziet hij daar geen shulkers of vlakke grond (gezien 25-12 vanaf de xp farm: "0 shulkers").
+            case Plan.BaseOpruimen o when home() != null && c.player.blockPosition().distSqr(home()) > 48 * 48 ->
+                new Skills.Seq(List.of(Skills.travel(c, home(), "base1"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());

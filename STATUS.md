@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 17:40, 0.15.65.32
+
+- Veranderd: base opruimen begint met naar base1 vliegen. Nog testen in het spel.
+
 ## 2026-12-25 17:35, 0.15.65.31
 
 - Veranderd: Pak met plek checkt doelkist/niet aanraken. Getest in het spel op .30: Mending en repareren van alle tools in een opdracht (17:15-17:28), wachten bij de smelter tot het eind. Gezien: 64 iron ingots uit "materials" via coördinaten van het taalmodel (teruggelegd).

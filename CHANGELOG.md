@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.32
+
+- "@ai ruim de base op" vliegt eerst naar base1 als hij ver weg is.
+
 ## 0.15.65.31
 
 - "Haal uit kist" met coördinaten of een naam pakt nooit uit een doelkist (zoals "materials") of een kist met "niet aanraken", ook niet als het taalmodel die kist kiest.
