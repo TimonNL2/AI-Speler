@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.1
+
+Testronde 1 op 0.15.65 (laptop, alt):
+- Zonder hulp gelukt: 64 sand (270 s), 16 pumpkin seeds (180 s), 2 lava buckets vanaf vaste grond, en timons eigen zin met de waystone-schematic (14/16 in 675 s; alleen waxed copper ontbrak).
+- Fouten A t/m M staan in de fixlijst van de testronde. Deze versie fixt ze, behalve:
+  - K: netherreizen per item;
+  - F: "Het recept gaf niets".
+
+Nog in het spel te testen: alles uit deze versie, plus de vijf checks voor praten en leren.
+
 ## 2026-12-25 fixes testronde 1, bewegen en zoeken (nog geen versie)
 
 - Cobweb: het zoeken naar een gang ging eerst de hele oppervlakte af (`Dig.Route` met gewicht 1). Nu recht op het doel af, vanaf een plek zonder water, sand of gravel.

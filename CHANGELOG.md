@@ -2,6 +2,32 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.1
+
+Alles van vannacht in één versie: fixes uit testronde 1, praten met de bot en leren uit video's.
+
+**Lijsten en schematics**
+- "haal de materials van de schematic X en stop alles in shulkerboxen en stop de shulker boxen in de kist materials" begint meteen, zonder "ja". Schematicnamen mogen spaties en een apostrof hebben.
+- "5x de schematic X" haalt de materialen vijf keer.
+- "gebruik B in plaats van A" (of "vervang A door B") werkt ook tijdens een lopende lijst.
+- Een lijst met één soort mag nu ook, als je er een kist bij noemt.
+- Bij het smelten legt hij zijn eigen grondstof niet meer weg.
+- Shulkers en kisten om spullen in te doen haalt hij ook bij "vers" uit je voorraad.
+- Begint een opdracht ver van je base (binnen 1000 blokken), dan gaat hij eerst naar je base.
+- Logs uit een kist op afstand haalt hij in één rit voor de hele lijst.
+- "ga naar de nether" gaat naar het portaal, niet naar een waypoint dat er maar half zo heet.
+
+**Bewegen en verzamelen**
+- Cobweb, obsidian (water op lava, vanaf vaste grond), lava buckets en water buckets kan hij nu zelf halen.
+- Geen eindeloos zoeken meer aan een oever.
+- Hij verdedigt zich tegen mobs, en bij lava loopt hij eerst weg.
+- Reizen voor biomes gaan nooit verder dan 3000 blokken.
+
+**Praten en leren**
+- Meerdere opdrachten in één bericht, en bijsturen tijdens een lijst.
+- "hoe ver ben je" geeft meteen de aantallen.
+- Leren uit een video via de webpagina. Zie docs/VIDEOLEREN.md.
+
 ## 0.15.65
 
 - 0.15.64 en 0.15.63.1 samen in één versie. Zie de twee stukken hieronder.
