@@ -81,7 +81,8 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return "Materialen van " + (keer > 1 ? keer + "x " : "") + (naam.isEmpty() ? "de schematic" : "schematic " + naam) + " verzamelen en craften"
             + (!shulkerLabel.isEmpty() ? ", in de " + (shulkers ? "shulkers" : "kisten") + " met label \"" + shulkerLabel + "\"" : shulkers ? ", in shulkerboxen" : "")
             + (!kist.isEmpty() ? ", daarna de gevulde shulkers in de kist \"" + kist + "\"" : ""); }
-        @Override public boolean risico() { return true; }
+        /** Met een naam begint hij meteen (timon 24-12: gewoon zeggen en hij doet het, zonder "ja"). Zonder naam eerst vragen. */
+        @Override public boolean risico() { return naam.isBlank(); }
     }
     /** "craft alle items van deze schematic" */
     static boolean quickMaterials(String text) {

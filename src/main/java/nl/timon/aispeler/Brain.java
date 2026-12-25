@@ -539,8 +539,12 @@ public final class Brain {
             int other = 0; for (var e : ch.items().entrySet()) if (!e.getKey().equals(want) && !e.getKey().contains("@")) other += e.getValue();
             if (other < 1500) return null;
             var mc = Minecraft.getInstance();
+            // Alleen wegleggen wat uit die kist kwam, nooit mijn eigen grondstof (gezien 25-12: 107 sand weggelegd vlak voor het
+            // smelten, daarna "Ik heb geen sand om te smelten", twee van twee keer).
+            var fromChest = new HashSet<>(ch.items().keySet());
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> outOnly = st -> { String id = itemId(st); return fromChest.contains(id) && !id.equals(want) && (Gather.current == null || !Gather.current.wants(id)); };
             return new Skills.Seq(List.of(new Skills.Chest(pos, true, st -> !itemId(st).equals(want), Math.min(other, 20 * 64), "Uitvoerkist leeghalen"),
-                storeTask(mc, st -> !itemId(st).equals(want))));
+                storeTask(mc, outOnly)));
         };
         if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
             if (memory == null || st.isEmpty()) return true;

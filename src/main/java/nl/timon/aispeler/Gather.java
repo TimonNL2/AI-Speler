@@ -179,7 +179,10 @@ final class Gather implements Skills.Task {
     private int clears; private String clearsFor = "";
     /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
     boolean fresh;
-    private boolean freshSkip(String id) { return fresh && (wants(id) || Resources.blockFor(id) != null); }
+    /** Bij "vers" geldt het alleen voor de lijst zelf, niet voor shulkers en kisten om het in te doen (gezien 25-12: "geen lege
+     * shulkerbox meer, ik kan er geen maken" met 352 shulker shells in de kist, en "geen kist: mist 2x oak_log"). */
+    private boolean infra;
+    private boolean freshSkip(String id) { return fresh && !infra && (wants(id) || Resources.blockFor(id) != null); }
     private int silkFetches;
     private boolean lastPass;
     /** Kist waar ik een Silk Touch tool uit leende: aan het eind van de opdracht leg ik hem daar terug. */
@@ -397,7 +400,30 @@ final class Gather implements Skills.Task {
         return m;
     }
 
+    /** Ver van je base (base1/base/basis) maar binnen 1000 blokken: eerst daarheen, dan pas beginnen. Gezien 25-12: een opdracht die
+     * in een veld begon zette de shulker daar neer. */
+    private Skills.Task homeTrip; private boolean homed;
+    private BlockPos home() {
+        for (var n : List.of("base1", "base", "basis", "thuis", "home")) {
+            var p = memory.place(n);
+            if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z());
+        }
+        return null;
+    }
     public Skills.Status tick(Minecraft c, Hands h) {
+        if (recipes == null && !homed) {
+            homed = true;
+            var hm = home(); var me = c.player.blockPosition();
+            if (hm != null && c.level.dimension().identifier().toString().equals(dim)) {
+                double d = Math.sqrt(hm.distSqr(me));
+                if (d > 64 && d < 1000) { homeTrip = new Skills.Go(hm, "je base"); Log.d("GATHER", "eerst naar je base (" + (int) d + " blokken)"); say.accept("Eerst ga ik naar je base, daar zet ik de spullen neer."); }
+            }
+        }
+        if (homeTrip != null) {
+            var hs = homeTrip.tick(c, h);
+            if (hs.state() == Skills.State.BEZIG || hs.state() == Skills.State.OPSLAG_NODIG) return hs;
+            homeTrip = null;
+        }
         if (recipes == null) start(c);
         // In een andere wereld dan de opdracht (bv. na een mislukte netherreis): eerst terug door het portaal, nergens
         // anders heen (gezien: hij vloog in de nether naar de plek van een kist uit de overworld).
@@ -727,16 +753,20 @@ final class Gather implements Skills.Task {
             var from = memory.chests().stream().filter(ch -> (label.isEmpty() ? emptySource(ch) : source(ch))
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
-            if (from == null && label.isEmpty() && shulkerCrafts < 6 && shulkerCraftFails < 4) {
+            if (from == null && label.isEmpty() && shulkerCrafts < 30 && shulkerCraftFails < 4) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
-                var noBoxes = new HashMap<>(have); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
+                infra = true;
+                var noBoxes = new HashMap<>(available(c, false)); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
                 var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
+                infra = false;
                 if (sp.missing().isEmpty() && !sp.steps().isEmpty()) {
+                    infra = true;
                     shulkerCrafts++;
                     Log.d("GATHER", "geen lege shulker meer: ik craft er een");
                     say.accept("Ik heb geen lege shulkerbox meer, dus ik maak er een.");
                     var inv2 = inventory(c);
                     for (var r : sp.raw().entrySet()) { int nd = r.getValue() - inv2.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, tasks); }
+                    infra = false;
                     for (var st : sp.steps()) tasks.add(Stations.step(st));
                     batch = new Skills.Seq(tasks); batchItem = null; fetching = false; craftingShulker = true;
                     return Skills.Status.BUSY;
@@ -925,6 +955,10 @@ final class Gather implements Skills.Task {
     /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 4) return null;
+        infra = true;
+        try { return newChest0(c, get); } finally { infra = false; }
+    }
+    private List<Skills.Task> newChest0(Minecraft c, List<Skills.Task> get) {
         var spot = spot(c);
         if (spot == null) { Log.d("GATHER", "geen plek voor een nieuwe kist \"" + storeIn + "\""); return null; }
         if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
@@ -1165,8 +1199,17 @@ final class Gather implements Skills.Task {
         for (var s : srcs) {
             if (need <= 0) return;
             var at = new BlockPos(s.ch().x(), s.ch().y(), s.ch().z());
-            int take = Math.min(need, s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id));
-            if (far(s.ch())) tasks.add(Resources.cruise(at, "je kist op afstand"));
+            int stock = s.sh() ? memory.shulkerStock(s.ch(), id) : s.ch().items().get(id);
+            int take = Math.min(need, stock);
+            if (far(s.ch())) {
+                // Ver weg (je tree farm): in één keer genoeg voor de rest van de lijst (gezien 25-12: vier vluchten voor 6, 6, 6 en
+                // 1 logs, zes van de elf minuten).
+                int all = Math.max(need, restRaw(c, id));
+                int fits = Math.max(0, Skills.free(c) - 3) * stackSize(id);
+                int more = Math.min(stock, Math.min(all, fits));
+                if (more > take) { Log.d("GATHER", "kist op afstand: " + more + "x " + id + " in één keer (nu " + need + " nodig)"); take = more; }
+                tasks.add(Resources.cruise(at, "je kist op afstand"));
+            }
             tasks.add(s.sh() ? Skills.fromShulker(at, id, take) : new Skills.Chest(at, true, Skills.item(id), take, "Ophalen: " + take + "x " + id.replace("minecraft:", "")));
             need -= take;
         }
@@ -1178,6 +1221,16 @@ final class Gather implements Skills.Task {
             if (part.isEmpty() || Resources.portal(c, roof) == null) continue;
             need = netherTrip(id, need, new ArrayList<>(part), roof, tasks);
         }
+    }
+    /** Hoeveel van deze grondstof de rest van de lijst nog nodig heeft (wat er niet al ligt). */
+    private int restRaw(Minecraft c, String id) {
+        try {
+            var remain = new LinkedHashMap<String, Integer>();
+            for (var en : items) { if (skip.contains(en.getKey())) continue; int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
+            if (remain.isEmpty()) return 0;
+            var inv = inventory(c); inv.remove(id);
+            return Crafting.plan(remain, inv, recipes).raw().getOrDefault(id, 0);
+        } catch (RuntimeException e) { return 0; }
     }
     /** Spullen die jij in je eigen shulkers bewaart (wither roses) gebruik ik niet als grondstof, alleen als ze zelf op de lijst
      * staan (gezien 24-12: twee keer 7 wither roses uit timons shulker gehaald voor black dye). */
