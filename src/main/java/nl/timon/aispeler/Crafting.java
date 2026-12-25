@@ -60,6 +60,8 @@ final class Crafting {
         if (options.size() == 1) {
             var o = options.getFirst(); var cells = o.cells().stream().filter(cl -> !cl.isEmpty()).toList();
             // Alleen uit een blok te halen (diamond block) en dat blok heb ik niet: dan mist het item zelf.
+            // Leather alleen uit rabbit hide die ik heb (4 per stuk): anders mist leather zelf en haalt hij het uit je kisten.
+            if (o.result().equals("minecraft:leather") && avail.getOrDefault("minecraft:rabbit_hide", 0) < 4) return null;
             return o.count() >= 9 && cells.size() == 1 && cells.getFirst().stream().allMatch(i -> avail.getOrDefault(i, 0) == 0) ? null : o;
         }
         Recipe best = null; long bestScore = Long.MAX_VALUE;

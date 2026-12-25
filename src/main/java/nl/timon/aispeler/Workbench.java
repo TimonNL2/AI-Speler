@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
         private net.minecraft.core.BlockPos toTable, spotWas; private int misses;
         private static final Map<BlockPos, Long> NOSPOT = new java.util.concurrent.ConcurrentHashMap<>();
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
@@ -108,6 +108,21 @@ final class Workbench {
                 NOSPOT.values().removeIf(at -> System.currentTimeMillis() - at > 60_000);
                 var spot = Skills.tableSpot(c, NOSPOT.keySet());
                 if (spot == null && !dugNiche && Resources.Kit.below(c)) { dugNiche = true; sub = Skills.niche(c); if (sub != null) { Log.d("CRAFT", "geen plek voor de werkbank: ik hak er een in de wand"); return Skills.Status.BUSY; } }
+                // Hoog in de lucht (gezien 25-12: na een creeper weglokken bleef hij hangen, en drie items mislukten): eerst naar de
+                // grond eronder, dan opnieuw zoeken.
+                if (spot == null && downs < 2) {
+                    var p0 = c.player.blockPosition();
+                    for (int d = 1; d < 80; d++) {
+                        var q = p0.below(d); var st = c.level.getBlockState(q);
+                        if (!st.getFluidState().isEmpty()) break; // water of lava: niet hier
+                        if (st.isFaceSturdy(c.level, q, net.minecraft.core.Direction.UP) && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.above(2)).isAir()) {
+                            if (d <= 2) break; // ik sta al op de grond
+                            downs++; Log.d("CRAFT", "geen plek voor de werkbank in de lucht: eerst naar de grond op " + q.above().toShortString());
+                            sub = new Skills.Optional(new Skills.Seq(List.of(new Skills.Go(q.above(), "de grond"), new Skills.Optional(new Skills.Land(), "Landen"))), "Naar de grond");
+                            return Skills.Status.BUSY;
+                        }
+                    }
+                }
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());
                 spotWas = spot.immutable(); sub = new Skills.Optional(new Skills.PlaceAt(spot, Skills.item("crafting_table"), "werkbank"), "Werkbank neerzetten");

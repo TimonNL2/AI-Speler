@@ -655,6 +655,7 @@ final class Resources {
             else return null;
             n.waitT = System.currentTimeMillis(); return n;
         }
+        private int farRetries;
         private Skills.Status enter(Minecraft c, Hands h, BlockPos at0, boolean toNether) {
             if (dim(c).equals("minecraft:the_nether") != toNether) expectT = System.currentTimeMillis();
             if (toNether && dim(c).equals("minecraft:overworld")) {
@@ -667,6 +668,10 @@ final class Resources {
             if (System.currentTimeMillis() - waitT > 20_000) {
                 // Werkt dit portaal niet (gezien: het portaal in je box stond uit, een leeg frame), dan het deze sessie
                 // niet meer kiezen; dan haalt hij het ergens anders (dirt in je box in plaats van op het netherdak).
+                // Alleen als ik er echt in stond: weggelokt door een creeper is geen kapot portaal (gezien 25-12: daarna geen nether meer).
+                boolean inside = at != null && c.player.blockPosition().distSqr(at) <= 9 || c.player.blockPosition().distSqr(at0) <= 9;
+                if (!inside && farRetries++ < 2) { Log.d("NETHER", "niet in het portaal na 20 s (weggelokt?): opnieuw erheen"); waitT = System.currentTimeMillis(); sub = null; return Skills.Status.BUSY; }
+                if (!inside) { Skills.Walk.stop(c, h); return Skills.Status.fail("Ik kwam niet bij het portaal."); }
                 if (toNether && home != null) { DEAD.add(home.immutable()); Log.d("NETHER", "portaal bij " + home.toShortString() + " werkt niet; ik kies het niet meer"); }
                 Skills.Walk.stop(c, h); return Skills.Status.fail("Het portaal bracht me niet " + (toNether ? "naar de nether." : "terug.")); }
             // Uitstappen en opnieuw in: na 6 s in het portaal zonder dat er iets gebeurt (gezien: ruim 3 minuten stil
