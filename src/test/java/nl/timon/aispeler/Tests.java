@@ -1457,6 +1457,13 @@ public class Tests {
         ok(Creepers.go(4, 1, 1) && Creepers.go(11, 0, 2) && !Creepers.go(11, 0, 1) && !Creepers.go(9, .8, 3) && !Creepers.go(13, 0, 9), "creeper: weg als hij dichtbij is of als ik stil hang, niet bij voorbijvliegen");
         ok(Creepers.score(28, 0, 8, 0) > Creepers.score(-28, 0, 8, 0) && Creepers.score(28, 0, 8, 0) > Creepers.score(46, 0, 8, 0), "creeper: weglokken naar zijn eigen kant");
         ok(World.tall(1.5) && !World.tall(1) && !World.tall(.5) && !World.tall(.9375), "een fence of wall telt als muur, niet als vloer");
+        ok(Plan.mendOrder("zet mending op je tools") instanceof Plan.MendingOp && Plan.mendOrder("Zet mending op je eigen tools en repareer ze.") instanceof Plan.MendingOp && Plan.mendOrder("repareer") instanceof Plan.Repareer
+            && Plan.mendOrder("repareer je tools bij de xp farm") instanceof Plan.Repareer && Plan.mendOrder("repareer de brug") == null && Plan.mendOrder("zet mending op mijn helmet") == null, "zet mending op je tools, repareer je tools");
+        var mt = List.of(new MendTools.Tool("minecraft:diamond_pickaxe", Map.of("minecraft:fortune", 3), 900, 1), new MendTools.Tool("minecraft:diamond_pickaxe", Map.of("minecraft:silk_touch", 1), 900, 1), new MendTools.Tool("minecraft:diamond_pickaxe", Map.of(), 1500, 0),
+            new MendTools.Tool("minecraft:diamond_sword", Map.of("minecraft:mending", 1), 10, 1), new MendTools.Tool("minecraft:diamond_sword", Map.of(), 1500, 0), new MendTools.Tool("minecraft:netherite_axe", Map.of(), 2000, 0),
+            new MendTools.Tool("minecraft:bow", Map.of(), 300, 0), new MendTools.Tool("minecraft:diamond_shovel", Map.of(), 300, 63), new MendTools.Tool("minecraft:diamond_axe", Map.of(), 300, 0), new MendTools.Tool("minecraft:diamond_axe", Map.of(), 700, 0));
+        ok(MendTools.pick(mt).equals(List.of(0, 1, 9, 6)), "Mending: van elke soort de beste, niet op netherite, te dure of al goede tools");
+        ok(MendTools.cost(5, 0, 18) == 108 && MendTools.cost(2, 5, 18) == 36 && MendTools.afford(5, 0, 18, 60) == 2 && MendTools.afford(5, 0, 18, 20) == 0, "Mending: emeralds voor books en bookshelves");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

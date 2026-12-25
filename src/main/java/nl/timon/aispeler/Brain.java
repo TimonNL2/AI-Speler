@@ -503,6 +503,7 @@ public final class Brain {
     }
     /** Mag ik hieruit pakken: jouw regels, en geen lava of vuur vlakbij. */
     private boolean takeOk(Memory.Chest ch) {
+        if (MendTools.ownOnly()) return false; // Mending op zijn eigen tools: alleen met wat hij zelf mined of koopt (timon 25-12)
         if (!memory.mayTake(ch)) return false;
         var lvl = Minecraft.getInstance().level; var at = new BlockPos(ch.x(), ch.y(), ch.z());
         // Alleen te zien als dat stuk wereld geladen is; daarna onthouden (gezien: hij vloog er van 800 blocks ver weer heen).
@@ -1011,6 +1012,10 @@ public final class Brain {
         var back = c.player.blockPosition();
         if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
         var spot = memory.spot(farmName);
+        // In dezelfde reis ook de andere tools die al een flink stuk op zijn: scheelt straks weer een reis.
+        var more = new LinkedHashSet<net.minecraft.world.item.Item>();
+        for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (!s.isEmpty() && s.isDamageableItem() && !s.is(worst.getItem()) && Skills.mending(s) && !Skills.mine(s) && s.getDamageValue() > s.getMaxDamage() * .4) more.add(s.getItem()); }
+        for (var it : more) extra.push(new Skills.Repair(it, spot));
         extra.push(worstArmor != null && c.player.getItemBySlot(worstArmor) == worst ? new Skills.Repair(worstArmor, spot) : new Skills.Repair(worst.getItem(), spot));
         if (spot != null && spot.dim().equals(dim)) extra.push(new Skills.Assume(spot));
         extra.push(Skills.travel(c, new BlockPos(farm.x(), farm.y(), farm.z()), farmName));
@@ -1350,6 +1355,19 @@ public final class Brain {
     static boolean enoughNear(int near, int n) { return near > 0 && near * 4 >= n; }
     /** Naar de xp-farm en daar slaan tot ik dit level heb; null als ik geen xp-farm ken. */
     Skills.Task levelsTask(Minecraft c, int lv) {
+        var tasks = farmStand(c); if (tasks == null) return null;
+        tasks.add(Skills.Repair.levels(lv, farmSpot()));
+        return new Skills.Seq(tasks);
+    }
+    /** De opgenomen houding in de xp-farm in deze dimensie, of null. */
+    Memory.Spot farmSpot() {
+        for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { var s = memory.spot(e.getKey()); return s != null && s.dim().equals(dim) ? s : null; }
+        return null;
+    }
+    /** Waar ik in de xp-farm hoor te staan. */
+    net.minecraft.world.phys.Vec3 farmPoint() { var s = farmSpot(); return s != null ? new net.minecraft.world.phys.Vec3(s.x(), s.y(), s.z()) : net.minecraft.world.phys.Vec3.atBottomCenterOf(xpFarm()); }
+    /** De stappen om in de xp-farm op de goede plek te komen; null als ik geen xp-farm ken. */
+    List<Skills.Task> farmStand(Minecraft c) {
         Memory.Place farm = null; String farmName = null;
         for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) { farm = e.getValue(); farmName = e.getKey(); break; }
         if (farm == null) return null;
@@ -1370,8 +1388,7 @@ public final class Brain {
             Log.d("GEAR", "geen houding voor " + farmName + " bekend; ik ga precies op de plek staan");
             tasks.add(new Skills.Later("Op de plek", () -> Skills.Fly.to(Minecraft.getInstance(), farmPos.getX(), farmPos.getY(), farmPos.getZ(), "Op de plek in de xp farm").precise(.2)));
         }
-        tasks.add(Skills.Repair.levels(lv, spot));
-        return new Skills.Seq(tasks);
+        return tasks;
     }
     /** De dichtstbijzijnde kist die ik ken binnen r blokken waar ik in mag (om rommel in te leggen). */
     BlockPos chestNear(Minecraft c, int r) { return chestNear(c, r, Set.of()); }
@@ -1897,7 +1914,8 @@ public final class Brain {
                     : new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + outName).strict());
                 yield new Skills.Seq(vt);
             }
-            case Plan.Repareer r -> { repair(c, true); yield new Skills.Wait(0); }
+            case Plan.Repareer r -> new MendTools(this, true);
+            case Plan.MendingOp m -> new MendTools(this, false);
             case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));
             case Plan.EigenGear eg -> new Skills.Later(eg.titel(), () -> {
                 var mc = Minecraft.getInstance(); if (memory == null) return Skills.failing("Ik heb hier nog geen geheugen.");

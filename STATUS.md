@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 Mending op de eigen tools en alles repareren (nog geen versie)
+
+- Nieuwe opdracht "@ai zet mending op je tools" (`MendTools`): mined raw iron, smelt en verkoopt het, koopt bookshelves en Mending books, zet ze op zijn diamond tools en bow en repareert alles bij de xp farm. Zolang dit loopt pakt hij geen materiaal uit kisten. Uitzondering: het doorspoelen van de smelter mag cobblestone uit een kist halen.
+- "@ai repareer" doet nu alles met Mending in één bezoek, met de tool in de offhand en het sword in de hand. Automatisch repareren neemt andere tools mee die voor 40% op zijn, en kiest geen stuk zonder Mending meer.
+- "@ai maak diamond tools" haalt nog wel diamonds, lapis, books en emeralds uit bekende kisten.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.16
 
 Opruimen op 0.15.65.15:

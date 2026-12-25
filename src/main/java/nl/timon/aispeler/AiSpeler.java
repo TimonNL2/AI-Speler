@@ -1088,6 +1088,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (mineOrder != null) { start(c, new Plan(List.of(mineOrder), "", null)); return true; }
         Plan.Step ownStore = lastQuestion == null ? Plan.ownStoreOrder(text) : null;
         if (ownStore == null) ownStore = Plan.ownGearOrder(text);
+        if (ownStore == null && lastQuestion == null) ownStore = Plan.mendOrder(text);
         if (ownStore != null) { start(c, new Plan(List.of(ownStore), "", null)); return true; }
         try { var piece = lastQuestion == null ? Plan.pieceOrder(text) : null; if (piece != null) { start(c, new Plan(List.of(piece), "", null)); return true; } }
         catch (IllegalArgumentException e) { tell(e.getMessage()); return true; }

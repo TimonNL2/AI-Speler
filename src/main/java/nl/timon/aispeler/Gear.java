@@ -365,7 +365,7 @@ final class Gear implements Skills.Task {
         if (count(c, "minecraft:emerald") < cost && f("emeralds") < 2) { var t = b.emeraldsTask(c, cost); fails.merge("emeralds", t == null ? 2 : 1, Integer::sum); if (t != null) { start("emeralds halen", t); return true; } }
         if (count(c, "minecraft:book") < buy && f("books halen") < 2) { var t = b.fetchTask(c, "minecraft:book", buy - count(c, "minecraft:book")); fails.merge("books halen", 1, Integer::sum); if (t != null) { start("books halen", t); return true; } }
         // Een librarian verkoopt bookshelves; neerzetten en breken geeft 3 books per stuk. Sneller dan sugar cane en leather zoeken.
-        if (count(c, "minecraft:book") < buy && f("bookshelves") < 2 && count(c, "minecraft:emerald") >= SHELF_PRICE) { fails.merge("bookshelves", 1, Integer::sum); start("bookshelves", new Skills.Optional(shelves(c, (buy - count(c, "minecraft:book") + 2) / 3), "Bookshelves kopen")); return true; }
+        if (count(c, "minecraft:book") < buy && f("bookshelves") < 2 && count(c, "minecraft:emerald") >= SHELF_PRICE) { fails.merge("bookshelves", 1, Integer::sum); start("bookshelves", new Skills.Optional(shelves(b, c, (buy - count(c, "minecraft:book") + 2) / 3), "Bookshelves kopen")); return true; }
         // Geen kist met books bekend: zelf maken (3 paper en 1 leather).
         if (count(c, "minecraft:book") < buy && f("books maken") < 1) { fails.merge("books maken", 1, Integer::sum); start("books maken", new Skills.Optional(b.makeTask(c, new Plan.Maak("book", buy - count(c, "minecraft:book"))), "Books maken")); return true; }
         for (var g : groups.entrySet()) {
@@ -383,13 +383,13 @@ final class Gear implements Skills.Task {
     /** Wat een librarian ongeveer vraagt voor een bookshelf. */
     static final int SHELF_PRICE = 9;
     /** Bookshelves kopen, neerzetten en breken. */
-    private Skills.Task shelves(Minecraft c, int n) {
-        String shelf = "minecraft:bookshelf"; int had = count(c, shelf);
+    static Skills.Task shelves(Brain b, Minecraft c, int n) {
+        String shelf = "minecraft:bookshelf"; int had = Skills.count(c, Skills.item(shelf));
         var seq = new ArrayList<Skills.Task>();
         seq.add(new Skills.Optional(Stations.Trade.item(shelf, n, b.placeLike("villager", "librarian", "trading", "handel")), "Bookshelves kopen"));
         for (int k = 0; k < n; k++) seq.add(new Skills.Later("Bookshelf uit elkaar", () -> {
             var mc = Minecraft.getInstance();
-            if (count(mc, shelf) <= had) return new Skills.Wait(0);
+            if (Skills.count(mc, Skills.item(shelf)) <= had) return new Skills.Wait(0);
             var at = Skills.freeSpot(mc); if (at == null) return Skills.failing("Geen vrije plek voor een bookshelf.");
             return new Skills.Seq(List.of(new Skills.PlaceAt(at, Skills.item(shelf), "bookshelf"), new Skills.Later("Bookshelf breken", () -> {
                 var q = Skills.PlaceAt.MOVED.getOrDefault(at, at);

@@ -3382,7 +3382,7 @@ final class Skills {
         /** Levels halen in de xp-farm (voor enchanten): slaan tot ik dit level heb. */
         private int levels = -1;
         static Repair levels(int lv, Memory.Spot spot) { var r = new Repair((Item) null, spot); r.levels = lv; return r; }
-        public String titel() { return levels > 0 ? "Levels halen in de xp-farm (" + Minecraft.getInstance().player.experienceLevel + "/" + levels + ")" : "Repareren in de xp-farm (" + (armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
+        public String titel() { return levels > 0 ? "Levels halen in de xp-farm (" + Minecraft.getInstance().player.experienceLevel + "/" + levels + ")" : "Repareren in de xp-farm (" + (armor == net.minecraft.world.entity.EquipmentSlot.OFFHAND ? "tool in de offhand" : armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
         public void reset() { fetch = null; idle = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
@@ -3410,12 +3410,14 @@ final class Skills {
             if (armor != null) {
                 var a = p.getItemBySlot(armor);
                 if (a.isEmpty()) return Status.fail("De armor is weg.");
+                if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
                 if (repaired(a.getMaxDamage(), a.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Armor gerepareerd in de xp-farm."); }
                 int w = weapon(c);
+                if (w < 0 || !BuiltInRegistries.ITEM.getKey(inv.getItem(w).getItem()).getPath().endsWith("_sword")) for (int k = 9; k < 36; k++) if (!mine(inv.getItem(k)) && BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) { fetch = new ToHotbar(k); return Status.BUSY; }
                 if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
                 return hit(c, h);
             }
-            for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (s.is(item) && s.isDamageableItem() && (slot < 0 || s.getDamageValue() > inv.getItem(slot).getDamageValue())) slot = i; }
+            for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (s.is(item) && s.isDamageableItem() && mending(s) && (slot < 0 || s.getDamageValue() > inv.getItem(slot).getDamageValue())) slot = i; }
             if (slot < 0) return Status.fail("Het gereedschap is weg.");
             var stack = inv.getItem(slot);
             if (repaired(stack.getMaxDamage(), stack.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Gereedschap gerepareerd in de xp-farm."); }

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen {
+    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen {
         String titel();
         default boolean risico() { return false; }
     }
@@ -58,6 +58,15 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     }
     record Eet() implements Step {
         public String titel() { return "Eten"; }
+    }
+    /** Mending op de tools die de bot zelf gebruikt, alleen met wat hij zelf mined en koopt, en daarna alles repareren. */
+    record MendingOp() implements Step { public String titel() { return "Mending op mijn eigen tools en daarna repareren"; } }
+    /** "zet mending op je tools", "repareer je tools", of null. */
+    static Step mendOrder(String text) {
+        String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " ");
+        if (t.matches("(?:kan je |kun je |wil je )?(?:zet|doe|maak) (?:nu |eerst )?mending op (?:je|jouw|al je|alle) (?:eigen )?(?:tools|gereedschap|spullen)(?:,? (?:zetten )?en (?:daarna )?(?:repareer|repareren)(?: ze| alles)?)?")) return new MendingOp();
+        if (t.matches("(?:kan je |kun je |wil je |ga )?(?:nu |eerst )?(?:repareer|repareren)(?: (?:al |alle )?(?:je|jouw)?(?: eigen)? ?(?:tools|gereedschap|spullen|gear))?(?: (?:bij|in) de xp[ -]?farm)?")) return new Repareer();
+        return null;
     }
     record Repareer() implements Step {
         public String titel() { return "Gereedschap repareren in de xp-farm"; }
@@ -671,6 +680,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             }
             case "eet" -> new Eet();
             case "repareer", "repareren" -> new Repareer();
+            case "mending_op_tools" -> new MendingOp();
             case "mine_erts" -> { String it = string(s, "item", 40, true);
                 // Alleen diamond en lapis hebben een eigen mijnopdracht; de rest (quartz!) via verzamelen, anders werd
                 // "verzamel 900 quartz" ineens "Minen: 640x diamond".
