@@ -785,7 +785,8 @@ public final class Brain {
         // timon 23-12: "zorg dat hij blijft eten als de hunger low is". Bij 14 of minder (7 drumsticks) eten, steeds weer tot
         // het weer vol genoeg is; bij 6 of minder ook midden in een bijzaak.
         boolean hungry = food <= 14 || p.getHealth() < 18 && food < 20;
-        if (hungry && (extra.isEmpty() || food <= 6 && !(extra.peek() instanceof Skills.Eat)) && !(task instanceof Skills.Eat)) {
+        boolean eatPause = System.currentTimeMillis() - Skills.Eat.failT < (food <= 6 ? 10_000 : 60_000);
+        if (hungry && !eatPause && (extra.isEmpty() || food <= 6 && !(extra.peek() instanceof Skills.Eat)) && !(task instanceof Skills.Eat)) {
             if (Skills.count(c, Skills::food) > 0) extra.push(new Skills.Eat());
             else if (memory != null && System.currentTimeMillis() - foodFetch > 120_000) {
                 // Geen eten bij me: uit de dichtstbijzijnde kist die ik ken met eten erin.

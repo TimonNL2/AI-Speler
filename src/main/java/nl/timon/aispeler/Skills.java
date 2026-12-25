@@ -1821,12 +1821,14 @@ final class Skills {
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
         private int ticks, startFood = -1, dodge; private ToHotbar fetch;
+        /** Wanneer eten het laatst mislukte: dan even niet opnieuw (behalve bij echte honger). */
+        static volatile long failT;
         public String titel() { return "Eten"; }
         static boolean opens(Minecraft c, BlockPos pos) {
             var st = c.level.getBlockState(pos);
             if (c.level.getBlockEntity(pos) != null || World.usable(st)) return true;
             String id = World.id(st);
-            return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron).*");
+            return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron|redstone_ore|sweet_berry|cave_vines|flower_pot|jukebox|campfire|candle|beehive|bee_nest|bookshelf|decorated_pot|sign|jigsaw|command|structure).*");
         }
         public void reset() { ticks = 0; fetch = null; }
         public Status tick(Minecraft c, Hands h) {
@@ -1850,8 +1852,16 @@ final class Skills {
                 return Status.BUSY;
             }
             h.hold(c, Hands.Key.GEBRUIK, true);
-            if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 80) {
+            // Rechtsklik ingedrukt maar hij eet niet (het blok in het richtkruis vangt de klik, gezien 25-12: redstone ore in een gang,
+            // 40 keer "Eten lukte niet"): eerst recht naar de vloer kijken, dan naar het plafond, dan de lucht in de gang.
+            if (ticks > 10 && !p.isUsingItem() && ticks % 15 == 0) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
+                var e = p.getEyePosition(); var v = p.getLookAngle(); int k = ticks / 15 % 3;
+                look(c, k == 1 ? e.add(v.x * .1, -3, v.z * .1) : k == 2 ? e.add(v.x * .1, 3, v.z * .1) : e.add(-v.x * 3, 0, -v.z * 3), 4);
+            }
+            if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 120) {
+                h.hold(c, Hands.Key.GEBRUIK, false);
+                if (p.getFoodData().getFoodLevel() <= startFood) failT = System.currentTimeMillis();
                 return p.getFoodData().getFoodLevel() > startFood ? Status.done("Gegeten.") : Status.fail("Eten lukte niet.");
             }
             return Status.BUSY;

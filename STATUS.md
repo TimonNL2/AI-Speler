@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:10, 0.15.65.24
+
+- Veranderd: Eat ontwijkt klikbare blokken en pauzeert na mislukken. Gezien op .23: 40 keer "Eten lukte niet" tegen redstone ore. Nog testen: eten in een smalle gang, UITGANG op .23/.24.
+
 ## 2026-12-25 16:00, 0.15.65.23
 
 - Veranderd: DigOut voortgangswacht en te lange eigen weg overslaan. Getest in het spel op .22: emeralds-kist gevonden; vast in eigen mijn (springen tegen redstone ore). Nog testen: dit.
