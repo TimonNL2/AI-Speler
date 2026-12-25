@@ -917,7 +917,7 @@ public final class Brain {
     private boolean act(Minecraft c, Skills.Task run, Coach.Act a, String why) {
         switch (a) {
             case ANDERE_PLEK -> { if (!run.unstick(why)) return false; hands.releaseAll(c); }
-            case OVERSLAAN -> { if (!run.defer(why)) return false; hands.releaseAll(c); }
+            case OVERSLAAN -> { Wide.Webs.skipCurrent(); if (!run.defer(why)) return false; hands.releaseAll(c); }
             case OPNIEUW -> { hands.releaseAll(c); task = null; }
             case OPEN_RUIMTE -> { hands.releaseAll(c); run.reset(); extra.push(DigOut.best(c)); }
             case LOSKOMEN -> { hands.releaseAll(c); run.reset(); extra.push(new Skills.Unstuck()); }

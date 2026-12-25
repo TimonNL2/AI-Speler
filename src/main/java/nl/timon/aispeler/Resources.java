@@ -1098,7 +1098,7 @@ final class Resources {
         public void reset() { if (mine != null) mine.reset(); }
         /** In een gang op weg naar de ore komt er nog niets bij: dat telt niet als "het lukt niet" (gezien 24-12: halverwege de trap
          * naar diamond-diepte brak meekijken af en klom hij 44 blokken terug). Echt vastzitten merkt "op dezelfde plek" nog steeds. */
-        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null || shears != null ? -1 : have(c); }
+        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null || shears != null || escape != null ? -1 : have(c); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
             if (craft != null) { craft = null; craftWait = System.currentTimeMillis() + 60_000; return true; }
@@ -1117,8 +1117,18 @@ final class Resources {
             }
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
+        private Skills.Task escape; private BlockPos escapedAt;
+        /** Ik kom ergens niet bij: zit ik zelf in een gat, dan eerst daaruit en pas daarna plekken afstrepen. Eén keer per plek waar ik sta.
+         * Is er al ruimte om mij heen, dan is DigOut meteen klaar. */
+        private boolean escape(Minecraft c, Hands h, String why) {
+            var me = c.player.blockPosition();
+            if (debris() || DEEP.contains(block) || escapedAt != null && escapedAt.distSqr(me) < 12 * 12 || !Skills.Fly.canFly(c) || DigOut.hopeless(me)) return false;
+            escapedAt = me; Log.d("GRAVEN", "ik kom er niet bij (" + why + "): eerst kijken of ik in een gat zit");
+            Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null; approach = null; escape = DigOut.best(c); return true;
+        }
         public Skills.Status tick(Minecraft c, Hands h) {
             loadFire(c);
+            if (escape != null) { if (escape.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; escape = null; Skills.Mine.release(c, h); Skills.Fly.stop(c, h); return Skills.Status.BUSY; }
             if (oreItem(item, block)) oreT = System.currentTimeMillis();
             if (block.endsWith("_leaves")) {
                 Wide.leavesT = System.currentTimeMillis();
@@ -1274,6 +1284,7 @@ final class Resources {
                 var as = approach.tick(c, h);
                 if (as.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
                 approach = null;
+                if (as.state() == Skills.State.MISLUKT && escape(c, h, as.info())) return Skills.Status.BUSY;
                 if (as.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "kom niet bij vaste grond voor de ore (" + as.info() + "): die plek sla ik over"); mine = null; return Skills.Status.BUSY; }
             }
             // Opbrengst van het item zelf bijhouden (netherrack telt niet): te weinig, dan naar een ander stuk.
@@ -1291,6 +1302,7 @@ final class Resources {
             }
             var s = mine.tick(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return debris() && makeRoom(c) ? Skills.Status.BUSY : s;
+            if ((s.state() == Skills.State.MISLUKT || s.state() != Skills.State.BEZIG && mine.blocked) && escape(c, h, s.info())) return Skills.Status.BUSY;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
             if (s.state() != Skills.State.BEZIG && mine.blocked && !debris()) { gone.add(mine.blockedAt); Log.d("GRAVEN", "geen pad naar deze blokken: dit stuk (12 blokken) laat ik voorgoed"); }
             if (s.state() != Skills.State.BEZIG) {
@@ -1510,7 +1522,13 @@ final class Resources {
             boolean pass(Minecraft c, BlockPos q) {
                 return dig.computeIfAbsent(q.asLong(), k -> { var st = c.level.getBlockState(q); return st.isAir() ? !hotNear(c.level, q, 2) && !falling(c.level.getBlockState(q.above())) : diggable(c, q); });
             }
-            boolean floor(Minecraft c, BlockPos q) { var st = c.level.getBlockState(q.below()); return !st.isAir() && st.getFluidState().isEmpty(); }
+            /** Een vloer om op te lopen: geen rail, torch of cobweb (daar val ik doorheen) en geen fence of wall (anderhalf blok hoog; gezien
+             * 25-12: vast op een paal in een mineshaft). */
+            boolean floor(Minecraft c, BlockPos q) {
+                var st = c.level.getBlockState(q.below()); if (st.isAir() || !st.getFluidState().isEmpty()) return false;
+                var shape = st.getCollisionShape(c.level, q.below()); return !shape.isEmpty() && walkable(shape.max(Direction.Axis.Y));
+            }
+            static boolean walkable(double top) { return top >= .5 && top <= 1; }
             boolean done(BlockPos n) { return Math.abs(n.getX() - goal.getX()) + Math.abs(n.getZ() - goal.getZ()) == 1 && Math.abs(n.getY() - goal.getY()) <= 1; }
             /** 1: gevonden, 0: nog bezig, -1: geen route. */
             int step(Minecraft c, int budget) {

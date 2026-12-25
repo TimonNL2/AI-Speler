@@ -201,7 +201,15 @@ final class DigOut implements Skills.Task {
             // Vlak voor het hakken nog een keer kijken: lava kan intussen gestroomd zijn.
             for (var q : cells) if (!may(c, q)) { bad.add(q); again("niet veilig om te hakken bij " + q.toShortString()); return Skills.Status.BUSY; }
             if (cells.stream().anyMatch(bad::contains)) { again("blok bleef staan"); return Skills.Status.BUSY; }
-            var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(2));
+            // Rechtdoor of recht omhoog: tot 3 stappen tegelijk hakken, dan in één keer verder (blok voor blok kostte 25-12 vier minuten).
+            var dir = next.subtract(path.get(i - 1));
+            if (dir.getY() >= 0) for (int k = i + 1; k < Math.min(path.size(), i + 3); k++) {
+                var q = path.get(k); if (!q.subtract(path.get(k - 1)).equals(dir)) break;
+                var more = new ArrayList<BlockPos>(); for (var b : List.of(q, q.above())) if (solid(c, b) && !cells.contains(b)) more.add(b);
+                if (more.stream().anyMatch(b -> bad.contains(b) || !may(c, b))) break;
+                cells.addAll(more);
+            }
+            var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(4));
             m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; m.hoverOk = true; m.noWaterPlug = up;
             bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
             return Skills.Status.BUSY;

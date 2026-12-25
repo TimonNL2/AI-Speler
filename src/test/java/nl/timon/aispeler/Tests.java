@@ -1451,6 +1451,7 @@ public class Tests {
         var own2 = Memory.fromJson(own1.toJson()); ok(own2.ownStore("o") != null && own2.ownStore("o")[4] == 5 && own2.ownGear("p").equals(Map.of("x", 2)) && own2.trail("p").size() == 2, "eigen opslag, eigen gear en mijn spoor blijven na een herstart");
         String fromJson = ""; try { var src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/nl/timon/aispeler/Memory.java")); fromJson = src.substring(src.indexOf("static Memory fromJson(")); } catch (java.io.IOException e) { throw new RuntimeException(e); }
         for (var fd : Memory.Data.class.getDeclaredFields()) if (!fd.isSynthetic()) ok(fromJson.contains("d." + fd.getName()), "geheugen leest ook " + fd.getName() + " weer in");
+        ok(Resources.Dig.Route.walkable(1) && Resources.Dig.Route.walkable(.5) && !Resources.Dig.Route.walkable(1.5) && !Resources.Dig.Route.walkable(.0625), "gang: niet over een fence of een carpet zonder vloer");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

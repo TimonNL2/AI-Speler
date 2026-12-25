@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 testronde 8, cobwebs en gaten (nog geen versie)
+
+- Cobwebs: een plek waar hij niet bij komt, of die zijn AI overslaat, slaat hij de hele sessie over (24 blokken eromheen). Na 8 minuten of 3 keer vast ook. Eerst mineshafts tot 70 blokken diep, pas daarna diepere.
+- Een gang loopt niet meer over een fence, rail, torch of cobweb.
+- Zelf graven en zoeken: komt hij niet van zijn plek, dan eerst uit het gat en pas daarna plekken afstrepen.
+- Uit een gang: tot 3 stappen tegelijk hakken.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.12
 
 Testronde 8 op 0.15.65.11, FL002 precision loader (20 soorten, 428 items): 16 van 20 in 96 minuten, zonder hulp. Gestopt omdat de tijd om was.

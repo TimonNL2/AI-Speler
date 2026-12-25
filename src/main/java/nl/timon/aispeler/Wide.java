@@ -103,7 +103,7 @@ final class Wide {
             // De taak zelf weet niets meer: deze plek laten en verder zoeken.
             Log.d("ZOEKEN", "vast (" + why + "): deze plek voor " + name + " laat ik"); leave(); return true;
         }
-        private boolean hinted, travelled, saved;
+        private boolean hinted, travelled, saved; private BlockPos from, outAt;
         private String spotName() { return ids.iterator().next().replace("minecraft:", "") + " vindplaats"; }
         private static boolean near(Memory.Place p, BlockPos me, int r) { return Math.hypot(p.x() - me.getX(), p.z() - me.getZ()) < r; }
         private void remember(Minecraft c) {
@@ -121,6 +121,13 @@ final class Wide {
                 var s = cur.tick(c, h);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+                // Niet van mijn plek gekomen: dan ligt het aan mijn gat en niet aan de plek (gezien 25-12: in 20 s alle quartz afgestreept vanuit een gat).
+                var me = c.player.blockPosition();
+                if (!moving && target != null && from != null && s.state() == Skills.State.MISLUKT && !(cur instanceof Webs) && from.distSqr(me) < 8 * 8
+                    && (outAt == null || outAt.distSqr(me) > 12 * 12) && Skills.Fly.canFly(c) && !DigOut.hopeless(me)) {
+                    outAt = me; Log.d("ZOEKEN", "ik kom hier niet weg (" + s.info() + "): eerst uit het gat, dan weer naar " + name); final var to = target;
+                    cur = new Skills.Seq(List.of(new Skills.Optional(DigOut.best(c), "Uit het gat"), new Skills.Later(name, () -> at.apply(to)))); return Skills.Status.BUSY;
+                }
                 if (!moving) { if (s.state() == Skills.State.KLAAR) return s; last = s; leave(); }
                 cur = null; moving = false; wait = travelled ? 40 : 0; travelled = false; return Skills.Status.BUSY;
             }
@@ -131,7 +138,7 @@ final class Wide {
             target = scan.best; scan = null;
             if (target != null) {
                 places++; Log.d("ZOEKEN", name + " gezien bij " + target.toShortString() + " (" + (int) Math.sqrt(target.distSqr(c.player.blockPosition())) + " blokken)");
-                cur = at.apply(target); return Skills.Status.BUSY;
+                from = c.player.blockPosition(); cur = at.apply(target); return Skills.Status.BUSY;
             }
             // Eerst naar waar het de vorige keer lag (gezien 25-12: een bekende lavaplas vergeten en 6 rondes verkennen).
             var m = Memory.current; String here = c.level.dimension().identifier().toString();
@@ -433,9 +440,10 @@ final class Wide {
         int[] start = { -1 }; ToIntFunction<Minecraft> have = c -> Skills.count(c, Skills.item("minecraft:cobweb"));
         IntSupplier left = () -> { int n = have.applyAsInt(Minecraft.getInstance()); if (start[0] < 0 || n < start[0]) start[0] = n; return goal - (n - start[0]); };
         left.getAsInt();
-        var roam = new Roam("cobweb", List.of("minecraft:cobweb"), -60, 200, 10, 10, have,
-            (c, q) -> !Resources.nearBases(q, 48) && !spawner(c, q, 20) && !Resources.Dig.hotNear(c.level, q, 4) && beside(c, q) != null, null, q -> new Webs(q, left));
-        return new Skills.Seq(List.of(needShears("cobweb"), roam));
+        // Liefst een mineshaft die niet zo diep zit (gezien 25-12: twee gangen van bijna 100 diep, samen 25 minuten); pas als die er niet is, elke.
+        java.util.function.BiFunction<Integer, Integer, Skills.Task> search = (deepest, hops) -> new Roam("cobweb", List.of("minecraft:cobweb"), -60, 200, 10, hops, have,
+            (c, q) -> !Webs.skipped(q) && (DigOut.deep(c) || DigOut.ground(c, q.getX(), q.getZ()) - q.getY() <= deepest) && !Resources.nearBases(q, 48) && !spawner(c, q, 20) && !Resources.Dig.hotNear(c.level, q, 4) && beside(c, q) != null, null, q -> new Webs(q, left));
+        return new Skills.Seq(List.of(needShears("cobweb"), new Skills.Else(search.apply(70, 3), () -> search.apply(400, 10))));
     }
     /** Shears die nog niet bijna op zijn (de laatste 8 keer gebruikt bestTool ze niet meer). */
     static boolean usableShears(Minecraft c) { return Skills.count(c, s -> Workbench.id(s).equals("minecraft:shears") && s.getMaxDamage() - s.getDamageValue() > Resources.Kit.spare(s) + 1) > 0; }
@@ -454,19 +462,30 @@ final class Wide {
         public String titel() { return sub != null ? sub.titel() : "Cobwebs halen"; }
         public String doing() { return sub != null ? sub.doing() : ""; }
         public void reset() { if (sub != null) sub.reset(); }
-        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        /** Een nieuwe route naar dezelfde plek helpt hooguit twee keer; daarna is de plek zelf het probleem. */
+        @Override public boolean unstick(String why) { if (++stucks > 2) { skip(at, "steeds vast"); return false; } return sub != null && sub.unstick(why); }
+        private int stucks; private long began;
+        /** Hier kwam ik niet bij, of mijn AI sloeg het over: deze sessie niet meer, ook niet de cobwebs ernaast (gezien 25-12: na "overslaan" weer erheen). */
+        private static final List<BlockPos> SKIP = java.util.Collections.synchronizedList(new ArrayList<>());
+        private static volatile BlockPos busyAt;
+        static boolean skipped(BlockPos q) { synchronized (SKIP) { return SKIP.stream().anyMatch(b -> b.distSqr(q) < 24 * 24); } }
+        private static void skip(BlockPos q, String why) { if (skipped(q)) return; SKIP.add(q.immutable()); Log.d("ZOEKEN", "cobwebs bij " + q.toShortString() + " sla ik deze sessie over: " + why); }
+        /** "Overslaan" gekozen terwijl ik hier mee bezig was. */
+        static void skipCurrent() { var q = busyAt; if (q != null && System.currentTimeMillis() - belowT < 10_000) skip(q, "overslaan gekozen"); }
         private boolean surfaced; private int settle, shearsTries;
         /** Ik werk nu met opzet onder de grond: vastzitten betekent dan niet "helemaal naar boven". */
         private static volatile long belowT;
         static boolean below(Minecraft c) { return System.currentTimeMillis() - belowT < 5000 && DigOut.deep(c); }
         @Override public int gained(Minecraft c) { return phase == 3 ? Skills.count(c, Skills.item("minecraft:cobweb")) : -1; }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (phase > 1 || direct) belowT = System.currentTimeMillis();
+            if (began == 0) began = System.currentTimeMillis();
+            busyAt = at; if (phase > 1 || direct) belowT = System.currentTimeMillis();
+            if (phase < 3 && System.currentTimeMillis() - began > 8 * 60_000) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); skip(at, "na 8 minuten nog niet bij"); return Skills.Status.fail("Ik kom na 8 minuten nog niet bij de cobwebs."); }
             if (left.getAsInt() <= 0) { Skills.Mine.release(c, h); return Skills.Status.done("Cobwebs gehaald."); }
             if (sub != null) {
                 var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 sub = null;
-                if (s.state() == Skills.State.MISLUKT) { if (!direct) return s; direct = false; phase = 0; Log.d("GRAVEN", "niet rechtstreeks te bereiken (" + s.info() + "): via boven"); return Skills.Status.BUSY; }
+                if (s.state() == Skills.State.MISLUKT) { if (!direct) { if (phase >= 2 && usableShears(c)) skip(at, s.info()); return s; } direct = false; phase = 0; Log.d("GRAVEN", "niet rechtstreeks te bereiken (" + s.info() + "): via boven"); return Skills.Status.BUSY; }
                 direct = false; return Skills.Status.BUSY;
             }
             switch (phase++) {
