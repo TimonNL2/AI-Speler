@@ -1646,7 +1646,7 @@ final class Gather implements Skills.Task {
     private BlockPos rowOrigin() {
         for (var n : List.of("kistenrij", "kisten rij", "werkplek", "materials rij")) { var p = memory.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
         var h = home();
-        if (h != null && base != null && h.distSqr(base) < 100 * 100) return h.offset(0, 0, 6);
+        if (h != null && base != null && h.distSqr(base) < 100 * 100) { var o = Tidy.origin(memory, dim, h); if (o != null) return o; }
         return base;
     }
     private BlockPos spot(Minecraft c) {

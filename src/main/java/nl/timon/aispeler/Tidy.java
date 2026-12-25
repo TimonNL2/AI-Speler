@@ -12,10 +12,46 @@ import net.minecraft.world.item.ItemStack;
 final class Tidy {
     private Tidy() {}
 
-    /** Vaste kistenrij: de plek "kistenrij" als die er is, anders 6 blokken van base1. */
+    /** Vaste kistenrij: de plek "kistenrij" als die er is; anders zoek ik bij base1 een vlak, leeg stuk gewone grond van 17 bij 8
+     * en onthoud dat als "kistenrij" (gezien 25-12: 6 blokken van base1 lag een strook met hekken, logs en kisten; mikken lukte niet). */
     static BlockPos origin(Memory mem, String dim, BlockPos home) {
         for (var n : List.of("kistenrij", "kisten rij", "werkplek")) { var p = mem.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
-        return home == null ? null : home.offset(0, 0, 6);
+        if (home == null) return null;
+        var c = Minecraft.getInstance();
+        var found = findRow(c, home);
+        if (found != null) {
+            mem.remember("kistenrij", dim, found.getX(), found.getY(), found.getZ(), System.currentTimeMillis());
+            Log.d("OPRUIMEN", "kistenrij gekozen op " + found.toShortString());
+            return found;
+        }
+        return home.offset(0, 0, 6);
+    }
+    static final int ROW_W = 17, ROW_D = 8;
+    /** Het dichtstbijzijnde vlakke, lege stuk grond (ROW_W x ROW_D) tussen 8 en 48 blokken van base1. */
+    static BlockPos findRow(Minecraft c, BlockPos home) {
+        var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (int dx = -48; dx <= 48; dx += 2) for (int dz = -48; dz <= 48; dz += 2) {
+            double d = dx * dx + dz * dz;
+            if (d < 8 * 8 || d > 48 * 48 || d >= bd) continue;
+            int x0 = home.getX() + dx, z0 = home.getZ() + dz;
+            int y = lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+            if (!flat(c, x0, y, z0)) continue;
+            bd = d; best = new BlockPos(x0, y, z0);
+        }
+        return best;
+    }
+    private static boolean flat(Minecraft c, int x0, int y, int z0) {
+        var lvl = c.level;
+        for (int x = x0 - 1; x <= x0 + ROW_W; x++) for (int z = z0 - 1; z <= z0 + ROW_D; z++) {
+            if (!World.has(lvl, new BlockPos(x, y, z))) return false;
+            if (lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) != y) return false;
+            var g = new BlockPos(x, y - 1, z);
+            if (!World.id(lvl.getBlockState(g)).matches("minecraft:(grass_block|dirt|coarse_dirt|podzol|stone|sand|gravel|mud|rooted_dirt|moss_block|dirt_path)")) return false;
+            if (!lvl.getBlockState(g.above()).isAir() && !lvl.getBlockState(g.above()).canBeReplaced()) return false;
+            if (!lvl.getBlockState(g.above(2)).isAir() && !lvl.getBlockState(g.above(2)).canBeReplaced()) return false;
+            if (lvl.getBlockEntity(g.above()) != null) return false;
+        }
+        return true;
     }
 
     /** Een vrije plek in de rij: vaste grond, niets erboven, niet naast een andere kist (anders wordt het een dubbele). */
