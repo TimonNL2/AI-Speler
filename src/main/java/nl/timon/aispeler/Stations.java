@@ -208,7 +208,7 @@ final class Stations {
     /** De steenzaag: steen erin, het juiste recept aanklikken, resultaat eruit. */
     /** Strippen met een axe: een log (of wood) naast me neerzetten, met de axe rechtsklikken, hakken en oprapen. Per stuk. */
     static final class Strip implements Skills.Task {
-        final String in, out; final int want; private int start = -1, fails, phase, moves, bucketTries; private net.minecraft.core.BlockPos spot; private Skills.Task sub; private Skills.ToHotbar fetch;
+        final String in, out; final int want; private int start = -1, fails, phase, moves, bucketTries; private boolean side; private net.minecraft.core.BlockPos spot; private Skills.Task sub; private Skills.ToHotbar fetch;
         /** Haalt een item uit een bekende kist (gezet door Brain). */
         static volatile java.util.function.Function<String, Skills.Task> fetchItem;
         Strip(Crafting.Step s) { in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
@@ -243,6 +243,7 @@ final class Stations {
         }
         /** Water op de powder gieten, wachten tot het concrete is, en het water terug in de bucket. */
         private Skills.Status pour(net.minecraft.client.Minecraft c, Hands h) {
+            if (spot == null) { phase = 0; return Skills.Status.BUSY; }
             var above = spot.above();
             boolean water = c.level.getFluidState(above).isSource() && World.id(c.level.getBlockState(above)).equals("minecraft:water");
             if (World.id(c.level.getBlockState(spot)).equals(out) && !water) { phase = 2; poured = false; wetT = 0; return Skills.Status.BUSY; }
@@ -254,18 +255,18 @@ final class Stations {
                     // Een bucket uit een kist halen (gezien 25-12: 49 buckets in een kist, toch opgegeven).
                     if (bucketTries++ < 2 && fetchItem != null) {
                         var t = fetchItem.apply(bucketTries == 1 ? "water_bucket" : "bucket");
-                        if (t != null) { Log.d("STRIPPEN", "geen bucket bij me, ik haal er een"); sub = new Skills.Optional(t, "Bucket halen"); wetT = 0; return Skills.Status.BUSY; }
+                        if (t != null) { Log.d("STRIPPEN", "geen bucket bij me, ik haal er een"); sub = new Skills.Optional(t, "Bucket halen"); side = true; wetT = 0; return Skills.Status.BUSY; }
                     }
                     return Skills.Status.fail("Ik heb geen bucket om " + out.replace("minecraft:", "") + " nat te maken.");
                 }
-                sub = Resources.obtain("minecraft:water_bucket", 1, java.util.List.of()); wetT = 0;
+                sub = Resources.obtain("minecraft:water_bucket", 1, java.util.List.of()); side = sub != null; wetT = 0;
                 return sub == null ? Skills.Status.fail("Ik vind geen water voor concrete.") : Skills.Status.BUSY;
             }
             if (slot < 0) return Skills.Status.fail("Mijn bucket is weg.");
             if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
             h.hotbar(c, slot);
             var aim = water ? net.minecraft.world.phys.Vec3.atCenterOf(above) : new net.minecraft.world.phys.Vec3(spot.getX() + .5, spot.getY() + 1.0, spot.getZ() + .5);
-            if (c.player.getEyePosition().distanceTo(aim) > 4.2) { sub = new Skills.Go(spot, "bij de powder"); return Skills.Status.BUSY; }
+            if (c.player.getEyePosition().distanceTo(aim) > 4.2) { sub = new Skills.Go(spot, "bij de powder"); side = true; return Skills.Status.BUSY; }
             boolean on = Skills.lookAt(c, spot, aim, 2);
             if (on && wetT % 10 == 5 && c.player.getInventory().getSelectedSlot() == slot) h.tap(c, Hands.Key.GEBRUIK);
             return Skills.Status.BUSY;
@@ -293,6 +294,9 @@ final class Stations {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 sub = null;
+                // Een tussenstap (naar open grond, een bucket halen, naar de powder lopen) is geen fase: niet doortellen
+                // (gezien 25-12: na het verplaatsen phase 1 zonder plek, NullPointerException en de hele lijst gestopt).
+                if (side) { side = false; return Skills.Status.BUSY; }
                 if (s.state() == Skills.State.MISLUKT) {
                     Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++;
                     // Niets achterlaten (gezien 25-12: losse cobwebs rond base1): wat ik neerzette weer weghalen.
@@ -317,7 +321,7 @@ final class Stations {
                     if (spot == null && moves < 3) {
                         // Te krap hier (bij een kistenmuur): eerst een stuk naar open grond (gezien 25-12: 4 keer meteen opgegeven bij de kisten).
                         moves++; var away = Wide.arrive(c, c.player.blockPosition().offset(moves * 7, 0, moves % 2 == 0 ? 7 : -7));
-                        if (away != null) { Log.d("STRIPPEN", "te krap hier, ik ga naar " + away.toShortString()); var w = new Skills.Walk(away, 1.0, "open grond"); sub = c.player.blockPosition().distSqr(away) > 20 * 20 ? new Skills.Go(away, "open grond") : w; return Skills.Status.BUSY; }
+                        if (away != null) { Log.d("STRIPPEN", "te krap hier, ik ga naar " + away.toShortString()); var w = new Skills.Walk(away, 1.0, "open grond"); sub = c.player.blockPosition().distSqr(away) > 20 * 20 ? new Skills.Go(away, "open grond") : w; side = true; return Skills.Status.BUSY; }
                     }
                     if (spot == null) { fails++; return Skills.Status.fail(wet() ? "Geen plek om de concrete powder neer te zetten." : "Geen plek om een log neer te zetten om te strippen."); }
                     sub = new Skills.PlaceAt(spot, Skills.item(in), in.replace("minecraft:", "") + " om te strippen");

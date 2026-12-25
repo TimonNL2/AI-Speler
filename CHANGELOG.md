@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.35
+
+- Concrete: geen NullPointerException meer na het verplaatsen of een bucket halen (een tussenstap telde als fase).
+- Een fout in een stap kost alleen dat item, niet de hele lijst.
+- xp farm zonder mobs: de tool gaat uit de offhand terug en hij meldt eerlijk dat er niets gerepareerd is.
+
 ## 0.15.65.34
 
 - Bows maakt hij nooit zelf: altijd ruilen bij de fletcher, ook als string op de lijst staat (cobweb-string bleef voor de string zelf).

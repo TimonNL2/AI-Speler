@@ -450,7 +450,10 @@ final class Gather implements Skills.Task {
             batch = back; batchItem = null; fetching = false; return Skills.Status.BUSY;
         }
         if (batch != null) {
-            var s = stuck != null ? Skills.Status.fail(stuck) : batch.tick(c, h);
+            Skills.Status s;
+            // Een fout in een stap kost alleen dit item, niet de hele lijst (gezien 25-12: een NullPointerException bij concrete stopte alles).
+            try { s = stuck != null ? Skills.Status.fail(stuck) : batch.tick(c, h); }
+            catch (RuntimeException ex) { Log.d("GATHER", "fout in een stap (" + batch.titel() + "): " + ex); Skills.Walk.stop(c, h); h.releaseAll(c); s = Skills.Status.fail("fout in de mod: " + ex.getClass().getSimpleName()); }
             if (stuck != null) { Skills.Walk.stop(c, h); Hands.closeScreen(c); stuck = null; }
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
             batch = null;

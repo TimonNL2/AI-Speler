@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 19:10, 0.15.65.35
+
+- Veranderd: Strip side-stappen, Gather vangt fouten per stap, RepairAll ruimt de offhand op. Getest in het spel op .34: bucket halen en nat maken werkt (11/16), daarna NPE. Nog testen: concrete tot het eind.
+
 ## 2026-12-25 18:55, 0.15.65.34
 
 - Veranderd: noBow, Strip verplaatst en haalt een bucket, Gather gooit puin weg bij een volle inventaris.
