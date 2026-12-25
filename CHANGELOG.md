@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.26
+
+- "@ai zet mending op je tools": emeralds, iron ingots en iron blocks uit meerdere kisten na elkaar, tot er niets meer bij komt (stopte na een kist).
+
 ## 0.15.65.25
 
 - "@ai zet mending op je tools": te weinig iron ingots, dan pakt hij iron blocks uit de kisten en craft ze tot ingots (timon 25-12). Lapis mag hij voor deze opdracht ook pakken.

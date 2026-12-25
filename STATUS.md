@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:20, 0.15.65.26
+
+- Veranderd: MendTools pakt uit meerdere kisten. Getest in het spel op .24: eten in de gang, uit de mijn, emeralds en iron uit de eerste kist en zelfverdediging werken. Nog testen: meerdere kisten, iron blocks.
+
 ## 2026-12-25 16:15, 0.15.65.25
 
 - Veranderd: MendTools gebruikt iron blocks uit de kisten. Nog testen in het spel.

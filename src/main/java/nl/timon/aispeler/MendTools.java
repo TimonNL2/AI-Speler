@@ -107,8 +107,8 @@ final class MendTools implements Skills.Task {
         int n = todo.size(), plain = count(c, BOOK), em = count(c, EM), price = Gear.price(Gear.MENDING, 1);
         int miss = cost(n, plain, price) - em, now = afford(n, plain, price, em);
         // timon 25-12: "ja tuurlijk en pak iron voor traden enzo". Eerst emeralds en daarna iron uit de kisten die ik ken, pas dan zelf minen.
-        if (miss > 0 && f("emeralds pakken") == 0) {
-            fails.put("emeralds pakken", 1); before = em;
+        if (miss > 0 && f("emeralds pakken") < 5) {
+            fails.merge("emeralds pakken", 1, Integer::sum); before = em; // per kist een keer, door tot er niets meer bij komt
             start("emeralds pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("emerald", Math.min(miss, 27 * 64), null)), "Emeralds uit de kisten pakken")); return Skills.Status.BUSY;
         }
         // Geen kist bekend met emeralds of iron: de kisten bij base1 die ik nog niet ken eerst openen (zo leert de mod wat erin zit),
@@ -129,15 +129,15 @@ final class MendTools implements Skills.Task {
                 start("kisten bekijken", new Skills.Seq(seq)); return Skills.Status.BUSY;
             }
         }
-        if (miss > 0 && f("iron pakken") == 0) {
+        if (miss > 0 && f("iron pakken") < 5) {
             int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
-            if (ironNeed > 0) { fails.put("iron pakken", 1); start("iron pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_ingot", Math.min(ironNeed, 27 * 64), null)), "Iron uit de kisten pakken")); return Skills.Status.BUSY; }
+            if (ironNeed > 0) { fails.merge("iron pakken", 1, Integer::sum); before = count(c, IRON); start("iron pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_ingot", Math.min(ironNeed, 27 * 64), null)), "Iron uit de kisten pakken")); return Skills.Status.BUSY; }
         }
         // timon 25-12: "craft iron block in ingots". Nog te weinig iron: iron blocks uit de kisten pakken en er ingots van maken.
-        if (miss > 0 && f("iron blocks") == 0) {
+        if (miss > 0 && f("iron blocks") < 4) {
             int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
             if (ironNeed > 0) {
-                fails.put("iron blocks", 1); int blocks = Math.min((ironNeed + 8) / 9, 64);
+                fails.merge("iron blocks", 1, Integer::sum); before = count(c, IRON); int blocks = Math.min((ironNeed + 8) / 9, 64);
                 Log.d("MENDING", "nog " + ironNeed + " iron nodig: " + blocks + " iron blocks pakken en uit elkaar craften");
                 start("iron blocks", new Skills.Seq(List.of(new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_block", blocks, null)), "Iron blocks uit de kisten pakken"),
                     new Skills.Optional(new Later(() -> count(c, "minecraft:iron_block") > 0 ? b.makeTask(c, new Plan.Maak("iron_ingot", count(c, "minecraft:iron_block") * 9)) : null), "Iron blocks tot ingots craften"))));
@@ -186,6 +186,8 @@ final class MendTools implements Skills.Task {
     /** Telt een stap ook echt? Niets erbij is mislukt. */
     private void after(Minecraft c) {
         switch (key) {
+            case "emeralds pakken" -> { if (count(c, EM) <= before) fails.put(key, 9); }
+            case "iron pakken", "iron blocks" -> { if (count(c, IRON) <= before) fails.put(key, 9); }
             case "iron minen" -> { if (count(c, RAW) <= before) fails.merge("minen", 1, Integer::sum); }
             case "smelten" -> { if (count(c, IRON) <= before && f("smelten") == 0) fails.put("smelten", 1); }
             case "verkopen" -> { if (count(c, EM) > before) fails.put("verkopen", Math.min(1, f("verkopen") + 1)); else fails.merge("verkopen", 1, Integer::sum); }
