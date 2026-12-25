@@ -2572,7 +2572,7 @@ final class Skills {
             if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
             i = pursue(points, i, p.getX(), p.getY(), p.getZ(), Fly.flying(c) ? 3.5 : 1.2);
             int[] w = points.get(i);
-            boolean flyHere = w[3] == 1;
+            boolean flyHere = w.length > 3 && w[3] == 1; // eigen spoor zonder vlieg-vlag (nether): lopen zoals hij kwam
             if (flyHere && !Fly.flying(c) && Fly.canFly(c)) {
                 if (enable == null) enable = new Fly(0, 0, 0, "Vliegen aan");
                 var s = enable.tick(c, h);

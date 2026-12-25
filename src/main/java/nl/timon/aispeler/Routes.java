@@ -99,7 +99,8 @@ final class Routes {
             boolean last = i == path.size() - 1;
             if (out.isEmpty() || last) { out.add(p); continue; }
             int[] prev = path.get(i - 1), o = out.get(out.size() - 1);
-            boolean change = p[1] != prev[1] || p[3] != prev[3] || i + 1 < path.size() && path.get(i + 1)[1] != p[1];
+            // Een spoor uit de nether heeft maar x, y, z (gezien 25-12: Index 3 out of bounds, de opdracht stopte in de nether).
+            boolean change = p[1] != prev[1] || p.length > 3 && prev.length > 3 && p[3] != prev[3] || i + 1 < path.size() && path.get(i + 1)[1] != p[1];
             double d = Math.hypot(p[0] - o[0], p[2] - o[2]);
             if (change || d >= 3) out.add(p);
         }

@@ -261,6 +261,7 @@ public class Tests {
     }
 
     static void memory() {
+        ok(Routes.thin(List.of(new int[] { 0, 64, 0 }, new int[] { 1, 64, 0 }, new int[] { 2, 65, 0 }, new int[] { 9, 65, 0 })).size() >= 2, "spoor met alleen x y z (nether terug) geeft geen fout");
         var fm = new Memory();
         fm.remember("niet aanraken wither", "minecraft:the_nether", 0, 70, 0, 1);
         fm.chest("minecraft:the_nether", 10, 70, 10, "minecraft:chest", Map.of("minecraft:coal", 5), 1);

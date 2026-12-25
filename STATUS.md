@@ -2,6 +2,23 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.8
+
+Testronde 5 op 0.15.65.7: "auto shulker loader 2x2" (27 soorten, 336 items), 24 van 27 in 52 min. Bij het verzamelen was geen hulp nodig.
+- Wat werkte:
+  - een lijst die in de nether begon, ging eerst naar huis;
+  - de terugweg uit de nether ging vliegend;
+  - ore tellen klopte;
+  - coal haalde hij zelf;
+  - zijn eigen invoer haalde hij terug uit de smelter;
+  - geen opslag-lus meer.
+- Ontbrak:
+  - string, voor de dispensers;
+  - stripped wood, want hij strippen met een axe kent hij niet;
+  - black dye: hij kent alleen het recept met wither rose.
+- Eén crash op de tweede terugweg uit de nether. Die is in deze versie opgelost.
+- Nog niet getest: een gevecht 's nachts.
+
 ## 2026-12-25 0.15.65.7
 
 Testronde 4 op 0.15.65.6:

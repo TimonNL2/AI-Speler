@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.8
+
+- Op de terugweg uit de nether langs zijn eigen spoor stopte de opdracht met een fout (Index 3 out of bounds in Routes.thin). Dat is opgelost: zo'n spoor loopt hij nu gewoon terug.
+- Een stilstaande smelter geldt voor alles wat hij erin wil doen, niet alleen voor het ene item.
+
 ## 0.15.65.7
 
 Fixes uit testronde 4:

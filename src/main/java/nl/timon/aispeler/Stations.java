@@ -253,7 +253,11 @@ final class Stations {
         /** Smelter + invoer die het laatst te traag ging: 20 minuten de gewone oven gebruiken (gezien op Stonehaven: 5 van 10
          * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
         static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
-        static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 120 * 60_000L; } // 2 uur: hij staat dan echt stil (gezien 25-12: na een uur weer 200 s wachten)
+        static boolean slow(Machine m, String in) {
+            // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).
+            long now = System.currentTimeMillis(); String pre = m.out() + "|";
+            for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 120 * 60_000L) return true;
+            return false; } // 2 uur: hij staat dan echt stil (gezien 25-12: na een uur weer 200 s wachten)
         private long lastGain; private int flushes;
         /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
         static volatile java.util.function.BiFunction<net.minecraft.core.BlockPos, String, Skills.Task> clearOut;
