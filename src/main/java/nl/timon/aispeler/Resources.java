@@ -767,7 +767,7 @@ final class Resources {
      * (en vliegt de volgende stap er gewoon heen). */
     static final class TunnelTo implements Skills.Task {
         final BlockPos to; private Dig.Route route; private Skills.Task steps; private Toss toss; private int tries, tosses;
-        int expand = 400_000;
+        int expand = 400_000; private BlockPos failedAt;
         TunnelTo(BlockPos to) { this.to = to; }
         public String titel() { return "Door een gang naar " + to.toShortString(); }
         public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
@@ -784,7 +784,10 @@ final class Resources {
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 if (st.state() == Skills.State.KLAAR) return Skills.Status.done("");
                 // Niet opgeven door weg te vliegen (zo stierf hij in het lavameer): stil blijven staan en melden.
-                if (++tries > 3) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
+                // Verder gekomen sinds de vorige keer: dan telt het opnieuw.
+                if (failedAt == null || failedAt.distSqr(c.player.blockPosition()) > 6 * 6) { failedAt = c.player.blockPosition(); tries = 0; }
+                Log.d("GRAVEN", "gang: stap lukte niet (" + st.info() + "), opnieuw rekenen, één stap per keer");
+                if (++tries > 4) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
                 return Skills.Status.BUSY;
             }
             if (route == null) { route = new Dig.Route(c.player.blockPosition(), to, 2.2); route.maxG = 450; route.maxExpanded = expand; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
@@ -793,7 +796,7 @@ final class Resources {
             var r = route; route = null;
             if (res < 0) { Log.d("GRAVEN", "geen veilige gang (" + r.expanded + " stappen bekeken)"); return Skills.Status.fail("Ik stop: geen veilige gang naar " + to.toShortString() + " gevonden; ik blijf hier staan."); }
             Log.d("GRAVEN", "gang terug: " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
-            steps = Dig.stepsFor(c, r);
+            steps = Dig.stepsFor(c, r, tries > 0 ? 1 : 3, true);
             return steps == null ? Skills.Status.done("") : Skills.Status.BUSY;
         }
     }
@@ -1349,8 +1352,12 @@ final class Resources {
         static Skills.Task stepsFor(Minecraft c, Route r) { return stepsFor(c, r, 3); }
         /** Zoveel stappen tegelijk hakken en dan in één keer doorlopen: anders kost elk blok een keer draaien, stoppen en
          * weer draaien (gemeten: zo'n 2 s per stap). Alleen stappen in dezelfde richting, want daar zie ik alle blokken. */
-        static Skills.Task stepsFor(Minecraft c, Route r, int max) {
+        static Skills.Task stepsFor(Minecraft c, Route r, int max) { return stepsFor(c, r, max, false); }
+        /** strict: eerst midden op het beginblok, en geen looppad betekent meteen opnieuw rekenen in plaats van een sprongetje vliegen
+         * (gezien 25-12: 5 keer "geen pad" naar een blok 2 verder, toen gebotst en weer helemaal omhoog). */
+        static Skills.Task stepsFor(Minecraft c, Route r, int max, boolean strict) {
             var seq = new ArrayList<Skills.Task>();
+            if (strict && !r.path.isEmpty()) { var w = new Skills.Walk(r.path.getFirst(), .05, "het begin van de gang"); w.quick = true; seq.add(new Skills.Optional(w, "Gang")); }
             var pts = r.path.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList();
             for (int i = 1; i < r.path.size(); ) {
                 final int last = batchEnd(pts, i, max);
@@ -1358,7 +1365,7 @@ final class Resources {
                 for (int k = i; k <= last; k++) all.addAll(r.stepCells(c, k));
                 final var cells = new ArrayList<BlockPos>(all); final var at = r.path.get(last); final int si = last;
                 if (!cells.isEmpty()) seq.add(new Skills.Later("Gang stap " + si, () -> { var m = new Skills.Mine(cells, st -> false, "Gang hakken (stap " + si + ")", new AABB(at).inflate(4)); m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; return m; }));
-                seq.add(new Skills.Later("Gang stap " + si, () -> new Skills.Walk(at, .45, "Gang in (stap " + si + ")")));
+                seq.add(new Skills.Later("Gang stap " + si, () -> { var w = new Skills.Walk(at, .45, "Gang in (stap " + si + ")"); w.quick = strict; return w; }));
                 i = last + 1;
             }
             return seq.isEmpty() ? null : new Skills.Seq(seq);

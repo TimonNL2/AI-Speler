@@ -103,9 +103,18 @@ final class Wide {
             // De taak zelf weet niets meer: deze plek laten en verder zoeken.
             Log.d("ZOEKEN", "vast (" + why + "): deze plek voor " + name + " laat ik"); leave(); return true;
         }
+        private boolean hinted, travelled, saved;
+        private String spotName() { return ids.iterator().next().replace("minecraft:", "") + " vindplaats"; }
+        private static boolean near(Memory.Place p, BlockPos me, int r) { return Math.hypot(p.x() - me.getX(), p.z() - me.getZ()) < r; }
+        private void remember(Minecraft c) {
+            if (Memory.current == null) return;
+            try { Memory.current.remember(spotName(), c.level.dimension().identifier().toString(), target.getX(), target.getY(), target.getZ(), System.currentTimeMillis()); Log.d("ZOEKEN", "vindplaats van " + name + " onthouden"); }
+            catch (IllegalArgumentException full) { Log.d("ZOEKEN", "geen ruimte om de vindplaats te onthouden"); }
+        }
         private void leave() { var me = Minecraft.getInstance().player.blockPosition(); been.add(target != null && !moving ? target : me); cur = null; target = null; moving = false; scan = null; }
         public Skills.Status tick(Minecraft c, Hands h) {
             long now = System.currentTimeMillis(); int n = have.applyAsInt(c);
+            if (had >= 0 && n > had && target != null && !moving && !saved) { saved = true; remember(c); }
             if (since == 0 || n > had) since = now;
             had = n;
             if (cur != null) {
@@ -113,7 +122,7 @@ final class Wide {
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 if (!moving) { if (s.state() == Skills.State.KLAAR) return s; last = s; leave(); }
-                cur = null; moving = false; wait = hop > 0 && target == null ? 40 : 0; return Skills.Status.BUSY;
+                cur = null; moving = false; wait = travelled ? 40 : 0; travelled = false; return Skills.Status.BUSY;
             }
             if (wait-- > 0) return Skills.Status.BUSY; // de chunks hier moeten nog binnenkomen
             if (places >= PLACES || now - since > MAX_MS) return last;
@@ -124,11 +133,20 @@ final class Wide {
                 places++; Log.d("ZOEKEN", name + " gezien bij " + target.toShortString() + " (" + (int) Math.sqrt(target.distSqr(c.player.blockPosition())) + " blokken)");
                 cur = at.apply(target); return Skills.Status.BUSY;
             }
+            // Eerst naar waar het de vorige keer lag (gezien 25-12: een bekende lavaplas vergeten en 6 rondes verkennen).
+            var m = Memory.current; String here = c.level.dimension().identifier().toString();
+            if (!hinted && hops > 0 && m != null) {
+                hinted = true; var pl = m.place(spotName()); var me = c.player.blockPosition();
+                if (pl != null && pl.dim().equals(here) && !near(pl, me, 48) && near(pl, me, 3000) && Skills.Fly.canFly(c)) {
+                    Log.d("ZOEKEN", name + ": naar de vorige vindplaats"); moving = true; travelled = true;
+                    cur = Skills.travel(c, new BlockPos(pl.x(), Math.max(pl.y() + 20, 100), pl.z()), "vindplaats van " + name); return Skills.Status.BUSY;
+                }
+            }
             if (hop >= hops || !Skills.Fly.canFly(c) || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return last;
             if (origin == null) origin = c.player.blockPosition();
             var d = hop(++hop); var to = new BlockPos(origin.getX() + d[0] * HOP, Math.max(150, c.player.blockPosition().getY()), origin.getZ() + d[1] * HOP);
             Log.d("ZOEKEN", "nergens " + name + " in wat ik zie: verkennen " + hop + "/" + hops);
-            moving = true; cur = Skills.travel(c, to, "verkennen voor " + name); return Skills.Status.BUSY;
+            moving = true; travelled = true; cur = Skills.travel(c, to, "verkennen voor " + name); return Skills.Status.BUSY;
         }
     }
 
@@ -424,22 +442,29 @@ final class Wide {
     }
     /** De cobwebs op één plek: van boven landen, een gang erheen, met de shears weghalen. */
     static final class Webs implements Skills.Task {
-        private final BlockPos at; private final IntSupplier left; private Skills.Task sub; private int phase;
+        private final BlockPos at; private final IntSupplier left; private Skills.Task sub; private int phase; private boolean direct;
         Webs(BlockPos at, IntSupplier left) { this.at = at; this.left = left; }
         public String titel() { return sub != null ? sub.titel() : "Cobwebs halen"; }
         public String doing() { return sub != null ? sub.doing() : ""; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        private boolean surfaced;
         @Override public int gained(Minecraft c) { return phase == 3 ? Skills.count(c, Skills.item("minecraft:cobweb")) : -1; }
         public Skills.Status tick(Minecraft c, Hands h) {
             if (left.getAsInt() <= 0) { Skills.Mine.release(c, h); return Skills.Status.done("Cobwebs gehaald."); }
             if (sub != null) {
                 var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
-                sub = null; if (s.state() == Skills.State.MISLUKT) return s;
-                return Skills.Status.BUSY;
+                sub = null;
+                if (s.state() == Skills.State.MISLUKT) { if (!direct) return s; direct = false; phase = 0; Log.d("GRAVEN", "niet rechtstreeks te bereiken (" + s.info() + "): via boven"); return Skills.Status.BUSY; }
+                direct = false; return Skills.Status.BUSY;
             }
             switch (phase++) {
                 case 0 -> {
+                    // Al diep in de grond en de volgende ligt vlakbij: er rechtstreeks heen graven (gezien 25-12: 6 min omhoog en 3 omlaag voor 43 blokken).
+                    var me = c.player.blockPosition(); var b0 = beside(c, at);
+                    if (!surfaced && b0 != null && c.player.onGround() && DigOut.deep(c) && Math.hypot(me.getX() - at.getX(), me.getZ() - at.getZ()) < 90 && Math.abs(me.getY() - at.getY()) < 30) {
+                        surfaced = true; direct = true; phase = 2; var tt = new Resources.TunnelTo(b0); tt.expand = 120_000; sub = tt; return Skills.Status.BUSY;
+                    }
                     if (c.player.blockPosition().distSqr(at) < 30 * 30 && c.player.onGround()) return Skills.Status.BUSY; // al onder de grond vlakbij
                     var in = entry(c, at); if (in == null) return Skills.Status.fail("Hier kan ik nergens veilig omlaag graven.");
                     sub = new Skills.Seq(List.of(Skills.travel(c, in, "boven de mineshaft"), new Skills.Optional(new Skills.Land(), "Landen")));
