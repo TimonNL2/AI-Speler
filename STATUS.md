@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 15:45, 0.15.65.21
+
+- Veranderd: MendTools telt onbekende kisten pas bij de base. Getest in het spel op .20: uit de mijngang komen werkt. Nog testen: kisten bekijken.
+
 ## 2026-12-25 15:40, 0.15.65.20
 
 - Veranderd: DigOut valt terug op een trap na twee mislukte vrije stappen; MendTools bekijkt onbekende kisten bij base1, telt iron ore mee, geen coal met de grote smelter.

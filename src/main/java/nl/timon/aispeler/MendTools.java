@@ -105,8 +105,10 @@ final class MendTools implements Skills.Task {
         // Geen kist bekend met emeralds of iron: de kisten bij base1 die ik nog niet ken eerst openen (zo leert de mod wat erin zit),
         // daarna nog een keer pakken (gezien 25-12: "Ik weet geen kist met emerald" en meteen 560 iron gaan minen).
         if (miss > 0 && f("kisten bekijken") == 0 && count(c, EM) <= before && b.home() != null) {
-            fails.put("kisten bekijken", 1);
-            var home = b.home(); var mem = Memory.current; String dm = c.level.dimension().identifier().toString();
+            var home = b.home();
+            // Eerst naar de base: van ver weg zie ik zijn kisten niet (gezien 25-12: "ik kijk in 0 kisten" vanuit een mijngang).
+            if (c.player.blockPosition().distSqr(home) > 32 * 32 && f("naar de kisten") < 2) { fails.merge("naar de kisten", 1, Integer::sum); start("naar de kisten", Skills.travel(c, home, "je base")); return Skills.Status.BUSY; }
+            fails.put("kisten bekijken", 1); var mem = Memory.current; String dm = c.level.dimension().identifier().toString();
             var list = mem == null ? List.<net.minecraft.core.BlockPos>of() : Gather.unknownChests(c, mem, dm, home, 48, "");
             if (!list.isEmpty() || c.player.blockPosition().distSqr(home) > 48 * 48) {
                 var seq = new ArrayList<Skills.Task>();

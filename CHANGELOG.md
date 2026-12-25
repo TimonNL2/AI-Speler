@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.21
+
+- "@ai zet mending op je tools": vliegt eerst naar de base en telt daar de onbekende kisten (van ver weg zag hij er 0).
+
 ## 0.15.65.20
 
 - Uit een gat: lukt een vrije stap twee keer niet, dan landen en een trap naar boven hakken, in plaats van steeds dezelfde route (gezien: 10 minuten tegen dezelfde rand).
