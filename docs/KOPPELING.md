@@ -8,7 +8,7 @@ Bij het starten schrijft de mod `config/timon-aispeler/koppeling.json` met `adre
 | --- | --- |
 | `GET /toestand` | Positie, snelheid, kijkhoek, op de grond, elytra, leven, honger, lucht, geselecteerd slot, inventaris, het blok in het vizier, open scherm en menu-inhoud, status van de AI, opname en activiteit. Tien keer per seconde bijgewerkt. |
 | `POST /invoer` | `{"toetsen":{"VOORUIT":true,"SPRINT":true},"muis":[dx,dy],"tik":["GEBRUIK"],"hotbar":2,"duur":40}`. Ook `klik_slot` (index in het open menu) met `shift`, en `sluit_menu`. |
-| `POST /opdracht` | `{"tekst":"hak 64 stammen"}`, net als `@ai` in de chat. |
+| `POST /opdracht` | `{"tekst":"hak 64 stammen"}`, een losse opdracht; loopt er al iets, dan blijft de snelle herkenning voorgaan. Met `"via":"gesprek"` erbij precies zoals `@ai` in de chat: meerdere dingen in één zin, bijsturen en de wachtrij. |
 | `POST /plan` | Een plan met dezelfde bouwstenen als het taalmodel, bijvoorbeeld `{"uitleg":"hout","stappen":[{"actie":"hak_bomen","aantal":64}]}`. |
 | `POST /pauze`, `/verder`, `/stop` | Spreekt voor zich. |
 

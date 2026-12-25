@@ -1751,7 +1751,8 @@ public final class AiSpeler implements ClientModInitializer {
             case "/verder" -> { brain.resume(); return ""; }
             case "/opdracht" -> {
                 if (!o.has("tekst")) throw new IllegalArgumentException("tekst ontbreekt.");
-                command(c, o.get("tekst").getAsString(), "extern"); return "";
+                // "via":"gesprek": dezelfde weg als de chat en de webpagina, om het gesprek ook van buiten te kunnen testen.
+                command(c, o.get("tekst").getAsString(), "gesprek".equals(VideoLes.text(o, "via", 16)) ? "gesprek" : "extern"); return "";
             }
             case "/plan" -> {
                 if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");
