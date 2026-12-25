@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.33
+
+- Wegleggen nooit in een doelkist (zoals "materials") of een kist met "niet aanraken" (gezien: spullen uit test2 in "materials").
+- "Een opslagkist in de buurt" is nooit een hopper, dropper, furnace of een kist bij lava.
+- "@ai leg 6 cobweb in de kist bij x y z" gaat direct, zonder het taalmodel (dat raakte de coördinaten kwijt).
+- "@ai breek x y z" vraagt geen "ja" meer: je noemt het blok zelf.
+
 ## 0.15.65.32
 
 - "@ai ruim de base op" vliegt eerst naar base1 als hij ver weg is.

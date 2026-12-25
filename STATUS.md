@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 17:55, 0.15.65.33
+
+- Veranderd: storeLabel, nearest zonder hoppers/lava, leg-met-coördinaten, breek zonder ja. Getest in het spel op .30/.32: 8 testkisten in een rij, 7 cobwebs weg. Open: t1 kwam in test1 terecht, test7/t9/t12/ai test/tweede test4 niet meegenomen, shulker 196 kwijt.
+
 ## 2026-12-25 17:40, 0.15.65.32
 
 - Veranderd: base opruimen begint met naar base1 vliegen. Nog testen in het spel.

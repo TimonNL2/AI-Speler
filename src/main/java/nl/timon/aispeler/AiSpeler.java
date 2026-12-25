@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.32";
+    static final String VERSION = "0.15.65.33";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1159,7 +1159,15 @@ public final class AiSpeler implements ClientModInitializer {
                 var ids = new ArrayList<String>(); for (int gi = 1; gi <= 2; gi++) if (tidy.group(gi) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(gi)); m.find(); ) ids.add(m.group());
                 start(c, new Plan(List.of(new Plan.BaseOpruimen(ids)), "", null)); return true;
             }
-            if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return true; }
+            // "leg 6 cobweb in de kist bij x y z": de coördinaten niet aan het taalmodel overlaten (die raakte ze kwijt, 25-12).
+            var legAt = java.util.regex.Pattern.compile("(?i)^\\s*(?:leg|doe|stop)\\s+(?:(\\d+)\\s+)?(?:x\\s*)?([a-z_:]+?)\\s+in\\s+de\\s+kist\\s+(?:bij|op)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
+            if (legAt.matches() && BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(legAt.group(2).replace("minecraft:", "")))) {
+                int n = legAt.group(1) == null ? 0 : Integer.parseInt(legAt.group(1));
+                start(c, new Plan(List.of(new Plan.Leg(legAt.group(2).replace("minecraft:", ""), legAt.group(3) + " " + legAt.group(4) + " " + legAt.group(5), n)), "", null)); return true;
+            }
+            // Jij noemt zelf het blok: geen "ja" nodig (gezien 25-12: elke cobweb vroeg om bevestiging).
+            if (brk.matches()) { var bp = new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null);
+                if (watchOnly()) tell("Ik kijk alleen mee, dus ik doe zelf niets."); else begin(c, bp); return true; }
             var back = Plan.quickShulkerBack(text);
             if (back != null) { start(c, new Plan(List.of(back), "", null)); return true; }
             var sm = Plan.quickSmelt(text);

@@ -1210,7 +1210,7 @@ public final class Brain {
             return null;
         }, () -> stashTask(c));
         // Alleen in kisten met het label "opslag" (de standaard); bij een dubbele kist telt het label van beide helften.
-        st.labelOf = pos -> memory == null ? "opslag" : label(c, pos);
+        st.labelOf = pos -> memory == null ? "opslag" : storeLabel(c, pos);
         return st;
     }
     String label(Minecraft c, BlockPos pos) {
@@ -1388,11 +1388,17 @@ public final class Brain {
         say.accept("Ik ruim " + ids.size() + " shulker" + (ids.size() == 1 ? "" : "s") + " van mij op" + (others.isEmpty() ? "." : ". Deze laat ik staan, ik weet niet of ze van mij zijn: " + String.join("; ", others) + "."));
         return new Skills.Seq(tasks);
     }
+    /** Label voor wegleggen: een doelkist van een opdracht (zoals "materials") of een kist om af te blijven telt als "niet aanraken"
+     * (gezien 25-12: sand, buckets en netherrack uit test2 in timon's "materials" gelegd). */
+    private String storeLabel(Minecraft c, BlockPos pos) {
+        String l = label(c, pos), k = l.strip().toLowerCase(java.util.Locale.ROOT);
+        if (!k.isEmpty() && (memory.targets().contains(k) || memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ()))) return "niet aanraken";
+        return l;
+    }
     /** Waar opgeruimde shulkers in mogen: niet in de doelkist van een opdracht, niet bij de smelter (gezien 25-12: shulker 263 in een
      * kist naast de grote smelter) en niet verder dan 48 blokken van base1. */
     private String tidyLabel(Minecraft c, BlockPos pos, BlockPos center) {
-        String l = label(c, pos);
-        if (memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT))) return "niet aanraken";
+        String l = storeLabel(c, pos);
         if (pos.distSqr(center) > 48 * 48) return "niet aanraken";
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
@@ -1408,7 +1414,7 @@ public final class Brain {
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
         }, () -> Skills.failing("Geen kist met ruimte voor los gereedschap."));
-        st.labelOf = pos -> memory == null ? "opslag" : label(c, pos);
+        st.labelOf = pos -> memory == null ? "opslag" : storeLabel(c, pos);
         return st;
     }
     /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */
@@ -1569,7 +1575,10 @@ public final class Brain {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             if (item != null && ch.items().getOrDefault(item, 0) <= 0) continue;
-            if (item != null ? !takeOk(ch, item) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
+            if (item != null ? !takeOk(ch, item) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag") || memory.hot(ch) || !memory.mayTake(ch)) continue;
+            // Een hopper of iets anders dan een kist, vat of shulker is geen opslag (gezien 25-12: de hopper bij de lava van de iron farm).
+            var lvl0 = Minecraft.getInstance().level; var at0 = new BlockPos(ch.x(), ch.y(), ch.z());
+            if (lvl0 != null && World.has(lvl0, at0)) { String bid = World.id(lvl0.getBlockState(at0)); if (bid.endsWith("hopper") || bid.endsWith("dropper") || bid.endsWith("dispenser") || bid.endsWith("furnace") || World.hot(lvl0, at0)) continue; }
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }
