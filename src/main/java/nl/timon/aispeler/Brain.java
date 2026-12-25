@@ -1086,7 +1086,7 @@ public final class Brain {
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
-        Wide.shears = () -> { var t = fetchTask(c, "minecraft:shears", 1); return t != null ? t : make(c, new Plan.Maak("shears", 1)); };
+        Wide.shears = () -> { boolean worn = Skills.count(c, Skills.item("minecraft:shears")) > 0; var t = worn ? null : fetchTask(c, "minecraft:shears", 1); return t != null ? t : make(c, new Plan.Maak("shears", 1)); };
         Wide.waterBucket = () -> fetchTask(c, "minecraft:water_bucket", 1);
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));

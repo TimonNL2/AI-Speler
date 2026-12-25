@@ -437,9 +437,11 @@ final class Wide {
             (c, q) -> !Resources.nearBases(q, 48) && !spawner(c, q, 20) && !Resources.Dig.hotNear(c.level, q, 4) && beside(c, q) != null, null, q -> new Webs(q, left));
         return new Skills.Seq(List.of(needShears("cobweb"), roam));
     }
+    /** Shears die nog niet bijna op zijn (de laatste 8 keer gebruikt bestTool ze niet meer). */
+    static boolean usableShears(Minecraft c) { return Skills.count(c, s -> Workbench.id(s).equals("minecraft:shears") && s.getMaxDamage() - s.getDamageValue() > Resources.Kit.spare(s) + 1) > 0; }
     static Skills.Task needShears(String what) {
         return new Skills.Later("Shears pakken", () -> {
-            if (Skills.count(Minecraft.getInstance(), Skills.item("minecraft:shears")) > 0) return new Skills.Wait(1);
+            if (usableShears(Minecraft.getInstance())) return new Skills.Wait(1);
             var t = shears == null ? null : shears.get(); return t != null ? t : new Skills.Fail("Ik heb geen shears voor " + what + ".");
         });
     }
@@ -453,7 +455,7 @@ final class Wide {
         public String doing() { return sub != null ? sub.doing() : ""; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
-        private boolean surfaced; private int settle;
+        private boolean surfaced; private int settle, shearsTries;
         /** Ik werk nu met opzet onder de grond: vastzitten betekent dan niet "helemaal naar boven". */
         private static volatile long belowT;
         static boolean below(Minecraft c) { return System.currentTimeMillis() - belowT < 5000 && DigOut.deep(c); }
@@ -482,6 +484,7 @@ final class Wide {
                 }
                 case 1 -> { var b = beside(c, at); if (b == null) return Skills.Status.fail("Ik kan nergens naast de cobweb staan."); var tt = new Resources.TunnelTo(b); tt.expand = 120_000; sub = tt; }
                 case 2 -> {
+                    if (!usableShears(c)) { phase = 2; sub = needShears("cobweb"); if (shearsTries++ > 1) return Skills.Status.fail("Mijn shears zijn op."); return Skills.Status.BUSY; }
                     var found = new ArrayList<BlockPos>();
                     for (var q : BlockPos.betweenClosed(at.offset(-6, -3, -6), at.offset(6, 4, 6))) if (web(c, q) && !spawner(c, q, 18)) found.add(q.immutable());
                     if (found.isEmpty()) return Skills.Status.fail("De cobwebs zijn hier weg.");

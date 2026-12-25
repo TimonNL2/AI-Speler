@@ -135,6 +135,8 @@ final class Skills {
             if (World.id(state).equals("minecraft:cobweb")) score = Workbench.id(s).equals("minecraft:shears") ? 200 : 0; // een sword geeft string
             if (World.id(state).endsWith("_leaves") && Workbench.id(s).equals("minecraft:shears")) score = System.currentTimeMillis() - Wide.leavesT < 3000 ? 200 : 0; // anders spaar ik ze
             if (right && silk(s)) score += silkNeeded(World.id(state)) ? 100 : -.5;
+            // Ore met Silk Touch blijft ore: alleen als ik niets anders heb (gezien 25-12: 70 nether_quartz_ore in plaats van quartz).
+            if (right && World.id(state).endsWith("_ore") && silk(s)) score = 1.5 + speed / 1000;
             // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
             if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
             if (right && score > bestScore) { bestScore = score; best = i; }

@@ -37,7 +37,17 @@ final class Crumbs {
 
     /** Elke tik: waar ben ik nu? Boven de grond begint het spoor steeds opnieuw. */
     static void tick(Minecraft c) {
-        if (c.player == null || c.level == null || Memory.current == null || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return;
+        if (c.player == null || c.level == null) return;
+        // In de nether: het spoor vanaf het portaal waar ik uit kwam, voor de weg terug.
+        if (c.level.dimension().identifier().toString().equals("minecraft:the_nether")) {
+            var n = c.player.blockPosition(); var q = new int[] { n.getX(), n.getY(), n.getZ() };
+            if (World.id(c.level.getBlockState(n)).endsWith("nether_portal")) { nether.clear(); from = true; }
+            if (!nether.isEmpty() && dist(nether.getLast(), q) > 8) from = false; // een sprong: het begin klopt niet meer
+            if (from) { if (nether.size() < 4 * MAX) add(nether, q); else from = false; }
+            return;
+        }
+        nether.clear(); from = false;
+        if (Memory.current == null || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return;
         String me = Owned.player(c);
         if (way == null || !who.equals(me)) { who = me; way = new ArrayList<>(Memory.current.trail(me)); saved = way.size(); }
         var b = c.player.blockPosition(); var p = new int[] { b.getX(), b.getY(), b.getZ() };
@@ -45,6 +55,13 @@ final class Crumbs {
         if (p[1] >= DigOut.ground(c, p[0], p[2])) way.clear();
         add(way, p);
         if (Math.abs(way.size() - saved) >= 8) { saved = way.size(); Memory.current.trail(me, way); }
+    }
+    private static final List<int[]> nether = new ArrayList<>(); private static boolean from;
+    /** Mijn weg terug naar het portaal waar ik uit kwam, of null als ik geen heel spoor heb. */
+    static List<BlockPos> toPortal(Minecraft c) {
+        if (!from || nether.size() < 4) return null;
+        var out = new ArrayList<BlockPos>(); for (var q : back(nether, nether.size() - 1)) out.add(new BlockPos(q[0], q[1], q[2]));
+        return out;
     }
     /** Mijn weg naar buiten vanaf hier, of null als mijn spoor hier niet in de buurt komt of niet boven begint. */
     static List<BlockPos> out(Minecraft c) {

@@ -100,7 +100,7 @@ final class DigOut implements Skills.Task {
     public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
     public void reset() { if (stairs) sub.reset(); else sub = null; }
 
-    private boolean walked;
+    private boolean walked, trail; private int walkFrom, walks;
     private int look(Minecraft c, BlockPos q) {
         var l = c.level; if (!World.has(l, q)) return -1;
         var st = l.getBlockState(q);
@@ -147,7 +147,7 @@ final class DigOut implements Skills.Task {
             // Mijn eigen weg omlaag terug, als die er nog is.
             if (up && trails < 2 && search == null) {
                 trails++; var back = Crumbs.out(c);
-                if (back != null) { path = back; i = 1; h.releaseAll(c); Log.d("UITGANG", "langs mijn eigen weg terug: " + back.size() + " stappen naar " + back.getLast().toShortString()); return Skills.Status.BUSY; }
+                if (back != null) { trail = true; path = back; i = 1; h.releaseAll(c); Log.d("UITGANG", "langs mijn eigen weg terug: " + back.size() + " stappen naar " + back.getLast().toShortString()); return Skills.Status.BUSY; }
             }
             if (search == null) {
                 h.releaseAll(c);
@@ -186,6 +186,8 @@ final class DigOut implements Skills.Task {
             boolean was = mining; sub = null; mining = false;
             Skills.Mine.release(c, h);
             if (s.state() == Skills.State.OPSLAG_NODIG) return Skills.Status.fail("Mijn inventaris is vol.");
+            if (s.state() == Skills.State.MISLUKT && walkFrom > 0) { Log.d("UITGANG", "mijn trap oplopen lukte niet (" + s.info() + "), dan vliegend"); trail = false; walks = 60; i = walkFrom; walkFrom = 0; path = null; search = null; trails = Math.max(0, trails - 1); return Skills.Status.BUSY; }
+            walkFrom = 0;
             if (s.state() == Skills.State.MISLUKT) { again(was ? "hakken lukte niet" : "stap lukte niet (" + s.info() + ")"); return Skills.Status.BUSY; }
             if (!was) i++; else if (++dug > (up ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
             return Skills.Status.BUSY;
@@ -203,6 +205,11 @@ final class DigOut implements Skills.Task {
             m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; m.hoverOk = true; m.noWaterPlug = up;
             bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
             return Skills.Status.BUSY;
+        }
+        // Mijn eigen trap loop ik op. Vliegend botste hij in elke bocht (gezien 25-12: 8 keer "er zit iets in de weg" tegen dezelfde muur).
+        if (trail && walks < 60) {
+            int far = -1; for (int k = i; k < Math.min(path.size(), i + 20); k++) { var q = path.get(k); if (solid(c, q) || solid(c, q.above())) break; if (solid(c, q.below())) far = k; }
+            if (far >= i) { walks++; walkFrom = i; i = far; var w = new Skills.Walk(path.get(far), .5, "mijn trap op"); w.quick = true; sub = w; return Skills.Status.BUSY; }
         }
         // Rechte vrije stukken in één keer vliegen.
         int last = i; var d = next.subtract(path.get(i - 1));

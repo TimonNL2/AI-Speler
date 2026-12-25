@@ -213,9 +213,9 @@ final class Resources {
     /** Graven in de nether: eerst dichtbij, dan alles wat geladen is (gezien 25-12: korte reis zonder quartz, want rond het portaal was het op). */
     private static Skills.Task netherDig(String item, String block, int blocks, Collection<BlockPos> base) {
         if (block.endsWith("ancient_debris")) return new Dig(item, block, blocks, base);
-        int[] s0 = { Skills.count(Minecraft.getInstance(), Skills.item(item)) };
-        java.util.function.Supplier<Skills.Task> mk = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (have < s0[0]) s0[0] = have; return new Dig(item, block, Math.max(1, blocks - (have - s0[0]) / per(item)), base); };
-        return new Wide.Roam(block.replace("minecraft:", ""), List.of(block), 32, 118, 40, 0, c -> Skills.count(c, Skills.item(item)),
+        int[] s0 = { Dig.haveOf(Minecraft.getInstance(), item, block) };
+        java.util.function.Supplier<Skills.Task> mk = () -> { int have = Dig.haveOf(Minecraft.getInstance(), item, block); if (have < s0[0]) s0[0] = have; return new Dig(item, block, Math.max(1, blocks - (have - s0[0]) / per(item)), base); };
+        return new Wide.Roam(block.replace("minecraft:", ""), List.of(block), 32, 118, 40, 0, c -> Dig.haveOf(c, item, block),
             (c, q) -> besideAir(c, q) != null && !nearBases(q, 64) && !Dig.built(c.level, q) && !Dig.hotNear(c.level, q, 6), mk.get(),
             q -> { var at = besideAir(Minecraft.getInstance(), q); return new Skills.Seq(List.of(cruise(at == null ? q : at, block.replace("minecraft:", "")), new Skills.Later(block.replace("minecraft:", ""), mk))); });
     }
@@ -543,7 +543,17 @@ final class Resources {
             if (cameAt != null && cameDim.equals("minecraft:the_nether") && me.distSqr(cameAt) < 1500.0 * 1500 && (cameAt.getY() >= 128) == onRoof) best = new Memory.Portal(cameDim, cameAt.getX(), cameAt.getY(), cameAt.getZ(), "minecraft:overworld", 0, 64, 0, 0);
             if (best == null) return null;
             var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
-            n.sub = new Skills.Go(beside(c, n.portalN), "het portaal terug"); n.phase = 3; return n;
+            n.sub = home(new Skills.Go(beside(c, n.portalN), "het portaal terug"), n.portalN); n.phase = 3; return n;
+        }
+        /** Terug naar het portaal: gewoon vliegen, anders langs mijn eigen spoor vanaf het portaal, anders door een gang (gezien 25-12:
+         * "geen vrije weg" en daarna bleef hij in de nether, terwijl de weg waarlangs hij kwam gewoon open lag). */
+        static Skills.Task home(Skills.Task first, BlockPos portal) {
+            return new Skills.Else(first, () -> new Skills.Else(new Skills.Later("Mijn eigen weg terug", () -> {
+                var way = Crumbs.toPortal(Minecraft.getInstance());
+                if (way == null || way.getLast().distSqr(portal) > 24 * 24) return new Skills.Fail("mijn spoor begint niet bij dit portaal");
+                Log.d("NETHER", "langs mijn eigen weg terug naar het portaal: " + way.size() + " vakjes");
+                return new Skills.Seq(List.of(new Skills.Follow(Routes.thin(way.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList()), "het portaal"), new Skills.Later("het portaal terug", () -> new Skills.Go(portal, "het portaal terug"))));
+            }), () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(portal), cruise(portal, "het portaal terug"))))));
         }
         public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
         public void reset() { if (sub != null) sub.reset(); }
@@ -710,8 +720,8 @@ final class Resources {
                         java.util.function.Supplier<Skills.Task> tunnel = () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), cruise(arrival, "het portaal terug"))));
                         // Na quartz en dergelijke ligt alles open: eerst vliegen (gezien 24-12: 5 keer vast in een gang van 184 stappen,
                         // daarna vliegend in 12 s bij het portaal). Alleen na debris zit ik echt in een gang.
-                        sub = block.endsWith("ancient_debris") ? tunnel.get() : new Skills.Else(sub, tunnel);
-                    }
+                        sub = block.endsWith("ancient_debris") ? tunnel.get() : home(sub, arrival);
+                    } else sub = home(sub, arrival);
                     phase = 3; return Skills.Status.BUSY;
                 }
                 case 3 -> { // terug naar het portaal in de nether
@@ -730,7 +740,7 @@ final class Resources {
                     }
                     Skills.Walk.stop(c, h);
                     if (item.isEmpty()) return Skills.Status.done("Terug uit de nether.");
-                    int have = Skills.count(c, Skills.item(item));
+                    int have = Dig.haveOf(c, item, block);
                     return have > 0 ? Skills.Status.done("Uit de nether: " + result) : Skills.Status.fail("In de nether niets gevonden: " + result);
                 }
             }
@@ -1046,7 +1056,13 @@ final class Resources {
         }
         private Skills.Task douse; private boolean noted; private int stucks, rounds, roundGot = -1;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
-        int have(Minecraft c) { return Skills.count(c, Skills.item(item)); }
+        int have(Minecraft c) { return haveOf(c, item, block); }
+        /** Ook het ore-blok zelf telt (Silk Touch): dat smelt hij later (gezien 25-12: 0/24 quartz met 70 ore bij zich). */
+        static int haveOf(Minecraft c, String item, String block) {
+            int n = Skills.count(c, Skills.item(item));
+            return block.endsWith("_ore") ? n + Skills.count(c, Skills.item(block)) + Skills.count(c, Skills.item(block.replace("minecraft:", "minecraft:deepslate_"))) : n;
+        }
+        private Skills.Task shears; private int shearsTries;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
@@ -1055,7 +1071,7 @@ final class Resources {
         public void reset() { if (mine != null) mine.reset(); }
         /** In een gang op weg naar de ore komt er nog niets bij: dat telt niet als "het lukt niet" (gezien 24-12: halverwege de trap
          * naar diamond-diepte brak meekijken af en klom hij 44 blokken terug). Echt vastzitten merkt "op dezelfde plek" nog steeds. */
-        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null ? -1 : have(c); }
+        @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null || shears != null ? -1 : have(c); }
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
             if (craft != null) { craft = null; craftWait = System.currentTimeMillis() + 60_000; return true; }
@@ -1075,7 +1091,16 @@ final class Resources {
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (block.endsWith("_leaves")) Wide.leavesT = System.currentTimeMillis();
+            if (block.endsWith("_leaves")) {
+                Wide.leavesT = System.currentTimeMillis();
+                // Shears op: nieuwe halen of craften (gezien 25-12: 5 minuten met een sword op leaves geslagen, daar valt niets uit).
+                if (shears != null) { var ss = shears.tick(c, h); if (ss.state() == Skills.State.BEZIG) return Skills.Status.BUSY; shears = null; }
+                if (!Wide.usableShears(c) && c.gui.screen() == null) {
+                    Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null;
+                    if (shearsTries++ >= 4) return Skills.Status.fail("Mijn shears zijn op en ik kan geen nieuwe maken.");
+                    Log.d("GRAVEN", "shears op: ik haal of craft nieuwe"); shears = Wide.needShears("leaves"); return Skills.Status.BUSY;
+                }
+            }
             if (start < 0) { start = have(c); spent0 = Kit.spent; }
             int got = have(c) - start + (deepDiamond() ? Kit.spent - spent0 : 0);
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }

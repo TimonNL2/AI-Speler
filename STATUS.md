@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 testronde 4, minen en terugweg (nog geen versie)
+
+- Shears bijna op: hij haalt of craft nieuwe, bij leaves en bij cobweb.
+- Ore met Silk Touch alleen als er geen andere pickaxe is, en het ore-blok telt mee als opbrengst.
+- Terug uit de nether: vliegen, anders langs zijn eigen spoor vanaf het portaal (`Crumbs.toPortal`), anders door een gang.
+- Uit een gang: zijn eigen trap loopt hij op in plaats van te vliegen.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 rest van testronde 3 (nog geen versie)
 
 - Meekijken grijpt niet in terwijl de smelter loopt: die bewaakt zelf de tijd.
