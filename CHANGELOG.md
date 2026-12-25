@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.17
+
+- "@ai zet mending op je tools": hij zet Mending op zijn eigen tools, met alleen spullen die hij zelf mijnt, smelt en koopt, en repareert ze daarna bij de xp farm. Dit komt van de gear-branch.
+- String uit cobwebs maakt hij alleen als losse string op de lijst staat. Voor bows (dispensers) koopt hij bows bij de fletcher (timon 25-12).
+- Bij strippen en string maken laat hij niets achter als een stap mislukt (gezien: losse cobwebs rond base1).
+
 ## 0.15.65.16
 
 - Kistenrij: hij zoekt zelf een vlak, leeg stuk gewone grond bij base1 (17 bij 8) en onthoudt dat als "kistenrij". Gezien: de strook naast base1 had hekken, logs en kisten.

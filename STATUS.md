@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.17
+
+- timon:
+  - bows trade hij bij de fletcher, string uit cobwebs alleen als losse string op de lijst staat;
+  - na het opruimen eerst zijn tools repareren.
+- "Zet mending op je tools" is nieuw van de gear-branch.
+- Getest: alleen met de controles in Build (708).
+
 ## 2026-12-25 Mending op de eigen tools en alles repareren (nog geen versie)
 
 - Nieuwe opdracht "@ai zet mending op je tools" (`MendTools`): mined raw iron, smelt en verkoopt het, koopt bookshelves en Mending books, zet ze op zijn diamond tools en bow en repareert alles bij de xp farm. Zolang dit loopt pakt hij geen materiaal uit kisten. Uitzondering: het doorspoelen van de smelter mag cobblestone uit een kist halen.
