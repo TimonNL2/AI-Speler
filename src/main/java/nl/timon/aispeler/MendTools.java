@@ -248,7 +248,7 @@ final class MendTools implements Skills.Task {
      * bow of shovel snel. Aan het eind ligt alles weer op zijn plek. */
     static final class RepairAll implements Skills.Task {
         private final Brain b; private Skills.Task sub; private Skills.ToHotbar fetch; private final Map<String, Integer> tries = new HashMap<>();
-        private int stands, swapT, fixed; private String now = ""; private int nowLeft; private boolean hitting;
+        private int stands, swapT, fixed; private boolean dryTold; private String now = ""; private int nowLeft; private boolean hitting;
         RepairAll(Brain b) { this.b = b; }
         public String titel() { return "Repareren in de xp-farm" + (now.isEmpty() ? "" : " (" + now + ")"); }
         public String doing() { return sub != null ? sub.doing() : "tools repareren"; }
@@ -268,7 +268,12 @@ final class MendTools implements Skills.Task {
                 hitting = false; if (s.state() == Skills.State.MISLUKT) stands++; // niet op de plek of te weinig levens: opnieuw gaan staan
                 return Skills.Status.BUSY;
             }
-            if (Skills.Repair.dry()) { b.sayGear("De xp farm geeft nu geen mobs (twee keer een minuut niets). Staat hij aan? Ik repareer later."); return Skills.Status.done(""); }
+            if (Skills.Repair.dry()) {
+                // Eerst de tool uit de offhand terug (gezien 25-12: de Fortune pickaxe bleef in de offhand), dan eerlijk melden.
+                if (!dryTold) { dryTold = true; b.sayGear("De xp farm geeft nu geen mobs (twee keer een minuut niets). Staat hij aan? Ik probeer het over 10 minuten weer."); }
+                var e = end(c, h, off); if (e.state() == Skills.State.BEZIG) return e;
+                return Skills.Status.fail("Niet gerepareerd: de xp farm gaf geen mobs.");
+            }
             // Wat is het slechtst? De offhand eerst afmaken, armor als laatste (die krijgt intussen al xp mee).
             ItemStack best = may(off) ? off : null; int slot = -1;
             if (best == null) for (int i = 0; i < 36; i++) { var s = inv.getItem(i); if (may(s) && (best == null || wear(s) > wear(best))) { best = s; slot = i; } }
