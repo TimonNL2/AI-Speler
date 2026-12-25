@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 15:55, 0.15.65.22
+
+- Veranderd: takeOk laat ruilspullen door tijdens MendTools; ruimte maken houdt iron en emeralds bij zich. Getest in het spel op .21: naar de base voor de kisten werkt. Nog testen: emeralds en iron uit de kisten.
+
 ## 2026-12-25 15:45, 0.15.65.21
 
 - Veranderd: MendTools telt onbekende kisten pas bij de base. Getest in het spel op .20: uit de mijngang komen werkt. Nog testen: kisten bekijken.

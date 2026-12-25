@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.22
+
+- "@ai zet mending op je tools": mag emeralds, iron ingots, raw iron en books echt uit de kisten pakken (de regel "alleen eigen spullen" blokkeerde dat nog). Iron ore en emeralds gaan bij "ruimte maken" niet meer in de eigen opslag.
+
 ## 0.15.65.21
 
 - "@ai zet mending op je tools": vliegt eerst naar de base en telt daar de onbekende kisten (van ver weg zag hij er 0).

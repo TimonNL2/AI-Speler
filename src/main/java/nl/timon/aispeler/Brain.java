@@ -502,8 +502,11 @@ public final class Brain {
         } catch (java.io.IOException | RuntimeException e) { }
     }
     /** Mag ik hieruit pakken: jouw regels, en geen lava of vuur vlakbij. */
-    private boolean takeOk(Memory.Chest ch) {
-        if (MendTools.ownOnly()) return false; // Mending op zijn eigen tools: alleen met wat hij zelf mined of koopt (timon 25-12)
+    private boolean takeOk(Memory.Chest ch) { return takeOk(ch, null); }
+    private boolean takeOk(Memory.Chest ch, String item) {
+        // Mending op zijn eigen tools: alleen met wat hij zelf mined of koopt, behalve emeralds, iron en books om te ruilen
+        // (timon 25-12: "ja tuurlijk en pak iron voor traden enzo").
+        if (MendTools.ownOnly() && (item == null || !MendTools.TRADE.contains(item.replace("@shulker", "")))) return false;
         if (!memory.mayTake(ch)) return false;
         var lvl = Minecraft.getInstance().level; var at = new BlockPos(ch.x(), ch.y(), ch.z());
         // Alleen te zien als dat stuk wereld geladen is; daarna onthouden (gezien: hij vloog er van 800 blocks ver weer heen).
@@ -1563,7 +1566,7 @@ public final class Brain {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             if (item != null && ch.items().getOrDefault(item, 0) <= 0) continue;
-            if (item != null ? !takeOk(ch) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
+            if (item != null ? !takeOk(ch, item) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag")) continue;
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }

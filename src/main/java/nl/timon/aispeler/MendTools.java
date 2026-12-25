@@ -17,6 +17,8 @@ final class MendTools implements Skills.Task {
     static final int IRON_PRICE = 4;
     private static volatile long beat;
     /** Loopt het maken nu? Dan komt er niets uit jouw kisten. Een bijzaak (eten halen) telt na 5 s niet meer mee. */
+    /** Wat hij voor deze opdracht wel uit jouw kisten mag pakken: om te ruilen. */
+    static final Set<String> TRADE = Set.of("minecraft:emerald", "minecraft:iron_ingot", "minecraft:raw_iron", "minecraft:book");
     static boolean ownOnly() { return System.currentTimeMillis() - beat < 5000; }
 
     private final Brain b; private final boolean onlyRepair;
@@ -91,7 +93,7 @@ final class MendTools implements Skills.Task {
         if (Skills.count(c, s -> mendBook(s) && Owned.owns(c, s)) > 0) return anvil(c, todo.getFirst());
         if (hall == null) { b.sayGear("Ik weet niet waar de villagers zijn, dus ik kan geen Mending books kopen. Zeg daar \"" + AiSpeler.prefix() + " onthoud villagers\"."); poor = true; return Skills.Status.BUSY; }
         if (Resources.Toss.free(c) < 14 && f("ruimte") == 0) {
-            fails.put("ruimte", 1); start("ruimte maken", new Skills.Seq(List.of(new Skills.Optional(new OwnStore(b, GearSet::needless), "Overbodige spullen in mijn eigen opslag"), new Skills.Optional(new Resources.Toss(14, Resources.Dig::stone), "Puin weggooien"))));
+            fails.put("ruimte", 1); start("ruimte maken", new Skills.Seq(List.of(new Skills.Optional(new OwnStore(b, s -> GearSet.needless(s) && !s.is(Items.IRON_ORE) && !s.is(Items.DEEPSLATE_IRON_ORE) && !s.is(Items.RAW_IRON) && !s.is(Items.IRON_INGOT) && !s.is(Items.EMERALD)), "Overbodige spullen in mijn eigen opslag"), new Skills.Optional(new Resources.Toss(14, Resources.Dig::stone), "Puin weggooien"))));
             return Skills.Status.BUSY;
         }
         // 2. Kopen: alles in één keer, of wat er nu te betalen is als er niets meer bij komt.
