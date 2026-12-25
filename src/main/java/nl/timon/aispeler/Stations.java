@@ -284,7 +284,18 @@ final class Stations {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 sub = null;
-                if (s.state() == Skills.State.MISLUKT) { Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++; if (spot != null) bad.add(spot); phase = 0; spot = null; return Skills.Status.BUSY; }
+                if (s.state() == Skills.State.MISLUKT) {
+                    Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++;
+                    // Niets achterlaten (gezien 25-12: losse cobwebs rond base1): wat ik neerzette weer weghalen.
+                    var left = spot == null ? null : Skills.PlaceAt.MOVED.getOrDefault(spot, spot);
+                    if (spot != null) bad.add(spot);
+                    phase = 0; spot = null;
+                    if (left != null) { String id = World.id(c.level.getBlockState(left)); if (id.equals(in) || id.equals(out)) {
+                        final var lp = left;
+                        sub = new Skills.Seq(List.of(Skills.area(lp, lp, bs -> World.id(bs).equals(in) || World.id(bs).equals(out), "Neergezet blok weer weghalen"), new Skills.Optional(new Skills.PickUp(lp), "Oprapen"))); phase = -1; } }
+                    return Skills.Status.BUSY;
+                }
+                if (phase == -1) { phase = 0; return Skills.Status.BUSY; } // opgeruimd na een mislukte poging
                 if (phase == 0 && spot != null) spot = Skills.PlaceAt.MOVED.getOrDefault(spot, spot); // kwam ernaast terecht: daar verder
                 phase++;
                 if (phase == 3) { phase = 0; spot = null; }

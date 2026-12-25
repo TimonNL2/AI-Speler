@@ -890,6 +890,12 @@ final class Gather implements Skills.Task {
         if (false && more && filling == null) { t.defer = true; filling = t; }
         return t;
     }
+    static Map<String, List<Crafting.Recipe>> noWebString(Map<String, List<Crafting.Recipe>> recipes) {
+        var l = recipes.get("minecraft:string");
+        if (l == null || l.stream().noneMatch(r -> r.kind().equals(Recipes.STRIP))) return recipes;
+        var copy = new HashMap<>(recipes); copy.put("minecraft:string", l.stream().filter(r -> !r.kind().equals(Recipes.STRIP)).toList());
+        return copy;
+    }
     /** Volgorde binnen "kan meteen": wat gesmolten moet worden eerst, dan draait de smelter terwijl hij de rest doet. */
     static int order(boolean failed, boolean easy, boolean smelts) { return failed ? 3 : !easy ? 2 : smelts ? 0 : 1; }
     /** Wat ik zelf ga halen als er iets ontbreekt: kan een tussenproduct zelf afgegraven worden (andesiet in plaats van
@@ -1233,6 +1239,10 @@ final class Gather implements Skills.Task {
     /** smelter = jouw smeltmachine doet het smelten (die stookt zelf): dan geen brandstof erbij. */
     static Crafting.Result planWith(String item, int n, boolean needChest, Map<String, Integer> have, Map<String, List<Crafting.Recipe>> recipes,
                                     boolean tableNear, boolean furnaceNear, boolean cutterNear, boolean smelter) {
+        // String uit cobwebs alleen als string zelf op de lijst staat (timon 25-12: "alleen als hij losse string nodig heeft moet hij
+        // cobwebs farmen; als hij string nodig heeft voor bows moet hij gewoon traden"). Voor al het andere blijft string "missend",
+        // dan koopt hij bows bij de fletcher.
+        if (!item.equals("minecraft:string")) recipes = noWebString(recipes);
         var stations = new LinkedHashMap<String, Integer>(); Map.Entry<String, Integer> fuel = null;
         Crafting.Result plan = null;
         // Twee rondes: een oven of steenzaag die ik moet maken, heeft zelf ook een werkbank nodig.
@@ -1427,7 +1437,7 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); base = c.player.blockPosition(); Skills.Open.forget();
+        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:string"))) recipes = noWebString(recipes); base = c.player.blockPosition(); Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
