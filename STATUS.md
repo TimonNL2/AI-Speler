@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 00:05, 0.15.65.44
+
+- Veranderd: terug naar de base bij stoppen.
+- Getest in het spel op .43 (test17): 0/7, de shulker shells bij base1 waren weg (oorzaak onbekend, niet door de bot volgens het logboek). Schapen zoeken veel beter (18 wool in 4 min). Niet getest: .44.
+
 ## 2026-12-25 23:55, 0.15.65.43
 
 - Veranderd: zie CHANGELOG (schapen zoeken, netherreis voor de hele lijst, onbereikbare kist).

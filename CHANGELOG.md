@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.44
+
+- Stopt een lijst halverwege (bv. geen shulkerbox te maken), dan gaat hij eerst terug naar de base.
+
 ## 0.15.65.43
 
 - Schapen: alleen naar grasland waar echt een schaap te zien is (eerst 28 van 31 keer voor niets), langer kijken bij aankomst.
