@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:45, 0.15.65.28
+
+- Veranderd: MendTools koopt eerst, smelt ore eerst; ToHotbar sluit een open menu; bestTool spaart versleten tools en silk touch op ores. Getest in het spel op .27: kisten (60 emeralds) en verkopen werken; kopen faalde op het open villagermenu. Nog testen: kopen, anvil, repareren.
+
 ## 2026-12-25 16:30, 0.15.65.27
 
 - Veranderd: MendTools verkoopt en koopt eerst, repareert tussendoor en mined pas daarna. Getest in het spel op .25: iron blocks uit een shulker gepakt en tot ingots gecraft. Nog testen: dit.

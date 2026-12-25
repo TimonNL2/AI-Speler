@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.28
+
+- "@ai zet mending op je tools": met emeralds of books bij zich en de kisten op, eerst Mending kopen (pickaxes eerst); iron ore bij zich eerst smelten en verkopen, dan pas minen.
+- Naar de hotbar halen: staat er nog een ander menu open (villager), dan dichtdoen en opnieuw in plaats van opgeven.
+- Geen bijna versleten tool voor zachte blokken die met de hand gaan (bamboo met een sword). Silk touch alleen nog als laatste keus voor ores.
+
 ## 0.15.65.27
 
 - "@ai zet mending op je tools": zijn de kisten op, dan eerst verkopen wat hij heeft en Mending kopen voor zoveel tools als dat oplevert (pickaxes eerst), die in de xp farm repareren en pas dan minen voor de rest. Zo mined hij niet met een pickaxe die het niet haalt. De "materials"-kist (doelkist) blijft dicht.

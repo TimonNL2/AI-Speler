@@ -145,7 +145,10 @@ final class MendTools implements Skills.Task {
             }
         }
         boolean dry = f("minen") >= 2 && count(c, RAW) + count(c, IRON) < IRON_PRICE || f("verkopen") >= 4 || f("smelten") >= 3 && count(c, IRON) < IRON_PRICE;
-        if (now > 0 && (now == n || dry || f("verkopen") > 0) && f("kopen") < 3) {
+        boolean chestsDone = f("iron pakken") >= 5 && f("iron blocks") >= 4;
+        // Emeralds of books bij me en de kisten zijn op: eerst kopen voor zoveel tools als het kan, de pickaxes eerst (gezien 25-12: met
+        // 77 emeralds en 3 books toch eerst gaan minen).
+        if (now > 0 && (now == n || dry || f("verkopen") > 0 || chestsDone) && f("kopen") < 3) {
             if (plain < now) {
                 if (f("bookshelves") < 2) { before = plain; start("bookshelves kopen", Gear.shelves(b, c, (now - plain + 2) / 3)); return Skills.Status.BUSY; }
                 now = Math.min(now, plain);
@@ -158,7 +161,6 @@ final class MendTools implements Skills.Task {
         }
         // Kisten leeg: eerst verkopen wat ik heb en Mending kopen voor wat dat oplevert (de pickaxes eerst), die tools dan in de xp farm
         // repareren, en pas dan minen (gezien 25-12: minen met een silk touch pickaxe die het niet zou halen).
-        boolean chestsDone = f("iron pakken") >= 5 && f("iron blocks") >= 4;
         if (chestsDone && count(c, IRON) >= IRON_PRICE && f("eerst verkopen") == 0) {
             fails.put("eerst verkopen", 1); before = em; key = "verkopen";
             start("verkopen", new Stations.Sell(IRON, miss, hall)); return Skills.Status.BUSY;
@@ -167,6 +169,12 @@ final class MendTools implements Skills.Task {
             boolean worn = false;
             for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && s.isDamageableItem() && Skills.mending(s) && !Skills.mine(s) && Skills.worn(s.getMaxDamage(), s.getDamageValue())) worn = true;
             if (worn) { fails.put("tussendoor repareren", 1); start("tussendoor repareren", new RepairAll(b)); return Skills.Status.BUSY; }
+        }
+        // Iron ore of raw iron bij me: eerst smelten en verkopen, dan pas minen.
+        int rawNow = count(c, RAW) + count(c, "minecraft:iron_ore") + count(c, "minecraft:deepslate_iron_ore");
+        if (chestsDone && rawNow >= 16 && f("eerst smelten") == 0) {
+            fails.put("eerst smelten", 1); fails.remove("eerst verkopen"); before = count(c, IRON); key = "smelten";
+            start("smelten", b.makeTask(c, count(c, RAW) > 0 ? new Plan.Verwerk("raw_iron", count(c, RAW)) : new Plan.Verwerk("iron_ore", rawNow))); return Skills.Status.BUSY;
         }
         // 3. Emeralds verdienen met mijn eigen iron.
         int need = miss * IRON_PRICE + 8, iron = count(c, IRON), raw = count(c, RAW) + count(c, "minecraft:iron_ore") + count(c, "minecraft:deepslate_iron_ore");

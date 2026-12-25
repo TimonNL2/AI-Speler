@@ -126,12 +126,15 @@ final class Skills {
             var s = inv.getItem(i);
             if (s.isEmpty() || !nood && (mine(s) || GearSet.reserved(c, s))) continue;
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Resources.Kit.spare(s)) continue;
+            // Een bijna versleten tool niet voor zachte blokken die ook met de hand gaan (gezien 25-12: bamboo met een sword, 84 schade in 40 s).
+            if (s.isDamageableItem() && worn(s.getMaxDamage(), s.getDamageValue()) && !state.requiresCorrectToolForDrops() && state.getBlock().defaultDestroyTime() <= 1.0f) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
+            if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:silk_touch") > 0) score = Math.min(score, 1.1); // dan blijft het ore
             // Gravel met Fortune geeft vooral flint (gezien 25-12: 14 minuten gravel graven, alleen flint).
             if (right && World.id(state).equals("minecraft:gravel") && Stations.level(s, "minecraft:fortune") > 0) score = Math.min(score, 1.2);
             if (World.id(state).equals("minecraft:cobweb")) score = System.currentTimeMillis() - Stations.Strip.webT < 3000
@@ -169,7 +172,7 @@ final class Skills {
 
     /** Haalt een item uit de inventaris naar de hotbar: E, shift-klik, E. */
     static final class ToHotbar {
-        private final int from; private int wait;
+        private final int from; private int wait, closes;
         ToHotbar(int from) { this.from = from; }
         Status tick(Minecraft c, Hands h) {
             if (c.gui.screen() == null) {
@@ -189,6 +192,8 @@ final class Skills {
                 Hands.closeScreen(c);
                 return Status.done("");
             }
+            // Een ander menu nog open (gezien 25-12: het villagermenu 50 ms na het kopen): dichtdoen en opnieuw, niet meteen opgeven.
+            if (closes++ < 3) { Hands.closeScreen(c); wait = 0; return Status.BUSY; }
             return Status.fail("Er staat een ander menu open.");
         }
     }
