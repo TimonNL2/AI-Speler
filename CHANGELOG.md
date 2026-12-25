@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.18
+
+- Zonder opdracht, gepauzeerd en terwijl hij van buiten bestuurd wordt: zelf vluchten, terugslaan, creepers weglokken en eten (gear). Vluchten al bij 12 levens.
+- Kistenrij: zoekt verder (64 blokken) en neemt ook een kleiner vlak stuk als 17 x 8 niet past; logt als er niets is.
+- Opgeruimde shulkers nooit in een kist bij de smelter of ver van base1.
+- Uit de eigen doelkist geen gemaakte shulker boxes meer pakken om te vullen.
+- "@ai breek x y z" en "@ai breek cobweb x y z" werken nu ook zonder "op".
+
 ## 0.15.65.17
 
 - "@ai zet mending op je tools": hij zet Mending op zijn eigen tools, met alleen spullen die hij zelf mijnt, smelt en koopt, en repareert ze daarna bij de xp farm. Dit komt van de gear-branch.

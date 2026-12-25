@@ -24,25 +24,30 @@ final class Tidy {
             Log.d("OPRUIMEN", "kistenrij gekozen op " + found.toShortString());
             return found;
         }
+        Log.d("OPRUIMEN", "geen vlak stuk grond voor de kistenrij gevonden bij base1");
         return home.offset(0, 0, 6);
     }
-    static final int ROW_W = 17, ROW_D = 8;
-    /** Het dichtstbijzijnde vlakke, lege stuk grond (ROW_W x ROW_D) tussen 8 en 48 blokken van base1. */
+    static int ROW_W = 17, ROW_D = 8;
+    /** Het dichtstbijzijnde vlakke, lege stuk grond tussen 8 en 64 blokken van base1: eerst 17 x 8, anders kleiner (gezien 25-12: niets
+     * gevonden, en toen kwamen de kisten in drie groepjes in de bebouwde strook). */
     static BlockPos findRow(Minecraft c, BlockPos home) {
-        var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE;
-        for (int dx = -48; dx <= 48; dx += 2) for (int dz = -48; dz <= 48; dz += 2) {
-            double d = dx * dx + dz * dz;
-            if (d < 8 * 8 || d > 48 * 48 || d >= bd) continue;
-            int x0 = home.getX() + dx, z0 = home.getZ() + dz;
-            int y = lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
-            if (!flat(c, x0, y, z0)) continue;
-            bd = d; best = new BlockPos(x0, y, z0);
+        for (int[] size : new int[][] { { 17, 8 }, { 13, 6 }, { 9, 5 } }) {
+            var lvl = c.level; BlockPos best = null; double bd = Double.MAX_VALUE;
+            for (int dx = -64; dx <= 64; dx += 2) for (int dz = -64; dz <= 64; dz += 2) {
+                double d = dx * dx + dz * dz;
+                if (d < 8 * 8 || d > 64 * 64 || d >= bd) continue;
+                int x0 = home.getX() + dx, z0 = home.getZ() + dz;
+                int y = lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x0, z0);
+                if (!flat(c, x0, y, z0, size[0], size[1])) continue;
+                bd = d; best = new BlockPos(x0, y, z0);
+            }
+            if (best != null) { ROW_W = size[0]; ROW_D = size[1]; return best; }
         }
-        return best;
+        return null;
     }
-    private static boolean flat(Minecraft c, int x0, int y, int z0) {
+    private static boolean flat(Minecraft c, int x0, int y, int z0, int w, int dpt) {
         var lvl = c.level;
-        for (int x = x0 - 1; x <= x0 + ROW_W; x++) for (int z = z0 - 1; z <= z0 + ROW_D; z++) {
+        for (int x = x0 - 1; x <= x0 + w; x++) for (int z = z0 - 1; z <= z0 + dpt; z++) {
             if (!World.has(lvl, new BlockPos(x, y, z))) return false;
             if (lvl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) != y) return false;
             var g = new BlockPos(x, y - 1, z);

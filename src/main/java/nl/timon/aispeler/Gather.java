@@ -378,6 +378,9 @@ final class Gather implements Skills.Task {
         // De doelkist van een andere lijst blijft heel, ook de lege shulkers erin (gezien 25-12: 9 lege white shulker boxes
         // uit "slime farm" gebruikt, terwijl die zelf op die lijst stonden).
         if (lb != null && !lb.isBlank() && !Memory.labelIn(lb, storeIn) && memory.targets().contains(lb.strip().toLowerCase(java.util.Locale.ROOT))) return false;
+        // Uit mijn eigen doelkist geen "lege" shulker als er shulker boxes op de lijst staan: dat zijn dan afgeleverde materialen
+        // (gezien 25-12: een van de 7 gray shulker boxes uit test7 gehaald om te vullen).
+        if (lb != null && Memory.labelIn(lb, storeIn) && items.stream().anyMatch(e -> e.getKey().endsWith("shulker_box"))) return false;
         String r = Memory.role(lb);
         return !r.equals("invoer") && !r.equals("niet aanraken");
     }

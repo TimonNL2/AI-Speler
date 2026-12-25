@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 15:10, 0.15.65.18
+
+- Veranderd: bewaker zonder opdracht (gear, fa61a5d), kistenrij kleiner/verder, shulkers niet bij de smelter, geen shulker boxes uit de eigen doelkist, breek-commando zonder "op".
+- Getest: 710 controles. Aanleiding: om 15:00 van 20 naar 3 levens zonder opdracht (zombies, besturing van buiten).
+- Nog in het spel testen: zonder opdracht bij een zombie (VEILIG "zonder opdracht"), kistenrij op een vlak stuk.
+
 ## 2026-12-25 Verdedigen, vluchten en eten ook zonder opdracht (nog geen versie)
 
 - Aanleiding: zonder opdracht (besturing via de bridge) stond de bot 70 s naast twee zombies en zakte van 20 naar 3 levens. `Brain.guard` past nu ook op hem zonder opdracht, bij pauze en tijdens besturing van buiten: vluchten, terugslaan, creepers weglokken en eten.

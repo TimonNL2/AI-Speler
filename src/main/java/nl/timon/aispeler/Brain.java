@@ -1344,7 +1344,7 @@ public final class Brain {
             tasks.add(Skills.pickUpShulker(at, "Shulker " + r.id() + " oppakken"));
             var st = new Skills.Store(s -> Skills.shulker(s) && Skills.shulkerPrint(s).equals(pr), 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); },
                 () -> Skills.failing("Geen kist met plek voor shulker " + r.id() + "."));
-            st.labelOf = pos -> { String l = label(c, pos); return memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT)) ? "niet aanraken" : l; };
+            st.labelOf = pos -> tidyLabel(c, pos, center);
             tasks.add(new Skills.Optional(st, "Shulker " + r.id() + " in een kist"));
         }
         // Mijn eigen losse testkisten (test3, t12 ...) naar de kistenrij. Kisten van timon
@@ -1368,7 +1368,7 @@ public final class Brain {
         // Ook de lege shulkers die ik bij me heb.
         var empties = new Skills.Store(s -> Skills.shulker(s) && Gather.empty(s), 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); },
             () -> Skills.failing("Geen kist met plek voor de lege shulkers."));
-        empties.labelOf = pos -> { String l = label(c, pos); return memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT)) ? "niet aanraken" : l; };
+        empties.labelOf = pos -> tidyLabel(c, pos, center);
         tasks.add(new Skills.Optional(empties, "Lege shulkers in een kist"));
         // Wat er verder als shulker op de grond staat en niet van mij is: noemen, niet aanraken.
         var others = new ArrayList<String>();
@@ -1381,6 +1381,19 @@ public final class Brain {
         Log.d("OPRUIMEN", "mijn shulkers: " + ids + " | niet van mij (blijven staan): " + others);
         say.accept("Ik ruim " + ids.size() + " shulker" + (ids.size() == 1 ? "" : "s") + " van mij op" + (others.isEmpty() ? "." : ". Deze laat ik staan, ik weet niet of ze van mij zijn: " + String.join("; ", others) + "."));
         return new Skills.Seq(tasks);
+    }
+    /** Waar opgeruimde shulkers in mogen: niet in de doelkist van een opdracht, niet bij de smelter (gezien 25-12: shulker 263 in een
+     * kist naast de grote smelter) en niet verder dan 48 blokken van base1. */
+    private String tidyLabel(Minecraft c, BlockPos pos, BlockPos center) {
+        String l = label(c, pos);
+        if (memory.targets().contains(l.strip().toLowerCase(java.util.Locale.ROOT))) return "niet aanraken";
+        if (pos.distSqr(center) > 48 * 48) return "niet aanraken";
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim)) continue;
+            String r = Memory.role(memory.label(dim, ch.x(), ch.y(), ch.z()));
+            if ((r.equals("invoer") || r.equals("uitvoer")) && pos.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) < 12 * 12) return "niet aanraken";
+        }
+        return l;
     }
     /** Dubbel gereedschap in een opslagkist, voor een lange reis. */
     private Skills.Task toolStore(Minecraft c) {
