@@ -82,6 +82,8 @@ public class Tests {
         ok(recht.apply(over, "die observers mag je straks doen").equals("[]") && recht.apply(over, "observers hoeft niet, doe ik straks zelf").equals("[lijst:]"), "uitstellen is geen overslaan");
         ok(vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]}]}", "zet hem bij de slime farm neer om te hitten").contains("gebruik_farm") && !vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]}]}", "ga naar de slime farm").contains("gebruik_farm"), "slaan bij een farm");
         ok(vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"ga_naar\",\"doel\":[1,2,3]},{\"actie\":\"leg_in_kist\",\"item\":\"alles\",\"plek\":\"slime farm\"}]}", "als hij klaar is zet hem dan bij de slime farm neer om te hitten").contains("gebruik_farm"), "hem is de bot");
+        String glas = vol.apply("{\"op\":\"opdracht\",\"stappen\":[{\"actie\":\"craft\",\"item\":\"glass\",\"aantal\":104}]}", "maak 104 glass met een gewone furnace en niet met mijn smelter want die staat stil");
+        ok(glas.contains("\"oven\":true") && Gesprek.praat("maak 104 glass met een gewone furnace") && Plan.parse(com.google.gson.JsonParser.parseString(glas).getAsJsonArray().get(0).toString(), alles).steps().getFirst() instanceof Plan.Aanpassen ov && ov.oven(), "gewone furnace komt bij de stap aan");
         ok(recht.apply(op.formatted("nu"), "stop maar met die kasteel en ga afk").equals("[opdracht:in_plaats_van]") && recht.apply(op.formatted("nu"), "stop met stilstaan en ga door").equals("[opdracht:nu]"), "stop met wat loopt");
         ok(recht.apply(mats.formatted("erna", "Kasteel_v2"), "je zit vast man").equals("[]") && recht.apply(mats.formatted("erna", "Kasteel_v2"), "doe hem daarna nog een keer").equals("[opdracht:erna]") && recht.apply("{\"op\":\"lijst\",\"item\":\"*\",\"overslaan\":false}", "").equals("[]"), "lopende lijst niet dubbel en niet omgezet");
         ok(vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de materials van de slime farm dan even af. en in de nether").contains("\"slime farm\"") && vol.apply("{\"op\":\"afblijven\",\"waarvan\":\"materials\"}", "blijf van de kist materials af").contains("\"materials\""), "afblijven van het goede ding");
@@ -97,6 +99,7 @@ public class Tests {
         ok(w.alles().stream().map(Wachtrij.Taak::naam).toList().equals(List.of("half werk", "tussendoor", "materialen 5x waystone", "afk bij de slime farm")), "volgorde");
         ok("materialen 5x waystone".equals(w.weg("de waystones")) && w.weg("iets anders") == null && "half werk".equals(w.weg("1")), "uit de wachtrij op naam of nummer");
         var terug = Wachtrij.fromJson(w.toJson(new Wachtrij.Taak("loopt nu", "", "{}", null)));
+        ok(terug.volgende() == null && terug.alles().size() == 3, "na opstarten niets vanzelf"); terug.achteraan(new Wachtrij.Taak("nieuw", "", "{}", null)); ok(terug.volgende().naam().equals("nieuw"), "nieuw werk mag wel"); terug.vrij();
         ok(terug.volgende().naam().equals("loopt nu") && terug.alles().size() == 2 && Wachtrij.fromJson("kapot").leeg(), "wachtrij na opnieuw opstarten, met wat liep vooraan");
         // Afblijven.
         var mem = new Memory(); String o = "minecraft:overworld";

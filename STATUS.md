@@ -28,7 +28,9 @@ Nog in het spel te testen: alles uit deze versie, plus de vijf checks voor prate
 - Nieuw: `VideoLes`, `Dichtbij`, `Gesprek`, `Wachtrij`, webvak "Leren". Zelf verbanden leggen staat standaard uit.
 - Getest: bouw en controles, webpagina met nagemaakte mod, lezen van drie echte opnames (ook Minecraft in een venster).
 - Getest op het echte taalmodel (`tools/proef`): eerst 13 van 19 zinnen goed, na verbeteren 99 van 105. Wat het model vaak verkeerd koos, zet `Gesprek.recht` recht.
-- Nog niet getest: alles in het spel (wachtrij, bijsturen, een les uitvoeren, video neerzetten bij de echte mod, kopen bij een villager vanuit een les).
+- In het spel getest op 0.15.65.1: twee opdrachten in één zin, iets tussendoor en daarna verder, een item laten zitten, "hoe ver ben je" en afblijven van een kist. Alles goed.
+- Daarna gefixt, nog niet in het spel getest: de tijd bij "hoe ver ben je" na iets tussendoor, een gewone furnace in plaats van de smelter, en werk van vóór het opstarten begint pas na "verder".
+- Nog niet in het spel getest: een video neerzetten bij de echte mod, een les uitvoeren, kopen bij een villager vanuit een les.
 
 ## 2026-12-24 0.15.65
 

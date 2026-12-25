@@ -559,7 +559,7 @@ public final class AiSpeler implements ClientModInitializer {
         }
         if (thinking != null || agent != null) { stopAll(c, "Gestopt."); return; }
         if (brain.resumeLost(server, memory)) return;
-        if (!rij.leeg()) { volgende(c); return; }
+        if (!rij.leeg()) { rij.vrij(); volgende(c); return; }
         tell("Er loopt geen taak. Geef een opdracht met \"" + prefix() + " ...\"; daarna start en pauzeer je hem met F10.");
     }
     private void keys(Minecraft c) {
@@ -959,7 +959,7 @@ public final class AiSpeler implements ClientModInitializer {
             startJob(c, new Approach.Intent("", what.isEmpty() ? "iets doet" : what, sel));
             return;
         }
-        if (Gesprek.voortgang(text)) { tell(voortgang()); return; }
+        if (Gesprek.voortgang(text)) { String v = voortgang(); Log.d("GESPREK", text + " → " + v); tell(v); return; }
         // Alleen een los kort commando geldt meteen. Gezien 24-12: "stop de materials in shulkers en dan weer in een kist" stopte alles.
         String kort = Gesprek.kort(text);
         if (kort != null && pendingPlan == null && (kort.equals("ja") || kort.equals("nee"))) kort = null; // antwoord op iets wat ik zei
@@ -973,7 +973,7 @@ public final class AiSpeler implements ClientModInitializer {
                 // Ook na opnieuw opstarten: een gear-opdracht die nog niet af was, staat op schijf.
                 var open = brain.active() || brain.lost(server) != null ? null : GearSet.open(server);
                 if (open != null) start(c, new Plan(List.of(open), "", null));
-                else if (!brain.active() && brain.lost(server) == null && !rij.leeg()) volgende(c);
+                else if (!brain.active() && brain.lost(server) == null && !rij.leeg()) { rij.vrij(); volgende(c); }
                 else if (brain.active() || !brain.resumeLost(server, memory)) brain.resume();
             }
             case "overslaan" -> brain.skip();
@@ -1189,7 +1189,8 @@ public final class AiSpeler implements ClientModInitializer {
         rij.vooraan(new Wachtrij.Taak(naam, t == null ? "" : t.tekst(), t == null ? "" : t.json(), r)); note("Even opzij: " + naam + ".");
     }
     private void volgende(Minecraft c) {
-        var t = rij.volgende(); if (t == null) return;
+        var t = rij.volgende();
+        if (t == null) { rijOpslaan(); if (!rij.leeg()) tell("Van vorige keer ligt er nog: " + String.join(", ", rij.alles().stream().map(Wachtrij.Taak::naam).toList()) + ". Zeg \"" + prefix() + " verder\" als ik daarmee door moet gaan."); return; }
         lopend = new Wachtrij.Taak(t.naam(), t.tekst(), t.json(), null); rijOpslaan();
         if (t.rest() != null) { brain.hervat(t.rest(), memory); return; }
         if (t.json().isBlank()) { if (t.tekst().isBlank()) tell("\"" + t.naam() + "\" was half klaar, maar ik weet na het opstarten de stappen niet meer. Geef de opdracht nog een keer."); else { tekstNu = t.tekst(); if (!quick(c, t.tekst())) tell("\"" + t.naam() + "\" snap ik na het opstarten niet meer. Geef de opdracht nog een keer."); } return; }

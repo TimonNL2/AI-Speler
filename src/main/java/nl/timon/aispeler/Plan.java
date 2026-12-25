@@ -25,12 +25,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             default -> wat + (stand.isEmpty() ? " gebruiken" : " op " + stand) + " bij " + pos; }; }
     }
     /** Wat er anders moet aan de materialenlijst die hierna begint: items overslaan, vervangen of een ander aantal. */
-    record Aanpassen(Set<String> overslaan, Map<String, String> vervang, Map<String, Integer> aantallen) implements Step {
+    record Aanpassen(Set<String> overslaan, Map<String, String> vervang, Map<String, Integer> aantallen, boolean oven) implements Step {
         public String titel() {
             var d = new ArrayList<String>();
             if (!overslaan.isEmpty()) d.add("zonder " + String.join(", ", overslaan));
             vervang.forEach((a, b) -> d.add(b + " in plaats van " + a)); aantallen.forEach((a, n) -> d.add(n + "x " + a));
-            return "Lijst: " + String.join("; ", d);
+            if (oven) d.add("smelten in een gewone furnace");
+            return (oven && d.size() == 1 ? "" : "Lijst: ") + String.join("; ", d);
         }
     }
     record GaNaar(String plek, Pos doel) implements Step {
@@ -590,12 +591,13 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
 
     /** "overslaan", "vervang" en "aantallen" bij verzamel_materialen, of null. */
     private static Aanpassen aanpassen(JsonObject s, Context ctx) {
-        if (!string(s, "actie", 32, true).endsWith("materialen")) return null;
+        boolean oven = s.has("oven") && s.get("oven").isJsonPrimitive() && s.get("oven").getAsBoolean();
+        if (!string(s, "actie", 32, true).endsWith("materialen")) return oven ? new Aanpassen(Set.of(), Map.of(), Map.of(), true) : null;
         var skip = new LinkedHashSet<String>(); var to = new LinkedHashMap<String, String>(); var n = new LinkedHashMap<String, Integer>();
         if (s.has("overslaan") && s.get("overslaan").isJsonArray()) for (var e : s.getAsJsonArray("overslaan")) skip.add(itemOfSter(e, ctx));
         if (s.has("vervang") && s.get("vervang").isJsonObject()) for (var e : s.getAsJsonObject("vervang").entrySet()) to.put(itemOfSter(new JsonPrimitive(e.getKey()), ctx), itemOfSter(e.getValue(), ctx));
         if (s.has("aantallen") && s.get("aantallen").isJsonObject()) for (var e : s.getAsJsonObject("aantallen").entrySet()) n.put(itemId(new JsonPrimitive(e.getKey()), ctx), Math.max(0, e.getValue().getAsInt()));
-        return skip.isEmpty() && to.isEmpty() && n.isEmpty() ? null : new Aanpassen(skip, to, n);
+        return skip.isEmpty() && to.isEmpty() && n.isEmpty() && !oven ? null : new Aanpassen(skip, to, n, oven);
     }
     /** "waxed_*" en "*" blijven staan; pas bij de echte lijst is te zien welke items erop passen (zie passend). */
     private static String itemOfSter(JsonElement e, Context ctx) {
