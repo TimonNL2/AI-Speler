@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 20:30, 0.15.65.37
+
+- Veranderd: homeAtEnd, verre kist overslaan, shulker-verplaatsen op naam en uit een kist, bow-telling.
+- Getest in het spel op .36: dispensers 4/4 via bows ruilen (193 s); repareren in de xp farm werkt; test11 6/7 in 582 s in één opdracht. Mis: item frames (verre kist achter een blokkade). Nog testen: shulker 269 naar test11.
+
 ## 2026-12-25 20:05, 0.15.65.36
 
 - Veranderd: bow-ruil haalt emeralds, strikt terugleggen van shulkers, silk touch niet op stone voor cobblestone.

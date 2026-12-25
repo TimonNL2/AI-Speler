@@ -178,7 +178,7 @@ final class Gather implements Skills.Task {
         gap.forEach((k, n) -> { if (indexOf(k) < 0) { items.add(Map.entry(k, n)); already.merge(k, -n, Integer::sum); } else delivered.merge(k, -n, Integer::sum); missing.remove(k); obtainTries.remove(k); if (!revisit.contains(k)) revisit.add(k); });
         returning = storing = false;
     }
-    private int clears; private String clearsFor = "";
+    private int clears; private String clearsFor = ""; private boolean homeAtEnd;
     /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
     boolean fresh;
     /** Bij "vers" geldt het alleen voor de lijst zelf, niet voor shulkers en kisten om het in te doen (gezien 25-12: "geen lege
@@ -489,8 +489,11 @@ final class Gather implements Skills.Task {
                 fetchFails = gained ? 0 : fetchFails + 1;
                 // Niets gekregen: de kisten van deze ophaalronde deze sessie overslaan, dan rekent hij opnieuw (craften uit wat er wel
                 // dichtbij ligt). Gezien 25-12: steeds weer naar dezelfde verre kist voor sticks, waar hij niet bij kwam.
-                if (!gained && s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
+                // Ook als er uit een andere kist wel iets bijkwam: een verre kist waar ik niet bij kwam overslaan (gezien 25-12: twee keer
+                // dezelfde vlucht naar een kist achter een blokkade voor item frames).
+                if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
                     double dd = q.distSqr(c.player.blockPosition());
+                    if (gained && dd <= 32 * 32) continue;
                     if (dd > 6 * 6 || s.info() != null && s.info().contains(q.toShortString())) { Skills.Open.UNREACHABLE.add(q); Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik deze sessie over: " + s.info()); }
                 }
                 fetchFrom.clear();
@@ -579,6 +582,11 @@ final class Gather implements Skills.Task {
         }
         // De doelkist is er nog steeds niet (gezien 25-12: neerzetten mislukte één keer, "niet goed aanklikken", en de shulker bleef
         // los staan): op een andere plek opnieuw, tot 3 keer.
+        // Aan het eind ver van de base (gezien 25-12: 1000 blokken weg, "geen plek voor een nieuwe kist test11" terwijl die al stond):
+        // eerst terug, dan pas de doelkist zoeken.
+        if (idx >= items.size() && !storeIn.isEmpty() && !storing && !homeAtEnd && base != null && c.player.blockPosition().distSqr(base) > 64 * 64) {
+            homeAtEnd = true; Log.d("GATHER", "klaar met de lijst, eerst terug naar de base"); batch = Skills.travel(c, base, "terug naar de base"); batchItem = null; fetching = false; return Skills.Status.BUSY;
+        }
         if (idx >= items.size() && !storeIn.isEmpty() && !storing && chestRetries < 3 && labelChestWithRoom(c, base) == null) {
             chestRetries++;
             var t = newChest(c, new ArrayList<>());
@@ -1013,7 +1021,7 @@ final class Gather implements Skills.Task {
             if (d < bd) { bd = d; best = q; }
         }
         // Net zelf neergezet en nog niet geopend: die telt ook.
-        for (var q : newChestSpots) if (best == null && World.id(c.level.getBlockState(q)).endsWith("chest") && planned.getOrDefault(q, 0) < 26) best = q;
+        for (var q : newChestSpots) if (best == null && (!World.has(c.level, q) || World.id(c.level.getBlockState(q)).endsWith("chest")) && planned.getOrDefault(q, 0) < 26) best = q; // van ver weg niet te zien: dan staat hij er nog
         return best;
     }
     private final List<BlockPos> newChestSpots = new ArrayList<>();

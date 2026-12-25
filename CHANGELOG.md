@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.37
+
+- Lijst klaar ver van de base: eerst terug, dan de doelkist (die werd van ver weg niet gezien en de shulker bleef los staan).
+- Een verre kist waar hij niet bij kwam slaat hij de rest van de sessie over, ook als er elders wel iets bijkwam (twee keer dezelfde vlucht voor item frames).
+- "@ai zet shulker 269 in kist test11" gaat direct; ligt de shulker in een andere kist, dan haalt hij hem daar eerst uit.
+- Bows: zijn eigen betoverde bow telt niet mee; meldtekst zonder "boek(en)".
+
 ## 0.15.65.36
 
 - Dispensers: bows altijd ruilen, ook als er al iets anders gehaald moet worden; geen emeralds bij zich, dan eerst uit een kist.

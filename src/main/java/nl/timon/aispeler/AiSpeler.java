@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.36";
+    static final String VERSION = "0.15.65.37";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1159,6 +1159,9 @@ public final class AiSpeler implements ClientModInitializer {
                 var ids = new ArrayList<String>(); for (int gi = 1; gi <= 2; gi++) if (tidy.group(gi) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(gi)); m.find(); ) ids.add(m.group());
                 start(c, new Plan(List.of(new Plan.BaseOpruimen(ids)), "", null)); return true;
             }
+            // "zet shulker 269 in kist test11": het label niet aan het taalmodel overlaten (die liet het weg, 25-12).
+            var shTo = java.util.regex.Pattern.compile("(?i)^\\s*(?:zet|leg|doe|stop)\\s+(?:de\\s+)?shulker\\s*#?(\\d+)\\s+in\\s+(?:de\\s+)?kist\\s+(?:bij\\s+|op\\s+)?(.+?)\\s*$").matcher(text);
+            if (shTo.matches()) { start(c, new Plan(List.of(new Plan.Leg("shulker#" + shTo.group(1), shTo.group(2), 1)), "", null)); return true; }
             // "leg 6 cobweb in de kist bij x y z": de coördinaten niet aan het taalmodel overlaten (die raakte ze kwijt, 25-12).
             var legAt = java.util.regex.Pattern.compile("(?i)^\\s*(?:leg|doe|stop)\\s+(?:(\\d+)\\s+)?(?:x\\s*)?([a-z_:]+?)\\s+in\\s+de\\s+kist\\s+(?:bij|op)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
             if (legAt.matches() && BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(legAt.group(2).replace("minecraft:", "")))) {

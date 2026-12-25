@@ -1784,7 +1784,16 @@ public final class Brain {
                 // Eén shulker op ID terug in een kist: de kist met coördinaten, anders de kist waar hij het laatst lag, anders opslag.
                 String sid = l.item().substring(8);
                 var pos = l.plek() == null ? null : Plan.coords(l.plek());
-                BlockPos box = pos != null ? new BlockPos(pos.x(), pos.y(), pos.z()) : null;
+                BlockPos box = pos != null ? new BlockPos(pos.x(), pos.y(), pos.z()) : l.plek() != null ? chestNear(c, l.plek()) : null; // ook een kist op naam (test11)
+                var recNow = memory.shulkers().get(sid);
+                // Ligt hij in een andere kist en heb ik hem niet bij me: eerst daar uit halen (gezien 25-12: 9 keer met lege handen proberen).
+                boolean have = false;
+                for (var q : c.player.getInventory().getNonEquipmentItems()) have |= Skills.shulker(q) && Memory.labelIn(Skills.shulkerLabel(q, memory), sid);
+                if (box != null && !have && recNow != null && recNow.plek().equals("kist") && recNow.dim().equals(dim) && !new BlockPos(recNow.x(), recNow.y(), recNow.z()).equals(box)) {
+                    var from = new BlockPos(recNow.x(), recNow.y(), recNow.z()); final var to = box;
+                    var take = new Skills.Chest(from, true, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " uit de kist bij " + from.toShortString()).strict();
+                    yield new Skills.Seq(List.of(take, new Skills.Chest(to, false, s -> Skills.shulker(s) && Memory.labelIn(Skills.shulkerLabel(s, memory), sid), 1, "Shulker " + sid + " in de kist bij " + to.toShortString()).strict()));
+                }
                 if (box == null) {
                     var rec = memory.shulkers().get(sid);
                     if (rec != null && rec.plek().equals("kist") && rec.dim().equals(dim)) box = new BlockPos(rec.x(), rec.y(), rec.z());
