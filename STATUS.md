@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.14
+
+Opruimen van base1, op vraag van timon:
+- zijn eigen testshulkers en testkisten gaan naar de rij;
+- timons shulkers blijven staan: de pumpkin-shulkers 192 t/m 196 (194 en 195 zitten vol wither roses) en 88.
+
+Testronde 9: niets bij, door gravel met Fortune en gray dye via eyeblossom. Beide zijn in deze versie opgelost.
+
+Getest: alleen met de controles in Build (704). Het verplaatsen van kisten is nog niet in het spel getest.
+
 ## 2026-12-25 0.15.65.13
 
 timon wil een opgeruimde base1: kisten op een rij en shulkers in kisten. Zijn eigen kisten en shulkers blijven staan. Zijn grote smelter was half opgeblazen, waarschijnlijk door een creeper. Hij repareert hem zelf, en tot hij iets anders zegt staat "smelter uit" aan.

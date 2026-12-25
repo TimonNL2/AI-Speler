@@ -1,0 +1,109 @@
+package nl.timon.aispeler;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+
+/** De base netjes maken (timon 25-12: "zorg ervoor dat hij alle kisten netjes op een rij maakt en niet zo random"): mijn eigen
+ * losse kisten (met een doellabel van een opdracht van mij) naar de kistenrij bij base1. Kisten van timon nooit. */
+final class Tidy {
+    private Tidy() {}
+
+    /** Vaste kistenrij: de plek "kistenrij" als die er is, anders 6 blokken van base1. */
+    static BlockPos origin(Memory mem, String dim, BlockPos home) {
+        for (var n : List.of("kistenrij", "kisten rij", "werkplek")) { var p = mem.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
+        return home == null ? null : home.offset(0, 0, 6);
+    }
+
+    /** Een vrije plek in de rij: vaste grond, niets erboven, niet naast een andere kist (anders wordt het een dubbele). */
+    static BlockPos spot(Minecraft c, BlockPos origin, java.util.Set<BlockPos> taken) {
+        var lvl = c.level;
+        for (int row = 0; row < 8; row++) for (int k = 0; k < 16; k++) for (int dy : new int[] { 0, 1, -1 }) {
+            var p = origin.offset(k * 2, dy, row * 3);
+            if (taken.contains(p)) continue;
+            var st = lvl.getBlockState(p);
+            if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
+            if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() || lvl.getBlockEntity(p.below()) != null) continue;
+            boolean next = false;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { var q = p.relative(d); next |= lvl.getBlockEntity(q) != null || World.usable(lvl.getBlockState(q)) || taken.contains(q); }
+            if (next || c.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))) continue;
+            return p;
+        }
+        return null;
+    }
+
+    /** Eén losse kist leeghalen, controleren dat hij echt leeg is, hakken, in de rij zetten, alles terug en het label mee. */
+    static final class MoveChest implements Skills.Task {
+        final BlockPos from, to; final String label, dim; private int phase, before, gained; private Skills.Task sub; private final List<String> took = new ArrayList<>();
+        MoveChest(BlockPos from, BlockPos to, String label, String dim) { this.from = from; this.to = to; this.label = label; this.dim = dim; }
+        public String titel() { return "Kist \"" + label + "\" naar de kistenrij"; }
+        public void reset() { if (sub != null) sub.reset(); }
+        private static int total(Minecraft c) { int n = 0; for (var s : c.player.getInventory().getNonEquipmentItems()) n += s.getCount(); return n; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+                sub = null;
+                switch (phase) {
+                    case 1 -> { if (s.state() == Skills.State.MISLUKT) return Skills.Status.fail("Kist \"" + label + "\" ging niet open: " + s.info()); gained = total(c) - before; phase = 2; }
+                    case 2 -> {
+                        // Nog iets gekregen bij de tweede keer: niet helemaal leeg geweest (vol of iets dat ik niet mag pakken). Dan niet hakken.
+                        if (total(c) - before > gained) { Log.d("OPRUIMEN", "kist " + label + " was niet leeg na één keer: ik laat hem staan"); phase = 9; sub = putBack(from); return Skills.Status.BUSY; }
+                        if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) { phase = 9; sub = putBack(from); return Skills.Status.BUSY; }
+                        phase = 3;
+                    }
+                    case 3 -> phase = 4;
+                    case 4 -> { if (s.state() == Skills.State.MISLUKT) { Log.d("OPRUIMEN", "kist neerzetten mislukte: " + s.info()); return Skills.Status.fail("De kist kon niet op " + to.toShortString() + ": " + s.info() + " De spullen zitten in mijn inventaris."); } phase = 5; }
+                    case 5 -> {
+                        var mem = Memory.current;
+                        if (mem != null) { mem.label(dim, to.getX(), to.getY(), to.getZ(), label); mem.chestGone(dim, from.getX(), from.getY(), from.getZ()); }
+                        Log.d("OPRUIMEN", "kist " + label + " van " + from.toShortString() + " naar " + to.toShortString());
+                        return Skills.Status.done("");
+                    }
+                    case 9 -> { return Skills.Status.fail("Kist \"" + label + "\" laat ik staan: hij was niet helemaal leeg te krijgen."); }
+                    default -> {}
+                }
+            }
+            switch (phase) {
+                case 0 -> {
+                    if (Skills.free(c) < 28) return Skills.Status.fail("Te weinig plek in mijn inventaris om kist \"" + label + "\" te verplaatsen.");
+                    before = total(c); phase = 1; startCounts.clear(); startCounts.putAll(counts(c));
+                    sub = new Skills.Chest(from, true, st -> !st.isEmpty(), 27 * 64, "Kist \"" + label + "\" leeghalen");
+                }
+                case 2 -> sub = new Skills.Chest(from, true, st -> !st.isEmpty(), 1, "Is kist \"" + label + "\" leeg?");
+                case 3 -> sub = new Skills.Seq(List.of(Skills.area(from, from, bs -> World.id(bs).endsWith("chest"), "Lege kist hakken"), new Skills.Optional(new Skills.PickUp(from), "Kist oprapen")));
+                case 4 -> sub = new Skills.PlaceAt(to, Skills.item("chest"), "kist \"" + label + "\"");
+                case 5 -> {
+                    var real = Skills.PlaceAt.MOVED.getOrDefault(to, to);
+                    sub = putBack(real);
+                }
+                default -> {}
+            }
+            return Skills.Status.BUSY;
+        }
+        /** Precies terugleggen wat uit de kist kwam: per soort het verschil met wat ik al bij me had. */
+        private final java.util.Map<String, Integer> startCounts = new java.util.HashMap<>();
+        private static String key(ItemStack s) { return Skills.shulker(s) ? "S|" + Skills.shulkerPrint(s) : Workbench.id(s); }
+        private static java.util.Map<String, Integer> counts(Minecraft c) {
+            var m = new java.util.HashMap<String, Integer>();
+            for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) m.merge(key(s), s.getCount(), Integer::sum);
+            return m;
+        }
+        private Skills.Task putBack(BlockPos at) {
+            return new Skills.Later("Spullen terug in kist \"" + label + "\"", () -> {
+                var now = counts(Minecraft.getInstance()); var steps = new ArrayList<Skills.Task>();
+                for (var e : now.entrySet()) {
+                    int n = e.getValue() - startCounts.getOrDefault(e.getKey(), 0); if (n <= 0) continue;
+                    final String k = e.getKey();
+                    steps.add(new Skills.Chest(at, false, st -> !st.isEmpty() && key(st).equals(k), n, "Terug: " + n + "x " + (k.startsWith("S|") ? "shulker" : k.replace("minecraft:", ""))));
+                }
+                if (steps.isEmpty()) steps.add(new Skills.Wait(0));
+                return new Skills.Seq(steps);
+            });
+        }
+        MoveChest remember(Minecraft c) { startCounts.putAll(counts(c)); return this; }
+    }
+}

@@ -381,7 +381,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         public String titel() { return "Inventaris gesorteerd in kisten leggen"; }
     }
     /** "ruim de base op": mijn eigen neergezette shulkers bij base1 oppakken en in kisten leggen (timon 25-12). */
-    record BaseOpruimen() implements Step {
+    record BaseOpruimen(List<String> ids) implements Step {
         public String titel() { return "Mijn shulkers bij de base opruimen"; }
     }
     record Onthoud(String naam) implements Step {

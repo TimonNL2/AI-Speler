@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.14
+
+- "@ai ruim de base op 189 257 259 260": alleen de shulkers met die nummers gaan in een kist.
+- Zijn eigen losse testkisten (test3, t12 ...) zet hij in de kistenrij. Hij haalt ze leeg, controleert dat ze echt leeg zijn, zet ze opnieuw neer en legt alles precies terug, met het label erbij. Dubbele kisten en kisten van timon blijven staan.
+- Shulkers met wither roses of "niet aanraken" ruimt hij nooit op.
+- Gravel graaft hij niet meer met een Fortune shovel (dat gaf alleen flint).
+- Dye niet via zeldzame bloemen die hij niet heeft (gray dye via black + white dye in plaats van closed eyeblossom).
+
 ## 0.15.65.13
 
 - Kisten en shulkers die hij voor een lijst neerzet, staan nu op één vaste plek bij base1, netjes op rijen. Dat is de plek "kistenrij" als je die noemt.

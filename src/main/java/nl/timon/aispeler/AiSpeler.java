@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.13";
+    static final String VERSION = "0.15.65.14";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1152,7 +1152,11 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+)?(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
-            if (text.toLowerCase(java.util.Locale.ROOT).strip().matches("ruim (de |je |mijn )?(base1?|basis|spullen|shulkers?|rommel)( bij de base1?)? op|base1? opruimen|opruimen base1?")) { start(c, new Plan(List.of(new Plan.BaseOpruimen()), "", null)); return true; }
+            var tidy = java.util.regex.Pattern.compile("ruim (?:de |je |mijn )?(?:base1?|basis|spullen|shulkers?|rommel)( [0-9][0-9 ,en]*)?(?: bij de base1?)? op|base1? opruimen|opruimen base1?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
+            if (tidy.matches()) {
+                var ids = new ArrayList<String>(); if (tidy.group(1) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(1)); m.find(); ) ids.add(m.group());
+                start(c, new Plan(List.of(new Plan.BaseOpruimen(ids)), "", null)); return true;
+            }
             if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return true; }
             var back = Plan.quickShulkerBack(text);
             if (back != null) { start(c, new Plan(List.of(back), "", null)); return true; }
