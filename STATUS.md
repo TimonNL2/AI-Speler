@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:30, 0.15.65.27
+
+- Veranderd: MendTools verkoopt en koopt eerst, repareert tussendoor en mined pas daarna. Getest in het spel op .25: iron blocks uit een shulker gepakt en tot ingots gecraft. Nog testen: dit.
+
 ## 2026-12-25 16:20, 0.15.65.26
 
 - Veranderd: MendTools pakt uit meerdere kisten. Getest in het spel op .24: eten in de gang, uit de mijn, emeralds en iron uit de eerste kist en zelfverdediging werken. Nog testen: meerdere kisten, iron blocks.

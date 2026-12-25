@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.27
+
+- "@ai zet mending op je tools": zijn de kisten op, dan eerst verkopen wat hij heeft en Mending kopen voor zoveel tools als dat oplevert (pickaxes eerst), die in de xp farm repareren en pas dan minen voor de rest. Zo mined hij niet met een pickaxe die het niet haalt. De "materials"-kist (doelkist) blijft dicht.
+
 ## 0.15.65.26
 
 - "@ai zet mending op je tools": emeralds, iron ingots en iron blocks uit meerdere kisten na elkaar, tot er niets meer bij komt (stopte na een kist).

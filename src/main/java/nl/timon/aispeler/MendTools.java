@@ -156,6 +156,18 @@ final class MendTools implements Skills.Task {
             b.sayGear("Ik kan nu geen Mending meer kopen (" + em + " emeralds, nog " + n + " tools zonder Mending). Zeg later nog eens \"" + AiSpeler.prefix() + " zet mending op je tools\".");
             poor = true; return Skills.Status.BUSY;
         }
+        // Kisten leeg: eerst verkopen wat ik heb en Mending kopen voor wat dat oplevert (de pickaxes eerst), die tools dan in de xp farm
+        // repareren, en pas dan minen (gezien 25-12: minen met een silk touch pickaxe die het niet zou halen).
+        boolean chestsDone = f("iron pakken") >= 5 && f("iron blocks") >= 4;
+        if (chestsDone && count(c, IRON) >= IRON_PRICE && f("eerst verkopen") == 0) {
+            fails.put("eerst verkopen", 1); before = em; key = "verkopen";
+            start("verkopen", new Stations.Sell(IRON, miss, hall)); return Skills.Status.BUSY;
+        }
+        if (chestsDone && f("tussendoor repareren") == 0) {
+            boolean worn = false;
+            for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && s.isDamageableItem() && Skills.mending(s) && !Skills.mine(s) && Skills.worn(s.getMaxDamage(), s.getDamageValue())) worn = true;
+            if (worn) { fails.put("tussendoor repareren", 1); start("tussendoor repareren", new RepairAll(b)); return Skills.Status.BUSY; }
+        }
         // 3. Emeralds verdienen met mijn eigen iron.
         int need = miss * IRON_PRICE + 8, iron = count(c, IRON), raw = count(c, RAW) + count(c, "minecraft:iron_ore") + count(c, "minecraft:deepslate_iron_ore");
         if (iron + raw < need && f("minen") < 2 && f("reizen") < 5) {
