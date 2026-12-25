@@ -767,7 +767,7 @@ final class Gather implements Skills.Task {
             if (item.equals("minecraft:dispenser") && (p.missing().containsKey("minecraft:string") || p.missing().containsKey("minecraft:bow")) && obtainTries.getOrDefault("minecraft:bow", 0) < 2) {
                 BlockPos hall = null;
                 for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
-                int bows = Math.max(1, rest - Skills.count(c, Skills.item("minecraft:bow")));
+                int bows = Math.max(1, rest - Skills.count(c, st -> st.is(net.minecraft.world.item.Items.BOW) && !st.isEnchanted())); // mijn eigen (betoverde) bow telt niet
                 int em = Skills.count(c, Skills.item("minecraft:emerald"));
                 if (hall != null) {
                     obtainTries.merge("minecraft:bow", 1, Integer::sum);

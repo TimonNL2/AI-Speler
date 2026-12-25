@@ -839,7 +839,7 @@ final class Stations {
         public Skills.Status tick(Minecraft c, Hands h) {
             if (start < 0) start = books(c);
             got = books(c) - start;
-            if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + " boek(en) " + ench.replace("minecraft:", "") + " gekocht."); }
+            if (got >= want && !(c.gui.screen() instanceof AbstractContainerScreen<?> cs0 && !cs0.getMenu().getCarried().isEmpty())) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(got + (ench.contains(":") && !ench.startsWith("minecraft:") || net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.Identifier.parse(ench.contains(":") ? ench : "minecraft:" + ench)) ? "x " : " boek(en) ") + ench.replace("minecraft:", "") + " gekocht."); }
             // Geen emeralds meer: stoppen, niet de andere villagers langs (gezien bij "koop 10 bow").
             int ems = Skills.count(c, Skills.item("minecraft:emerald"));
             // Ook wat in de betaalvakken van het ruilmenu ligt (of aan de cursor hangt).
