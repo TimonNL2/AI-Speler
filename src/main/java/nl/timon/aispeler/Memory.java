@@ -71,6 +71,8 @@ final class Memory {
         Set<String> heet = new TreeSet<>();
         /** Labels van kisten waar ik resultaten in leg ("ai test"): daar haal ik voor een volgende opdracht niets uit. */
         Set<String> doelLabels = new TreeSet<>();
+        /** Kistlabels waarvan de speler zei dat ik eraf moet blijven. Iets anders dan doelLabels: dat zijn kisten die ik zelf vulde. */
+        Set<String> blijfAf = new TreeSet<>();
         /** Hoogste shulkernummer dat ooit gegeven is (nummers komen niet terug). */
         int shulkerTeller;
         int shulkerVersie;
@@ -314,7 +316,15 @@ final class Memory {
     void hotAt(String dim, int x, int y, int z) { if (data.heet.add(key(dim, x, y, z))) dirty = true; }
     void hot(Chest ch, boolean on) { String k = key(ch.dim(), ch.x(), ch.y(), ch.z()); if (on ? data.heet.add(k) : data.heet.remove(k)) dirty = true; }
     void target(String label) { if (label != null && !label.isBlank() && data.doelLabels.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
-    boolean untarget(String label) { boolean weg = data.doelLabels.remove(label.strip().toLowerCase(Locale.ROOT)); dirty |= weg; return weg; }
+    void blijfAf(String label) { if (label != null && !label.isBlank() && data.blijfAf.add(label.strip().toLowerCase(Locale.ROOT))) dirty = true; }
+    boolean untarget(String label) { String l = label.strip().toLowerCase(Locale.ROOT); boolean weg = data.doelLabels.remove(l) | data.blijfAf.remove(l); dirty |= weg; return weg; }
+    /** Alles waar de speler mij van af liet blijven, met naam: kistlabels, plekken en shulkers. */
+    List<String> afblijven() {
+        var out = new ArrayList<String>(); for (var l : data.blijfAf) out.add("kist " + l);
+        for (var n : places().keySet()) if (n.startsWith("niet aanraken")) out.add("plek " + n.substring(13).strip());
+        for (var id : data.shulkerNiet) out.add("shulker " + id);
+        return out;
+    }
     Set<String> targets() { return Collections.unmodifiableSet(data.doelLabels); }
     /** Rond deze plek nooit iets pakken. */
     String verboden(String naam, String dim, int x, int y, int z, int straal, long now) {
@@ -360,7 +370,7 @@ final class Memory {
     boolean mayTake(Chest ch) {
         String lb = label(ch.dim(), ch.x(), ch.y(), ch.z());
         // Een kist waar ik resultaten in leg is geen voorraad (gezien: de 32 acacia planks in "ai test" werden chests).
-        if (lb != null && !lb.isBlank() && data.doelLabels.contains(lb.strip().toLowerCase(Locale.ROOT))) return false;
+        if (lb != null && !lb.isBlank() && (data.doelLabels.contains(lb.strip().toLowerCase(Locale.ROOT)) || data.blijfAf.contains(lb.strip().toLowerCase(Locale.ROOT)))) return false;
         // Een plek die "niet aanraken ..." heet (timon 24-12: de shulkers bij de wither skeleton plek in de nether): niets binnen 48 blokken.
         if (forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
         var r = role(lb);
@@ -589,6 +599,7 @@ final class Memory {
                 if (d.pakketten != null) m.data.pakketten.addAll(d.pakketten);
                 if (d.pakketVan != null) m.data.pakketVan.putAll(d.pakketVan);
                 if (d.doelLabels != null) m.data.doelLabels.addAll(d.doelLabels);
+                if (d.blijfAf != null) m.data.blijfAf.addAll(d.blijfAf);
                 m.data.shulkerTeller = d.shulkerTeller;
                 // 0.9.5: lege shulkers kregen ten onrechte een ID (sh1 op elke lege van die kleur). Eén keer opruimen.
                 if (d.shulkerVersie < 2) {

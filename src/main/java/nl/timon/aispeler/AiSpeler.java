@@ -1224,7 +1224,8 @@ public final class AiSpeler implements ClientModInitializer {
         if (rij.leeg()) sb.append("Wachtrij: leeg\n"); else { sb.append("Wachtrij:\n"); int i = 1; for (var t : rij.alles()) sb.append(i++).append(". ").append(t.naam()).append(t.rest() != null ? " (half klaar)" : "").append('\n'); }
         var sch = schematics(); if (!sch.isEmpty()) sb.append("Schematics (nieuwste eerst): ").append(String.join(", ", sch)).append('\n');
         var lb = memory.labels(); if (!lb.isEmpty()) sb.append("Labels op kisten: ").append(String.join(", ", lb)).append('\n');
-        if (!memory.targets().isEmpty()) sb.append("Uit kisten met deze labels pak je niets (klaargezet voor de speler): ").append(String.join(", ", memory.targets())).append('\n');
+        if (!memory.targets().isEmpty()) sb.append("Kisten die je zelf voor de speler vulde (daar haal je niets uit terug, maar het is geen verbod van hem): ").append(String.join(", ", memory.targets())).append('\n');
+        sb.append("Hier moet je van de speler afblijven: ").append(memory.afblijven().isEmpty() ? "nergens" : String.join(", ", memory.afblijven())).append('\n');
         synchronized (log) {
             // Wat er net gebeurde, zodat hij op "waarom deed je dat" kan antwoorden.
             var l = log.stream().filter(x -> x.wie().equals("ai")).toList();
@@ -1355,7 +1356,7 @@ public final class AiSpeler implements ClientModInitializer {
         if (at == null) {
             var p = memory.place(w.toLowerCase(Locale.ROOT)); var les = p == null ? memory.les(w) : null;
             var label = memory.labels().stream().filter(l -> Memory.sameLabel(l, w)).findFirst().orElse(null);
-            if (label != null) { memory.target(label); saveMemory(false); tell("Uit de kist " + label + " pak ik niets."); return; }
+            if (label != null) { memory.blijfAf(label); saveMemory(false); tell("Uit de kist " + label + " pak ik niets."); return; }
             if (p != null) { at = new Plan.Pos(p.x(), p.y(), p.z()); d = p.dim(); }
             else if (les != null && les.hier() != null) { var s = les.hier(); at = new Plan.Pos((int) s.x(), (int) s.y(), (int) s.z()); d = les.dim(); }
             else if (w.matches("(?i)(hier|deze plek|dit)?")) { var b = c.player.blockPosition(); at = new Plan.Pos(b.getX(), b.getY(), b.getZ()); }
