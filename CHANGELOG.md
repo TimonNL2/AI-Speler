@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.40
+
+- Bamboo wordt nooit meer zelf gehaald voor sticks (alleen als bamboo zelf op de lijst staat); hout gaat voor.
+- Een kleine portie omdat er hout ontbreekt: eerst het hout halen, dan de rest in één keer (geen netherreis per item frame meer).
+- Het sword breekt geen blokken meer (behalve cobweb): het sleet hard op bamboo.
+- Van de gear-thread: vliegen in plaats van ver lopen (ook onder bladeren), sneller uit een gat na drie keer "geen vrije weg", echt wegvluchten van mobs tot 19 hp.
+
 ## 0.15.65.39
 
 - Een neergezette lijst-shulker wordt niet meer vergeten als een stap mislukt terwijl hij ver weg is (van ver weg leek de shulker weg; gezien: 4 shulkers voor één lijst en 16 min dubbel werk).

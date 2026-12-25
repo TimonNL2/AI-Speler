@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 22:10, 0.15.65.40
+
+- Veranderd: zie CHANGELOG (bamboo, porties, sword, vliegen, gat, vluchten).
+- Getest in het spel op .39 (test13): 6/7 soorten in één opdracht, 51 min, zelf gerepareerd, geen vergeten shulker. Paintings 1/8 (dyes voor wool tekort). Niet in het spel getest: alles van .40, let op LOPEN "bladerdak boven mij", UITGANG "keer geen vrije weg", VEILIG "klaar met vluchten".
+
 ## 2026-12-25 Niet meer ver lopen, sneller uit een gat, echt weg van mobs (nog geen versie)
 
 - Lopen: bij een pad van meer dan 40 stappen gaat hij vliegen zodra er open lucht is. Onder een natuurlijk bladerdak gaat hij recht omhoog erdoorheen, of naar de dichtstbijzijnde open plek (eerst zocht hij die in de richting van het doel). Lukt het plannen in de open lucht niet, dan eerst hoger en vandaar opnieuw.
