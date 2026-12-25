@@ -2,6 +2,19 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.2
+
+Fixes uit testronde 2:
+- Een smelter waar 2,5 minuut niets uitkomt, staat stil. Hij smelt de rest dan in een gewone oven. "met een gewone furnace" of "niet met mijn smelter" in je opdracht werkt ook.
+- Geen hout voor een kist of shulker: hij hakt eerst logs, in plaats van te stoppen.
+- Hij gaat niet slapen met een kist open. "stop" sluit ook een open kist of inventory.
+- Cobweb: gangen beginnen in het midden van het blok, en hij graaft stap voor stap. Ligt het volgende web dichtbij en op dezelfde diepte, dan graaft hij er recht naartoe.
+- Hij onthoudt waar hij lava, water en cobweb vond, en gaat daar eerst heen.
+- Korte vluchten bij de base gaan niet meer door de handelshal.
+- Een kist die weg is, vergeet hij zodra dat stuk geladen is.
+- Na een gevecht werkt hij 5 seconden door, tenzij hij weer geraakt wordt.
+- "hoe ver ben je" telt de tijd goed. Oud werk van voor het opstarten begint pas na "@ai verder".
+
 ## 0.15.65.1
 
 Alles van vannacht in één versie: fixes uit testronde 1, praten met de bot en leren uit video's.

@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.2
+
+Testronde 2 op 0.15.65.1 (laptop, alt):
+- Zonder hulp gelukt:
+  - 4 cobweb, maar wel 1374 s;
+  - 6 obsidian, veilig;
+  - 2 water buckets;
+  - een schematic die 289 blokken van base1 begon, na één ingreep voor shulkers;
+  - via "via":"gesprek": torches en dan base1, ladders tussendoor, "laat X maar zitten", "hoe ver ben je" en "blijf van de slime farm af".
+- Glass lukte niet: timons smelter stond stil.
+
+Deze versie fixt de gevonden fouten. Nog in het spel te testen: alles hiervan.
+
 ## 2026-12-25 fixes testronde 2, bewegen en zoeken (nog geen versie)
 
 - Gang (`TunnelTo`): begint midden op het blok, rekent na een mislukte stap opnieuw en graaft dan één stap per keer, zonder sprongetjes vliegen.
