@@ -1955,7 +1955,7 @@ public final class Brain {
                 var want = new LinkedHashMap<String, Integer>();
                 l.items().forEach((k, v) -> want.put("minecraft:" + k, v));
                 say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + (l.los() ? ", los in de kist \"" : ", in shulkers in de kist \"") + l.kist() + "\".");
-                var g = l.los() ? new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, false, l.kist()) : new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, true, "", l.kist());
+                var g = l.los() ? new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, false, l.kist(), l.kist()) : new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, true, "", l.kist());
                 g.fresh = l.vers();
                 yield withStore(c, g);
             }
