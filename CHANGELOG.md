@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.5
+
+Fixes uit testronde 3:
+- Geen oven met een hopper erboven, eronder of ernaast: die hoort bij een machine en het resultaat zakt weg.
+- Een stilstaande smelter onthoudt hij twee uur. Zijn invoer haalt hij er eerst weer uit.
+- Wegleggen gaat niet meer in onbekende kisten ver van je spullen (bv. in een dorp).
+- Lava en water buckets: na een gelukte rit slaat hij ze niet meer over.
+- Gevechten: hij telt elke vijandige mob binnen 8 blokken mee. Bij lage hp vliegt hij omhoog, eet, en gaat verder.
+- Cobweb: vastzitten onder de grond rekent de gang opnieuw uit, in plaats van naar boven te gaan.
+
 ## 0.15.65.4
 
 - "van welke kisten moet je afblijven?" noemt alleen wat jij zelf zei: kisten op naam, plekken die "niet aanraken ..." heten en shulkers die uitstaan. Zijn eigen doelkisten noemt hij niet meer.

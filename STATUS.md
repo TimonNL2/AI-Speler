@@ -2,6 +2,18 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.5
+
+Testronde 3 op 0.15.65.4 (laptop, alt):
+- 4 cobweb gelukt, wel in 1406 s.
+- 2 lava buckets gelukt.
+- Bijsturen tijdens een lijst, "hoe ver ben je", herstarten en "verder" werkten.
+- Cobblestone farm: 16 van 22 soorten na 48 min, toen gestopt.
+  - Glass mislukte, door een oven met hoppers.
+  - Gevecht in een dorp: hp zakte naar 7.
+
+Deze versie fixt dat. Nog in het spel te testen.
+
 ## 2026-12-25 vechten en cobweb, testronde 3 (nog geen versie)
 
 - Gezien: gevecht "klaar" terwijl er zombies dichtbij stonden (19 naar 7 levens). Oorzaak: een zombie is voor de client maar af en toe "agressief". Nu tellen alle vijandige mobs binnen 8 blokken die hij ziet.

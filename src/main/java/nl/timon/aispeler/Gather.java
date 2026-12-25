@@ -67,7 +67,7 @@ final class Gather implements Skills.Task {
     /** Items die in de smelter zitten: eerst de rest van de lijst, dan ophalen en afmaken. */
     private final Map<String, Stations.MachineSmelt> smelting = new HashMap<>();
     private Stations.MachineSmelt filling;
-    private int obtainBefore = -1, obtainTrips;
+    private int obtainBefore = -1, obtainTrips; private final Map<String, Integer> obtainCounts = new HashMap<>();
     /** Items die kort geleden mislukten (ook bij een vorige opdracht in deze sessie): die komen achteraan, zodat hij niet
      * bij elke nieuwe start eerst 4 minuten aan hetzelfde vastloopt. */
     static final Map<String, Long> FAILED = new java.util.concurrent.ConcurrentHashMap<>();
@@ -448,8 +448,12 @@ final class Gather implements Skills.Task {
             if (craftingShulker) { craftingShulker = false; if (s.state() == Skills.State.MISLUKT) { shulkerFail = s.info(); shulkerCraftFails++; Log.d("GATHER", "shulker maken mislukt (" + shulkerCraftFails + "x): " + s.info()); } }
             if (obtainBefore >= 0) {
                 // De reis leverde iets op: dan mag een volgende (bv. omdat mijn inventaris vol was).
-                if (invTotal(c) > obtainBefore + 8 && ++obtainTrips < 12) obtainTries.clear();
-                obtainBefore = -1;
+                // Lava/water buckets: een lege bucket wordt een volle, het totaal blijft gelijk (gezien 25-12: na 2 lava buckets werd
+                // lava_bucket daarna meteen overgeslagen). Dus ook per gehaald item kijken.
+                var inv = inventory(c); boolean gained = false;
+                for (var e : obtainCounts.entrySet()) if (inv.getOrDefault(e.getKey(), 0) > e.getValue()) { gained = true; obtainTries.remove(e.getKey()); }
+                if ((invTotal(c) > obtainBefore + 8 || gained) && ++obtainTrips < 12) obtainTries.clear();
+                obtainBefore = -1; obtainCounts.clear();
             }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
             if (filling != null && filling.deferred) {
@@ -713,6 +717,7 @@ final class Gather implements Skills.Task {
             if (!get.isEmpty()) {
                 say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
                 batch = new Skills.Seq(get); obtainBefore = invTotal(c); batchItem = null; fetching = false;
+                obtainCounts.clear(); var inv0 = inventory(c); for (var k : obtainTries.keySet()) obtainCounts.put(k, inv0.getOrDefault(k, 0));
                 return Skills.Status.BUSY;
             }
             // Geen plek in mijn inventaris: eerst wegleggen wat niet voor deze opdracht is (in een opslagkist).

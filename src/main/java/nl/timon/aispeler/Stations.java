@@ -252,7 +252,7 @@ final class Stations {
         /** Smelter + invoer die het laatst te traag ging: 20 minuten de gewone oven gebruiken (gezien op Stonehaven: 5 van 10
          * coal kwamen nooit, en hij opende 4 minuten lang elke 6 s de uitvoerkist). */
         static final Map<String, Long> SLOW = new java.util.concurrent.ConcurrentHashMap<>();
-        static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 20 * 60_000L; }
+        static boolean slow(Machine m, String in) { var t = SLOW.get(m.out() + "|" + in); return t != null && System.currentTimeMillis() - t < 120 * 60_000L; } // 2 uur: hij staat dan echt stil (gezien 25-12: na een uur weer 200 s wachten)
         private long lastGain; private int flushes;
         /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
         static volatile java.util.function.BiFunction<net.minecraft.core.BlockPos, String, Skills.Task> clearOut;
@@ -285,7 +285,7 @@ final class Stations {
         int want() { return want; }
         /** Alleen ophalen wat ik er eerder in deed. */
         static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
-        private boolean collecting;
+        private boolean collecting, stalled;
         private MachineSmelt(Machine m, String in, String out, int want) { this.m = m; this.in = in; this.out = out; this.want = want; }
         public String doing() { return sub != null ? sub.titel() : "wachten op de smelter"; }
         public void reset() { if (sub != null) sub.reset(); }
@@ -306,7 +306,10 @@ final class Stations {
                 if (p != null && System.currentTimeMillis() - p[1] > 150_000L) {
                     Log.d("SMELTER", "er zit al " + (System.currentTimeMillis() - p[1]) / 1000 + " s " + p[0] + "x in de smelter zonder uitvoer: hij staat stil, de rest doe ik in een gewone oven");
                     SLOW.put(m.out() + "|" + in, System.currentTimeMillis()); PENDING.remove(m.out());
-                    return Skills.Status.fail("De smelter staat stil (" + m.in().toShortString() + "): ik smelt " + in.replace("minecraft:", "") + " in een gewone oven.");
+                    // Eerst mijn invoer terug uit de invoerkist (gezien 25-12: 115 sand bleef erin, de oven kreeg een portie van 7).
+                    stalled = true;
+                    sub = new Skills.Chest(m.in(), true, Skills.item(in), (int) Math.min(p[0], 27 * 64), "Mijn " + in.replace("minecraft:", "") + " terug uit de smelter");
+                    return Skills.Status.BUSY;
                 }
                 if (p != null && p[0] >= want) { put = true; Log.d("SMELTER", "er zit nog " + p[0] + "x van eerder in de smelter: niet opnieuw vullen"); }
             }
@@ -314,6 +317,7 @@ final class Stations {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 sub = null;
+                if (stalled) return Skills.Status.fail("De smelter staat stil (" + m.in().toShortString() + "): ik smelt " + in.replace("minecraft:", "") + " in een gewone oven.");
                 // De invoer moet er echt in: lukte dat niet, opnieuw (en na twee keer mislukt). Anders telt oud resultaat
                 // uit de uitvoerkist als "gesmolten" (gezien op Stonehaven: hij kwam niet bij de invoerkist en meldde 32/32).
                 if (putting) {
