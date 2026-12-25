@@ -1332,7 +1332,8 @@ final class Gather implements Skills.Task {
             var remain = new LinkedHashMap<String, Integer>();
             for (var en : items) { if (skip.contains(en.getKey())) continue; int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
             if (remain.isEmpty()) return 0;
-            var inv = inventory(c); inv.remove(id);
+            // raw() telt alleen wat uit voorraad komt: met id weggehaald was het altijd 0 (gezien 25-12: 4 losse vluchten voor oak logs).
+            var inv = inventory(c); inv.put(id, 1 << 30);
             return Crafting.plan(remain, inv, recipes).raw().getOrDefault(id, 0);
         } catch (RuntimeException e) { return 0; }
     }
