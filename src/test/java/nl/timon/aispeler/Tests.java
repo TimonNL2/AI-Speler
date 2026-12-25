@@ -1456,6 +1456,7 @@ public class Tests {
         ok(Resources.Dig.Route.walkable(1) && Resources.Dig.Route.walkable(.5) && !Resources.Dig.Route.walkable(1.5) && !Resources.Dig.Route.walkable(.0625), "gang: niet over een fence of een carpet zonder vloer");
         ok(Creepers.go(4, 1, 1) && Creepers.go(11, 0, 2) && !Creepers.go(11, 0, 1) && !Creepers.go(9, .8, 3) && !Creepers.go(13, 0, 9), "creeper: weg als hij dichtbij is of als ik stil hang, niet bij voorbijvliegen");
         ok(Creepers.score(28, 0, 8, 0) > Creepers.score(-28, 0, 8, 0) && Creepers.score(28, 0, 8, 0) > Creepers.score(46, 0, 8, 0), "creeper: weglokken naar zijn eigen kant");
+        ok(World.tall(1.5) && !World.tall(1) && !World.tall(.5) && !World.tall(.9375), "een fence of wall telt als muur, niet als vloer");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

@@ -43,8 +43,12 @@ final class World implements Pathfinder.Grid {
             || b instanceof net.minecraft.world.level.block.CartographyTableBlock || b instanceof net.minecraft.world.level.block.SmithingTableBlock;
     }
     static boolean closedDoor(BlockState s) { return door(s) && !s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN); }
+    /** Anderhalf blok hoog (fence, wall, dichte fence gate): daar spring ik niet op, dus het telt als muur (gezien 25-12: 3 keer 6 s
+     * tegen een acacia fence gesprongen). */
+    static boolean tall(double top) { return top > 1.01; }
     @Override public boolean solid(int x, int y, int z) {
         var s = at(x, y, z);
+        if (tall(s.getCollisionShape(level, mp).isEmpty() ? 0 : s.getCollisionShape(level, mp).max(Direction.Axis.Y))) return false;
         return s.isFaceSturdy(level, mp, Direction.UP) || !s.getCollisionShape(level, mp).isEmpty() && s.getCollisionShape(level, mp).max(Direction.Axis.Y) >= .5;
     }
     @Override public boolean danger(int x, int y, int z) {

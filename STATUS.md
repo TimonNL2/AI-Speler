@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 lopen langs fences en neerzetten van opzij (nog geen versie)
+
+- Een fence, wall of dichte fence gate telt bij het looppad als muur: hij loopt eromheen. Een houten gate doet hij nog steeds open.
+- Komt hij lopend niet bij een plek binnen 12 blokken, dan vliegt hij na de tweede poging eroverheen.
+- Neerzetten: ook mikken op de vloer onder de plek, en lukt dat niet, dan gaat hij ergens staan waar het wel kan.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.15
 
 - Veranderd: "smelter uit" geldt ook voor de kisten van de smelter. Gezien in testronde 10: hij haalde cobblestone uit de uitvoerkist.

@@ -318,8 +318,10 @@ final class Skills {
                     path = List.of(World.feet(c)); index = 0; last = p.position(); stuck = 0;
                     return Status.BUSY;
                 }
-                if (r.path().isEmpty()) {
-                    if (p.isInWater() && toShore(c, h)) return Status.BUSY;
+                // Lopend kom ik er niet (een fence eromheen) en ik ben er al bijna: eroverheen vliegen in plaats van steeds opnieuw proberen.
+                boolean fenced = !r.path().isEmpty() && !r.complete() && replans >= 1;
+                if (r.path().isEmpty() || fenced) {
+                    if (!fenced && p.isInWater() && toShore(c, h)) return Status.BUSY;
                     // Geen looppad maar dichtbij (gezien: van de plek in de xp farm naar de table en het anvil): kort vliegen.
                     if (!quick && hop == null && hops < 2 && p.position().distanceTo(Vec3.atCenterOf(target)) < 12 && Fly.canFly(c)) {
                         var q = hopCell(c);
@@ -332,8 +334,10 @@ final class Skills {
                             if (up != null) hop = new Seq(List.of(up, hop));
                             return Status.BUSY; }
                     }
-                    if (quick || ++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
-                    cooldown = 20; return Status.BUSY;
+                    if (!fenced) {
+                        if (quick || ++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
+                        cooldown = 20; return Status.BUSY;
+                    }
                 }
                 path = r.path(); index = 0; last = p.position(); stuck = 0;
             }
@@ -976,9 +980,25 @@ final class Skills {
     }
     /** Waar je moet mikken om een blok in deze plek (lava, water, lucht) te zetten: op de zijkant van een blok ernaast. */
     static boolean softAt(Minecraft c, BlockPos at) { var st = c.level.getBlockState(at); return !st.isAir() && st.canBeReplaced() && st.getFluidState().isEmpty(); }
-    static Vec3 placeAim(Minecraft c, BlockPos at) {
-        var p = c.player; Vec3 eye = p.getEyePosition();
-        for (Vec3 v : World.candidates(eye, at)) {
+    static Vec3 placeAim(Minecraft c, BlockPos at) { return placeAim(c, c.player.getEyePosition(), at); }
+    /** Een plek vlakbij waar ik kan staan en deze plek wel goed kan aanklikken, of null. Liefst op dezelfde hoogte (gezien 25-12: een blok
+     * lager pal ernaast vond hij geen mikpunt, vanaf de andere kant wel). */
+    static BlockPos placeFrom(Minecraft c, BlockPos at) {
+        var w = new World(c.level); var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e9;
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = -1; dy <= 1; dy++) {
+            if (dx == 0 && dz == 0) continue;
+            var q = at.offset(dx, dy, dz); if (q.equals(me) || !Pathfinder.walkable(w, q.getX(), q.getY(), q.getZ()) || w.water(q.getX(), q.getY(), q.getZ())) continue;
+            double d = q.distSqr(me) + (dy == 0 ? 0 : 20) + (Math.abs(dx) + Math.abs(dz) == 1 ? 5 : 0);
+            if (d < bd && placeAim(c, new Vec3(q.getX() + .5, q.getY() + c.player.getEyeHeight(), q.getZ() + .5), at) != null) { bd = d; best = q; }
+        }
+        return best;
+    }
+    static Vec3 placeAim(Minecraft c, Vec3 eye, BlockPos at) {
+        var p = c.player;
+        var points = new ArrayList<>(World.candidates(eye, at));
+        // Ook rechtstreeks op de vloer eronder: van een blok lager gezien is dat een smalle strook.
+        for (double x : new double[] { .5, .2, .8, .05, .95 }) for (double z : new double[] { .5, .2, .8, .05, .95 }) points.add(new Vec3(at.getX() + x, at.getY() + .001, at.getZ() + z));
+        for (Vec3 v : points) {
             Vec3 end = v.add(v.subtract(eye).normalize().scale(1.2));
             var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
             // Ook gras, bloemen of sneeuw op de plek zelf: daar klik je gewoon op, het blok vervangt het.
@@ -3053,6 +3073,10 @@ final class Skills {
                 }
                 if (++noAim > 60) { Log.d("PLAATS", why(c, at) + " | " + clipInfo(c, at)); return Status.fail("Ik kan de plek voor de " + name + " niet goed aanklikken."); }
                 // Na een seconde nog geen goede mikplek: een stukje dichterbij lopen (naast de plek, niet erop).
+                if (noAim % 20 == 0 && steps < 2) {
+                    var q = placeFrom(c, at);
+                    if (q != null) { steps++; Log.d("PLAATS", "geen mikpunt naar " + at.toShortString() + " vanaf " + c.player.blockPosition().toShortString() + ", ik ga op " + q.toShortString() + " staan"); move = new Walk(q, .3, null); t = Math.max(0, t - 30); return Status.BUSY; }
+                }
                 if (noAim % 20 == 0 && steps++ < 2) { Log.d("PLAATS", "geen mikpunt naar " + at.toShortString() + ", dichterbij: " + clipInfo(c, at)); move = new Walk(at, 2.0, null); t = Math.max(0, t - 30); }
                 return Status.BUSY;
             }
