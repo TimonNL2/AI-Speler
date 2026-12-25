@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.39
+
+- Een neergezette lijst-shulker wordt niet meer vergeten als een stap mislukt terwijl hij ver weg is (van ver weg leek de shulker weg; gezien: 4 shulkers voor één lijst en 16 min dubbel werk).
+- Sticks niet van bamboo als er geen bamboo bij hem of dichtbij ligt (twee keer 2000 blokken naar een jungle).
+- Lege xp farm: de melding zegt dat het waarschijnlijk tijdelijk is (iemand in de nether).
+
 ## 0.15.65.38
 
 - Sticks, planks, torches, ladders en crafting tables in een verre kist tellen niet als voorraad: die craft hij uit wat dichtbij ligt (gezien: 700 blokken vliegen voor 3 sticks).

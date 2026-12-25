@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 21:20, 0.15.65.39
+
+- Veranderd: outChest-plek alleen vergeten als hij zichtbaar is, noBambooSticks, farm-melding.
+- Getest in het spel op .38 (test12): 7/7 soorten in één opdracht, 38 min (22 min echt werk). "zet shulker N in kist X" werkt, ook uit een andere kist. Open: lang lopen/zwemmen naar huis onder bladeren, verre jungle logs voor ladders, leather in kleine porties.
+
 ## 2026-12-25 20:40, 0.15.65.38
 
 - Veranderd: Gather.CHEAP niet uit verre kisten. Nog testen: item frames.

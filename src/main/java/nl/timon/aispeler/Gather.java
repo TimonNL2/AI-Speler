@@ -513,7 +513,9 @@ final class Gather implements Skills.Task {
                 Hands.closeScreen(c);
                 // Lukte het neerzetten van de nieuwe shulker of kist niet: die plek vergeten en de volgende keer een andere kiezen.
                 String k2 = fill() ? "*" : batchItem; var spotNow = outChest.get(k2);
-                if (spotNow != null && !(c.level.getBlockEntity(spotNow) instanceof Container)) {
+                // Alleen als ik die plek echt kan zien: van ver weg (niet geladen) lijkt elke shulker weg (gezien 25-12: shulker 270
+                // vergeten terwijl hij bij bamboo in een jungle was, en vier shulkers voor één lijst).
+                if (spotNow != null && World.has(c.level, spotNow) && c.player.blockPosition().distSqr(spotNow) < 48 * 48 && !(c.level.getBlockEntity(spotNow) instanceof Container)) {
                     Log.d("GATHER", "plek " + spotNow.toShortString() + " lukte niet, ik kies een andere");
                     outChest.remove(k2); ours.remove(spotNow); placed.remove(spotNow); returnTo.remove(spotNow); badSpots.add(spotNow.immutable());
                 }
