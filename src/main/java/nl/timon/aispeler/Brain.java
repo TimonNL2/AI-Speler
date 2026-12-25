@@ -1716,6 +1716,13 @@ public final class Brain {
                 var pc = Plan.coords(p.plek());
                 var box = pc != null ? new BlockPos(pc.x(), pc.y(), pc.z()) : chestNear(c, p.plek());
                 if (box == null) yield Skills.failing("Ik vind geen kist bij " + p.plek() + ".");
+                // Ook met coördinaten nooit uit een doelkist of een kist die niet aangeraakt mag worden (gezien 25-12: 64 iron ingots uit
+                // timon's "materials", via coördinaten die het taalmodel zelf koos).
+                var known = memory.chestAt(dim, box.getX(), box.getY(), box.getZ());
+                String lb = memory.label(dim, box.getX(), box.getY(), box.getZ());
+                if (known != null && !memory.mayTake(known) || memory.forbidden(dim, box.getX(), box.getY(), box.getZ())
+                    || lb != null && !lb.isBlank() && (memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT)) || Memory.role(lb).equals("niet aanraken")))
+                    yield Skills.failing("Uit die kist (" + (lb == null || lb.isBlank() ? box.toShortString() : lb) + ") pak ik niets: die is van een opdracht of mag ik niet aanraken.");
                 var t = new Skills.Chest(box, true, Skills.item(p.item()), p.aantal(), p.titel()).enchantedToo();
                 yield box.distSqr(c.player.blockPosition()) > 64 * 64 ? new Skills.Seq(List.of(new Skills.Go(box, p.plek()), t)) : t;
             }

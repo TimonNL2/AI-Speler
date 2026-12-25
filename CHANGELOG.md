@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.31
+
+- "Haal uit kist" met coördinaten of een naam pakt nooit uit een doelkist (zoals "materials") of een kist met "niet aanraken", ook niet als het taalmodel die kist kiest.
+
 ## 0.15.65.30
 
 - Meekijken grijpt niet meer in tijdens wachten, ook niet als het wachten diep in een stap zit (gezien: bij de smelter na 2 minuten "opnieuw", 111 iron bleef in de smelter liggen).
