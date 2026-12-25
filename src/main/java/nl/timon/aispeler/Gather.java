@@ -361,6 +361,9 @@ final class Gather implements Skills.Task {
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
         if (World.hot(Minecraft.getInstance().level, p)) return false;
+        // "Smelter uit": ook de kisten van de smelter niet als voorraad (gezien 25-12: hij haalde cobblestone uit de uitvoerkist
+        // terwijl timon de smelter repareerde).
+        if (Brain.smelterUit) { String r = Memory.role(memory.label(ch.dim(), ch.x(), ch.y(), ch.z())); if (r.equals("uitvoer") || r.equals("invoer")) return false; }
         // Alleen voorraad in de buurt (standaard 300 blokken): niet 1400 blokken lopen voor 4 kisten die hij hier ook kan maken.
         // Verder weg (tot 2000 blokken, bv. je tree farm) alleen als het hier niet ligt: zie far() en available(c, true).
         if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > FAR) return false;
