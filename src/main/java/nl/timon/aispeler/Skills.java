@@ -3485,7 +3485,7 @@ final class Skills {
         return c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> e.distanceTo(p) <= r && (attacker(p, e) || hostile(p, e)));
     }
     /** Moet ik weg in plaats van vechten? Weinig levens, of een creeper die gaat ontploffen. */
-    static boolean mustFlee(float hp, int near, boolean creeper) { return creeper || near > 0 && (hp <= 9 || hp <= 12 && near >= 3) || hp <= 6; }
+    static boolean mustFlee(float hp, int near, boolean creeper) { return creeper || near > 0 && hp <= 12 || near >= 4 && hp <= 16 || hp <= 6; }
     static boolean openUp(Minecraft c) { return Fly.canFly(c) && c.level.canSeeSky(c.player.blockPosition().above()) && Unstuck.headroom(c, c.player.blockPosition()) >= 6; }
     /** Weg van de mobs: recht omhoog buiten bereik, daar eten en wachten tot ik weer genoeg levens heb. Kan dat niet (onder de
      * grond), dan blijf ik staan en eet ik, en vecht ik zodra er iets dichtbij komt. */

@@ -31,6 +31,8 @@ public final class Hands {
     private static boolean injected;
     /** Menselijke muisbeweging in deze frame, gemeten vóór de AI iets toevoegt. */
     private static double humanMove;
+    /** Wanneer jij voor het laatst zelf de muis bewoog in het spel. */
+    static volatile long mouseT;
 
     static KeyMapping mapping(Minecraft c, Key k) {
         var o = c.options;
@@ -96,6 +98,7 @@ public final class Hands {
     /** Aangeroepen door de mixin in iedere frame: geeft de AI-beweging door aan Minecraft en meet de jouwe. */
     public static synchronized double[] drain(double humanX, double humanY, boolean live) {
         humanMove = Math.max(humanMove, Math.hypot(humanX, humanY));
+        if (live && Math.hypot(humanX, humanY) > 2) mouseT = System.currentTimeMillis();
         // Draait Minecraft deze frame niet met de muis (muis los, venster op de achtergrond, net uit bed): niets
         // doorgeven, dan draait fallback() de speler zelf. Gezien: na slapen bleef de kijkrichting vastzitten.
         if (!live) return new double[] { 0, 0 };
@@ -151,6 +154,8 @@ public final class Hands {
         return b == 0 ? c.mouseHandler.isLeftPressed() : b == 1 ? c.mouseHandler.isRightPressed() : c.mouseHandler.isMiddlePressed();
     }
     /** Drukt jij nu zelf een bewegingstoets in (toetsenbord)? Zonder iets bij te houden, voor de redder in nood. */
+    /** Houd jij nu zelf een muisknop ingedrukt? */
+    static boolean physicalMouse(Minecraft c) { return c.isWindowActive() && (physicalButton(c, c.getWindow().handle(), 0) || physicalButton(c, c.getWindow().handle(), 1)); }
     static boolean physicalMoveKey(Minecraft c) {
         if (!c.isWindowActive()) return false;
         var o = c.options;

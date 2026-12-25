@@ -1441,7 +1441,7 @@ public class Tests {
         ok(Brain.tooFar(63_951, -109_654) && !Brain.tooFar(1700, 900), "een verre reis begint nooit vanzelf");
         ok(Skills.inside(20, 2, true, false) && !Skills.inside(20, 20, true, false) && !Skills.inside(20, 2, true, true) && Skills.inside(20, 20, false, true), "ingang: boven de handelshal is niet binnen, een open farm wel");
         ok(Resources.baseName("base1") && Resources.baseName("Smelter") && !Resources.baseName("birch bos") && !Resources.baseName("lava vindplaats") && Skills.Chop.BASE >= 48, "bomen bij de basis laat hij staan");
-        ok(Skills.mustFlee(9, 1, false) && Skills.mustFlee(12, 3, false) && !Skills.mustFlee(12, 1, false) && Skills.mustFlee(20, 1, true) && Skills.mustFlee(5, 0, false) && !Skills.mustFlee(9, 0, false), "weinig levens of een creeper: weg in plaats van vechten");
+        ok(Skills.mustFlee(9, 1, false) && Skills.mustFlee(12, 1, false) && Skills.mustFlee(16, 4, false) && !Skills.mustFlee(13, 1, false) && Skills.mustFlee(20, 1, true) && Skills.mustFlee(5, 0, false) && !Skills.mustFlee(9, 0, false), "weinig levens of een creeper: weg in plaats van vechten");
         ok("minecraft:oak_leaves".equals(Resources.blockFor("minecraft:oak_leaves")) && Resources.blockFor("minecraft:oak_sapling") == null, "leaves haalt hij zelf, met shears");
         ok("minecraft:nether_quartz_ore".equals(Resources.blockFor("nether_quartz_ore")) && Resources.needsSilk("minecraft:nether_quartz_ore") && !Resources.needsSilk("minecraft:quartz") && Resources.needsSilk("ice"), "het quartz ore-blok zelf: met Silk Touch");
         ok(Resources.margin(68) == 76 && Resources.margin(4) == 4 && Resources.margin(400) == 450, "nether: iets meer meenemen dan nodig");
@@ -1464,6 +1464,10 @@ public class Tests {
             new MendTools.Tool("minecraft:bow", Map.of(), 300, 0), new MendTools.Tool("minecraft:diamond_shovel", Map.of(), 300, 63), new MendTools.Tool("minecraft:diamond_axe", Map.of(), 300, 0), new MendTools.Tool("minecraft:diamond_axe", Map.of(), 700, 0));
         ok(MendTools.pick(mt).equals(List.of(0, 1, 9, 6)), "Mending: van elke soort de beste, niet op netherite, te dure of al goede tools");
         ok(MendTools.cost(5, 0, 18) == 108 && MendTools.cost(2, 5, 18) == 36 && MendTools.afford(5, 0, 18, 60) == 2 && MendTools.afford(5, 0, 18, 20) == 0, "Mending: emeralds voor books en bookshelves");
+        long gn = 1_000_000;
+        ok(Brain.charge(gn, 0, gn - 100, 0, 0, 20, false) && Brain.charge(gn, 0, gn - 90_000, gn - 95_000, 0, 20, false) && Brain.charge(gn, gn - 40_000, 0, 0, 0, 20, false), "op mezelf passen: na een opdracht of besturing van buiten, en als niemand speelt");
+        ok(!Brain.charge(gn, 0, gn - 100, gn - 50, 0, 3, true) && !Brain.charge(gn, 0, gn - 90_000, gn - 30_000, 0, 3, true) && !Brain.charge(gn, 0, gn - 9000, 0, gn - 1000, 3, true) && !Brain.charge(gn, 0, 0, gn - 90_000, 0, 20, true)
+            && Brain.charge(gn, 0, 0, gn - 90_000, 0, 10, true), "op mezelf passen: niet als jij speelt, wel als je weg bent en bijna doodgaat");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 Verdedigen, vluchten en eten ook zonder opdracht (nog geen versie)
+
+- Aanleiding: zonder opdracht (besturing via de bridge) stond de bot 70 s naast twee zombies en zakte van 20 naar 3 levens. `Brain.guard` past nu ook op hem zonder opdracht, bij pauze en tijdens besturing van buiten: vluchten, terugslaan, creepers weglokken en eten.
+- Alleen als de bot of de bridge hem het laatst bestuurde, of als er 30 s na het inloggen nog niemand aan de toetsen zat. Een bewegingstoets geeft de speler meteen terug aan jou. Ben je een minuut weg, dan grijpt hij alleen in bij 12 levens of minder als je geraakt wordt.
+- Vluchten gaat nu bij 12 levens of minder met een mob dichtbij (was 9), of bij 16 met vier mobs. Kan hij niet omhoog (dak, vliegen uit), dan vecht hij. Een open kist gaat eerst dicht.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.17
 
 - timon:

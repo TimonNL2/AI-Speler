@@ -516,6 +516,7 @@ public final class AiSpeler implements ClientModInitializer {
         try { Senses.tick(c); } catch (RuntimeException e) { Log.d("OMGEVING", "fout: " + e); }
         if (thinking != null && thinking.isDone()) finishThinking(c);
         Crumbs.tick(c);
+        brain.mag = allowed();
         brain.tick(c, memory, dim);
         if (thinking == null && !nogTeDoen.isEmpty()) { var n = nogTeDoen.pollFirst(); plan(c, n[0], n[1]); }
         if (!brain.active() && brain.netKlaar()) { lopend = null; if (agent == null && !rij.leeg()) volgende(c); else rijOpslaan(); }
@@ -1779,6 +1780,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "/invoer" -> {
                 if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");
                 if (brain.active() && !brain.paused()) throw new IllegalStateException("De AI voert zelf een plan uit. Stop of pauzeer dat eerst.");
+                if (brain.guarding()) throw new IllegalStateException("De AI brengt zichzelf in veiligheid (" + brain.guardText() + "). Probeer het zo weer.");
                 // Ook in lava of met weinig levens: dan is bewegen juist nodig om weg te komen.
                 int hold = o.has("duur") ? Math.max(1, Math.min(100, o.get("duur").getAsInt())) : 40;
                 externalLeft = hold;
@@ -1805,6 +1807,7 @@ public final class AiSpeler implements ClientModInitializer {
     static boolean external() { return externalPlaying; }
     private void external(Minecraft c) {
         if (externalLeft <= 0) return;
+        if (brain.guarding()) { endExternal(c); Log.d("VEILIG", "besturing van buiten gestopt: eerst uit het gevaar"); return; }
         if (c.gui.screen() == null && brain.hands.humanInput(c) || c.player.getHealth() <= 6 || c.player.isInLava()) { endExternal(c); tell("Extern programma gestopt: jij nam het over of er was gevaar."); return; }
         externalPlaying = true; Recorder.botActive = true;
         Hands.fallback(c);

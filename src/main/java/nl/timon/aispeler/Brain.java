@@ -544,7 +544,81 @@ public final class Brain {
         hands.hold(c, Hands.Key.AANVAL, true);
         return true;
     }
-    void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || moving()) { safeMove(c); lavaFloor(c); } }
+    // ------------------------------------------------------------------ op mezelf passen zonder opdracht
+    /** Mag de AI op deze server spelen (gezet door AiSpeler)? */
+    boolean mag;
+    /** Wat ik doe om heel te blijven terwijl er geen opdracht loopt (25-12: van 20 naar 3 levens naast twee zombies, want zonder
+     * opdracht stond alle verdediging uit). */
+    private Skills.Task guardTask; private long joinT, botT, keyT, guardFood; private Object session; private int guardNo;
+    boolean guarding() { return guardTask != null; }
+    String guardText() { return guardTask == null ? "" : guardTask.titel(); }
+    /** Wie bestuurt de speler nu? Een bewegingstoets van jou geeft hem aan jou, een opdracht of besturing van buiten aan mij. */
+    private void watchKeys(Minecraft c, boolean order) {
+        long now = System.currentTimeMillis();
+        if (c.getConnection() != session) { session = c.getConnection(); joinT = now; botT = keyT = 0; }
+        if (order || AiSpeler.external()) botT = now;
+        if (c.isWindowActive() && Hands.physicalMoveKey(c)) keyT = now;
+        if (Hands.physicalMouse(c)) Hands.mouseT = now;
+    }
+    /** Pas ik nu zelf op de speler? Ja als ik de laatste was die hem bestuurde, of als er sinds het inloggen niemand aan de toetsen
+     * zat. Speel jij, dan niet; ben je al een minuut weg, dan alleen als je bijna doodgaat. */
+    static boolean charge(long now, long join, long bot, long key, long mouse, float hp, boolean hurt) {
+        long quiet = now - Math.max(key, mouse);
+        if (quiet < 5000) return false;
+        if (bot > key || key < join && mouse < join && now - join > 30_000) return true;
+        return quiet > 60_000 && now - join > 60_000 && hp <= 12 && hurt;
+    }
+    /** Mobs waar ik nu tegen moet vechten. Vliegend ben ik ze zo kwijt; in een farm staan altijd mobs, daar alleen als ik geraakt word.
+     * Net gevochten: 5 s doorwerken (gezien 25-12: 3 keer onderbroken in 15 s), maar niet met een mob binnen 3 blokken. */
+    private List<net.minecraft.world.entity.LivingEntity> fight(Minecraft c, boolean farm, double r) {
+        var p = c.player; long now = System.currentTimeMillis(); boolean hit = p.hurtTime > 0;
+        if (Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null || farm && !hit || now < Skills.Defend.quiet && !hit) return List.of();
+        return Skills.threats(c, now - Skills.Defend.ended < 5000 && !hit ? 3 : r);
+    }
+    /** Een open kist of ander menu dicht voordat ik vecht of vlucht; de taak opent het straks zelf weer. */
+    private void shut(Minecraft c) {
+        if (!(c.gui.screen() instanceof AbstractContainerScreen<?>)) return;
+        Hands.closeScreen(c); var was = extra.peek() != null ? extra.peek() : task; if (was != null) was.reset();
+    }
+    private void guardEnd() { if (guardTask != null) { guardTask = null; release(); } }
+    /** Zonder opdracht, gepauzeerd of van buiten bestuurd: vluchten bij weinig levens, terugslaan en eten. True als ik iets doe. */
+    private boolean guard(Minecraft c) {
+        var p = c.player; long now = System.currentTimeMillis();
+        if (p == null || !p.isAlive() || p.isSleeping() || p.isCreative() || p.isSpectator() || !mag
+            || !charge(now, joinT, botT, keyT, Hands.mouseT, p.getHealth(), p.hurtTime > 0 || p.getLastDamageSource() != null || guardTask != null)) { guardEnd(); return false; }
+        var screen = c.gui.screen();
+        // De chat of een ander venster van jou laat ik staan zolang je in het spel bezig bent.
+        if (screen != null && !(screen instanceof AbstractContainerScreen<?>) && c.isWindowActive() && !(screen instanceof net.minecraft.client.gui.screens.PauseScreen)) { guardEnd(); return false; }
+        if (guardTask == null || ++guardNo % 5 == 0) {
+            boolean flee = guardTask instanceof Skills.Flee, lure = guardTask instanceof Creepers.Away;
+            var near = Skills.threats(c, 10);
+            boolean hiss = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
+            Skills.Task next = null; String why = "";
+            if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && now - Skills.Flee.ended > 5000 && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
+                && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20)) { next = new Skills.Flee(); why = "weg van de mobs"; }
+            else if (!flee && !lure) {
+                var cr = dim.equals("minecraft:overworld") && !p.isUnderWater() && !DigOut.deep(c) && Skills.Fly.canFly(c) && now - Creepers.Away.ended > 5000 && !mobFarm(p) ? Creepers.danger(c) : null;
+                if (cr != null) { next = new Creepers.Away(cr); why = "creeper bij iets gebouwds"; }
+                else if (!(guardTask instanceof Skills.Defend)) {
+                    boolean farm = memory != null && memory.places().entrySet().stream().anyMatch(e -> e.getValue().dim().equals(dim) && e.getKey().toLowerCase(Locale.ROOT).contains("farm") && p.blockPosition().distSqr(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z())) < 32 * 32);
+                    var a = fight(c, farm, 5); int food = p.getFoodData().getFoodLevel();
+                    if (!a.isEmpty()) { next = new Skills.Defend(); why = "aangevallen door " + a.get(0).getType().getDescription().getString(); }
+                    else if (guardTask == null && (food <= 14 || p.getHealth() < 18 && food < 20) && now - guardFood > 5000 && Skills.count(c, Skills::food) > 0) { guardFood = now; next = new Skills.Eat(); why = "eten"; }
+                }
+            }
+            if (next != null) {
+                Log.d("VEILIG", "zonder opdracht: " + why + " (" + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij)");
+                if (screen instanceof AbstractContainerScreen<?>) Hands.closeScreen(c);
+                hands.releaseAll(c); guardTask = next;
+            }
+        }
+        if (guardTask == null) return false;
+        if (c.gui.screen() != null && !(c.gui.screen() instanceof AbstractContainerScreen<?>)) Hands.closeScreen(c); // pauzemenu omdat het venster niet actief is
+        playing = true; Recorder.botActive = true; Hands.fallback(c);
+        if (guardTask.tick(c, hands).state() != Skills.State.BEZIG) { if (guardTask instanceof Skills.Eat) guardFood = now; guardEnd(); }
+        return true;
+    }
+    void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || guardTask != null || moving()) { safeMove(c); lavaFloor(c); } }
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
@@ -570,7 +644,8 @@ public final class Brain {
             return ok;
         };
         // Doorspelen als je naar een ander programma gaat: zolang ik bezig ben opent Minecraft dan geen pauzemenu.
-        boolean busy = plan != null && !paused && !waitingHelp;
+        boolean order = plan != null && !paused && !waitingHelp, busy = order || guardTask != null;
+        watchKeys(c, order);
         if (busy && c.options.pauseOnLostFocus) { c.options.pauseOnLostFocus = false; pauseFocusOff = true; }
         else if (!busy && pauseFocusOff) { c.options.pauseOnLostFocus = true; pauseFocusOff = false; }
         if (busy && !c.isWindowActive() && c.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen) Hands.closeScreen(c);
@@ -581,7 +656,7 @@ public final class Brain {
             return;
         }
         if (unbury(c)) return;
-        if ((plan != null && !paused || fallKey > 0) && fallCatch(c)) return;
+        if ((plan != null && !paused || guardTask != null || fallKey > 0) && fallCatch(c)) return;
         if ((plan == null || paused || waitingHelp) && lifeguard(c)) return;
         // Met een opdracht die niets met water te maken heeft: meteen omhoog zwemmen (gezien: zakte tot 89 lucht).
         // Al 4 s omhoog zwemmen zonder lucht: er zit een plafond boven mij (gezien 24-12: 2 minuten tegen het dak van een grot geduwd).
@@ -602,7 +677,8 @@ public final class Brain {
             hands.hold(c, Hands.Key.SPRING, true); return;
         }
         if (rescuing && plan != null && !paused && !waitingHelp) { rescuing = false; hands.hold(c, Hands.Key.SPRING, false); Log.d("VEILIG", "weer lucht"); }
-        if (plan == null || paused || waitingHelp) { if (playing) release(); return; }
+        if (plan == null || paused || waitingHelp) { if (!guard(c) && playing) release(); return; }
+        if (guardTask != null) { extra.push(guardTask); guardTask = null; } // de opdracht begint terwijl ik mij nog verdedig: dat eerst afmaken
         var p = c.player;
         // Een titelscherm bovenop een wereld waar ik gewoon in zit (gezien na een popup van een mod: 65 s stil): weg ermee.
         if (p != null && c.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) { c.gui.setScreen(null); return; }
@@ -624,10 +700,10 @@ public final class Brain {
                 extra.push(new Creepers.Away(cr)); luring = true;
             }
         }
-        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && c.gui.screen() == null && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
+        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>) && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             if (Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
-                Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); extra.push(new Skills.Flee()); fleeing = true;
+                Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
         if (!fleeing && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
@@ -682,15 +758,11 @@ public final class Brain {
             defendWait = 5;
             // Vlak bij lava eerder reageren: een klap duwt mij er zo in. Dan eerst een stuk van de lava af en daar vechten.
             boolean edge = p.onGround() && World.hot(c.level, p.blockPosition());
-            boolean flying = Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null; // vliegend ben ik ze zo kwijt
-            // Net gevochten en niet opnieuw geraakt: 5 s doorwerken (gezien 25-12: 3 keer onderbroken in 15 s).
-            boolean rest = System.currentTimeMillis() - Skills.Defend.ended < 5000 && p.hurtTime == 0;
-            // In een farm staan altijd mobs: daar alleen terugslaan als ik echt geraakt word.
             var doing = extra.peek() != null ? extra.peek() : task;
-            boolean farm = p.hurtTime == 0 && (doing instanceof Skills.UseSpot || doing instanceof Skills.Repair || doing != null && doing.titel().contains("farm")
+            boolean farm = (doing instanceof Skills.UseSpot || doing instanceof Skills.Repair || doing != null && doing.titel().contains("farm")
                 || memory != null && memory.places().entrySet().stream().anyMatch(e -> e.getValue().dim().equals(dim) && e.getKey().toLowerCase(Locale.ROOT).contains("farm") && p.blockPosition().distSqr(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z())) < 32 * 32));
-            var a = flying || rest || farm || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : edge ? Skills.threats(c, 8) : Skills.threats(c, 5);
-            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend());
+            var a = fight(c, farm, edge ? 8 : 5);
+            if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); shut(c); extra.push(new Skills.Defend());
                 if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }
         // Bijzaken: 's nachts eerst slapen als er een bed bij je kisten in de buurt is (timon 23-12), hooguit eens per 3 minuten.
