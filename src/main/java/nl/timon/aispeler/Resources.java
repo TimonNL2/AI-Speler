@@ -51,6 +51,9 @@ final class Resources {
     static java.util.function.BiFunction<String, Integer, Skills.Task> supply;
     /** Genoeg pickaxe voor een mijnreis (gezien 24-12: op y 3 was de enige iron pickaxe op, zonder werkbank kon hij geen nieuwe
      * maken en kwam hij niet meer weg). Vooraf: pickaxes, sticks en een crafting table mee. Onder de grond: zelf een nieuwe craften. */
+    /** Ik haal nu juist dit blok zelf (dan mag silk touch het heel laten). */
+    static volatile String rawWanted = "";
+    static boolean wantRaw(String id) { return rawWanted.equals(id); }
     static final class Kit {
         /** Een gear-opdracht maakt toch een diamond pickaxe: dan meteen na de eerste 3 diamonds, en daar verder mee minen (24-12: 18
          * minuten voor 12 diamonds met iron). spent: diamonds die daarin gingen, zodat ze toch als gehaald tellen. */
@@ -178,6 +181,7 @@ final class Resources {
     static Skills.Task obtain(String item, int n, Collection<BlockPos> base, ClientMods.Area area) {
         String block = blockFor(item);
         if (block == null || n <= 0) return null;
+        rawWanted = item.contains(":") ? item : "minecraft:" + item;
         // Hoeveel er nog moet: op een volgende plek niet weer het hele aantal.
         int[] s0 = { -1 };
         java.util.function.IntSupplier left = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (s0[0] < 0 || have < s0[0]) s0[0] = have; return Math.max(1, n - (have - s0[0])); };

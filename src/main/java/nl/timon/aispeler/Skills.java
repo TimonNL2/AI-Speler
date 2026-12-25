@@ -135,6 +135,8 @@ final class Skills {
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:silk_touch") > 0) score = Math.min(score, 1.1); // dan blijft het ore
+            // Stone met silk touch blijft stone, geen cobblestone (gezien 25-12: 92 stone en 0/52 cobblestone). Liefst een andere pickaxe.
+            if (right && World.id(state).matches("minecraft:(stone|deepslate|blackstone)") && Stations.level(s, "minecraft:silk_touch") > 0 && !Resources.wantRaw(World.id(state))) score = Math.min(score, 1.1);
             // Gravel met Fortune geeft vooral flint (gezien 25-12: 14 minuten gravel graven, alleen flint).
             if (right && World.id(state).equals("minecraft:gravel") && Stations.level(s, "minecraft:fortune") > 0) score = Math.min(score, 1.2);
             if (World.id(state).equals("minecraft:cobweb")) score = System.currentTimeMillis() - Stations.Strip.webT < 3000
