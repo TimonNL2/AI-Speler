@@ -1039,9 +1039,24 @@ final class Resources {
         final String item, block; final int goal; final Collection<BlockPos> base; ClientMods.Area area;
         private int start = -1, searches, strips; private long lastSearch; private Skills.Mine mine; private final Set<BlockPos> tried = new HashSet<>();
         /** Plekken waar ik in brand vloog: daar 10 blokken omheen niet meer graven (gezien: 11 keer in hetzelfde vuur bij quartz). */
-        /** Ores naast vuur dat niet uitging: ook op een volgende reis overslaan (gezien 25-12: elke reis dezelfde 5 aders, 2 ore in 4 minuten). */
+        /** Ores naast vuur dat niet uitging: ook op een volgende reis en na een herstart overslaan (gezien 25-12: elke reis dezelfde 5 aders,
+         * 2 ore in 4 minuten, en na een herstart weer). Staat per dimensie in het geheugen van deze server. */
         private static final Set<BlockPos> FIRED = java.util.Collections.synchronizedSet(new HashSet<>());
-        private static int douseFails;
+        private static int douseFails; private static String fireDim = ""; private static Memory fireOf;
+        private static int day() { return (int) (System.currentTimeMillis() / 86_400_000L); }
+        /** Andere dimensie of server: de vuurplekken van daar. */
+        private static void loadFire(Minecraft c) {
+            var m = Memory.current; String dim = c.level.dimension().identifier().toString();
+            if (m == null || m == fireOf && dim.equals(fireDim)) return;
+            fireOf = m; fireDim = dim; FIRED.clear(); burnt.clear();
+            for (var p : m.fire(dim, day())) (p[3] > 0 ? burnt : FIRED).add(new BlockPos(p[0], p[1], p[2]));
+            if (!FIRED.isEmpty() || !burnt.isEmpty()) Log.d("GRAVEN", "vuurplekken onthouden: " + FIRED.size() + " ores en " + burnt.size() + " plekken sla ik over");
+        }
+        /** r 0: alleen dit blok; anders de hele plek. */
+        private static void fire(BlockPos p, int r) {
+            (r > 0 ? burnt : FIRED).add(p.immutable());
+            if (Memory.current != null && Memory.current == fireOf) Memory.current.fire(fireDim, p.getX(), p.getY(), p.getZ(), r, day());
+        }
         static boolean avoid(BlockPos p) { synchronized (burnt) { return FIRED.contains(p) || burnt.stream().anyMatch(b -> b.distSqr(p) < 10 * 10); } }
         private static final List<BlockPos> burnt = java.util.Collections.synchronizedList(new ArrayList<>()); // ook voor een volgende graaftaak
         static boolean fireNear(net.minecraft.world.level.Level lvl, BlockPos p, int r) {
@@ -1103,6 +1118,7 @@ final class Resources {
             tried.addAll(mine.targets()); Log.d("GRAVEN", "vast bij deze plek, ik kies een andere"); mine = null; return true;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
+            loadFire(c);
             if (oreItem(item, block)) oreT = System.currentTimeMillis();
             if (block.endsWith("_leaves")) {
                 Wide.leavesT = System.currentTimeMillis();
@@ -1243,15 +1259,15 @@ final class Resources {
                     // Alleen de ores vlak bij het vuur laten; de rest van de ader gewoon halen (gezien: 16 quartz overgeslagen om één vuur).
                     douseFails++; var hot = fires(c.level, mine.targets(), 3); int all = mine.targets().size();
                     var near = mine.targets().stream().filter(q -> hot.stream().anyMatch(f -> f.distSqr(q) <= 2.5 * 2.5)).toList();
-                    FIRED.addAll(near);
+                    for (var q : near) fire(q, 0);
                     if (near.size() < all && mine.drop(near::contains) > 0) { Log.d("GRAVEN", "vuur ging niet uit: " + near.size() + " van de " + all + " ores daar laat ik zitten"); return Skills.Status.BUSY; }
                     var at = mine.targets().iterator().next();
-                    burnt.add(at.immutable()); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
+                    fire(at, 10); Log.d("GRAVEN", "vuur bij " + at.toShortString() + " ging niet uit: deze plek sla ik over");
                     mine = null; return Skills.Status.BUSY;
                 }
             }
             if (c.player.isOnFire() && burnt.stream().noneMatch(b -> b.distSqr(c.player.blockPosition()) < 4 * 4)) {
-                burnt.add(c.player.blockPosition()); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
+                fire(c.player.blockPosition(), 10); Log.d("GRAVEN", "in brand bij " + c.player.blockPosition().toShortString() + ": hier niet meer graven");
                 Skills.Mine.release(c, h); mine = null; return Skills.Status.BUSY;
             }
             if (approach != null) {

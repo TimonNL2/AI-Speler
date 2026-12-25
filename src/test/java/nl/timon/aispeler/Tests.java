@@ -1443,6 +1443,12 @@ public class Tests {
         ok(Resources.margin(68) == 76 && Resources.margin(4) == 4 && Resources.margin(400) == 450, "nether: iets meer meenemen dan nodig");
         var flown = new ArrayList<int[]>(); for (int k = 0; k < 9; k++) Crumbs.add(flown, new int[] { k * 2, 70, 0, k < 5 ? 1 : 0 }, 99);
         var flownBack = Crumbs.back(flown, flown.size() - 1); ok(flownBack.getLast()[3] == 1 && flownBack.getFirst()[3] == 0 && flownBack.size() == 17, "spoor uit de nether onthoudt waar ik vloog");
+        var fm = new Memory(); fm.fire("n", 1, 2, 3, 0, 100); fm.fire("n", 1, 2, 3, 10, 100); fm.fire("n", 4, 5, 6, 0, 60);
+        boolean fmDirty = fm.dirty(); var fm2 = Memory.fromJson(fm.toJson()); ok(fmDirty && fm2.fire("n", 101).size() == 1 && fm2.fire("n", 101).getFirst()[3] == 10 && fm2.fire("o", 101).isEmpty() && fm2.fire("n", 200).isEmpty(), "vuurplekken blijven bewaard na een herstart, 30 dagen");
+        var own1 = new Memory(); own1.ownStore("o", new int[] { 1, 2, 3, 4, 5 }); own1.ownGear("p", Map.of("x", 2)); own1.trail("p", List.of(new int[] { 1, 2, 3 }, new int[] { 1, 3, 3 }));
+        var own2 = Memory.fromJson(own1.toJson()); ok(own2.ownStore("o") != null && own2.ownStore("o")[4] == 5 && own2.ownGear("p").equals(Map.of("x", 2)) && own2.trail("p").size() == 2, "eigen opslag, eigen gear en mijn spoor blijven na een herstart");
+        String fromJson = ""; try { var src = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/java/nl/timon/aispeler/Memory.java")); fromJson = src.substring(src.indexOf("static Memory fromJson(")); } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        for (var fd : Memory.Data.class.getDeclaredFields()) if (!fd.isSynthetic()) ok(fromJson.contains("d." + fd.getName()), "geheugen leest ook " + fd.getName() + " weer in");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

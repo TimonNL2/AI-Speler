@@ -28,6 +28,8 @@ final class Memory {
         Map<String, int[]> eigenOpslag = new TreeMap<>();
         /** Mijn weg omlaag onder de grond, per speler (zie Crumbs). */
         Map<String, List<int[]>> spoor = new TreeMap<>();
+        /** Vuur dat niet uitging of waar ik in brand vloog, per dimensie: x, y, z, straal, dag (zie Resources.Dig). */
+        Map<String, List<int[]>> vuur = new TreeMap<>();
         /** Gear die de bot voor zichzelf maakte, per speler (soort + enchants → aantal): telt mee in een volgende opdracht. */
         Map<String, Map<String, Integer>> eigenGear = new TreeMap<>();
         Map<String, Chunk> chunks = new LinkedHashMap<>();
@@ -298,6 +300,16 @@ final class Memory {
     void ownGear(String player, Map<String, Integer> made) { if (data.eigenGear == null) data.eigenGear = new TreeMap<>(); if (!made.equals(data.eigenGear.put(player, new TreeMap<>(made)))) dirty = true; }
     List<int[]> trail(String player) { return data.spoor == null ? List.of() : data.spoor.getOrDefault(player, List.of()); }
     void trail(String player, List<int[]> way) { if (data.spoor == null) data.spoor = new TreeMap<>(); data.spoor.put(player, new ArrayList<>(way)); dirty = true; }
+    static final int FIRE_DAYS = 30, FIRE_MAX = 600;
+    /** Plekken met vuur die nog niet te oud zijn. */
+    List<int[]> fire(String dim, int today) { return data.vuur == null ? List.of() : data.vuur.getOrDefault(dim, List.of()).stream().filter(p -> p.length == 5 && today - p[4] <= FIRE_DAYS).toList(); }
+    void fire(String dim, int x, int y, int z, int r, int today) {
+        if (data.vuur == null) data.vuur = new TreeMap<>();
+        var l = data.vuur.computeIfAbsent(dim, k -> new ArrayList<>());
+        l.removeIf(p -> p.length != 5 || today - p[4] > FIRE_DAYS || p[0] == x && p[1] == y && p[2] == z && p[3] <= r);
+        l.add(new int[] { x, y, z, r, today }); while (l.size() > FIRE_MAX) l.removeFirst();
+        dirty = true;
+    }
     int[] ownStore(String dim) { return data.eigenOpslag == null ? null : data.eigenOpslag.get(dim); }
     void ownStore(String dim, int[] g) { if (data.eigenOpslag == null) data.eigenOpslag = new TreeMap<>(); data.eigenOpslag.put(dim, g); dirty = true; }
     int enchantedIn(Chest ch, String id, boolean shulker) { return data.enchants == null ? 0 : Owned.enchantedIn(data.enchants.get(key(ch.dim(), ch.x(), ch.y(), ch.z())), id, shulker); }
@@ -624,6 +636,14 @@ final class Memory {
                 if (d.lessen != null) m.data.lessen.putAll(d.lessen);
                 if (d.stralen != null) m.data.stralen.putAll(d.stralen);
                 m.data.seed = d.seed;
+                // Gezien 25-12: deze werden wel opgeslagen maar nooit ingelezen, dus na een herstart was hij zijn eigen opslag, eigen
+                // gear en weg naar buiten kwijt. Een nieuw veld in Data hoort hier ook bij (Tests controleert dat).
+                if (d.enchants != null) m.data.enchants.putAll(d.enchants);
+                if (d.eigenOpslag != null) m.data.eigenOpslag.putAll(d.eigenOpslag);
+                if (d.spoor != null) m.data.spoor.putAll(d.spoor);
+                if (d.vuur != null) m.data.vuur.putAll(d.vuur);
+                if (d.eigenGear != null) m.data.eigenGear.putAll(d.eigenGear);
+                if (d.heet != null) m.data.heet = d.heet;
             }
         } catch (RuntimeException e) { AiSpeler.LOG.warn("Geheugen niet ingelezen, begin leeg", e); }
         return m;

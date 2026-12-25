@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 vuurplekken na een herstart (nog geen versie)
+
+- Ores naast vuur dat niet uitging staan nu in het geheugen van de server (`vuur`, per dimensie, 30 dagen), dus ook na een herstart slaat hij ze over.
+- Fout gevonden: eigen opslag, eigen gear, enchants per kist, hete plekken en het spoor naar buiten werden wel opgeslagen maar na een herstart nooit ingelezen. Nu wel, en een controle kijkt voor elk veld of het wordt ingelezen.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.11
 
 Testronde 7 op 0.15.65.10, "shulkerbox loaders 1x8" (400 items): 14 van 15 soorten in 47 minuten, zonder hulp.
