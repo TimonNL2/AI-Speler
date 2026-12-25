@@ -1122,7 +1122,7 @@ final class Gather implements Skills.Task {
     /** Jouw smeltmachine: kisten met labels als "smelter invoer" en "smelter uitvoer", anders een die ik zag dat jij
      * gebruikte. De dichtstbijzijnde binnen 256 blokken. */
     private Stations.Machine machine(Minecraft c) {
-        if (Brain.geenSmelter) return null; // hij wil een gewone furnace
+        if (Brain.geenSmelter || Brain.smelterUit) return null; // hij wil een gewone furnace, of de smelter doet het niet
         if (machineLooked) return machine;
         machineLooked = true;
         var me = c.player.blockPosition(); double bd = 256.0 * 256;

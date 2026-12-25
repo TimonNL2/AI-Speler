@@ -25,6 +25,8 @@ final class Config {
     boolean stapVoorStap = false;
     /** Naambordjes boven kisten met een label tonen in de wereld. */
     boolean kistlabelsTonen = true;
+    /** Grote smelter tijdelijk niet gebruiken (timon 25-12: "de grote smelter doet het even niet"). */
+    boolean smelterUit = false;
     /** Ontbreekt er iets voor een schematic of craftopdracht: mag hij het zelf uit de wereld halen (graven, hakken)?
      * Standaard aan (timon 22-12: "birch gaan hakken bij de dichtstbijzijnde boom", ook steensoorten), maar nooit binnen 48
      * blokken van je basis, kisten of labels en nooit naast iets gebouwds. */

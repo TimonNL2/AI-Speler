@@ -299,7 +299,7 @@ public final class AiSpeler implements ClientModInitializer {
         self = this;
         configDir = FabricLoader.getInstance().getConfigDir().resolve("timon-aispeler");
         dataDir = FabricLoader.getInstance().getGameDir().resolve("aispeler");
-        cfg = Config.read(configDir.resolve("instellingen.json"));
+        cfg = Config.read(configDir.resolve("instellingen.json")); Brain.smelterUit = cfg.smelterUit;
         recordWanted = cfg.opnameStandaardAan;
         litematica = FabricLoader.getInstance().isModLoaded("litematica");
         minihud = FabricLoader.getInstance().isModLoaded("minihud");
@@ -908,6 +908,13 @@ public final class AiSpeler implements ClientModInitializer {
             tell(cfg.zelfGraven ? "Wat ontbreekt mag ik nu zelf uit de wereld halen (graven, hakken)."
                 : bx != null ? "Ik haal alleen nog zelf iets uit je MiniHUD-box (" + bx.text() + "); daarbuiten meld ik wat ontbreekt."
                 : "Ik haal niets meer zelf uit de wereld; wat ontbreekt meld ik. (Ik zie geen MiniHUD-box.)");
+            return;
+        }
+        var smu = java.util.regex.Pattern.compile("(?:de )?(?:grote )?smelter (?:(uit|aan)|doet het (even )?niet|is (?:weer )?(gefixed|gefixt|gemaakt|kapot))").matcher(low.strip());
+        if (smu.matches()) {
+            boolean off = "uit".equals(smu.group(1)) || low.contains("niet") || low.contains("kapot");
+            cfg.smelterUit = off; Brain.smelterUit = off; Config.write(configDir.resolve("instellingen.json"), cfg);
+            tell(off ? "Goed, ik gebruik de grote smelter niet. Smelten doe ik in gewone furnaces tot je \"smelter aan\" zegt." : "Goed, ik gebruik de grote smelter weer.");
             return;
         }
         if (low.strip().matches("(kist)?labels?( tonen)? (aan|uit)|(toon|verberg) (de )?(kist)?labels")) { toggleLabels(low.contains("aan") || low.contains("toon")); return; }

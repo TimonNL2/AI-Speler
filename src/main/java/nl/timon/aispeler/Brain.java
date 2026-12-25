@@ -126,6 +126,8 @@ public final class Brain {
     long bezigMs() { return plan == null ? 0 : System.currentTimeMillis() - orderT; }
     /** "Met een gewone furnace, niet met mijn smelter": geldt voor de opdracht die nu loopt. */
     static volatile boolean geenSmelter;
+    /** Blijvend: de grote smelter doet het niet ("@ai smelter uit"), tot "@ai smelter aan". */
+    static volatile boolean smelterUit;
     private Plan.Aanpassen aanpassen;
     void start(Plan p, Memory m) { start(p, m, false); }
     private void start(Plan p, Memory m, boolean stil) {
@@ -1772,7 +1774,7 @@ public final class Brain {
                 if (spot == null || !spot.dim().equals(dim)) yield Skills.failing("Ik ken geen farm \"" + g.naam() + "\" in deze dimensie. Ga er staan en zeg \"" + AiSpeler.prefix() + " onthoud " + g.naam() + "\".");
                 yield new Skills.Seq(List.of(new Skills.Go(BlockPos.containing(spot.x(), spot.y(), spot.z()), g.naam()), new Skills.Assume(spot), new Skills.UseSpot(spot, g.naam(), g.minuten() * 60)));
             }
-            case Plan.Verwerk v when geenSmelter && Plan.SMELT.containsKey(v.item().replace("minecraft:", "")) -> build(c, new Plan.Maak(Plan.SMELT.get(v.item().replace("minecraft:", "")), v.aantal()));
+            case Plan.Verwerk v when (geenSmelter || smelterUit) && Plan.SMELT.containsKey(v.item().replace("minecraft:", "")) -> build(c, new Plan.Maak(Plan.SMELT.get(v.item().replace("minecraft:", "")), v.aantal()));
             case Plan.Verwerk v -> {
                 var link = Machines.forItem(memory.machines(), dim, v.item());
                 // Kent geen machine dit recept, dan eerst jouw kisten met label "smelter invoer"/"smelter uitvoer" (de dichtstbijzijnde).
