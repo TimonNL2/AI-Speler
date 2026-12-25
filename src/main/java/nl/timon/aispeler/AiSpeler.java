@@ -1152,9 +1152,9 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+)?(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
-            var tidy = java.util.regex.Pattern.compile("ruim (?:de |je |mijn )?(?:base1?|basis|spullen|shulkers?|rommel)( [0-9][0-9 ,en]*)?(?: bij de base1?)? op|base1? opruimen|opruimen base1?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
+            var tidy = java.util.regex.Pattern.compile("ruim (?:de |je |mijn )?(?:base1?|basis|spullen|shulkers?|rommel)( [0-9][0-9 ,en]*)?(?: bij de base1?)? op( [0-9][0-9 ,en]*)?|base1? opruimen|opruimen base1?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
             if (tidy.matches()) {
-                var ids = new ArrayList<String>(); if (tidy.group(1) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(1)); m.find(); ) ids.add(m.group());
+                var ids = new ArrayList<String>(); for (int gi = 1; gi <= 2; gi++) if (tidy.group(gi) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(gi)); m.find(); ) ids.add(m.group());
                 start(c, new Plan(List.of(new Plan.BaseOpruimen(ids)), "", null)); return true;
             }
             if (brk.matches()) { start(c, new Plan(List.of(new Plan.Breek(new Plan.Pos(Integer.parseInt(brk.group(1)), Integer.parseInt(brk.group(2)), Integer.parseInt(brk.group(3))))), "", null)); return true; }

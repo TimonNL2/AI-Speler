@@ -27,8 +27,15 @@ final class Tidy {
             var st = lvl.getBlockState(p);
             if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
             if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() || lvl.getBlockEntity(p.below()) != null) continue;
+            // Alleen op gewone grond, niet op een vloer van logs of planken (gezien 25-12: daar kreeg hij geen mikpunt).
+            String under = World.id(lvl.getBlockState(p.below()));
+            if (!under.matches("minecraft:(grass_block|dirt|coarse_dirt|podzol|stone|cobblestone|sand|gravel|mud|rooted_dirt|moss_block|dirt_path)")) continue;
             boolean next = false;
-            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { var q = p.relative(d); next |= lvl.getBlockEntity(q) != null || World.usable(lvl.getBlockState(q)) || taken.contains(q); }
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                var q = p.relative(d);
+                // Vrij rondom: geen kist, hek of muur ernaast, en aan elke kant vaste grond om op te staan.
+                next |= lvl.getBlockEntity(q) != null || World.usable(lvl.getBlockState(q)) || taken.contains(q) || !lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty();
+            }
             if (next || c.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))) continue;
             return p;
         }
@@ -56,7 +63,22 @@ final class Tidy {
                         phase = 3;
                     }
                     case 3 -> phase = 4;
-                    case 4 -> { if (s.state() == Skills.State.MISLUKT) { Log.d("OPRUIMEN", "kist neerzetten mislukte: " + s.info()); return Skills.Status.fail("De kist kon niet op " + to.toShortString() + ": " + s.info() + " De spullen zitten in mijn inventaris."); } phase = 5; }
+                    case 4 -> {
+                        if (s.state() == Skills.State.MISLUKT) {
+                            // Niet gelukt in de rij: terug op de oude plek, met alles erin (gezien 25-12: test1 kwam nergens te staan).
+                            Log.d("OPRUIMEN", "kist neerzetten op " + to.toShortString() + " mislukte (" + s.info() + "): terug naar " + from.toShortString());
+                            phase = 6; sub = new Skills.PlaceAt(from, Skills.item("chest"), "kist \"" + label + "\" terug"); return Skills.Status.BUSY;
+                        }
+                        phase = 5; }
+                    case 6 -> {
+                        if (s.state() == Skills.State.MISLUKT) return Skills.Status.fail("Kist \"" + label + "\" kon niet in de rij en ook niet terug: de spullen zitten in mijn inventaris.");
+                        phase = 7; sub = putBack(Skills.PlaceAt.MOVED.getOrDefault(from, from)); return Skills.Status.BUSY;
+                    }
+                    case 7 -> {
+                        var mem = Memory.current; var real = Skills.PlaceAt.MOVED.getOrDefault(from, from);
+                        if (mem != null) mem.label(dim, real.getX(), real.getY(), real.getZ(), label);
+                        return Skills.Status.fail("Kist \"" + label + "\" staat weer op zijn oude plek; in de rij lukte het niet.");
+                    }
                     case 5 -> {
                         var mem = Memory.current;
                         if (mem != null) { mem.label(dim, to.getX(), to.getY(), to.getZ(), label); mem.chestGone(dim, from.getX(), from.getY(), from.getZ()); }
@@ -69,7 +91,9 @@ final class Tidy {
             }
             switch (phase) {
                 case 0 -> {
-                    if (Skills.free(c) < 28) return Skills.Status.fail("Te weinig plek in mijn inventaris om kist \"" + label + "\" te verplaatsen.");
+                    if (c.gui.screen() != null) { Hands.closeScreen(c); return Skills.Status.BUSY; } // eerst een open menu dicht
+                    int need = stacks() + 2;
+                    if (Skills.free(c) < need) return Skills.Status.fail("Te weinig plek in mijn inventaris om kist \"" + label + "\" te verplaatsen (" + need + " vakken nodig).");
                     before = total(c); phase = 1; startCounts.clear(); startCounts.putAll(counts(c));
                     sub = new Skills.Chest(from, true, st -> !st.isEmpty(), 27 * 64, "Kist \"" + label + "\" leeghalen");
                 }
@@ -103,6 +127,17 @@ final class Tidy {
                 if (steps.isEmpty()) steps.add(new Skills.Wait(0));
                 return new Skills.Seq(steps);
             });
+        }
+        /** Hoeveel vakken de inhoud ongeveer nodig heeft (uit wat ik van de kist weet); onbekend = een hele kist. */
+        private int stacks() {
+            var mem = Memory.current; var ch = mem == null ? null : mem.chestAt(dim, from.getX(), from.getY(), from.getZ());
+            if (ch == null) return 27;
+            int n = 0;
+            for (var e : ch.items().entrySet()) {
+                String k = e.getKey(); if (k.contains("#") || k.contains(":leeg") || k.endsWith("@shulker") || k.startsWith("shulker")) continue;
+                n += k.endsWith("shulker_box") ? e.getValue() : (e.getValue() + 63) / 64;
+            }
+            return Math.min(27, n);
         }
         MoveChest remember(Minecraft c) { startCounts.putAll(counts(c)); return this; }
     }

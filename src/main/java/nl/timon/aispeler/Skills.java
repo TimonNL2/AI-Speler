@@ -1377,6 +1377,11 @@ final class Skills {
                 Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
                 return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
             }
+            // Een menu dat nog open stond van iets anders (gezien 25-12: "t8 leeghalen" haalde de nog open kist test1 leeg, 9 blokken
+            // verderop): eerst dicht, dan pas zelf openen.
+            if (screen instanceof AbstractContainerScreen<?> s0 && !(s0.getMenu() instanceof InventoryMenu) && opened < 0 && open == null) {
+                Hands.closeScreen(c); return Status.BUSY;
+            }
             if (screen instanceof AbstractContainerScreen<?> s && !(s.getMenu() instanceof InventoryMenu)) {
                 if (opened < 0) opened = 0;
                 if (++opened < 6 || opened % 3 != 0) return Status.BUSY; // menu laten vullen en menselijk tempo
