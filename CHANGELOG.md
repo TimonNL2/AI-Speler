@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.41
+
+- Leather niet meer via rabbit hide (ontbrak 56x); leather komt uit je kisten.
+- Wool wordt niet geverfd als elke kleur goed is (paintings): de kleur die er het meest is, anders white.
+- Na een lege xp farm gaat hij 5 minuten niet opnieuw (eerst pas na twee keer).
+- Smelter: een paar stuks over (marge) is geen stilstand meer, dus geen onnodige eigen oven.
+- Hout voor de hele lijst in één tocht (alle soorten logs samen geteld).
+
 ## 0.15.65.40
 
 - Bamboo wordt nooit meer zelf gehaald voor sticks (alleen als bamboo zelf op de lijst staat); hout gaat voor.

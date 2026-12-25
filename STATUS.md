@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 22:35, 0.15.65.41
+
+- Veranderd: zie CHANGELOG (leather, wool, lege farm, smelter-marge, hout in één keer).
+- Getest in het spel op .40 (test14): 7/7 in één opdracht, 15,5 min. Vliegen in plaats van lopen en omhoog door bladeren werkten. Niet getest: alles van .41.
+
 ## 2026-12-25 22:10, 0.15.65.40
 
 - Veranderd: zie CHANGELOG (bamboo, porties, sword, vliegen, gat, vluchten).
