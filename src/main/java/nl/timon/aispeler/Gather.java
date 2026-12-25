@@ -1387,7 +1387,12 @@ final class Gather implements Skills.Task {
             if (need <= 0) break;
             var part = nether.stream().filter(s -> (s.ch().y() >= 128) == roof).toList();
             if (part.isEmpty() || Resources.portal(c, roof) == null) continue;
-            need = netherTrip(id, need, new ArrayList<>(part), roof, tasks);
+            // Voor de rest van de lijst in één reis (gezien 25-12: 5 netherreizen voor 88 leather: 36, 9, 3, 32 en 8).
+            int all = Math.max(need, restRaw(c, id)), fits = Math.max(0, Skills.free(c) - 3) * stackSize(id);
+            int ask = Math.max(need, Math.min(all, fits));
+            if (ask > need) Log.d("GATHER", "nether: " + ask + "x " + id + " in één reis (nu " + need + " nodig)");
+            int left = netherTrip(id, ask, new ArrayList<>(part), roof, tasks);
+            need = Math.max(0, need - (ask - left));
         }
     }
     /** Ontbreekt er alleen hout (logs) voor een kist of shulker: hakken, genoeg voor een paar kisten tegelijk. Anders null.
