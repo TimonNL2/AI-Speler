@@ -923,6 +923,15 @@ final class Gather implements Skills.Task {
         if (!recipes.containsKey("minecraft:bow")) return recipes;
         var copy = new HashMap<>(recipes); copy.put("minecraft:bow", List.of()); return copy;
     }
+    /** Sticks niet van bamboo als er geen bamboo bij me of dichtbij ligt: bamboo groeit alleen in jungles, ver weg (gezien 25-12: 2100
+     * blokken vliegen voor 156 bamboo, terwijl 10 oak logs genoeg waren). */
+    static Map<String, List<Crafting.Recipe>> noBambooSticks(Map<String, List<Crafting.Recipe>> recipes, Map<String, Integer> have) {
+        var l = recipes.get("minecraft:stick");
+        if (l == null || have.getOrDefault("minecraft:bamboo", 0) >= 16) return recipes;
+        var keep = l.stream().filter(r -> r.cells().stream().flatMap(List::stream).noneMatch(x -> x != null && x.contains("bamboo"))).toList();
+        if (keep.isEmpty() || keep.size() == l.size()) return recipes;
+        var copy = new HashMap<>(recipes); copy.put("minecraft:stick", keep); return copy;
+    }
     static Map<String, List<Crafting.Recipe>> noWebString(Map<String, List<Crafting.Recipe>> recipes) {
         var l = recipes.get("minecraft:string");
         if (l == null || l.stream().noneMatch(r -> r.kind().equals(Recipes.STRIP))) return recipes;
@@ -1277,6 +1286,7 @@ final class Gather implements Skills.Task {
         // dan koopt hij bows bij de fletcher.
         if (!item.equals("minecraft:string")) recipes = noWebString(recipes);
         if (!item.equals("minecraft:bow")) recipes = noBow(recipes);
+        recipes = noBambooSticks(recipes, have);
         var stations = new LinkedHashMap<String, Integer>(); Map.Entry<String, Integer> fuel = null;
         Crafting.Result plan = null;
         // Twee rondes: een oven of steenzaag die ik moet maken, heeft zelf ook een werkbank nodig.
