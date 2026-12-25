@@ -553,7 +553,7 @@ public final class Brain {
             // Alleen wegleggen wat uit die kist kwam, nooit mijn eigen grondstof (gezien 25-12: 107 sand weggelegd vlak voor het
             // smelten, daarna "Ik heb geen sand om te smelten", twee van twee keer).
             var fromChest = new HashSet<>(ch.items().keySet());
-            java.util.function.Predicate<net.minecraft.world.item.ItemStack> outOnly = st -> { String id = itemId(st); return fromChest.contains(id) && !id.equals(want) && (Gather.current == null || !Gather.current.wants(id)); };
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> outOnly = st -> { String id = itemId(st); return fromChest.contains(id) && !id.equals(want) && !Gather.wanted(id); };
             return new Skills.Seq(List.of(new Skills.Chest(pos, true, st -> !itemId(st).equals(want), Math.min(other, 20 * 64), "Uitvoerkist leeghalen"),
                 storeTask(mc, outOnly)));
         };
@@ -996,8 +996,22 @@ public final class Brain {
 
     /** Inventaris vol: alles gesorteerd wegbrengen (elk item naar een kist waar het al in zit, de rest naar "opslag")
      * en terugkeren. */
+    private long lastStorage; private int storageRepeats;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
+        // Kort na elkaar weer vol en niets weg te leggen (gezien 25-12: "Geen kist met ruimte binnen 200 blokken" 10x per seconde,
+        // 1016 regels): puin weggooien dat niet voor de opdracht is (netherrack, cobblestone, dirt, gravel...).
+        long now = System.currentTimeMillis();
+        storageRepeats = now - lastStorage < 15_000 ? storageRepeats + 1 : 0; lastStorage = now;
+        if (storageRepeats >= 2) {
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> {
+                String id = itemId(st);
+                if (Gather.wanted(id)) return false;
+                return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate)");
+            };
+            if (Resources.Toss.stacks(c, junk) > 1) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
+            if (storageRepeats >= 4) { pause("Mijn inventaris is vol en ik vind geen kist met plek binnen 200 blokken. Maak ruimte of geef me een shulker."); return; }
+        }
         var back = c.player.blockPosition();
         // Kisten binnen 200 blokken: eerst waar het al in zit, dan lege of onbekende, dan met ruimte. Anders shulker of nieuwe kist.
         if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol, maar er is niets dat ik weg kan leggen (alleen gereedschap en eten)."); return; }
@@ -1117,12 +1131,21 @@ public final class Brain {
         return null;
     }
     /** Zet taken klaar om de inventaris gesorteerd in kisten te leggen. Gereedschap en eten blijven bij je. */
+    /** Een lijst hoort thuis in de overworld: begint hij in de nether, dan eerst door het portaal terug (gezien 25-12: na een mislukte
+     * quartz-stap begon de hele lijst opnieuw IN de nether, met een nieuwe kist daar en hout hakken). */
+    private String homeDim(Minecraft c) {
+        if (dim.equals("minecraft:the_nether") && Resources.Nether.back(c) != null) { Log.d("GATHER", "lijst begint in de nether: eerst terug naar de overworld"); return "minecraft:overworld"; }
+        return dim;
+    }
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
+        // Wat de lopende lijst nodig heeft blijft bij mij (gezien 25-12: volle water buckets weggelegd, de teller sprong terug naar
+        // "nog 85", eindeloos).
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> notList = st -> !Gather.wanted(itemId(st));
         boolean any = false;
-        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) { any = true; break; }
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && notList.test(st)) { any = true; break; }
         if (!any) return false;
         if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
-        extra.push(storeTask(c));
+        extra.push(storeTask(c, notList));
         return true;
     }
     /** Per kist welke items erin gaan: naar een kist waar dat item al in zit, anders naar de opslagkist (als die er is). */
@@ -1716,7 +1739,7 @@ public final class Brain {
                 var want = new LinkedHashMap<String, Integer>();
                 l.items().forEach((k, v) -> want.put("minecraft:" + k, v));
                 say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + ", in shulkers in de kist \"" + l.kist() + "\".");
-                var g = new Gather("lijst " + l.kist(), want, memory, dim, say, true, "", l.kist());
+                var g = new Gather("lijst " + l.kist(), want, memory, homeDim(c), say, true, "", l.kist());
                 g.fresh = l.vers();
                 yield withStore(c, g);
             }
@@ -1734,7 +1757,7 @@ public final class Brain {
                     + (!m.shulkerLabel().isEmpty() ? "doe ze in je " + (m.shulkers() ? "shulkers" : "kisten") + " met label \"" + m.shulkerLabel() + "\" (vol = de volgende)."
                        : m.shulkers() ? "doe ze in shulkerboxen die ik hier in de buurt neerzet (vol = de volgende)." : "zet elk item in een eigen kist hier in de buurt.")
                     + (m.kist().isEmpty() ? "" : " Daarna leg ik de gevulde shulkers in de kist \"" + m.kist() + "\"."));
-                yield withStore(c, new Gather(m.keer() > 1 ? m.keer() + "x " + list.name() : list.name(), items, memory, dim, say, m.shulkers(), m.shulkerLabel(), m.kist()));
+                yield withStore(c, new Gather(m.keer() > 1 ? m.keer() + "x " + list.name() : list.name(), items, memory, homeDim(c), say, m.shulkers(), m.shulkerLabel(), m.kist()));
             }
             case Plan.Wegleggen w -> {
                 if (w.kist() != null && !w.kist().isBlank()) memory.target(w.kist());

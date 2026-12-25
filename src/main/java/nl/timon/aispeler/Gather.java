@@ -200,6 +200,8 @@ final class Gather implements Skills.Task {
         }
         return best;
     }
+    /** Staat dit op een lijst die nog loopt? */
+    static boolean wanted(String id) { var g = current; return g != null && !g.finished && g.wants(id); }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
     private final Set<BlockPos> placed = new HashSet<>();
@@ -411,7 +413,8 @@ final class Gather implements Skills.Task {
         return null;
     }
     public Skills.Status tick(Minecraft c, Hands h) {
-        if (recipes == null && !homed) {
+        boolean here = c.level.dimension().identifier().toString().equals(dim);
+        if (recipes == null && !homed && here) {
             homed = true;
             var hm = home(); var me = c.player.blockPosition();
             if (hm != null && c.level.dimension().identifier().toString().equals(dim)) {
@@ -424,7 +427,7 @@ final class Gather implements Skills.Task {
             if (hs.state() == Skills.State.BEZIG || hs.state() == Skills.State.OPSLAG_NODIG) return hs;
             homeTrip = null;
         }
-        if (recipes == null) start(c);
+        if (recipes == null && here) start(c); // in de nether begonnen: eerst terug, pas daar beginnen (base, kisten)
         // In een andere wereld dan de opdracht (bv. na een mislukte netherreis): eerst terug door het portaal, nergens
         // anders heen (gezien: hij vloog in de nether naar de plek van een kist uit de overworld).
         if (batch == null && !c.level.dimension().identifier().toString().equals(dim)) {

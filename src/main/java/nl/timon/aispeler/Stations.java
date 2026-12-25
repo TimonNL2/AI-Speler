@@ -116,7 +116,7 @@ final class Stations {
 
     /** Smelten in een oven: ingrediënt en brandstof erin, wachten, resultaat eruit. Wat over is gaat terug. */
     static final class Smelt extends Station {
-        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut, noFuel; boolean finishing, askedOven, askedFuel;
+        final Crafting.Step step; final String in, out; final int want; int got, startCount = -1, idle, fuelPut, noFuel, fuelAsks; boolean finishing, askedOven, askedFuel;
         Smelt(Crafting.Step s) { super("minecraft:furnace", "oven"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelten: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return "oven: " + got + " van " + want + " klaar"; }
@@ -175,8 +175,9 @@ final class Stations {
         }
         /** Brandstof op: eerst coal halen (uit een kist of zelf minen), daarna weer hier verder. */
         private Skills.Status fuel() {
-            if (askedFuel || Resources.supply == null) return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
-            askedFuel = true; open = null; noFuel = 0; int n = Math.max(1, (want - got + 7) / 8);
+            // Ruim genoeg in één keer, en mag tot drie keer (gezien 25-12: 1 coal gehaald, daarna weer zonder brandstof en 3,5 min stil).
+            if (fuelAsks >= 3 || Resources.supply == null) return Skills.Status.fail("Geen brandstof voor de oven (kolen, houtskool of hout).");
+            fuelAsks++; askedFuel = true; open = null; noFuel = 0; int n = Math.max(8, (want - got + 7) / 8 + 2);
             Log.d("OVEN", "geen brandstof: eerst " + n + " coal halen");
             sub = new Skills.Optional(Resources.supply.apply("coal", n), "Coal halen"); return Skills.Status.BUSY;
         }
@@ -285,7 +286,7 @@ final class Stations {
         int want() { return want; }
         /** Alleen ophalen wat ik er eerder in deed. */
         static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
-        private boolean collecting, stalled;
+        private boolean collecting, stalled; private int putTotal;
         /** De smelter bewaakt zelf hoe lang het duurt (en gaat na 150 s naar een furnace): meekijken blijft er dan af. */
         private static volatile long activeT;
         static boolean active() { return System.currentTimeMillis() - activeT < 2000; }
@@ -327,6 +328,7 @@ final class Stations {
                 if (putting) {
                     putting = false;
                     int done = invBefore - Skills.count(c, Skills.item(in));
+                    if (done > 0) putTotal += done;
                     if (done > 0) PENDING.merge(m.out(), new long[] { done, System.currentTimeMillis() }, (a, b) -> new long[] { a[0] + b[0], b[1] });
                     if (done <= 0) {
                         put = false;
@@ -379,6 +381,8 @@ final class Stations {
                 }
                 Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
                 SLOW.put(m.out() + "|" + in, now); PENDING.remove(m.out());
+                // Niets uitgekomen: mijn invoer weer uit de invoerkist (gezien 25-12: 249 sand bleef in de smelter, hij ging nieuw graven).
+                if (got == 0 && !stalled && putTotal > 0) { stalled = true; sub = new Skills.Chest(m.in(), true, Skills.item(in), putTotal, "Mijn " + in.replace("minecraft:", "") + " terug uit de smelter"); return Skills.Status.BUSY; }
                 return got > 0 ? Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + ".")
                     : Skills.Status.fail("Er kwam niets uit de smelter (" + out.replace("minecraft:", "") + "). Heeft hij brandstof?");
             }
