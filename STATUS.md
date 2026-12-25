@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 In brand zonder lava (nog geen versie)
+
+- Vliegend in brand startte in de overworld steeds de ontsnapping uit lava, ook als er geen lava was (geraakt door een brandende zombie). Nu alleen met echte lava onder of naast hem; in de nether blijft het zoals het was.
+- Zonder lava of vuur dichtbij gaat hij gewoon door tot het vuur uit is, zonder noodstop, en mag hij nu ook brandend voor mobs vluchten.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-26 00:45, 0.15.65.47
 
 - Veranderd: string uit cobwebs behalve voor bows, onbereikbare kisten blijven onthouden.

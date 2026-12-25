@@ -224,10 +224,15 @@ public final class Brain {
     }
     /** In brand terwijl ik niet op de grond sta en er lava onder of naast mij is: brandend zak je, dus ook dan meteen naar land en
      * niet stilhangen (gezien 24-12: "geen veilige plek, ik blijf staan" en daarna een noodstop, en zo zakte hij in de lava). */
+    /** Brandend in de lucht: alleen naar land als er echt lava is. In de nether vliegend altijd, daar komt brand van lava of vuur en kan
+     * de lava net buiten beeld liggen. In de overworld was het een brandende zombie (25-12: 9 keer achter elkaar "uit de lava"). */
+    static boolean lavaDanger(boolean lava, boolean flying, boolean nether) { return lava || flying && nether; }
+    /** Ik brand, maar er is geen lava of vuur in de buurt (een brandende zombie sloeg mij): dat gaat vanzelf uit. */
+    private static boolean onlyBurning(Minecraft c) { return c.player.isOnFire() && hazardAt(c) == null && !nearLava(c) && lavaBelow(c) >= 99; }
     private static boolean burningAbove(Minecraft c) {
         var p = c.player;
         if (p.isOnFire() && p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && nearLava(c)) return true; // op een randje naast lava
-        return p.isOnFire() && !p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && (lavaBelow(c) < 99 || nearLava(c) || Skills.Fly.flying(c));
+        return p.isOnFire() && !p.onGround() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && lavaDanger(lavaBelow(c) < 99 || nearLava(c), Skills.Fly.flying(c), c.level.dimension().equals(net.minecraft.world.level.Level.NETHER));
     }
     private static List<BlockPos> findShore(Minecraft c, boolean strict) {
         long t = System.nanoTime(); var path = Skills.shore(c, 40, strict);
@@ -705,7 +710,7 @@ public final class Brain {
                 extra.push(new Creepers.Away(cr)); luring = true;
             }
         }
-        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
+        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && (!p.isOnFire() || onlyBurning(c)) && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
@@ -719,7 +724,7 @@ public final class Brain {
             long now = System.currentTimeMillis();
             if (burnSince == 0) {
                 burnSince = now; burnHealth = p.getHealth();
-                var hz = hazardAt(c); Log.d("VEILIG", "in brand" + hazard(c) + ", ik ga er weg");
+                var hz = hazardAt(c); Log.d("VEILIG", "in brand" + hazard(c) + (hz == null ? ", dat gaat vanzelf uit: ik ga door" : ", ik ga er weg"));
                 if (hz != null) {
                     // Een veilige plek kiezen: vaste grond, geen lava binnen 3, zo ver mogelijk van het vuur. Geen? Dan blijven
                     // staan (gezien: "weg van het vuur" liep zo de lava in).
@@ -733,7 +738,8 @@ public final class Brain {
                     if (best != null) extra.push(new Skills.Walk(best, 1.0, "weg van het vuur"));
                     else Log.d("VEILIG", "geen veilige plek om heen te gaan, ik blijf staan");
                 }
-            } else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
+            } else if (onlyBurning(c) && now - burnSince < 30_000) burnHealth = p.getHealth(); // geen reden om te stoppen; bij weinig levens vlucht ik al
+            else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
         } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
         if (p.isUnderWater() && p.getAirSupply() < 60) { stop("Noodstop: bijna geen lucht meer."); return; }
         var screen = c.gui.screen();
