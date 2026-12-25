@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.36
+
+- Dispensers: bows altijd ruilen, ook als er al iets anders gehaald moet worden; geen emeralds bij zich, dan eerst uit een kist.
+- Shulker uit jouw kist: lukt terugleggen niet (kist vol), dan geldt dat als mislukt en zet hij hem naast de kist en zegt het, in plaats van hem mee te nemen.
+- Geen silk touch op stone als hij cobblestone nodig heeft (92 stone en 0 cobblestone).
+
 ## 0.15.65.35
 
 - Concrete: geen NullPointerException meer na het verplaatsen of een bucket halen (een tussenstap telde als fase).

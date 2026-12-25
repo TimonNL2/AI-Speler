@@ -639,6 +639,7 @@ public final class Brain {
                 storeTask(mc, outOnly)));
         };
         if (Stations.Strip.fetchItem == null) Stations.Strip.fetchItem = id -> make(Minecraft.getInstance(), new Plan.Pak(id, 1, null));
+        if (Stations.Strip.fetchN == null) Stations.Strip.fetchN = (id, n) -> make(Minecraft.getInstance(), new Plan.Pak(id, n, null));
         if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
             if (memory == null || st.isEmpty()) return true;
             String l = label(Minecraft.getInstance(), pos);

@@ -767,13 +767,18 @@ final class Gather implements Skills.Task {
             if (item.equals("minecraft:dispenser") && (p.missing().containsKey("minecraft:string") || p.missing().containsKey("minecraft:bow")) && obtainTries.getOrDefault("minecraft:bow", 0) < 2) {
                 BlockPos hall = null;
                 for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
-                if (hall != null && Skills.count(c, Skills.item("minecraft:emerald")) > 0) {
+                int bows = Math.max(1, rest - Skills.count(c, Skills.item("minecraft:bow")));
+                int em = Skills.count(c, Skills.item("minecraft:emerald"));
+                if (hall != null) {
                     obtainTries.merge("minecraft:bow", 1, Integer::sum);
-                    int bows = Math.max(1, rest - Skills.count(c, Skills.item("minecraft:bow")));
-                    say.accept("Voor " + rest + " dispensers mis ik string. Ik koop " + bows + " bows bij de villagers.");
-                    batch = Stations.Trade.item("minecraft:bow", bows, hall); batchItem = null; fetching = false;
+                    say.accept("Voor " + rest + " dispensers koop ik " + bows + " bows bij de villagers.");
+                    var trade = Stations.Trade.item("minecraft:bow", bows, hall);
+                    // Geen emeralds bij me (gezien 25-12: op aan Mending, en toen de dispensers stil overgeslagen): eerst uit een kist.
+                    var fetchEm = em < bows * 2 && Stations.Strip.fetchN != null ? Stations.Strip.fetchN.apply("emerald", bows * 2 - em + 2) : null;
+                    batch = fetchEm != null ? new Skills.Seq(List.of(new Skills.Optional(fetchEm, "Emeralds voor bows"), trade)) : trade; batchItem = null; fetching = false;
                     return Skills.Status.BUSY;
                 }
+                Log.d("GATHER", "bows nodig maar ik ken geen villagers (zeg \"onthoud villagers\" bij de hall)");
             }
             if (!get.isEmpty() && !stashed && stashTools != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
                 stashed = true; var t = stashTools.get();

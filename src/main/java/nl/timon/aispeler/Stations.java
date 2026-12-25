@@ -211,6 +211,8 @@ final class Stations {
         final String in, out; final int want; private int start = -1, fails, phase, moves, bucketTries; private boolean side; private net.minecraft.core.BlockPos spot; private Skills.Task sub; private Skills.ToHotbar fetch;
         /** Haalt een item uit een bekende kist (gezet door Brain). */
         static volatile java.util.function.Function<String, Skills.Task> fetchItem;
+        /** Haalt n stuks uit bekende kisten (gezet door Brain). */
+        static volatile java.util.function.BiFunction<String, Integer, Skills.Task> fetchN;
         Strip(Crafting.Step s) { in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         /** Laatst bezig met een cobweb voor string: dan kiest bestTool het sword in plaats van de shears. */
         static volatile long webT;

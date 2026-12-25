@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 20:05, 0.15.65.36
+
+- Veranderd: bow-ruil haalt emeralds, strikt terugleggen van shulkers, silk touch niet op stone voor cobblestone.
+- Getest in het spel op .34/.35 (test10): 6/7 soorten, gray concrete 16/16 op .35. Mis: dispensers (geen ruilpoging). Open: leather in delen uit de nether, terracotta in een oven (235 s), twee kisten test10, "vers" pakt books, xp farm zonder mobs.
+
 ## 2026-12-25 19:10, 0.15.65.35
 
 - Veranderd: Strip side-stappen, Gather vangt fouten per stap, RepairAll ruimt de offhand op. Getest in het spel op .34: bucket halen en nat maken werkt (11/16), daarna NPE. Nog testen: concrete tot het eind.

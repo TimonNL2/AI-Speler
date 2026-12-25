@@ -3246,16 +3246,18 @@ final class Skills {
                 var back = new HashSet<String>();
                 for (var st : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) if (shulker(st) && !before.contains(shulkerPrint(st))) back.add(shulkerPrint(st));
                 if (back.isEmpty()) return new Wait(0);
-                return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist");
+                // Strikt: ging er niets in (kist vol, gezien 25-12 met 1727 iron blocks), dan is dit mislukt en zet ik hem hier neer.
+                return new Chest(chest, false, st -> shulker(st) && back.contains(shulkerPrint(st)), back.size(), "Shulker terug in de kist").strict();
             }))), () -> new OnFail(putBack.get(), () -> {
                 // Terugleggen lukte niet (kist vol of onbereikbaar): de shulker hier neerzetten en het zeggen, niet meenemen.
+                // Na het eruit halen is de inhoud (en dus de vingerafdruk) anders: elke shulker die ik eerst niet had telt.
                 var mc = Minecraft.getInstance(); boolean holding = false;
-                for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && mine[0] != null && shulkerPrint(st).equals(mine[0]);
+                for (var st : mc.player.getInventory().getNonEquipmentItems()) holding |= shulker(st) && !before.contains(shulkerPrint(st));
                 if (!holding) return new Wait(0);
                 var at = freeSpot(mc, new HashSet<>());
                 if (at == null) return new Fail("Jouw shulker kon niet terug in de kist en ik vind geen plek om hem neer te zetten: hij zit in mijn inventaris.");
                 Log.d("SHULKER", "terugleggen mislukt: neergezet op " + at.toShortString());
-                return new Seq(List.of(new PlaceAt(at, st -> shulker(st) && shulkerPrint(st).equals(mine[0]), "shulker"),
+                return new Seq(List.of(new PlaceAt(at, st -> shulker(st) && !before.contains(shulkerPrint(st)), "shulker"),
                     new Fail("Jouw shulker kon niet terug in de kist; ik heb hem bij de kist neergezet (" + at.toShortString() + ").")));
             }));
     }
