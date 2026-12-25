@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.42
+
+- Wool: wilde schapen scheren met de shears (nieuw: Sheep), white wool niet meer uit string als er geen string is.
+- Werkbank: geen plek in de lucht (na een creeper weglokken), dan eerst naar de grond eronder.
+- Een portaal waar ik niet in stond (weggelokt) telt niet meer als kapot; ik ga er opnieuw heen.
+- Leather alleen uit rabbit hide als die er is.
+
 ## 0.15.65.41
 
 - Leather niet meer via rabbit hide (ontbrak 56x); leather komt uit je kisten.

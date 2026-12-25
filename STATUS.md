@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 23:15, 0.15.65.42
+
+- Veranderd: zie CHANGELOG (schapen scheren, werkbank in de lucht, portaal na weglokken, leather).
+- Getest in het spel op .41 (test15): 2/7. Hout in één tocht en leather uit de nether werkten. Een creeper bij het portaal stopte de rest. Niet getest: alles van .42, vooral schapen scheren (log SCHAAP).
+
 ## 2026-12-25 22:35, 0.15.65.41
 
 - Veranderd: zie CHANGELOG (leather, wool, lege farm, smelter-marge, hout in één keer).
