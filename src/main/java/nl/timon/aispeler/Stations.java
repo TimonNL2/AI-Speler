@@ -53,6 +53,22 @@ final class Stations {
         for (var d : net.minecraft.core.Direction.values()) if (World.id(c.level.getBlockState(q.relative(d))).equals("minecraft:hopper")) return true;
         return !c.level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.minecart.MinecartHopper.class, new net.minecraft.world.phys.AABB(q.below()).inflate(.5)).isEmpty();
     }
+    /** Ovens die ik zelf neerzette (timon 25-12: "maak wel even een nieuwe eigen furnace ervoor"). Alleen die gebruik ik; die van jou niet. */
+    static final Set<String> OWN = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile boolean ownLoaded;
+    private static java.nio.file.Path ownFile() {
+        try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("eigen-ovens.txt"); } catch (Throwable t) { return null; } }
+    static boolean furnaceLike(String block) { return block.endsWith("furnace") || block.endsWith("smoker"); }
+    private static String ownKey(Minecraft c, BlockPos q) { return c.level.dimension().identifier() + " " + q.getX() + " " + q.getY() + " " + q.getZ(); }
+    static boolean own(Minecraft c, BlockPos q) {
+        if (!ownLoaded) { ownLoaded = true; var f = ownFile(); try { if (f != null && java.nio.file.Files.exists(f)) OWN.addAll(java.nio.file.Files.readAllLines(f)); } catch (Exception ignored) {} }
+        return OWN.contains(ownKey(c, q));
+    }
+    static void markOwn(Minecraft c, BlockPos q) {
+        own(c, q); OWN.add(ownKey(c, q)); Log.d("OVEN", "eigen oven bij " + q.toShortString());
+        var f = ownFile(); if (f == null) return;
+        try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, OWN); } catch (Exception ignored) {}
+    }
     static BlockPos find(Minecraft c, String block, int r) {
         var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
         var m = new BlockPos.MutableBlockPos();
@@ -60,7 +76,7 @@ final class Stations {
             if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals(block)) continue;
             // Een oven met een hopper erboven, eronder of ernaast hoort bij een machine van jou: het resultaat zakt meteen weg
             // (gezien 25-12: glass verdween in timons kist, "Oven deed 15 s niets", 0 van 104).
-            if ((block.endsWith("furnace") || block.endsWith("smoker")) && hopperAt(c, m.immutable())) continue;
+            if (furnaceLike(block) && (hopperAt(c, m.immutable()) || !own(c, m.immutable()))) continue;
             double d = m.distSqr(p);
             if (d < bd) { bd = d; best = m.immutable(); }
         }
@@ -69,7 +85,7 @@ final class Stations {
 
     /** Gemeenschappelijk: het blok vinden of neerzetten en openen. */
     private abstract static class Station implements Skills.Task {
-        final String block; final String nice; BlockPos at; Skills.Task sub; Skills.Open open; int ticks;
+        final String block; final String nice; BlockPos at, placing; Skills.Task sub; Skills.Open open; int ticks;
         Station(String block, String nice) { this.block = block; this.nice = nice; }
         public void reset() { sub = null; open = null; ticks = 0; }
         /** null = menu is open en klaar om te bedienen; anders de status om terug te geven. */
@@ -78,6 +94,11 @@ final class Stations {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG) return s;
                 sub = null;
+                if (placing != null) {
+                    var real = Skills.PlaceAt.MOVED.getOrDefault(placing, placing);
+                    if (furnaceLike(block) && World.id(c.level.getBlockState(real)).equals(block)) markOwn(c, real);
+                    placing = null;
+                }
                 if (s.state() == Skills.State.MISLUKT) return s;
             }
             var screen = c.gui.screen();
@@ -99,7 +120,7 @@ final class Stations {
                     if (Skills.count(c, Skills.item(block)) == 0) return Skills.Status.fail("Geen " + nice + " in de buurt en ik heb er geen bij me.");
                     var spot = Skills.freeSpot(c);
                     if (spot == null) return Skills.Status.fail("Geen plek voor een " + nice + ".");
-                    sub = new Skills.PlaceAt(spot, Skills.item(block), nice);
+                    sub = new Skills.PlaceAt(spot, Skills.item(block), nice); placing = spot;
                     return Skills.Status.BUSY;
                 }
             }
