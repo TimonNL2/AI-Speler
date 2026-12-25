@@ -24,12 +24,25 @@ final class Sheep {
         return id.endsWith("_wool") ? id.substring(0, id.length() - 5) : null;
     }
 
+    /** Alleen grasland waar ik echt een schaap zie (gezien 25-12: 16 keer naar willekeurig gras gevlogen, nergens een schaap). De
+     * lijst schapen een seconde onthouden, want dit wordt per blok gevraagd. */
+    private static List<BlockPos> seen = List.of(); private static long seenT;
+    static boolean near(Minecraft c, BlockPos q, String color) {
+        if (System.currentTimeMillis() - seenT > 1000) {
+            var l = new java.util.ArrayList<BlockPos>();
+            for (var e : c.level.entitiesForRendering()) if (sheep(e, color) && !Resources.nearBases(e.blockPosition(), 150)) l.add(e.blockPosition());
+            seen = l; seenT = System.currentTimeMillis();
+        }
+        for (var b : seen) if (b.distSqr(q) < 12 * 12) return true;
+        return false;
+    }
+
     /** Taak voor n wool, of null buiten de overworld. */
     static Skills.Task obtain(String item, int n) {
         var c = Minecraft.getInstance();
         if (c.level == null || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return null;
         return new Wide.Roam("schapen", List.of("minecraft:grass_block"), 50, 140, 128, 10, mc -> Skills.count(mc, Skills.item(item)),
-            (mc, q) -> mc.level.getBlockState(q.above()).isAir() && !Resources.nearBases(q, 150) && !Resources.Dig.built(mc.level, q),
+            (mc, q) -> mc.level.getBlockState(q.above()).isAir() && !Resources.nearBases(q, 150) && !Resources.Dig.built(mc.level, q) && near(mc, q, color(item)),
             new Shear(item, n), q -> new Skills.Seq(List.of(Skills.travel(c, q.above(2), "grasland"), new Shear(item, n))));
     }
 
@@ -69,7 +82,7 @@ final class Sheep {
                     double d = e.distanceToSqr(p);
                     if (d < 48 * 48 && d < bd) { bd = d; target = e; }
                 }
-                if (target == null) { if (++idle > 60) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen schapen hier."); return Skills.Status.BUSY; }
+                if (target == null) { if (++idle > 120) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen schapen hier."); return Skills.Status.BUSY; }
                 idle = 0;
                 Log.d("SCHAAP", "schaap bij " + target.blockPosition().toShortString() + " (" + (int) Math.sqrt(bd) + " blokken)");
             }
