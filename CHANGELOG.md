@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.3
+
+- Bomen hakken nooit binnen 64 blokken van je kisten, labels of een plek die base of smelter heet, en nooit naast iets gebouwds. Alleen je MiniHUD-box mag. Gezien op 0.15.65.2: twee kleine oaks bij je base gehakt.
+- Hout voor een kist of shulker haalt hij eerst uit een kist (je tree farm). Pas als er nergens logs liggen, hakt hij zelf.
+
 ## 0.15.65.2
 
 Fixes uit testronde 2:

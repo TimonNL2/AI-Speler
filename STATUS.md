@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.3
+
+0.15.65.2 hakte twee kleine oaks bij de base. Deze versie houdt bomen hakken ver van de base. Nog in het spel te testen.
+
 ## 2026-12-25 bomen bij de basis (nog geen versie)
 
 - Gezien op 0.15.65.2: `Skills.Chop` hakte twee oaks vlak bij de basis. Chop kende geen basislijst, `Dig` wel.
