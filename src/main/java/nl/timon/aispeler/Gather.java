@@ -361,7 +361,8 @@ final class Gather implements Skills.Task {
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
         // "Kom niet snel bij de losse kist" (2 keer mislukt): niet meer als voorraad tellen (gezien 25-12: elke test rekende hij op
         // 5 paper uit dezelfde onbereikbare kist en maakte hij voor de laatste bookshelf een extra tocht).
-        if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) return false;
+        if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) { farOff(ch.dim(), p, true); return false; }
+        if (farOff(ch.dim(), p, false)) return false;
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
         if (World.hot(Minecraft.getInstance().level, p)) return false;
         // "Smelter uit": ook de kisten van de smelter niet als voorraad (gezien 25-12: hij haalde cobblestone uit de uitvoerkist
@@ -371,6 +372,20 @@ final class Gather implements Skills.Task {
         // Verder weg (tot 2000 blokken, bv. je tree farm) alleen als het hier niet ligt: zie far() en available(c, true).
         if (base != null && Math.max(Math.abs(p.getX() - base.getX()), Math.abs(p.getZ() - base.getZ())) > FAR) return false;
         return label.isEmpty() || !Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), label);
+    }
+    /** Kisten waar ik niet bij kom, ook na een herstart onthouden (3 dagen), in aispeler/onbereikbaar.txt (gezien 26-12: na elke
+     * herstart rekende hij weer op de 5 paper uit dezelfde kist). */
+    private static final Map<String, Long> OFF = new java.util.concurrent.ConcurrentHashMap<>(); private static volatile boolean offLoaded;
+    private static java.nio.file.Path offFile() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("onbereikbaar.txt"); } catch (Throwable t) { return null; } }
+    static boolean farOff(String dim, BlockPos p, boolean add) {
+        var f = offFile();
+        if (!offLoaded) { offLoaded = true; try { if (f != null && java.nio.file.Files.exists(f)) for (var l : java.nio.file.Files.readAllLines(f)) { int i = l.lastIndexOf(' '); if (i > 0) OFF.put(l.substring(0, i), Long.parseLong(l.substring(i + 1))); } } catch (Exception ignored) {} }
+        String k = dim + " " + p.getX() + " " + p.getY() + " " + p.getZ(); long now = System.currentTimeMillis();
+        if (!add) { Long t = OFF.get(k); return t != null && now - t < 3L * 24 * 3600_000; }
+        if (OFF.containsKey(k) && now - OFF.get(k) < 3600_000) return true;
+        OFF.put(k, now); OFF.values().removeIf(t -> now - t > 3L * 24 * 3600_000);
+        if (f != null) try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, OFF.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()).toList()); } catch (Exception ignored) {}
+        return true;
     }
     /** Lege shulkers mag ik ook uit een doelkist pakken (gezien: "Ik ken er 0 lege" met 12 lege in de kist materials). */
     private boolean emptySource(Memory.Chest ch) {
@@ -731,7 +746,7 @@ final class Gather implements Skills.Task {
         }
         portion:
         if (n <= 0 || plan == null) {
-            var p = Crafting.plan(Map.of(item, rest), have, noBambooSticks(recipes, Map.of()));
+            var p = Crafting.plan(Map.of(item, rest), have, item.matches("minecraft:(dispenser|bow|crossbow)") ? noWebString(noBambooSticks(recipes, Map.of())) : noBambooSticks(recipes, Map.of()));
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
@@ -1315,7 +1330,9 @@ final class Gather implements Skills.Task {
         // String uit cobwebs alleen als string zelf op de lijst staat (timon 25-12: "alleen als hij losse string nodig heeft moet hij
         // cobwebs farmen; als hij string nodig heeft voor bows moet hij gewoon traden"). Voor al het andere blijft string "missend",
         // dan koopt hij bows bij de fletcher.
-        if (!item.equals("minecraft:string")) recipes = noWebString(recipes);
+        // Alleen voor bows (dispensers) is trading de weg; voor een loom, fishing rod e.d. mag string uit cobwebs (gezien 26-12: 3 looms
+        // overgeslagen met "ik mis 5x string").
+        if (item.matches("minecraft:(dispenser|bow|crossbow)")) recipes = noWebString(recipes);
         if (!item.equals("minecraft:bow")) recipes = noBow(recipes);
         recipes = noBambooSticks(recipes, have);
         var stations = new LinkedHashMap<String, Integer>(); Map.Entry<String, Integer> fuel = null;
@@ -1517,7 +1534,7 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:string"))) recipes = noWebString(recipes); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:bow"))) recipes = noBow(recipes); base = c.player.blockPosition(); Skills.Open.forget();
+        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:bow"))) recipes = noBow(recipes); base = c.player.blockPosition(); Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
