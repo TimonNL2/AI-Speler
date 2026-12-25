@@ -1258,6 +1258,9 @@ public final class Brain {
             var at = new BlockPos(r.x(), r.y(), r.z());
             if (at.distSqr(center) > 64 * 64) continue;
             if (!World.id(c.level.getBlockState(at)).endsWith("shulker_box")) continue;
+            // Wither roses (timons, voor zijn schematic) en "niet aanraken"-shulkers blijven staan (gezien 25-12: 194 en 195).
+            var inside = Memory.contents(r.print());
+            if (memory.shulkerOff(r.id()) || Gather.GUARDED.stream().anyMatch(inside::containsKey)) continue;
             ids.add(r.id());
             final String pr = r.print();
             tasks.add(Skills.pickUpShulker(at, "Shulker " + r.id() + " oppakken"));

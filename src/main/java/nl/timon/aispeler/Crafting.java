@@ -70,6 +70,8 @@ final class Crafting {
             long score = cost(r, avail, recipes, stack, 0);
             // Bamboo is zeldzaam (moet uit een jungle): bij gelijke kosten liever hout.
             if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.contains("bamboo")))) score += 1;
+            // Zeldzame bloemen die hij niet zelf vindt: liever de andere weg (gezien 25-12: gray dye via closed_eyeblossom i.p.v. black + white).
+            if (r.cells().stream().anyMatch(cl -> !cl.isEmpty() && cl.stream().allMatch(i -> i.matches(".*(eyeblossom|torchflower|pitcher_plant|wither_rose).*") && avail.getOrDefault(i, 0) == 0))) score += 3000;
             // Iron: is er niets van in huis, dan raw iron, want dat kan hij zelf minen.
             if (score >= 1000 && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:raw_iron"))) score -= 500;
             if (score < bestScore) { bestScore = score; best = r; }
