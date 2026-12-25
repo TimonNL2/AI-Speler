@@ -132,8 +132,23 @@ final class DigOut implements Skills.Task {
         if (s.state() == Skills.State.MISLUKT) { failT = busyT; failAt = c.player.blockPosition(); Skills.Mine.release(c, h); Skills.Fly.stop(c, h); }
         return s;
     }
+    private int bestI = -1, bestY = Integer.MIN_VALUE; private long progT;
     private Skills.Status run(Minecraft c, Hands h) {
         var me = c.player.blockPosition(); if (startY == Integer.MIN_VALUE) startY = me.getY();
+        // Voortgang meten in stappen en hoogte, niet in bewegen: springen tegen een muur is ook bewegen (gezien 25-12: minuten tegen
+        // redstone ore gesprongen). 15 s niets beter: deze stap telt als mislukt.
+        long now = System.currentTimeMillis(); if (progT == 0) progT = now;
+        if (i > bestI || me.getY() > bestY) { bestI = Math.max(bestI, i); bestY = Math.max(bestY, me.getY()); progT = now; }
+        else if (now - progT > 15_000 && !mining && path != null) {
+            progT = now; Log.d("UITGANG", "15 s geen voortgang bij " + me.toShortString());
+            if (sub != null) { sub = null; Skills.Walk.stop(c, h); Skills.Fly.stop(c, h); }
+            if (i < path.size()) blocked.add(path.get(i)); trail = false; trails = 2; noOpen = true;
+            if (++stepFails >= 2 && up && !noStairs) {
+                noStairs = stairs = true; path = null; search = null; Log.d("UITGANG", "vrije weg lukt niet: ik land en hak een trap naar boven");
+                sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Resources.TunnelTo(new BlockPos(me.getX(), ground(c, me.getX(), me.getZ()), me.getZ())))); return Skills.Status.BUSY;
+            }
+            again("geen voortgang"); bestI = -1; return Skills.Status.BUSY;
+        }
         if (stairs) {
             var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s;
             stairs = false; sub = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
@@ -150,6 +165,10 @@ final class DigOut implements Skills.Task {
             // Mijn eigen weg omlaag terug, als die er nog is.
             if (up && trails < 2 && search == null) {
                 trails++; var back = Crumbs.out(c);
+                // Een lang kronkelpad door mijn eigen mijn (gezien 25-12: 164 stappen voor 30 blokken omhoog, en vast tegen redstone ore):
+                // dan liever recht omhoog hakken.
+                int depth = Math.max(1, ground(c, me.getX(), me.getZ()) - me.getY());
+                if (back != null && back.size() > 2 * depth + 30) { Log.d("UITGANG", "mijn eigen weg is te lang (" + back.size() + " stappen voor " + depth + " omhoog), ik hak liever"); back = null; trails = 2; }
                 if (back != null) { trail = true; path = back; i = 1; h.releaseAll(c); Log.d("UITGANG", "langs mijn eigen weg terug: " + back.size() + " stappen naar " + back.getLast().toShortString()); return Skills.Status.BUSY; }
             }
             if (search == null) {

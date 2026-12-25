@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:00, 0.15.65.23
+
+- Veranderd: DigOut voortgangswacht en te lange eigen weg overslaan. Getest in het spel op .22: emeralds-kist gevonden; vast in eigen mijn (springen tegen redstone ore). Nog testen: dit.
+
 ## 2026-12-25 15:55, 0.15.65.22
 
 - Veranderd: takeOk laat ruilspullen door tijdens MendTools; ruimte maken houdt iron en emeralds bij zich. Getest in het spel op .21: naar de base voor de kisten werkt. Nog testen: emeralds en iron uit de kisten.

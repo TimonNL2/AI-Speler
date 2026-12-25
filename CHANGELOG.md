@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.23
+
+- Uit een gat: voortgang telt in stappen en hoogte, niet in bewegen. 15 s niets beter = stap mislukt, twee keer = landen en een trap hakken. Een eigen weg die veel langer is dan de diepte (164 stappen voor 30 omhoog) wordt overgeslagen; dan hakt hij.
+
 ## 0.15.65.22
 
 - "@ai zet mending op je tools": mag emeralds, iron ingots, raw iron en books echt uit de kisten pakken (de regel "alleen eigen spullen" blokkeerde dat nog). Iron ore en emeralds gaan bij "ruimte maken" niet meer in de eigen opslag.
