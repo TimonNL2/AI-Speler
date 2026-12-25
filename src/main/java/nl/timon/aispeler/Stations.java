@@ -346,6 +346,8 @@ final class Stations {
             if (slowLoaded) return; slowLoaded = true; var f = slowFile(); if (f == null) return;
             try { if (java.nio.file.Files.exists(f)) for (String l : java.nio.file.Files.readAllLines(f)) { int i = l.indexOf(' '); if (i > 0) SLOW.putIfAbsent(l.substring(i + 1), Long.parseLong(l.substring(0, i))); } } catch (Exception ignored) {}
         }
+        /** "smelter aan": hij doet het weer, dus alles vergeten wat ik over stilstand wist. */
+        static void clearSlow() { loadSlow(); SLOW.clear(); PENDING.clear(); var f = slowFile(); try { if (f != null) java.nio.file.Files.deleteIfExists(f); } catch (Exception ignored) {} }
         static boolean slow(Machine m, String in) {
             loadSlow();
             // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).

@@ -913,7 +913,7 @@ public final class AiSpeler implements ClientModInitializer {
         var smu = java.util.regex.Pattern.compile("(?:de )?(?:grote )?smelter (?:(uit|aan)|doet het (even )?niet|is (?:weer )?(gefixed|gefixt|gemaakt|kapot))").matcher(low.strip());
         if (smu.matches()) {
             boolean off = "uit".equals(smu.group(1)) || low.contains("niet") || low.contains("kapot");
-            cfg.smelterUit = off; Brain.smelterUit = off; Config.write(configDir.resolve("instellingen.json"), cfg);
+            cfg.smelterUit = off; Brain.smelterUit = off; if (!off) Stations.MachineSmelt.clearSlow(); Config.write(configDir.resolve("instellingen.json"), cfg);
             tell(off ? "Goed, ik gebruik de grote smelter niet. Smelten doe ik in gewone furnaces tot je \"smelter aan\" zegt." : "Goed, ik gebruik de grote smelter weer.");
             return;
         }
