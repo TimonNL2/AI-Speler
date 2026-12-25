@@ -727,7 +727,7 @@ final class Gather implements Skills.Task {
         }
         portion:
         if (n <= 0 || plan == null) {
-            var p = Crafting.plan(Map.of(item, rest), have, noBambooSticks(recipes, have));
+            var p = Crafting.plan(Map.of(item, rest), have, noBambooSticks(recipes, Map.of()));
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
             int room = Math.max(1, free - 2) * 64;
@@ -746,6 +746,9 @@ final class Gather implements Skills.Task {
             var box = dim.equals("minecraft:overworld") ? ClientMods.minihudBoxes().stream().findFirst().orElse(null) : null;
             boolean mayObtain = AiSpeler.digAllowed() || box != null;
             for (var m : toObtain(p, obtainTries.keySet()).entrySet()) {
+                // Bamboo nooit zelf halen, behalve als het zelf op de lijst staat: jungles zijn hier 2000+ blokken weg (gezien 25-12:
+                // 374 bamboo voor sticks, terwijl oak logs dichtbij stonden).
+                if (m.getKey().equals("minecraft:bamboo") && items.stream().noneMatch(en0 -> en0.getKey().contains("bamboo"))) continue;
                 if (!mayObtain && !Resources.deep(m.getKey())) continue; // diamonds en lapis: ver van de base, dat mag altijd
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
@@ -757,7 +760,7 @@ final class Gather implements Skills.Task {
                 if (nb != null) {
                     var remain = new LinkedHashMap<String, Integer>();
                     for (var en : items) { int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
-                    var all = Crafting.plan(remain, have, noBambooSticks(recipes, have));
+                    var all = Crafting.plan(remain, have, noBambooSticks(recipes, Map.of()));
                     // Dezelfde sleutels als toObtain (quartz, niet nether_quartz_ore; ice, niet packed_ice): anders was het
                     // totaal 0 en vloog hij voor 9 quartz, waarna obtainTries de tweede reis (368 observers) blokkeerde.
                     int tot = totalFor(all, m.getKey());
