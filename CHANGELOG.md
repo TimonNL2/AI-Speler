@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.12
+
+- Concrete: hij zet de powder neer, giet er water op met een bucket, schept het water terug en hakt het blok (gezien 25-12: 94 gray concrete overgeslagen).
+- Hout en andere grondstoffen voor de rest van de lijst haalt hij in één keer (gezien: 7 vluchten voor samen 29 oak logs).
+- Strippen en string: hij zet het blok niet meer op een kist of shulker, en een plek die mislukte probeert hij niet opnieuw.
+- Van de gear-branch:
+  - vuurplekken in de nether blijven bewaard;
+  - Memory las een paar velden niet terug na een herstart: eigen opslag, gear, hete kisten en het spoor.
+
 ## 0.15.65.11
 
 - Lukt het neerzetten van de doelkist niet, dan probeert hij het aan het eind tot 3 keer op een andere plek. Lukt het dan nog niet, dan zegt hij dat.

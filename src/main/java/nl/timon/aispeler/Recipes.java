@@ -12,7 +12,7 @@ import java.util.*;
  * oven en steenzaag. Gelezen uit de gegevens die in het spel zitten (data/minecraft/recipe en de item-tags),
  * dus ze kloppen altijd met deze Minecraft-versie. Het lezen zelf is puur tekstwerk, zodat het te testen is. */
 final class Recipes {
-    static final String CRAFT = "craft", SMELT = "smelt", CUT = "cut", STRIP = "strip";
+    static final String CRAFT = "craft", SMELT = "smelt", CUT = "cut", STRIP = "strip", WET = "wet";
 
     /** recipeJson: bestandsnaam → inhoud; tagJson: tagnaam (zonder #, bv. minecraft:planks) → inhoud. */
     static Map<String, List<Crafting.Recipe>> parse(Map<String, String> recipeJson, Map<String, String> tagJson) {
@@ -33,6 +33,9 @@ final class Recipes {
             for (String k : List.of("_log", "_wood")) strip(out, w + k);
         for (String w : List.of("crimson", "warped")) for (String k : List.of("_stem", "_hyphae")) strip(out, w + k);
         strip(out, "bamboo_block");
+        // Concrete: powder neerzetten, water erop, water terug in de bucket, hakken (gezien 25-12: 94 gray concrete overgeslagen).
+        for (String col : List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"))
+            out.computeIfAbsent("minecraft:" + col + "_concrete", k -> new ArrayList<>()).add(new Crafting.Recipe("minecraft:" + col + "_concrete", 1, 1, 1, List.of(List.of("minecraft:" + col + "_concrete_powder")), WET));
         // String: een cobweb neerzetten en met een sword kapotslaan (timon heeft geen spider farm; gezien 25-12: dispensers bleven weg).
         out.computeIfAbsent("minecraft:string", k -> new ArrayList<>()).add(new Crafting.Recipe("minecraft:string", 1, 1, 1, List.of(List.of("minecraft:cobweb")), STRIP));
         // Werkbank eerst, dan steenzaag, dan oven: craften is het snelst.

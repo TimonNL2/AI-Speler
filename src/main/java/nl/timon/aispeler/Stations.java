@@ -18,7 +18,7 @@ final class Stations {
         return switch (s.recipe().kind()) {
             case Recipes.SMELT -> new Smelt(s);
             case Recipes.CUT -> new Cut(s);
-            case Recipes.STRIP -> new Strip(s);
+            case Recipes.STRIP, Recipes.WET -> new Strip(s);
             default -> new Workbench.Craft(s);
         };
     }
@@ -213,7 +213,10 @@ final class Stations {
         /** Laatst bezig met een cobweb voor string: dan kiest bestTool het sword in plaats van de shears. */
         static volatile long webT;
         private boolean web() { return in.equals("minecraft:cobweb"); }
-        public String titel() { return (web() ? "String maken: " : "Strippen: ") +  ""  + out.replace("minecraft:", "") + " (" + got() + "/" + want + ")"; }
+        private boolean wet() { return in.endsWith("_concrete_powder"); }
+        private final java.util.Set<net.minecraft.core.BlockPos> bad = new java.util.HashSet<>();
+        private int wetT; private boolean poured;
+        public String titel() { return (web() ? "String maken: " : wet() ? "Concrete maken: " : "Strippen: ") +  ""  + out.replace("minecraft:", "") + " (" + got() + "/" + want + ")"; }
         private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(net.minecraft.client.Minecraft.getInstance(), Skills.item(out)) - start); }
         public void reset() { sub = null; fetch = null; phase = 0; spot = null; }
         private net.minecraft.core.BlockPos pick(net.minecraft.client.Minecraft c) {
@@ -222,9 +225,38 @@ final class Stations {
             for (int r = 2; r <= 4; r++) for (int dy : new int[] { 0, -1, 1 }) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                 var q = me.offset(dx, dy, dz);
-                if (c.level.getBlockState(q).isAir() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), net.minecraft.core.Direction.UP) && !World.hot(c.level, q)) return q;
+                if (c.level.getBlockState(q).isAir() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), net.minecraft.core.Direction.UP) && !World.hot(c.level, q)
+                    // Niet op een kist of shulker (gezien 25-12: steeds de cobweb bovenop een shulkerbox) en niet op een plek die al mislukte.
+                    && c.level.getBlockEntity(q.below()) == null && !World.usable(c.level.getBlockState(q.below())) && !bad.contains(q)) return q;
             }
             return null;
+        }
+        private int slotOf(net.minecraft.client.Minecraft c, String id) {
+            var inv = c.player.getInventory(); int slot = -1;
+            for (int i = 0; i < 36; i++) if (Workbench.id(inv.getItem(i)).equals(id) && (slot < 0 || i < 9 && slot >= 9)) slot = i;
+            return slot;
+        }
+        /** Water op de powder gieten, wachten tot het concrete is, en het water terug in de bucket. */
+        private Skills.Status pour(net.minecraft.client.Minecraft c, Hands h) {
+            var above = spot.above();
+            boolean water = c.level.getFluidState(above).isSource() && World.id(c.level.getBlockState(above)).equals("minecraft:water");
+            if (World.id(c.level.getBlockState(spot)).equals(out) && !water) { phase = 2; poured = false; wetT = 0; return Skills.Status.BUSY; }
+            if (++wetT > 200) { fails++; bad.add(spot); phase = 0; wetT = 0; return Skills.Status.fail("Concrete maken lukte hier niet (" + spot.toShortString() + ")."); }
+            String need = water || World.id(c.level.getBlockState(spot)).equals(out) ? "minecraft:bucket" : "minecraft:water_bucket";
+            int slot = slotOf(c, need);
+            if (slot < 0 && need.equals("minecraft:water_bucket")) {
+                if (slotOf(c, "minecraft:bucket") < 0) return Skills.Status.fail("Ik heb geen bucket om " + out.replace("minecraft:", "") + " nat te maken.");
+                sub = Resources.obtain("minecraft:water_bucket", 1, java.util.List.of()); wetT = 0;
+                return sub == null ? Skills.Status.fail("Ik vind geen water voor concrete.") : Skills.Status.BUSY;
+            }
+            if (slot < 0) return Skills.Status.fail("Mijn bucket is weg.");
+            if (slot >= 9) { fetch = new Skills.ToHotbar(slot); return Skills.Status.BUSY; }
+            h.hotbar(c, slot);
+            var aim = water ? net.minecraft.world.phys.Vec3.atCenterOf(above) : new net.minecraft.world.phys.Vec3(spot.getX() + .5, spot.getY() + 1.0, spot.getZ() + .5);
+            if (c.player.getEyePosition().distanceTo(aim) > 4.2) { sub = new Skills.Go(spot, "bij de powder"); return Skills.Status.BUSY; }
+            boolean on = Skills.lookAt(c, spot, aim, 2);
+            if (on && wetT % 10 == 5 && c.player.getInventory().getSelectedSlot() == slot) h.tap(c, Hands.Key.GEBRUIK);
+            return Skills.Status.BUSY;
         }
         public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) {
             if (start < 0) start = Skills.count(c, Skills.item(out));
@@ -236,7 +268,7 @@ final class Stations {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG) return s;
                 sub = null;
-                if (s.state() == Skills.State.MISLUKT) { Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++; phase = 0; spot = null; return Skills.Status.BUSY; }
+                if (s.state() == Skills.State.MISLUKT) { Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++; if (spot != null) bad.add(spot); phase = 0; spot = null; return Skills.Status.BUSY; }
                 phase++;
                 if (phase == 3) { phase = 0; spot = null; }
                 return Skills.Status.BUSY;
@@ -250,6 +282,7 @@ final class Stations {
                 }
                 case 1 -> {
                     if (web()) { phase = 2; return Skills.Status.BUSY; }
+                    if (wet()) return pour(c, h);
                     var st = c.level.getBlockState(spot);
                     int slot = -1; var inv = c.player.getInventory();
                     for (int i = 0; i < 36; i++) { var it = inv.getItem(i); if (Workbench.id(it).endsWith("_axe") && !Skills.mine(it) && !GearSet.reserved(c, it)) { if (slot < 0 || i < 9 && slot >= 9) slot = i; } }

@@ -100,7 +100,7 @@ final class Crafting {
             if (sub == Long.MAX_VALUE) missing++; else { missing += sub / 1000; steps += sub % 1000; }
         }
         // Oven en steenzaag kosten extra (erheen, wachten, eventueel eerst maken): werkbank gaat voor als het even kan.
-        steps += r.kind().equals(Recipes.CRAFT) ? 0 : r.kind().equals(Recipes.CUT) ? 2 : r.kind().equals(Recipes.STRIP) ? 6 : 4;
+        steps += r.kind().equals(Recipes.CRAFT) ? 0 : r.kind().equals(Recipes.CUT) ? 2 : r.kind().equals(Recipes.STRIP) || r.kind().equals(Recipes.WET) ? 6 : 4;
         return missing * 1000 + Math.min(steps, 999);
     }
     /** Welk item voor een vakje met keuze (bv. #planks): liefst een dat er genoeg is, anders een dat helemaal te maken is

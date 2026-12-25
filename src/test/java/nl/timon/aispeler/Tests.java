@@ -1031,6 +1031,8 @@ public class Tests {
         ok(stp.missing().isEmpty() && stp.steps().stream().anyMatch(st -> st.recipe().kind().equals(Recipes.STRIP)), "stripped wood met een axe: " + stp);
         var strp = Crafting.plan(Map.of("minecraft:dispenser", 1), new HashMap<>(Map.of("minecraft:cobblestone", 7, "minecraft:redstone", 1, "minecraft:stick", 3, "minecraft:cobweb", 3)), all);
         ok(strp.missing().isEmpty(), "dispenser met string uit cobwebs: " + strp);
+        var gc = Crafting.plan(Map.of("minecraft:gray_concrete", 8), new HashMap<>(Map.of("minecraft:sand", 4, "minecraft:gravel", 4, "minecraft:gray_dye", 1)), all);
+        ok(gc.missing().isEmpty() && gc.steps().stream().anyMatch(st -> st.recipe().kind().equals(Recipes.WET)), "gray concrete uit powder en water: " + gc);
         var bd = Crafting.plan(Map.of("minecraft:black_dye", 4), new HashMap<>(Map.of("minecraft:ink_sac", 10)), all);
         ok(bd.missing().isEmpty(), "black dye uit ink sac: " + bd);
         // Kist A + B uit de test van 19:43.

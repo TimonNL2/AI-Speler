@@ -2,6 +2,19 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 0.15.65.12
+
+Testronde 8 op 0.15.65.11, FL002 precision loader (20 soorten, 428 items): 16 van 20 in 96 minuten, zonder hulp. Gestopt omdat de tijd om was.
+- Ontbrak:
+  - gray concrete (in deze versie gebouwd);
+  - gray dye en black glass: geen ink sac;
+  - dispensers: te weinig string.
+- Traag:
+  - cobwebs, 25 min;
+  - de eerste netherreis vanuit een gat, 0 ore;
+  - 7 houtvluchten.
+- Het in de kist leggen van de shulker is niet getest.
+
 ## 2026-12-25 vuurplekken na een herstart (nog geen versie)
 
 - Ores naast vuur dat niet uitging staan nu in het geheugen van de server (`vuur`, per dimensie, 30 dagen), dus ook na een herstart slaat hij ze over.
