@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 15:40, 0.15.65.20
+
+- Veranderd: DigOut valt terug op een trap na twee mislukte vrije stappen; MendTools bekijkt onbekende kisten bij base1, telt iron ore mee, geen coal met de grote smelter.
+- Getest: 710 controles. Nog in het spel testen: uit de eigen mijngang komen, emeralds uit kisten vinden.
+
 ## 2026-12-25 15:20, 0.15.65.19
 
 - Veranderd: MendTools pakt emeralds en iron uit de kisten voordat het gaat minen.

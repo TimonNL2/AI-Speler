@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.20
+
+- Uit een gat: lukt een vrije stap twee keer niet, dan landen en een trap naar boven hakken, in plaats van steeds dezelfde route (gezien: 10 minuten tegen dezelfde rand).
+- "@ai zet mending op je tools": kent hij geen kist met emeralds of iron, dan opent hij eerst de onbekende kisten bij base1 en pakt daarna nog eens. Iron ore (van silk touch) telt mee en gaat door de smelter. Met de grote smelter geen coal minen.
+
 ## 0.15.65.19
 
 - "@ai zet mending op je tools": pakt eerst emeralds en daarna iron voor het ruilen uit de bekende kisten (timon 25-12 gaf toestemming), en mined alleen wat dan nog ontbreekt. Doelkisten en kisten met "niet aanraken" blijven dicht.

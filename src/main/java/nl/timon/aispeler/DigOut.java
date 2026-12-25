@@ -100,10 +100,13 @@ final class DigOut implements Skills.Task {
     public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
     public void reset() { if (stairs) sub.reset(); else sub = null; }
 
-    private boolean walked, trail; private int walkFrom, walks;
+    private boolean walked, trail; private int walkFrom, walks, stepFails;
+    /** Vrije plekken waar een stap niet lukte: niet meer als vrij tellen. */
+    private final java.util.Set<BlockPos> blocked = new java.util.HashSet<>();
     private int look(Minecraft c, BlockPos q) {
         var l = c.level; if (!World.has(l, q)) return -1;
         var st = l.getBlockState(q);
+        if (blocked.contains(q)) return -1;
         if (up && st.getCollisionShape(l, q).isEmpty() && st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return Resources.Dig.hotNear(l, q, 1) ? -1 : 0;
         if (st.getCollisionShape(l, q).isEmpty()) return st.getFluidState().isEmpty() && !Resources.Dig.hotNear(l, q, 1) && !World.danger(st) ? 0 : -1;
         return bad.contains(q) || !may(c, q) ? -1 : 1;
@@ -188,6 +191,16 @@ final class DigOut implements Skills.Task {
             if (s.state() == Skills.State.OPSLAG_NODIG) return Skills.Status.fail("Mijn inventaris is vol.");
             if (s.state() == Skills.State.MISLUKT && walkFrom > 0) { Log.d("UITGANG", "mijn trap oplopen lukte niet (" + s.info() + "), dan vliegend"); trail = false; walks = 60; i = walkFrom; walkFrom = 0; path = null; search = null; trails = Math.max(0, trails - 1); return Skills.Status.BUSY; }
             walkFrom = 0;
+            if (s.state() == Skills.State.MISLUKT && !was) {
+                // Een vrije stap die niet lukt (vliegend tegen een rand): die plek niet nog eens; na twee keer landen en een trap hakken
+                // (gezien 25-12: 10 minuten dezelfde 51 stappen, steeds tegen dezelfde muur op y 23).
+                if (i < path.size()) blocked.add(path.get(i)); trail = false; trails = 2; noOpen = true;
+                if (++stepFails >= 2 && up && !noStairs) {
+                    noStairs = stairs = true; path = null; search = null; Log.d("UITGANG", "vrije weg lukt niet: ik land en hak een trap naar boven");
+                    var me2 = c.player.blockPosition();
+                    sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Land(), "Landen"), new Resources.TunnelTo(new BlockPos(me2.getX(), ground(c, me2.getX(), me2.getZ()), me2.getZ())))); return Skills.Status.BUSY;
+                }
+            }
             if (s.state() == Skills.State.MISLUKT) { again(was ? "hakken lukte niet" : "stap lukte niet (" + s.info() + ")"); return Skills.Status.BUSY; }
             if (!was) i++; else if (++dug > (up ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
             return Skills.Status.BUSY;

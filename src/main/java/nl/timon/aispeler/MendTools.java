@@ -102,6 +102,22 @@ final class MendTools implements Skills.Task {
             fails.put("emeralds pakken", 1); before = em;
             start("emeralds pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("emerald", Math.min(miss, 27 * 64), null)), "Emeralds uit de kisten pakken")); return Skills.Status.BUSY;
         }
+        // Geen kist bekend met emeralds of iron: de kisten bij base1 die ik nog niet ken eerst openen (zo leert de mod wat erin zit),
+        // daarna nog een keer pakken (gezien 25-12: "Ik weet geen kist met emerald" en meteen 560 iron gaan minen).
+        if (miss > 0 && f("kisten bekijken") == 0 && count(c, EM) <= before && b.home() != null) {
+            fails.put("kisten bekijken", 1);
+            var home = b.home(); var mem = Memory.current; String dm = c.level.dimension().identifier().toString();
+            var list = mem == null ? List.<net.minecraft.core.BlockPos>of() : Gather.unknownChests(c, mem, dm, home, 48, "");
+            if (!list.isEmpty() || c.player.blockPosition().distSqr(home) > 48 * 48) {
+                var seq = new ArrayList<Skills.Task>();
+                if (c.player.blockPosition().distSqr(home) > 48 * 48) seq.add(Skills.travel(c, home, "je base"));
+                var at = home; var left = new ArrayList<>(list);
+                while (!left.isEmpty() && seq.size() < 60) { final var from = at; var nx = left.stream().min(java.util.Comparator.comparingDouble(q -> q.distSqr(from))).get(); left.remove(nx); seq.add(new Skills.Optional(new Gather.Peek(nx), "In een kist kijken")); at = nx; }
+                fails.remove("emeralds pakken"); fails.remove("iron pakken");
+                b.sayGear("Ik ken geen kist met emeralds of iron. Ik kijk eerst in " + list.size() + " kisten bij je base.");
+                start("kisten bekijken", new Skills.Seq(seq)); return Skills.Status.BUSY;
+            }
+        }
         if (miss > 0 && f("iron pakken") == 0) {
             int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
             if (ironNeed > 0) { fails.put("iron pakken", 1); start("iron pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_ingot", Math.min(ironNeed, 27 * 64), null)), "Iron uit de kisten pakken")); return Skills.Status.BUSY; }
@@ -119,12 +135,12 @@ final class MendTools implements Skills.Task {
             poor = true; return Skills.Status.BUSY;
         }
         // 3. Emeralds verdienen met mijn eigen iron.
-        int need = miss * IRON_PRICE + 8, iron = count(c, IRON), raw = count(c, RAW);
+        int need = miss * IRON_PRICE + 8, iron = count(c, IRON), raw = count(c, RAW) + count(c, "minecraft:iron_ore") + count(c, "minecraft:deepslate_iron_ore");
         if (iron + raw < need && f("minen") < 2 && f("reizen") < 5) {
             fails.merge("reizen", 1, Integer::sum);
             // Eerst de brandstof: die ligt hoger dan het iron en zonder coal smelt mijn eigen furnace niets.
             int coal = Math.min(64, (need - iron) / 8 + 4) - count(c, "minecraft:coal"), want = need - iron - raw;
-            if (coal > 0 && f("coal") == 0) { fails.put("coal", 1); var t = b.mineTask("minecraft:coal", coal); if (t != null) { start("coal minen", new Skills.Optional(t, "Coal minen")); return Skills.Status.BUSY; } }
+            if (coal > 0 && f("coal") == 0 && (Brain.geenSmelter || Brain.smelterUit)) { /* met de grote smelter (eigen brandstof) geen coal nodig */ fails.put("coal", 1); var t = b.mineTask("minecraft:coal", coal); if (t != null) { start("coal minen", new Skills.Optional(t, "Coal minen")); return Skills.Status.BUSY; } }
             var t = b.mineTask(RAW, want); before = raw;
             if (t == null) { fails.put("minen", 2); return Skills.Status.BUSY; }
             b.sayGear("Voor Mending op " + n + " tools mis ik " + miss + " emeralds. Ik mine zelf " + want + " raw iron en verkoop dat aan de villagers.");
@@ -135,7 +151,7 @@ final class MendTools implements Skills.Task {
             if (home != null && c.player.blockPosition().distSqr(home) > 48 * 48 && f("naar de base") < 3) { fails.merge("naar de base", 1, Integer::sum); start("naar je base", Skills.travel(c, home, "je base")); return Skills.Status.BUSY; }
             fails.remove("naar de base"); before = iron;
             // De smelter als die er is; lukte dat niet, dan in stukken van 64 in mijn eigen furnace.
-            start("smelten", f("smelten") == 0 ? b.makeTask(c, new Plan.Verwerk("raw_iron", raw)) : b.makeTask(c, new Plan.Maak("iron_ingot", Math.min(64, raw)))); return Skills.Status.BUSY;
+            start("smelten", f("smelten") == 0 ? b.makeTask(c, count(c, RAW) > 0 ? new Plan.Verwerk("raw_iron", count(c, RAW)) : new Plan.Verwerk("iron_ore", raw)) : b.makeTask(c, new Plan.Maak("iron_ingot", Math.min(64, raw)))); return Skills.Status.BUSY;
         }
         if (iron >= IRON_PRICE) {
             before = em;

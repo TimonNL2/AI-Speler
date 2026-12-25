@@ -1548,16 +1548,28 @@ final class Gather implements Skills.Task {
             Log.d("GATHER", easy.size() + " van " + items.size() + " items kan ik meteen uit de voorraad hier; die eerst");
         } catch (RuntimeException ex) { Log.d("GATHER", "volgorde bepalen lukte niet: " + ex); }
         // Kisten, vaten en shulkers binnen 32 blokken die ik nog niet ken: eerst even in kijken (dichtstbij eerst, als een route).
+        var found = unknownChests(c, memory, dim, base, 32, label);
+        // Volgorde: steeds de dichtstbijzijnde vanaf de vorige.
+        var at = base;
+        while (!found.isEmpty() && toPeek.size() < 48) {
+            final var from = at;
+            var next = found.stream().min(Comparator.comparingDouble(q -> q.distSqr(from))).get();
+            found.remove(next); toPeek.add(next); at = next;
+        }
+        if (!toPeek.isEmpty()) say.accept("Ik kijk eerst even in " + toPeek.size() + (toPeek.size() == 1 ? " kist" : " kisten") + " in de buurt die ik nog niet ken.");
+    }
+    /** Kisten, vaten en shulkers binnen r blokken van base die ik nog niet ken (niet "niet aanraken", geen invoer, niet mijn doel). */
+    static ArrayList<BlockPos> unknownChests(Minecraft c, Memory memory, String dim, BlockPos base, int r, String label) {
         var found = new ArrayList<BlockPos>();
-        int cx = base.getX() >> 4, cz = base.getZ() >> 4;
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+        int cx = base.getX() >> 4, cz = base.getZ() >> 4, cr = (r >> 4) + 1;
+        for (int dx = -cr; dx <= cr; dx++) for (int dz = -cr; dz <= cr; dz++) {
             if (!World.has(c.level, cx + dx, cz + dz)) continue;
             for (var be : c.level.getChunk(cx + dx, cz + dz).getBlockEntities().values()) {
                 if (!(be instanceof Container)) continue;
                 var p = be.getBlockPos();
                 String id = World.id(be.getBlockState());
                 if (!(id.endsWith("chest") || id.endsWith("barrel") || id.endsWith("shulker_box")) || id.endsWith("ender_chest")) continue;
-                if (p.distSqr(base) > 32 * 32 || Skills.Open.UNREACHABLE.contains(p) || memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) != null) continue;
+                if (p.distSqr(base) > (double) r * r || Skills.Open.UNREACHABLE.contains(p) || memory.chestAt(dim, p.getX(), p.getY(), p.getZ()) != null) continue;
                 String l = memory.label(dim, p.getX(), p.getY(), p.getZ());
                 if (Memory.role(l).equals("niet aanraken") || Memory.role(l).equals("invoer") || !label.isEmpty() && Memory.labelIn(l, label)) continue;
                 // Dubbele kist: één helft is genoeg.
@@ -1569,14 +1581,7 @@ final class Gather implements Skills.Task {
                 found.add(p.immutable());
             }
         }
-        // Volgorde: steeds de dichtstbijzijnde vanaf de vorige.
-        var at = base;
-        while (!found.isEmpty() && toPeek.size() < 48) {
-            final var from = at;
-            var next = found.stream().min(Comparator.comparingDouble(q -> q.distSqr(from))).get();
-            found.remove(next); toPeek.add(next); at = next;
-        }
-        if (!toPeek.isEmpty()) say.accept("Ik kijk eerst even in " + toPeek.size() + (toPeek.size() == 1 ? " kist" : " kisten") + " in de buurt die ik nog niet ken.");
+        return found;
     }
     /** Een kist openen, wachten tot de inhoud binnen is (dan onthoudt de mod hem), en weer dicht. */
     static final class Peek implements Skills.Task {
