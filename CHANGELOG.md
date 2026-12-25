@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.6
+
+- Coach grijpt niet in terwijl hij op de smelter wacht.
+- Vast onder een dak, op de grond: hij loopt eerst de deur uit.
+- Leaves haalt hij zelf, met shears (halen of maken), nooit bij je base.
+- Quartz: in de nether zoekt hij alles wat geladen is af, ver van lava, voordat hij opgeeft.
+- Vliegen dat niet aangaat: eerst een open menu dicht.
+
 ## 0.15.65.5
 
 Fixes uit testronde 3:
