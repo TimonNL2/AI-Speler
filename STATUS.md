@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 16:15, 0.15.65.25
+
+- Veranderd: MendTools gebruikt iron blocks uit de kisten. Nog testen in het spel.
+
 ## 2026-12-25 16:10, 0.15.65.24
 
 - Veranderd: Eat ontwijkt klikbare blokken en pauzeert na mislukken. Gezien op .23: 40 keer "Eten lukte niet" tegen redstone ore. Nog testen: eten in een smalle gang, UITGANG op .23/.24.

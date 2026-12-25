@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.25
+
+- "@ai zet mending op je tools": te weinig iron ingots, dan pakt hij iron blocks uit de kisten en craft ze tot ingots (timon 25-12). Lapis mag hij voor deze opdracht ook pakken.
+
 ## 0.15.65.24
 
 - Eten: werkt de rechtsklik niet (redstone ore of een ander klikbaar blok in het richtkruis), dan kijkt hij naar de vloer, het plafond of de gang en probeert opnieuw. Mislukt eten blokkeert de opdracht niet meer: 60 s pauze (10 s bij echte honger).

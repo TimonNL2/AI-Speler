@@ -12,7 +12,7 @@ import java.lang.classfile.instruction.InvokeInstruction;
 
 /** Losse build met JDK 25. Minecraft 26.3 is niet geobfusceerd, dus geen remap of buildsysteem nodig. */
 class Build {
-    static final String VERSION="0.15.65.24";
+    static final String VERSION="0.15.65.25";
     static final Path cache=Path.of(".cache"), build=Path.of("build");
     static final List<String> jars=new ArrayList<>();
     static String sha(Path p) throws Exception {

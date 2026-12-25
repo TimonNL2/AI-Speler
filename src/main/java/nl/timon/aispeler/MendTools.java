@@ -18,7 +18,7 @@ final class MendTools implements Skills.Task {
     private static volatile long beat;
     /** Loopt het maken nu? Dan komt er niets uit jouw kisten. Een bijzaak (eten halen) telt na 5 s niet meer mee. */
     /** Wat hij voor deze opdracht wel uit jouw kisten mag pakken: om te ruilen. */
-    static final Set<String> TRADE = Set.of("minecraft:emerald", "minecraft:iron_ingot", "minecraft:raw_iron", "minecraft:book");
+    static final Set<String> TRADE = Set.of("minecraft:emerald", "minecraft:iron_ingot", "minecraft:iron_block", "minecraft:raw_iron", "minecraft:book", "minecraft:lapis_lazuli");
     static boolean ownOnly() { return System.currentTimeMillis() - beat < 5000; }
 
     private final Brain b; private final boolean onlyRepair;
@@ -69,6 +69,13 @@ final class MendTools implements Skills.Task {
         var all = new ArrayList<ItemStack>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && s.isDamageableItem() && !Skills.mine(s) && !skip.contains(Owned.sig(s))) all.add(s);
         return pick(all.stream().map(MendTools::tool).toList()).stream().map(all::get).toList();
+    }
+    /** Een taak die pas gemaakt wordt als hij aan de beurt is (dan telt de inventaris van dat moment). */
+    private static final class Later implements Skills.Task {
+        private final java.util.function.Supplier<Skills.Task> make; private Skills.Task t; private boolean made;
+        Later(java.util.function.Supplier<Skills.Task> make) { this.make = make; }
+        public String titel() { return t != null ? t.titel() : "Verder"; }
+        public Skills.Status tick(Minecraft c, Hands h) { if (!made) { made = true; t = make.get(); } return t == null ? Skills.Status.done("") : t.tick(c, h); }
     }
     private static boolean mendBook(ItemStack s) { return s.is(Items.ENCHANTED_BOOK) && Stations.level(s, Gear.MENDING) > 0; }
     private static int count(Minecraft c, String id) { return Skills.count(c, Skills.item(id)); }
@@ -125,6 +132,17 @@ final class MendTools implements Skills.Task {
         if (miss > 0 && f("iron pakken") == 0) {
             int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
             if (ironNeed > 0) { fails.put("iron pakken", 1); start("iron pakken", new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_ingot", Math.min(ironNeed, 27 * 64), null)), "Iron uit de kisten pakken")); return Skills.Status.BUSY; }
+        }
+        // timon 25-12: "craft iron block in ingots". Nog te weinig iron: iron blocks uit de kisten pakken en er ingots van maken.
+        if (miss > 0 && f("iron blocks") == 0) {
+            int ironNeed = miss * IRON_PRICE + 8 - count(c, IRON);
+            if (ironNeed > 0) {
+                fails.put("iron blocks", 1); int blocks = Math.min((ironNeed + 8) / 9, 64);
+                Log.d("MENDING", "nog " + ironNeed + " iron nodig: " + blocks + " iron blocks pakken en uit elkaar craften");
+                start("iron blocks", new Skills.Seq(List.of(new Skills.Optional(b.makeTask(c, new Plan.Pak("iron_block", blocks, null)), "Iron blocks uit de kisten pakken"),
+                    new Skills.Optional(new Later(() -> count(c, "minecraft:iron_block") > 0 ? b.makeTask(c, new Plan.Maak("iron_ingot", count(c, "minecraft:iron_block") * 9)) : null), "Iron blocks tot ingots craften"))));
+                return Skills.Status.BUSY;
+            }
         }
         boolean dry = f("minen") >= 2 && count(c, RAW) + count(c, IRON) < IRON_PRICE || f("verkopen") >= 4 || f("smelten") >= 3 && count(c, IRON) < IRON_PRICE;
         if (now > 0 && (now == n || dry || f("verkopen") > 0) && f("kopen") < 3) {
