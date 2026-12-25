@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 Niet meer ver lopen, sneller uit een gat, echt weg van mobs (nog geen versie)
+
+- Lopen: bij een pad van meer dan 40 stappen gaat hij vliegen zodra er open lucht is. Onder een natuurlijk bladerdak gaat hij recht omhoog erdoorheen, of naar de dichtstbijzijnde open plek (eerst zocht hij die in de richting van het doel). Lukt het plannen in de open lucht niet, dan eerst hoger en vandaar opnieuw.
+- Drie keer "geen vrije weg" op dezelfde plek (ook over meerdere vluchten): meteen uit het gat, helemaal naar boven.
+- Vluchten: tot 19 levens (was 16), en met mobs dichtbij hooguit drie keer verder weg. Lukt dat niet, dan 25 s niet opnieuw vluchten maar vechten.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 21:20, 0.15.65.39
 
 - Veranderd: outChest-plek alleen vergeten als hij zichtbaar is, noBambooSticks, farm-melding.

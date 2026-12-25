@@ -597,7 +597,7 @@ public final class Brain {
             var near = Skills.threats(c, 10);
             boolean hiss = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             Skills.Task next = null; String why = "";
-            if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && now - Skills.Flee.ended > 5000 && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
+            if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && Skills.Flee.again(hiss) && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
                 && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20)) { next = new Skills.Flee(); why = "weg van de mobs"; }
             else if (!flee && !lure) {
                 var cr = dim.equals("minecraft:overworld") && !p.isUnderWater() && !DigOut.deep(c) && Skills.Fly.canFly(c) && now - Creepers.Away.ended > 5000 && !mobFarm(p) ? Creepers.danger(c) : null;
@@ -705,9 +705,9 @@ public final class Brain {
                 extra.push(new Creepers.Away(cr)); luring = true;
             }
         }
-        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>) && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
+        if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
-            if (Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }

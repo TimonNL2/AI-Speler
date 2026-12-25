@@ -1468,6 +1468,9 @@ public class Tests {
         ok(Brain.charge(gn, 0, gn - 100, 0, 0, 20, false) && Brain.charge(gn, 0, gn - 90_000, gn - 95_000, 0, 20, false) && Brain.charge(gn, gn - 40_000, 0, 0, 0, 20, false), "op mezelf passen: na een opdracht of besturing van buiten, en als niemand speelt");
         ok(!Brain.charge(gn, 0, gn - 100, gn - 50, 0, 3, true) && !Brain.charge(gn, 0, gn - 90_000, gn - 30_000, 0, 3, true) && !Brain.charge(gn, 0, gn - 9000, 0, gn - 1000, 3, true) && !Brain.charge(gn, 0, 0, gn - 90_000, 0, 20, true)
             && Brain.charge(gn, 0, 0, gn - 90_000, 0, 10, true), "op mezelf passen: niet als jij speelt, wel als je weg bent en bijna doodgaat");
+        ok(Skills.farWalk(193, 900) && !Skills.farWalk(60, 8) && !Skills.farWalk(20, 18), "lang lopen wordt vliegen, een omweg door de deur niet");
+        ok(Skills.FlyRoute.lostCount(2, 1, 5000) == 3 && Skills.FlyRoute.lostCount(2, 20, 5000) == 1 && Skills.FlyRoute.lostCount(2, 1, 300_000) == 1, "drie keer geen vrije weg op dezelfde plek telt door");
+        ok(!Skills.Flee.healed(16, true, 100) && Skills.Flee.healed(19, true, 100) && !Skills.Flee.healed(10, false, 100) && Skills.Flee.healed(10, false, 700), "vluchten duurt tot ik bijna heel ben");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");

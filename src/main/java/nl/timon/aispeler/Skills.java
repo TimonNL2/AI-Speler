@@ -219,6 +219,8 @@ final class Skills {
         double t = l < 1e-9 ? 0 : Math.max(0, Math.min(1, p.subtract(a).dot(d) / l));
         return p.distanceTo(a.add(d.scale(t)));
     }
+    /** Te ver om te lopen: een lang pad naar iets dat ook echt verderop ligt (een omweg door een deur blijft lopen). */
+    static boolean farWalk(int steps, double dist) { return steps > 40 && dist > 16; }
     static class Walk implements Task {
         private final Whereabouts where = new Whereabouts();
         final BlockPos target; final double within; final String naam;
@@ -267,7 +269,7 @@ final class Skills {
         }
         /** Geen pad: meteen opgeven in plaats van 5 s opnieuw proberen of een sprongetje vliegen (Mine kiest zelf een plek). */
         boolean quick;
-        private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
+        private int flights; private Land land; private int landTries, doorWait, closeWait, airT; private boolean sinking; private BlockPos opened;
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (where.moved(c) && path != null) { Log.d("LOPEN", "ineens verplaatst naar " + p.blockPosition().toShortString() + ": nieuw pad"); stop(c, h); path = null; cooldown = 0; }
@@ -311,6 +313,12 @@ final class Skills {
             }
             airT = 0;
             if (sinking) { h.hold(c, Hands.Key.SNEAK, false); sinking = false; }
+            // Nooit een lang eind lopen als ik kan vliegen: zodra er open lucht boven mij is, vliegend verder (25-12: 6 minuten te voet en zwemmend).
+            if (path != null && !quick && flights < 2 && farWalk(path.size() - index, Math.sqrt(p.blockPosition().distSqr(target))) && p.tickCount % 5 == 0 && openUp(c)) {
+                flights++; var q = hopCell(c); if (q == null) q = standNear(c, target);
+                Log.d("LOPEN", "nog " + (path.size() - index) + " stappen te voet en open lucht boven mij: ik vlieg naar " + q.toShortString());
+                stop(c, h); path = null; hop = FlyRoute.of(c, q, "Vlieg naar " + (naam != null ? naam : target.toShortString())); return Status.BUSY;
+            }
             if (path == null || index >= path.size()) {
                 // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
                 if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }
@@ -2305,7 +2313,17 @@ final class Skills {
             boolean roof = false;
             for (int k = 2; k <= 8 && !roof; k++) roof = !l.getBlockState(me.above(k)).getCollisionShape(l, me.above(k)).isEmpty();
             if (!roof) return null;
-            return toSky(c, World.feet(c), World.node(to));
+            return toSky(c, World.feet(c), World.feet(c)); // de dichtstbijzijnde, niet die richting het doel (25-12: 193 stappen onder de bomen door)
+        }
+        /** Sta ik onder een natuurlijk bladerdak? Daar mag ik recht doorheen (timon 23-12: bladeren weghalen mag, alleen natuurlijke). */
+        static boolean canopy(Minecraft c, BlockPos to) {
+            var l = c.level; var me = c.player.blockPosition();
+            if (!l.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) || l.canSeeSky(me.above()) || me.distSqr(to) < 12 * 12) return false;
+            for (int k = 2; k <= 32; k++) {
+                var st = l.getBlockState(me.above(k)); if (st.getCollisionShape(l, me.above(k)).isEmpty()) continue;
+                return st.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !st.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT);
+            }
+            return false;
         }
         /** Vanaf hier lopend naar de eerste plek met open lucht (null: niet gevonden). */
         static BlockPos toSky(Minecraft c, Pathfinder.Node from, Pathfinder.Node to) {
@@ -2337,6 +2355,9 @@ final class Skills {
                 if (flew && !triedOut) {
                     triedOut = true;
                     var out = outside(c, to);
+                    if ((out == null || out.distSqr(feet) > 10 * 10) && canopy(c, to) && !DigOut.hopeless(feet)) {
+                        Log.d("LOPEN", "bladerdak boven mij: recht omhoog erdoorheen, dan vliegen"); inner = new Optional(DigOut.toSurface(), "Door de bladeren omhoog"); goingOut = true; return Status.BUSY;
+                    }
                     // Diep onder de grond en het doel ligt boven: door de grot terugvliegen liep dood (24-12), dus zelf recht naar boven.
                     if (out == null && DigOut.first(feet, to) && DigOut.deep(c) && !DigOut.hopeless(feet)) {
                         Log.d("UITGANG", "diep onder de grond: eerst naar boven"); inner = new Optional(DigOut.toSurface(), "Naar boven"); goingOut = true; return Status.BUSY;
@@ -2478,6 +2499,21 @@ final class Skills {
         private int noRoute;
         /** Zit ik in een gat of holte: eerst naar buiten (zo nodig hakkend), dan opnieuw plannen. Hooguit 2 keer per vlucht. */
         private DigOut out; private int outs;
+        /** Waar het zoeken naar een vrije weg het laatst mislukte, ook in een eerdere vlucht. */
+        private static BlockPos lostAt; private static long lostT; private static int lost;
+        static int lostCount(int n, double dist, long ago) { return dist > 6 || ago > 120_000 ? 1 : n + 1; }
+        /** Geen weg. Drie keer op dezelfde plek: niet nog eens hetzelfde proberen, maar helemaal naar boven hakken (25-12: 100 s vast in zijn
+         * eigen steengroeve, want na een mislukte uitgang mocht hij het een minuut niet opnieuw proberen). */
+        private Status noWay(Minecraft c, Hands h) {
+            Fly.stop(c, h); var me = c.player.blockPosition(); long now = System.currentTimeMillis();
+            lost = lostCount(lost, lostAt == null ? 1e9 : Math.sqrt(lostAt.distSqr(me)), now - lostT); lostAt = me; lostT = now;
+            if (lost == 3 || lost == 6) {
+                Log.d("UITGANG", lost + " keer geen vrije weg vanaf " + me.toShortString() + ": nu eerst uit het gat");
+                DigOut.retry(); out = c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && !c.level.canSeeSky(me.above()) ? DigOut.toSurface() : new DigOut();
+                legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0; return Status.BUSY;
+            }
+            return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + ".");
+        }
         private boolean digOut(Minecraft c, Hands h) {
             if (outs >= 2 || DigOut.hopeless(c.player.blockPosition())) return false;
             outs++; out = DigOut.first(c.player.blockPosition(), to) ? DigOut.best(c) : new DigOut(); Fly.stop(c, h); legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0;
@@ -2512,15 +2548,17 @@ final class Skills {
                     // Geen route: nooit blind rechtdoor (gezien 24-12: 23 s tegen het plafond van de nether). Alleen recht als dat vrij is.
                     var me = c.player.blockPosition(); String dim = c.level.dimension().identifier().toString(); var l = c.level;
                     if (WorldMap.clear(dim, me, to, false) && bodyFree(c, Vec3.atBottomCenterOf(to), 64)) legs = List.of(to);
+                    // Open lucht boven mij: eerst hoger, daar is de route kort (25-12: vanaf de grond duurde het plannen steeds te lang).
+                    else if (openUp(c) && clearUp(c, me) > 4 && noRoute < 3) { noRoute++; legs = List.of(me.above(clearUp(c, me))); }
                     else if (digOut(c, h)) return Status.BUSY;
-                    else if (++noRoute > 2) { Fly.stop(c, h); return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + "."); }
+                    else if (++noRoute > 2) return noWay(c, h);
                     else {
                         // Eerst een andere hoogte en vandaar opnieuw zoeken.
                         int up = Math.min(12, clearUp(c, me)), down = 0;
                         while (down < 6 && l.getBlockState(me.below(down + 1)).getCollisionShape(l, me.below(down + 1)).isEmpty() && l.getFluidState(me.below(down + 1)).isEmpty()) down++;
                         if (up > 2) legs = List.of(me.above(up));
                         else if (down > 1 && down < 6 && !World.hot(l, me.below(down))) legs = List.of(me.below(down));
-                        else { Fly.stop(c, h); return Status.fail("Ik vind geen vrije weg naar " + to.toShortString() + "."); }
+                        else return noWay(c, h);
                     }
                 }
             }
@@ -3516,21 +3554,44 @@ final class Skills {
     /** Weg van de mobs: recht omhoog buiten bereik, daar eten en wachten tot ik weer genoeg levens heb. Kan dat niet (onder de
      * grond), dan blijf ik staan en eet ik, en vecht ik zodra er iets dichtbij komt. */
     static final class Flee implements Task {
-        private Task up; private Eat eat; private int t; private boolean high;
-        static volatile long ended;
+        private Task up; private Eat eat; private int t, upT, moves; private double fromY; private boolean high;
+        static volatile long ended; private static volatile long stuckT;
+        /** Mag ik (weer) vluchten? Na een vlucht 5 s niet, na een mislukte 25 s niet: dan is vechten beter dan heen en weer. Een sissende creeper gaat altijd voor. */
+        static boolean again(boolean creeper) { long now = System.currentTimeMillis(); return now - ended > 5000 && (creeper || now > stuckT); }
         public String titel() { return "Weg van de mobs, eerst weer levens"; }
         public String doing() { return high ? "wacht op levens" : "omhoog"; }
         public void reset() { up = null; eat = null; }
-        private Status end(Minecraft c, Hands h) { h.hold(c, Hands.Key.GEBRUIK, false); Walk.stop(c, h); ended = System.currentTimeMillis(); return Status.done(""); }
+        /** Genoeg hersteld? Pas als ik bijna heel ben: bij 16 levens stond hij meteen weer tussen dezelfde mobs (25-12: 2,5 min heen en weer).
+         * Kan ik niet genezen (geen eten), dan na een halve minuut. */
+        static boolean healed(float hp, boolean canHeal, int ticks) { return hp >= 19 || !canHeal && ticks > 20 * 30; }
+        private Status end(Minecraft c, Hands h, boolean safe) {
+            h.hold(c, Hands.Key.GEBRUIK, false); Walk.stop(c, h); Fly.stop(c, h); ended = System.currentTimeMillis(); if (!safe) stuckT = ended + 25_000;
+            Log.d("VEILIG", "klaar met vluchten na " + t / 20 + " s: " + (int) c.player.getHealth() + " levens" + (safe ? "" : ", ik kwam er niet weg en vecht verder")); return Status.done("");
+        }
+        /** Opzij weg van het midden van de mobs, en hoger. */
+        private static BlockPos away(Minecraft c, List<LivingEntity> mobs) {
+            var p = c.player; double x = 0, z = 0; for (var m : mobs) { x += p.getX() - m.getX(); z += p.getZ() - m.getZ(); }
+            double d = Math.hypot(x, z); if (d < .1) { x = 1; z = 0; d = 1; }
+            return BlockPos.containing(p.getX() + x / d * 24, p.getY() + 12, p.getZ() + z / d * 24);
+        }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (++t > 20 * 90) return end(c, h);
-            if (t == 1) { h.releaseAll(c); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs"); }
-            if (up != null) { if (up.tick(c, h).state() == State.BEZIG && t < 20 * 15) return Status.BUSY; up = null; high = true; Fly.stop(c, h); }
-            if (!threats(c, high ? 3 : 8).isEmpty()) return end(c, h);
+            if (++t > 20 * 120) return end(c, h, true);
+            if (t == 1) { h.releaseAll(c); fromY = p.getY(); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs"); }
+            if (up != null) {
+                if (up.tick(c, h).state() == State.BEZIG && ++upT < 20 * 15) return Status.BUSY;
+                up = null; upT = 0; Fly.stop(c, h); high = high || p.getY() - fromY > 8;
+            }
+            // Nog mobs vlakbij: niet opgeven maar verder weg, hooguit drie keer.
+            var near = threats(c, high ? 6 : 10);
+            if (!near.isEmpty()) {
+                if (Fly.canFly(c) && moves++ < 3 && Unstuck.headroom(c, p.blockPosition()) >= 3) { h.hold(c, Hands.Key.GEBRUIK, false); eat = null; var q = away(c, near); up = FlyRoute.of(c, q, "Weg van de mobs"); Log.d("VEILIG", "nog " + near.size() + " mobs dichtbij, verder weg naar " + q.toShortString()); return Status.BUSY; }
+                if (!threats(c, high ? 3 : 6).isEmpty()) return end(c, h, false);
+            }
             if (eat != null) { if (eat.tick(c, h).state() == State.BEZIG) return Status.BUSY; eat = null; }
-            if (p.getHealth() >= 16) return end(c, h);
-            if (p.getFoodData().getFoodLevel() < 20 && count(c, Skills::food) > 0) eat = new Eat();
+            int food = p.getFoodData().getFoodLevel(); boolean has = count(c, Skills::food) > 0;
+            if (healed(p.getHealth(), has || food >= 18, t)) return end(c, h, true);
+            if (food < 20 && has) eat = new Eat();
             return Status.BUSY;
         }
     }

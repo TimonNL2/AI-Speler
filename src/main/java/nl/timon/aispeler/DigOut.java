@@ -73,6 +73,8 @@ final class DigOut implements Skills.Task {
     static boolean busy() { return System.currentTimeMillis() - busyT < 300; }
     /** Hier net nog geprobeerd en niet gelukt? Dan niet meteen weer. */
     static boolean hopeless(BlockPos me) { return failAt != null && failAt.distSqr(me) < 4 * 4 && System.currentTimeMillis() - failT < 60_000; }
+    /** Steeds weer vast op dezelfde plek: het mag toch nog eens. */
+    static void retry() { failAt = null; }
     /** Helemaal naar boven, tot onder de open lucht (gezien 24-12: in een grot met water na het moss halen; gewoon "uit het gat" vond daar
      * de grot zelf goed genoeg, en elke vlucht gaf "geen route op de kaart"). Mag ook door water heen, nooit langs lava. */
     private final boolean up; private int startY = Integer.MIN_VALUE;
