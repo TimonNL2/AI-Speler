@@ -1,0 +1,90 @@
+package nl.timon.aispeler;
+
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.EntityHitResult;
+
+/** Ink sacs van wilde squids (gezien 25-12: black glass en gray dye bleven weg; timon heeft geen ink sacs). Eerst kijken of er
+ * squids in de buurt zwemmen; anders open water zoeken (Wide.Roam), ver van je bases en farms. Alleen water, nooit lava. */
+final class Squids {
+    private Squids() {}
+
+    static boolean squid(Entity e) {
+        var k = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
+        return k != null && (k.getPath().equals("squid") || k.getPath().equals("glow_squid")) && e.isAlive();
+    }
+
+    /** Taak voor n ink sacs, of null buiten de overworld. */
+    static Skills.Task obtain(String item, int n) {
+        var c = Minecraft.getInstance();
+        if (c.level == null || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return null;
+        return new Wide.Roam("squids", List.of("minecraft:water"), 50, 64, 96, 10, mc -> Skills.count(mc, Skills.item(item)),
+            (mc, q) -> deep(mc, q) && !Resources.nearBases(q, 150) && !Resources.Dig.built(mc.level, q),
+            new Hunt(item, n), q -> new Skills.Seq(List.of(Skills.travel(c, q.above(3), "open water"), new Hunt(item, n))));
+    }
+
+    /** Diep water (oceaan of rivier): hier zwemmen squids. */
+    static boolean deep(Minecraft c, BlockPos q) {
+        if (!c.level.getBlockState(q.above()).isAir()) return false;
+        for (int d = 0; d < 6; d++) if (!World.id(c.level.getBlockState(q.below(d))).equals("minecraft:water")) return false;
+        return true;
+    }
+
+    /** Squids in de buurt slaan tot ik genoeg ink sacs heb. */
+    static final class Hunt implements Skills.Task {
+        final String item; final int want; private int start = -1, ticks, idle, kills; private Entity target; private Skills.Task sub; private BlockPos lastAt;
+        Hunt(String item, int want) { this.item = item; this.want = want; }
+        public String titel() { return "Squids zoeken voor ink sacs (" + got() + "/" + want + ")"; }
+        private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(Minecraft.getInstance(), Skills.item(item)) - start); }
+        public void reset() { sub = null; target = null; }
+        @Override public int gained(Minecraft c) { return got(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (start < 0) start = Skills.count(c, Skills.item(item));
+            if (got() >= want) { h.hold(c, Hands.Key.AANVAL, false); return Skills.Status.done(""); }
+            if (++ticks > 20 * 60 * 6) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen squid te pakken gekregen.");
+            // Weinig levens: stoppen; lucht regelt Brain (bovenkomen).
+            if (p.getHealth() < 8) return Skills.Status.fail("Te weinig levens om squids te jagen.");
+            if (sub != null) {
+                var s = sub.tick(c, h);
+                if (s.state() == Skills.State.BEZIG) {
+                    // Onderweg: is de squid al dichtbij, dan meteen slaan.
+                    if (target != null && target.isAlive() && target.distanceTo(p) < 3.5) { sub = null; Skills.Walk.stop(c, h); Skills.Fly.stop(c, h); }
+                    else return s;
+                } else sub = null;
+            }
+            if (target == null || !target.isAlive() || target.distanceTo(p) > 64) {
+                if (target != null && !target.isAlive()) {
+                    kills++; lastAt = target.blockPosition();
+                    target = null;
+                    // De ink sac drijft op: even oprapen.
+                    sub = new Skills.Optional(new Skills.PickUp(lastAt), "Ink sac oprapen");
+                    return Skills.Status.BUSY;
+                }
+                target = null; double bd = 1e9;
+                for (var e : c.level.entitiesForRendering()) {
+                    if (!squid(e) || Resources.nearBases(e.blockPosition(), 150)) continue;
+                    double d = e.distanceToSqr(p);
+                    if (d < 48 * 48 && d < bd) { bd = d; target = e; }
+                }
+                if (target == null) { if (++idle > 60) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen squids hier."); return Skills.Status.BUSY; }
+                idle = 0;
+                Log.d("SQUID", "squid bij " + target.blockPosition().toShortString() + " (" + (int) Math.sqrt(bd) + " blokken)");
+            }
+            double d = target.distanceTo(p);
+            if (d > 3.2) {
+                if (ticks % 40 == 0 || sub == null) { var at = target.blockPosition(); sub = new Skills.Go(at, "naar de squid"); }
+                return Skills.Status.BUSY;
+            }
+            int w = Skills.weapon(c);
+            if (w >= 0 && p.getInventory().getSelectedSlot() != w) { h.hotbar(c, w); return Skills.Status.BUSY; }
+            Skills.look(c, target.getBoundingBox().getCenter(), 4);
+            boolean on = c.hitResult instanceof EntityHitResult eh && eh.getEntity() == target;
+            if (on && p.getAttackStrengthScale(0) >= .9f) h.tap(c, Hands.Key.AANVAL);
+            return Skills.Status.BUSY;
+        }
+    }
+}
