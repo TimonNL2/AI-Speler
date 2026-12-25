@@ -220,14 +220,17 @@ final class Stations {
         private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(net.minecraft.client.Minecraft.getInstance(), Skills.item(out)) - start); }
         public void reset() { sub = null; fetch = null; phase = 0; spot = null; }
         private net.minecraft.core.BlockPos pick(net.minecraft.client.Minecraft c) {
+            var p = pick(c, true); return p != null ? p : pick(c, false);
+        }
+        private net.minecraft.core.BlockPos pick(net.minecraft.client.Minecraft c, boolean open) {
             var me = c.player.blockPosition();
             // Ook tussen bomen of op een helling een plek vinden (gezien 25-12: "Geen plek om een log neer te zetten").
-            for (int r = 2; r <= 4; r++) for (int dy : new int[] { 0, -1, 1 }) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+            for (int r = 2; r <= 3; r++) for (int dy : new int[] { 0, -1, 1 }) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                 if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                 var q = me.offset(dx, dy, dz);
                 if (c.level.getBlockState(q).isAir() && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.below()).isFaceSturdy(c.level, q.below(), net.minecraft.core.Direction.UP) && !World.hot(c.level, q)
                     // Niet op een kist of shulker (gezien 25-12: steeds de cobweb bovenop een shulkerbox) en niet op een plek die al mislukte.
-                    && c.level.getBlockEntity(q.below()) == null && !World.usable(c.level.getBlockState(q.below())) && !bad.contains(q)) return q;
+                    && c.level.getBlockEntity(q.below()) == null && !World.usable(c.level.getBlockState(q.below())) && !bad.contains(q) && (!open || roomy(c, q))) return q;
             }
             return null;
         }
@@ -258,17 +261,31 @@ final class Stations {
             if (on && wetT % 10 == 5 && c.player.getInventory().getSelectedSlot() == slot) h.tap(c, Hands.Key.GEBRUIK);
             return Skills.Status.BUSY;
         }
+        /** Open plek: geen kist, shulker of oven ernaast of eronder in de buurt (gezien 25-12: tussen shulkers en furnaces bij base1
+         * lukte mikken niet, en de cobweb kwam ernaast terecht). */
+        private static boolean roomy(net.minecraft.client.Minecraft c, net.minecraft.core.BlockPos q) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 1; dy++) {
+                var n = q.offset(dx, dy, dz);
+                if (n.equals(q.below())) continue;
+                if (c.level.getBlockEntity(n) != null || World.usable(c.level.getBlockState(n))) return false;
+                if (dy >= 0 && !(dx == 0 && dz == 0) && !c.level.getBlockState(n).getCollisionShape(c.level, n).isEmpty() && dy == 0) return false; // vrij rondom op dezelfde hoogte
+            }
+            return true;
+        }
         public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) {
             if (start < 0) start = Skills.count(c, Skills.item(out));
+            // Volle inventaris: het gestripte blok (of de string) kan ik niet oprapen. Eerst opruimen.
+            if (phase == 0 && sub == null && fetch == null && Skills.free(c) < 2) return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol (" + titel() + ")");
             if (web() && phase == 2) webT = System.currentTimeMillis();
             if (got() >= want) return Skills.Status.done("");
             if (fails > 4) return Skills.Status.fail("Strippen lukte niet (" + got() + "/" + want + " " + out.replace("minecraft:", "") + ").");
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; if (s.state() == Skills.State.MISLUKT) fails++; return Skills.Status.BUSY; }
             if (sub != null) {
                 var s = sub.tick(c, h);
-                if (s.state() == Skills.State.BEZIG) return s;
+                if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
                 sub = null;
                 if (s.state() == Skills.State.MISLUKT) { Log.d("STRIPPEN", "stap mislukt: " + s.info()); fails++; if (spot != null) bad.add(spot); phase = 0; spot = null; return Skills.Status.BUSY; }
+                if (phase == 0 && spot != null) spot = Skills.PlaceAt.MOVED.getOrDefault(spot, spot); // kwam ernaast terecht: daar verder
                 phase++;
                 if (phase == 3) { phase = 0; spot = null; }
                 return Skills.Status.BUSY;
