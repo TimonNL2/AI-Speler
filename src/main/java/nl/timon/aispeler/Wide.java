@@ -448,9 +448,13 @@ final class Wide {
         public String doing() { return sub != null ? sub.doing() : ""; }
         public void reset() { if (sub != null) sub.reset(); }
         @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
-        private boolean surfaced;
+        private boolean surfaced; private int settle;
+        /** Ik werk nu met opzet onder de grond: vastzitten betekent dan niet "helemaal naar boven". */
+        private static volatile long belowT;
+        static boolean below(Minecraft c) { return System.currentTimeMillis() - belowT < 5000 && DigOut.deep(c); }
         @Override public int gained(Minecraft c) { return phase == 3 ? Skills.count(c, Skills.item("minecraft:cobweb")) : -1; }
         public Skills.Status tick(Minecraft c, Hands h) {
+            if (phase > 1 || direct) belowT = System.currentTimeMillis();
             if (left.getAsInt() <= 0) { Skills.Mine.release(c, h); return Skills.Status.done("Cobwebs gehaald."); }
             if (sub != null) {
                 var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
@@ -462,10 +466,12 @@ final class Wide {
                 case 0 -> {
                     // Al diep in de grond en de volgende ligt vlakbij: er rechtstreeks heen graven (gezien 25-12: 6 min omhoog en 3 omlaag voor 43 blokken).
                     var me = c.player.blockPosition(); var b0 = beside(c, at);
+                    if (!surfaced && b0 != null && !c.player.onGround() && DigOut.deep(c) && settle++ < 60) { phase = 0; if (Skills.Fly.flying(c)) sub = new Skills.Optional(new Skills.Land(), "Landen"); return Skills.Status.BUSY; }
                     if (!surfaced && b0 != null && c.player.onGround() && DigOut.deep(c) && Math.hypot(me.getX() - at.getX(), me.getZ() - at.getZ()) < 90 && Math.abs(me.getY() - at.getY()) < 30) {
                         surfaced = true; direct = true; phase = 2; var tt = new Resources.TunnelTo(b0); tt.expand = 120_000; sub = tt; return Skills.Status.BUSY;
                     }
-                    if (c.player.blockPosition().distSqr(at) < 30 * 30 && c.player.onGround()) return Skills.Status.BUSY; // al onder de grond vlakbij
+                    Log.d("GRAVEN", "cobweb bij " + at.toShortString() + " via boven, ik ben op " + me.toShortString() + (b0 == null ? ", geen plek ernaast" : "") + (DigOut.deep(c) ? " (diep)" : "") + (c.player.onGround() ? "" : " (niet op de grond)"));
+                    if (DigOut.deep(c) && c.player.blockPosition().distSqr(at) < 30 * 30 && c.player.onGround()) return Skills.Status.BUSY; // al onder de grond vlakbij
                     var in = entry(c, at); if (in == null) return Skills.Status.fail("Hier kan ik nergens veilig omlaag graven.");
                     sub = new Skills.Seq(List.of(Skills.travel(c, in, "boven de mineshaft"), new Skills.Optional(new Skills.Land(), "Landen")));
                 }

@@ -3428,6 +3428,39 @@ final class Skills {
         var p = c.player;
         return c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> attacker(p, e));
     }
+    /** Mobs die mij vanzelf aanvallen zodra ze mij zien. Een zombie heft zijn armen maar af en toe, dus alleen daarop letten was te
+     * weinig (gezien 25-12: klaar met vechten terwijl de zombies er nog stonden, van 19 naar 7 levens). */
+    static boolean hostile(net.minecraft.world.entity.player.Player p, net.minecraft.world.entity.Entity e) {
+        return e instanceof net.minecraft.world.entity.monster.Monster m && m.isAlive() && !m.hasCustomName() && !(e instanceof net.minecraft.world.entity.NeutralMob) && p.hasLineOfSight(m);
+    }
+    static List<LivingEntity> threats(Minecraft c, double r) {
+        var p = c.player;
+        return c.level.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(r), e -> e.distanceTo(p) <= r && (attacker(p, e) || hostile(p, e)));
+    }
+    /** Moet ik weg in plaats van vechten? Weinig levens, of een creeper die gaat ontploffen. */
+    static boolean mustFlee(float hp, int near, boolean creeper) { return creeper || near > 0 && (hp <= 9 || hp <= 12 && near >= 3) || hp <= 6; }
+    static boolean openUp(Minecraft c) { return Fly.canFly(c) && c.level.canSeeSky(c.player.blockPosition().above()) && Unstuck.headroom(c, c.player.blockPosition()) >= 6; }
+    /** Weg van de mobs: recht omhoog buiten bereik, daar eten en wachten tot ik weer genoeg levens heb. Kan dat niet (onder de
+     * grond), dan blijf ik staan en eet ik, en vecht ik zodra er iets dichtbij komt. */
+    static final class Flee implements Task {
+        private Task up; private Eat eat; private int t; private boolean high;
+        static volatile long ended;
+        public String titel() { return "Weg van de mobs, eerst weer levens"; }
+        public String doing() { return high ? "wacht op levens" : "omhoog"; }
+        public void reset() { up = null; eat = null; }
+        private Status end(Minecraft c, Hands h) { h.hold(c, Hands.Key.GEBRUIK, false); Walk.stop(c, h); ended = System.currentTimeMillis(); return Status.done(""); }
+        public Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > 20 * 90) return end(c, h);
+            if (t == 1) { h.releaseAll(c); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs"); }
+            if (up != null) { if (up.tick(c, h).state() == State.BEZIG && t < 20 * 15) return Status.BUSY; up = null; high = true; Fly.stop(c, h); }
+            if (!threats(c, high ? 3 : 8).isEmpty()) return end(c, h);
+            if (eat != null) { if (eat.tick(c, h).state() == State.BEZIG) return Status.BUSY; eat = null; }
+            if (p.getHealth() >= 16) return end(c, h);
+            if (p.getFoodData().getFoodLevel() < 20 && count(c, Skills::food) > 0) eat = new Eat();
+            return Status.BUSY;
+        }
+    }
     /** Beste wapen in de hotbar: zwaard, anders bijl, anders wat ik vasthoud. */
     static int weapon(Minecraft c) {
         var inv = c.player.getInventory(); int best = -1; double bs = 0;
@@ -3453,17 +3486,17 @@ final class Skills {
         public void reset() { ticks = 0; calm = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (++ticks > 20 * 40) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
             LivingEntity best = null; double bd = 1e9;
-            for (var e : attackers(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
+            for (var e : threats(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
             if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
             look(c, best.getBoundingBox().getCenter(), 4);
             if (bd > 3.0 * 3.0) {
-                // Een schutter komt niet naar mij toe: erheen als dat veilig kan. Lukt het na 6 s niet, dan door met het werk.
-                boolean go = best instanceof net.minecraft.world.entity.monster.RangedAttackMob && p.onGround() && Math.abs(best.getY() - p.getY()) < 1.5 && !World.hot(c.level, p.blockPosition()) && !World.hot(c.level, best.blockPosition());
+                // Komt hij niet naar mij toe (een schutter, of een zombie die iets anders zoekt): erheen als dat veilig kan. Lukt het na 6 s niet, dan door met het werk.
+                boolean go = !(best instanceof net.minecraft.world.entity.monster.Creeper) && (best instanceof net.minecraft.world.entity.monster.RangedAttackMob || far > 30) && p.onGround() && Math.abs(best.getY() - p.getY()) < 1.5 && !World.hot(c.level, p.blockPosition()) && !World.hot(c.level, best.blockPosition());
                 h.hold(c, Hands.Key.VOORUIT, go);
                 if (++far > 120) { h.hold(c, Hands.Key.VOORUIT, false); quiet = System.currentTimeMillis() + 15_000; return Status.done(""); }
                 return Status.BUSY;

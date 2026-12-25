@@ -604,8 +604,15 @@ public final class Brain {
         if (p != null && c.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) { c.gui.setScreen(null); return; }
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
-        // Weinig levens: stoppen, behalve als ik nog word aangevallen. Dan verdedig ik me eerst, want stilstaan is erger.
-        if (p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.attackers(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
+        // Weinig levens of een creeper: weg van de mobs, eten en daarna verder. Alleen stoppen als dat net niet hielp.
+        boolean fleeing = extra.peek() instanceof Skills.Flee;
+        if (!fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && c.gui.screen() == null && System.currentTimeMillis() - Skills.Flee.ended > 5000) {
+            var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
+            if (Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+                Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); extra.push(new Skills.Flee()); fleeing = true;
+            }
+        }
+        if (!fleeing && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
 
         // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
         // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
@@ -653,14 +660,18 @@ public final class Brain {
         Hands.fallback(c);
 
         // Bijzaken: mobs die mij aanvallen eerst verjagen (timon 23-12: hij werd aangevallen en deed niets terug).
-        if (!(extra.peek() instanceof Skills.Defend) && defendWait-- <= 0) {
+        if (!(extra.peek() instanceof Skills.Defend) && !(extra.peek() instanceof Skills.Flee) && defendWait-- <= 0) {
             defendWait = 5;
             // Vlak bij lava eerder reageren: een klap duwt mij er zo in. Dan eerst een stuk van de lava af en daar vechten.
             boolean edge = p.onGround() && World.hot(c.level, p.blockPosition());
             boolean flying = Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null; // vliegend ben ik ze zo kwijt
             // Net gevochten en niet opnieuw geraakt: 5 s doorwerken (gezien 25-12: 3 keer onderbroken in 15 s).
             boolean rest = System.currentTimeMillis() - Skills.Defend.ended < 5000 && p.hurtTime == 0;
-            var a = flying || rest || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : Skills.attackers(c, edge ? 10 : 5);
+            // In een farm staan altijd mobs: daar alleen terugslaan als ik echt geraakt word.
+            var doing = extra.peek() != null ? extra.peek() : task;
+            boolean farm = p.hurtTime == 0 && (doing instanceof Skills.UseSpot || doing instanceof Skills.Repair || doing != null && doing.titel().contains("farm")
+                || memory != null && memory.places().entrySet().stream().anyMatch(e -> e.getValue().dim().equals(dim) && e.getKey().toLowerCase(Locale.ROOT).contains("farm") && p.blockPosition().distSqr(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z())) < 32 * 32));
+            var a = flying || rest || farm || System.currentTimeMillis() < Skills.Defend.quiet ? List.<net.minecraft.world.entity.LivingEntity>of() : edge ? Skills.threats(c, 8) : Skills.threats(c, 5);
             if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); extra.push(new Skills.Defend());
                 if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }
@@ -721,7 +732,7 @@ public final class Brain {
         orderTicks++;
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
             orderStill++;
-            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Sleep || stationary(run);
+            boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || stationary(run);
             if (!exempt && stillTicks > 20 * 25) {
                 String why = run.doing();
                 stillTicks = 0;
@@ -734,7 +745,7 @@ public final class Brain {
         if (spinning) {
             spinning = false;
             boolean exempt = run instanceof Skills.Unstuck || run instanceof DigOut || DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
-                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+                || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             if (s.state() == Skills.State.BEZIG && !exempt) {
                 long now = System.currentTimeMillis(); boolean again = now - lastSpinT < 90_000; lastSpinT = now;
                 String why = "Ik draai rondjes zonder op te schieten" + (run.doing().isEmpty() ? "" : " (" + run.doing() + ")") + ".";
@@ -748,16 +759,19 @@ public final class Brain {
         // 90 s: dan pas opgeven (zoals na 25 s stilstand).
         if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck) && !(run instanceof DigOut) && !DigOut.busy() && boxed(c, run)) {
             boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
-                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+                || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             if (!exempt) {
                 var here = c.player.blockPosition();
                 boolean again = lastStuckAt != null && lastStuckAt.distSqr(here) < 4 * 4 && System.currentTimeMillis() - lastStuckT < 90_000;
                 lastStuckAt = here; lastStuckT = System.currentTimeMillis(); anchor = null;
                 String why = "Ik hang al 6 seconden op dezelfde plek" + (run.doing().isEmpty() ? "" : " (" + run.doing() + ")") + ".";
                 note(why + " " + run.titel());
+                // Met opzet diep onder de grond (cobwebs): eerst de gang opnieuw rekenen, niet naar boven (dat kostte 25-12 elke keer 9 minuten).
+                boolean below = Wide.Webs.below(c);
+                if (below && run.unstick(why)) { hands.releaseAll(c); return; }
                 if (!again) { hands.releaseAll(c); run.reset();
                     // Weinig ruimte boven mij: dan zit ik in een gat; zelf een weg naar buiten zoeken of hakken.
-                    boolean pit = Skills.Fly.canFly(c) && !DigOut.hopeless(here) && Skills.Unstuck.headroom(c, here) < 6;
+                    boolean pit = !below && Skills.Fly.canFly(c) && !DigOut.hopeless(here) && Skills.Unstuck.headroom(c, here) < 6;
                     if (pit) Log.d("UITGANG", why);
                     extra.push(pit ? DigOut.best(c) : new Skills.Unstuck()); return; }
                 if (run.unstick(why)) { hands.releaseAll(c); return; }
@@ -769,7 +783,7 @@ public final class Brain {
         if (DigOut.busy()) anchor = null;
         if (s.state() == Skills.State.BEZIG && !(run instanceof Skills.Unstuck)) {
             boolean exempt = DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
-                || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
+                || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run);
             int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
             String why = exempt ? yield.pause(System.currentTimeMillis()) : yield.check(System.currentTimeMillis(), p.getX(), p.getY(), p.getZ(), inv, run.titel(), hands.moving(), hands.holding(Hands.Key.AANVAL));
             if (!why.isEmpty()) {
@@ -838,7 +852,7 @@ public final class Brain {
     private Set<Coach.Act> actsFor(Minecraft c, boolean failed) {
         var out = EnumSet.of(Coach.Act.LOSKOMEN, Coach.Act.OPNIEUW);
         if (!failed) out.add(Coach.Act.ANDERE_PLEK);
-        if (Skills.Fly.canFly(c) && !DigOut.hopeless(c.player.blockPosition())) out.add(Coach.Act.OPEN_RUIMTE);
+        if (Skills.Fly.canFly(c) && !DigOut.hopeless(c.player.blockPosition()) && !Wide.Webs.below(c)) out.add(Coach.Act.OPEN_RUIMTE);
         if (goodAt != null && goodDim.equals(dim) && goodAt.distSqr(c.player.blockPosition()) > 8 * 8) out.add(Coach.Act.TERUG);
         // Bij een lijst nooit de hele lijst opnieuw opbouwen, maar als laatste alleen dit item laten zitten (die kwam eerst nooit aan de beurt).
         if (!failed && task instanceof Gather) { out.add(Coach.Act.OVERSLAAN); out.remove(Coach.Act.OPNIEUW); }
@@ -848,7 +862,7 @@ public final class Brain {
     private String coachTick(Minecraft c, Skills.Task run) {
         long now = System.currentTimeMillis(); collectAdvice();
         boolean skip = !extra.isEmpty() || unsafe(c) || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
-            || run instanceof Skills.Defend || run instanceof Skills.Sleep || run.doing().contains("wacht") || stationary(run);
+            || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || stationary(run);
         if (skip) { watch.pause(now); coachFrom = null; return ""; }
         var p = c.player; int inv = items(c), got = run.gained(c);
         // Weer resultaat? Telt pas vanaf het moment dat de gekozen actie klaar is en de taak zelf weer loopt.

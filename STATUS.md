@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 vechten en cobweb, testronde 3 (nog geen versie)
+
+- Gezien: gevecht "klaar" terwijl er zombies dichtbij stonden (19 naar 7 levens). Oorzaak: een zombie is voor de client maar af en toe "agressief". Nu tellen alle vijandige mobs binnen 8 blokken die hij ziet.
+- Nieuw `Skills.Flee`: bij 9 levens of minder, of een sissende creeper, 24 blokken omhoog, eten, en verder bij 16 levens. De noodstop bij 6 levens komt pas als dat niet hielp.
+- In een farm slaat hij alleen terug als hij geraakt wordt.
+- Cobweb: vast onder de grond betekende altijd "naar de open lucht", dus helemaal omhoog. Tijdens cobwebs rekent hij nu de gang opnieuw. Dit is de vermoedelijke oorzaak; de logregel "via boven" zegt voortaan waarom.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-25 0.15.65.3
 
 0.15.65.2 hakte twee kleine oaks bij de base. Deze versie houdt bomen hakken ver van de base. Nog in het spel te testen.
