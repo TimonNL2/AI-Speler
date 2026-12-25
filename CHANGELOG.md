@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.45
+
+- Nieuw: "@ai verzamel ... in kist X vers los" (of "zonder shulkers"): de lijst gaat los in de kist, zonder shulkerboxes.
+
 ## 0.15.65.44
 
 - Stopt een lijst halverwege (bv. geen shulkerbox te maken), dan gaat hij eerst terug naar de base.

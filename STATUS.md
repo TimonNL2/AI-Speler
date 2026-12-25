@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 00:20, 0.15.65.45
+
+- Veranderd: lijst "los" in de doelkist. Getest: alleen de parser (Tests). In het spel nog testen.
+
 ## 2026-12-26 00:05, 0.15.65.44
 
 - Veranderd: terug naar de base bij stoppen.
