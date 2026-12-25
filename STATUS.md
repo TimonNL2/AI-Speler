@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-25 23:55, 0.15.65.43
+
+- Veranderd: zie CHANGELOG (schapen zoeken, netherreis voor de hele lijst, onbereikbare kist).
+- Getest in het spel op .42 (test16): 83/84 items in één opdracht, 37 min; schapen scheren werkt. Open: vals "inventaris vol" bij het laatste bed, sugar cane traag. Niet getest: alles van .43.
+
 ## 2026-12-25 23:15, 0.15.65.42
 
 - Veranderd: zie CHANGELOG (schapen scheren, werkbank in de lucht, portaal na weglokken, leather).

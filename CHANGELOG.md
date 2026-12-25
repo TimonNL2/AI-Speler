@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.43
+
+- Schapen: alleen naar grasland waar echt een schaap te zien is (eerst 28 van 31 keer voor niets), langer kijken bij aankomst.
+- Leather en andere spullen uit je netherkisten: voor de hele lijst in één reis.
+- Een kist waar hij twee keer niet bij kwam telt niet meer als voorraad (de paper-kist).
+
 ## 0.15.65.42
 
 - Wool: wilde schapen scheren met de shears (nieuw: Sheep), white wool niet meer uit string als er geen string is.
