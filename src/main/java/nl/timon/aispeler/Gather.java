@@ -1625,13 +1625,22 @@ final class Gather implements Skills.Task {
         return n;
     }
     /** De volgende plek in een rij kisten naast het beginpunt: om de twee blokken (zodat ze geen dubbele kist worden). */
+    /** Vaste plek voor alles wat ik neerzet (timon 25-12: "zorg ervoor dat hij alle kisten netjes op een rij maakt en niet zo
+     * random"): een plek "kistenrij" als je die noemde, anders je base1 (als die binnen 100 blokken van het begin ligt), anders
+     * het beginpunt. Elke opdracht vult dezelfde rijen verder, in één richting. */
+    private BlockPos rowOrigin() {
+        for (var n : List.of("kistenrij", "kisten rij", "werkplek", "materials rij")) { var p = memory.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
+        var h = home();
+        if (h != null && base != null && h.distSqr(base) < 100 * 100) return h.offset(0, 0, 6);
+        return base;
+    }
     private BlockPos spot(Minecraft c) {
-        var lvl = c.level;
-        for (int row = 0; row < 6; row++)
+        var lvl = c.level; var origin = rowOrigin();
+        for (int row = 0; row < 8; row++)
             for (int k = 0; k < 16; k++) {
-                int dx = (k % 2 == 0 ? 1 : -1) * (k / 2) * 2; // vanaf het midden naar buiten, niet eerst 15 blokken opzij
+                int dx = k * 2; // netjes op een rij, steeds één blok ertussen
                 for (int dy : new int[] { 0, 1, -1 }) {
-                    var p = base.offset(dx, dy, 3 + row * 3);
+                    var p = origin.offset(dx, dy, row * 3);
                     if (ours.contains(p) || badSpots.contains(p)) continue;
                     var st = lvl.getBlockState(p);
                     if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
