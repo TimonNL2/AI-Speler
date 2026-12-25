@@ -1732,6 +1732,7 @@ final class Resources {
         static boolean builtId(String id) {
             return !NATURAL.contains(id) && id.matches(".*(planks|glass|brick|wool|concrete|terracotta|_slab|_stairs|_wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain|_block)$|.*(planks|glass|brick|wool|concrete|terracotta|slab|stairs|wall|fence|door|rail|redstone|hopper|piston|chest|barrel|furnace|torch|lantern|carpet|bed|sign|trapdoor|smooth_|polished_|chiseled_|cut_|shulker|crafting|observer|dispenser|dropper|lamp|campfire|ladder|scaffold|bars|chain).*");
         }
+        static boolean builtAt(net.minecraft.world.level.Level lvl, BlockPos q) { return BUILT.computeIfAbsent(World.id(lvl.getBlockState(q)), Dig::builtId); }
         static boolean built(net.minecraft.world.level.Level lvl, BlockPos p) {
             for (var q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) {
                 String id = World.id(lvl.getBlockState(q));

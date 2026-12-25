@@ -29,6 +29,7 @@ final class Kennis {
         new Regel("debris netherite scrap ancient", "Ancient debris zit het meest rond y 15. Graaf gangen met een dak en laat waardevolle eigen gear in een chest achter voordat ik ga."),
         new Regel("vol inventaris ruimte opslag", "Is de inventaris vol, gooi dan steen- en netherrackpuin weg of leg weg wat niet bij de opdracht hoort. Gereedschap en eten blijven bij me."),
         new Regel("mobs zombie skeleton creeper vechten levens vluchten village dorp", "Bij 9 levens of minder, of bij een creeper die sist, vlieg ik omhoog buiten bereik, eet ik en ga ik pas verder met 16 levens. Anders vecht ik door tot er geen mobs meer dichtbij zijn."),
+        new Regel("creeper smelter base kist wachten nacht ontploffen gebouw", "Een creeper binnen 12 blokken bij iets gebouwds lok ik weg naar open grond en daar val ik hem aan. Nooit stil blijven wachten met een creeper in de buurt."),
         new Regel("nacht slapen mobs phantom levens", "Slaap 's nachts eerst als er een bed bij de basis is. Bij weinig levens eerst eten en weg van de mobs."));
 
     /** De regels die het best passen, hooguit max. Zonder overeenkomst: niets. */
