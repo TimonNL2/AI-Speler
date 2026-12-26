@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 08:05, 0.15.65.68
+
+- Veranderd: makeDouble zonder verplichte loopstap, Quarry-opruimen bij <10 vrij. Getest op .65/.67: terug na repareren volledig zelf (6 min), opslaan onderweg. Niet getest: .68.
+
 ## 2026-12-26 07:55, 0.15.65.67
 
 - Veranderd: emptyShulkers ook in eigen testkisten (Brain.botTest), iron blocks uitgesloten. Niet getest in het spel.

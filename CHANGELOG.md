@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.68
+
+- Dubbele kist maken: hij hoeft niet eerst precies twee blokken voor de kist te staan (dat pad faalde elke keer, dus de kist bleef enkel).
+- Mijnen: alleen eerst de inventaris leeg als er minder dan 10 vakken vrij zijn.
+
 ## 0.15.65.67
 
 - Bijna lege shulkers leegmaken: ook in de eigen testkisten van de bot (test..., t8-t13, ai test); een shulker met iron blocks blijft altijd heel.
