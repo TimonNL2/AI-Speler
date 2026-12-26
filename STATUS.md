@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 06:20, 0.15.65.59
+
+- Veranderd: Quarry Descend landt naast het gat en loopt erin. Getest op .58: centreren vliegend schoot heen en weer. Niet getest: .59.
+
 ## 2026-12-26 06:10, 0.15.65.58
 
 - Veranderd: Quarry Descend centreert precies. Getest op .57: schacht teruggevonden, inventaris eerst leeg; hing op de rand. Niet getest: .58.

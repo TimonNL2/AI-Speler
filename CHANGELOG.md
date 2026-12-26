@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.59
+
+- Mijnen: terug de schacht in zoals een speler: naast het gat landen, erin lopen en vallen (de valbeveiliging zet vliegen aan), en in de schacht vliegend met sneak omlaag. Vliegend centreren boven een gat van 1 blok lukte niet (hij schoot heen en weer).
+
 ## 0.15.65.58
 
 - Mijnen: door de schacht omlaag gaat hij eerst precies midden boven het gat hangen (binnen 0,12 blok, eerst afremmen); op .57 hing hij 0,3 ernaast op de rand.
