@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 17:15, 0.15.65.93
+
+- Veranderd: Brain.coachTick heeft een algemene waakhond (180 s zonder verandering heft de skip op, log "MEEKIJKEN 3 min niets veranderd"). Niet getest: .93; in het spel nagaan dat MEEKIJKEN echt ingrijpt.
+
 ## 2026-12-26 16:30, 0.15.65.92
 
 - Veranderd: Stations.Smelt faalt na 180 s zonder voortgang; Brain.coachTick slaat een stilstaande oven (Smelt.stalled, 120 s) niet meer over. Gezien: twee keer vast op een gewone furnace, Coach keek niet mee (stationary-skip). Niet getest: .92.

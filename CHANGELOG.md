@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.93
+
+- Meekijken: verandert er 3 minuten niets aan zijn tas, plek of opbrengst, dan kijkt jouw AI toch mee en grijpt in, ook bij ovens, wachten of een open scherm. Bij vechten, vluchten, eten en slapen niet.
+
 ## 0.15.65.92
 
 - Oven: geeft een gewone furnace 3 minuten niets (ook als hij er niet bij komt), dan stopt hij ermee en gaat de opdracht verder.
