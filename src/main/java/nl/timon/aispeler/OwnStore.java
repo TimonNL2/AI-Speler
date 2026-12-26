@@ -44,6 +44,12 @@ final class OwnStore implements Skills.Task {
         out.sort(Comparator.comparingDouble(q -> q.distSqr(c.player.blockPosition())));
         return out;
     }
+    /** Koos je een andere base, dan tellen kisten ver daarvandaan niet mee: bij de nieuwe base komt een eigen opslag. */
+    private boolean moved(BlockPos at) {
+        var h = asked == null && Memory.current.homeSet(b.dim()) ? b.home() : null;
+        return h != null && Math.hypot(at.getX() - h.getX(), at.getZ() - h.getZ()) > Memory.BASE_BEREIK;
+    }
+    private List<BlockPos> here(Minecraft c) { var l = boxes(b, c); l.removeIf(this::moved); return l; }
     private void start(String k, Skills.Task t) { key = k; sub = t; Log.d("EIGENKIST", k); }
     private int left(Minecraft c) { return what == null ? 0 : Skills.count(c, what); }
     public Skills.Status tick(Minecraft c, Hands h) {
@@ -55,9 +61,10 @@ final class OwnStore implements Skills.Task {
             else if (key.equals("neerleggen") && left(c) >= before) full.add(box); // er ging niets in: vol
             return Skills.Status.BUSY;
         }
-        var all = boxes(b, c); var g = Memory.current.ownStore(b.dim());
+        var all = here(c); var g = Memory.current.ownStore(b.dim());
+        if (g != null && moved(new BlockPos(g[0], g[1], g[2]))) g = null; // de rijen van mijn vorige base
         int have = whole(c, g, all);
-        if (all.isEmpty() && have > 0) all = boxes(b, c); // labels net hersteld
+        if (all.isEmpty() && have > 0) all = here(c); // labels net hersteld
         if (what == null ? !look && have >= want : left(c) == 0) return Skills.Status.done(what != null || all.isEmpty() ? "" : "Mijn eigen opslag staat er: " + have + " dubbele kisten bij " + all.getFirst().toShortString() + ".");
         all.removeIf(q -> full.stream().anyMatch(f -> f.closerThan(q, 1.5)));
         if (what != null && !all.isEmpty()) {

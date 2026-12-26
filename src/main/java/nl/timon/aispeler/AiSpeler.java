@@ -976,7 +976,7 @@ public final class AiSpeler implements ClientModInitializer {
         String[] w = kort != null ? new String[] { kort.equals("hoek wis") ? "hoek" : kort } : Gesprek.beheer(text) ? low.strip().split("\\s+", 2) : new String[] { "(gesprek)" };
         String arg = "hoek wis".equals(kort) ? "wis" : w.length > 1 ? text.strip().split("\\s+", 2)[1] : "";
         switch (w[0]) {
-            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
+            case "", "hulp", "help" -> tell("Zeg in gewone taal wat ik moet doen, bijvoorbeeld \"" + prefix() + " hak 64 stammen\". Verder: stop, pauze, verder, overslaan, ja, nee, \"dit is mijn nieuwe base\", \"ik ga naar <plek> (voor ...), kijk je mee\", \"ik ga <klus>\", klaar, onthoud <naam>, vergeet <naam>, \"onthoud dat ...\" (uitleg), uitleg, vergeet uitleg <nr>, plekken, hoek, opname aan/uit/weg, server toestaan/weigeren, status.");
             case "stop" -> { rij.wis(); stopAll(c, "Gestopt."); }
             case "pauze" -> brain.pause("Gepauzeerd. Zeg \"" + prefix() + " verder\" om door te gaan.");
             case "verder" -> {
@@ -997,6 +997,7 @@ public final class AiSpeler implements ClientModInitializer {
             case "nee" -> { if (pendingPlan != null) { pendingPlan = null; straks = null; tell("Oké, niet uitgevoerd."); if (agent != null) { agent = null; tell("Ik stop met dit doel."); } } }
             case "onthoud" -> {
                 if (arg.isBlank()) { tell("Zeg \"" + prefix() + " onthoud <naam>\"."); return; }
+                if (baseOrder(c, arg)) return;
                 // "onthoud birch op -1960 70 -2499": een plek op afstand (bv. een biome van Chunkbase), zonder er te staan.
                 var far = java.util.regex.Pattern.compile("(?i)^(.+?)\\s+(?:op|bij)\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(arg.strip());
                 if (far.matches()) {
@@ -1055,10 +1056,37 @@ public final class AiSpeler implements ClientModInitializer {
         }
     }
 
+    /** "dit is mijn nieuwe base": vanaf nu werk ik daar (kistenrij, eigen opslag, afleveren). Zo is er niets vast aan één base of server. */
+    private boolean baseOrder(Minecraft c, String text) {
+        try {
+            var o = Plan.baseOrder(text); if (o == null) return false;
+            String dim = c.level.dimension().identifier().toString(), n = o.naam();
+            if (o.vraag()) {
+                String h = memory.homeName(dim); var p = h == null ? null : memory.place(h);
+                tell(p == null ? "Ik ken hier nog geen base. Ga er staan en zeg \"" + prefix() + " dit is mijn nieuwe base\"." : "Je base is " + h + " op " + p.x() + " " + p.y() + " " + p.z() + ".");
+                return true;
+            }
+            if (o.bekend()) {
+                var p = memory.place(n);
+                if (p == null) { tell("De plek " + n + " ken ik niet. Ga er staan en zeg \"" + prefix() + " dit is mijn nieuwe base\"."); return true; }
+                if (!p.dim().equals(dim)) { tell(n + " ligt in een andere dimensie (" + p.dim().replace("minecraft:", "") + "). Zeg het daar nog eens."); return true; }
+            } else {
+                var me = c.player.blockPosition();
+                int x = o.plek() == null ? me.getX() : o.plek().x(), y = o.plek() == null ? me.getY() : o.plek().y(), z = o.plek() == null ? me.getZ() : o.plek().z();
+                if (n == null) n = memory.baseName(dim, x, y, z);
+                memory.remember(n, dim, x, y, z, System.currentTimeMillis());
+            }
+            memory.chooseHome(n); saveMemory(false);
+            var p = memory.place(n);
+            tell("Je base is nu " + n + " op " + p.x() + " " + p.y() + " " + p.z() + ". Nieuwe kisten en mijn eigen opslag komen voortaan daar; wat ik van andere plekken weet, blijft bewaard.");
+        } catch (IllegalArgumentException e) { tell(e.getMessage()); }
+        return true;
+    }
     private void plan(Minecraft c, String text, String source) {
         // Een nieuwe opdracht van jou: dan is het meekijken voorbij (wat ik zag wordt opgeslagen), en ga ik aan de slag.
         if (watchOnly()) { tell("Ik stop met meekijken en ga aan de slag."); endWatch(); }
         if (!allowed()) { tell("AI-opdrachten staan uit op deze server. Zeg \"" + prefix() + " server toestaan\" als bots hier mogen."); return; }
+        if (lastQuestion == null && baseOrder(c, text)) return; // alleen onthouden, dus ook tijdens een klus
         tekstNu = text;
         if (thinking != null) { if (nogTeDoen.size() < 8) nogTeDoen.addLast(new String[] { text, source }); return; } // hij typte door: straks op volgorde
         // Een losse, duidelijke opdracht herken ik meteen, zonder taalmodel. Een gesprek, of iets nieuws terwijl er al iets loopt, niet.

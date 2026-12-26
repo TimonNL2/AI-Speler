@@ -758,6 +758,29 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         };
     }
 
+    /** "dit is mijn nieuwe base": naam (of null), plek (null: waar je staat), en of je een bekende plek kiest of het alleen vraagt. */
+    record BaseOrder(String naam, Pos plek, boolean bekend, boolean vraag) {}
+    static BaseOrder baseOrder(String text) {
+        String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " ").replaceFirst("^(?:vanaf nu|voortaan) is (dit|hier) ", "$1 is ").replaceFirst("^(?:onthoud(?: dat)?|vanaf nu|voortaan)[:,]? ", "");
+        String b = "(?:base|basis|thuisbasis|thuis|home)(?: ?(?:spot|plek))?", xyz = "-?\\d+[ ,]+-?\\d+[ ,]+-?\\d+";
+        if (t.matches("(?:waar|wat) is (?:mijn|je|jouw|de|onze) " + b)) return new BaseOrder(null, null, false, true);
+        // "dit is (nu) mijn nieuwe base", "x y z wordt mijn base2", "dit als mijn nieuwe base", met eventueel "genaamd eiland".
+        var m = java.util.regex.Pattern.compile("(?:op |bij )?(dit|hier|deze plek|" + xyz + ") (?:is|wordt|als)(?: nu| voortaan)?(?: mijn| onze| de)?( nieuwe)? (" + b + "|(?:base|basis) ?\\d+)(?: nu| voortaan)?(?:,? (?:genaamd|met de naam|en (?:die |hij )?heet) (.+))?").matcher(t);
+        if (m.matches()) {
+            String n = m.group(4) != null ? m.group(4) : m.group(3).matches(".*\\d") ? m.group(3).replace(" ", "") : null;
+            return new BaseOrder(n == null ? null : name(n), coords(m.group(1)), false, false);
+        }
+        // "mijn nieuwe base is hier", "mijn base is op x y z".
+        m = java.util.regex.Pattern.compile("(?:mijn|onze|de)(?: nieuwe)? " + b + " (?:is|wordt)(?: nu| voortaan)? (?:op |bij )?(hier|" + xyz + ")").matcher(t);
+        if (m.matches()) return new BaseOrder(null, coords(m.group(1)), false, false);
+        // Terug naar een bekende: "mijn base is weer base1", "gebruik base1 als base".
+        m = java.util.regex.Pattern.compile("(?:mijn|onze|de) " + b + " is (?:nu )?weer (.+)|gebruik (.+?) (?:weer )?als(?: mijn| onze| de)?(?: nieuwe)? " + b).matcher(t);
+        if (m.matches()) {
+            String n = m.group(1) != null ? m.group(1) : m.group(2);
+            return n.matches("dit|hier|deze plek|" + xyz) ? new BaseOrder(null, coords(n), false, false) : new BaseOrder(name(n), null, true, false);
+        }
+        return null;
+    }
     static String name(String raw) {
         String n = raw.trim().toLowerCase(Locale.ROOT);
         if (!n.matches("[\\p{L}0-9 _.-]{1,28}")) throw new IllegalArgumentException("Gebruik een korte naam zonder speciale tekens.");

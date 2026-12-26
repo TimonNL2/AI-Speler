@@ -80,6 +80,7 @@ Opdrachten in de chat:
 
 - `@ai hak bomen tot ik 3 stacks heb`, `@ai ga naar de basis`, `@ai graaf de markering uit`, `@ai haal 32 brood uit de kist`
 - `@ai onthoud basis` (deze plek), `@ai vergeet basis`, `@ai plekken`
+- `@ai dit is mijn nieuwe base` (of `mijn nieuwe base is op x y z`): voortaan werk ik daar. Terug: `@ai mijn base is weer base1`
 - `@ai ik ga naar de xp farm voor mijn tools, kijk je mee` (daarna `@ai hier` als je er bent, of gewoon even blijven staan)
 - `@ai ik ga het water in die minihud box weghalen`, `@ai ik ga die schematic bouwen`, `@ai ik ga dat minen` (daarna `@ai klaar`)
 - `@ai haal het water weg in de minihud box`, `@ai gebruik xp farm`

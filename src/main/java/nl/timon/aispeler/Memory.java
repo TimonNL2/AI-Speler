@@ -26,6 +26,8 @@ final class Memory {
         Map<String, List<String>> enchants = new TreeMap<>();
         /** Per dimensie de hoek en vorm van de eigen opslag van de bot (x, y, z, kisten per rij, rijen). */
         Map<String, int[]> eigenOpslag = new TreeMap<>();
+        /** Per dimensie de naam van de plek die nu je base is ("dit is mijn nieuwe base"). Leeg: afgeleid uit de plekken. */
+        Map<String, String> thuis = new TreeMap<>();
         /** Mijn weg omlaag onder de grond, per speler (zie Crumbs). */
         Map<String, List<int[]>> spoor = new TreeMap<>();
         /** Vuur dat niet uitging of waar ik in brand vloog, per dimensie: x, y, z, straal, dag (zie Resources.Dig). */
@@ -261,10 +263,52 @@ final class Memory {
     }
     boolean forget(String name) {
         dirty = true;
+        data.thuis.values().removeIf(name::equals);
         boolean any = data.spots.remove(name) != null | data.paden.remove(name) != null | data.doelen.remove(name) != null;
         return data.plekken.remove(name) != null || any;
     }
     Place place(String name) { return data.plekken.get(name); }
+
+    // --- base ---
+    private static final List<String> BASES = List.of("base1", "base", "basis", "thuis", "home");
+    static final int BASE_BEREIK = 200, RIJ_BEREIK = 128;
+    /** Koos de speler zelf een base in deze dimensie ("dit is mijn nieuwe base")? */
+    boolean homeSet(String dim) { var p = data.plekken.get(data.thuis.getOrDefault(dim, "")); return p != null && p.dim().equals(dim); }
+    /** De naam van de base in deze dimensie: de gekozen base, anders een plek die zo heet, anders een naam waar het in zit; null als ik er geen ken. */
+    String homeName(String dim) {
+        if (homeSet(dim)) return data.thuis.get(dim);
+        for (var n : BASES) { var p = data.plekken.get(n); if (p != null && p.dim().equals(dim)) return n; }
+        for (var w : List.of("base1", "base", "basis", "thuis")) for (var e : data.plekken.entrySet()) {
+            String n = e.getKey().toLowerCase(java.util.Locale.ROOT);
+            if (n.contains(w) && !n.startsWith("niet aanraken") && e.getValue().dim().equals(dim)) return e.getKey();
+        }
+        return null;
+    }
+    Place home(String dim) { var n = homeName(dim); return n == null ? null : data.plekken.get(n); }
+    /** Vanaf nu is deze bekende plek de base in zijn dimensie. */
+    void chooseHome(String name) { var p = data.plekken.get(name); if (p != null) { data.thuis.put(p.dim(), name); dirty = true; } }
+    /** Naam voor een base op deze plek: die van een base die hier al ligt (binnen 32 blokken), anders de eerste vrije. */
+    String baseName(String dim, int x, int y, int z) {
+        boolean any = false;
+        for (var e : data.plekken.entrySet()) {
+            if (!e.getKey().matches("(?:base|basis|thuis|home) ?\\d*")) continue;
+            any = true;
+            if (near(e.getValue(), dim, x, z, 32)) return e.getKey();
+        }
+        for (int i = any ? 2 : 1; ; i++) if (!data.plekken.containsKey("base" + i)) return "base" + i;
+    }
+    private static boolean near(Place p, String dim, int x, int z, int within) { return p.dim().equals(dim) && Math.hypot(p.x() - x, p.z() - z) <= within; }
+    /** De kistenrij: bij een zelf gekozen base alleen een rij in de buurt daarvan, zodat de rij van een oude base niet meer meedoet. */
+    Place row(String dim) {
+        var h = homeSet(dim) ? home(dim) : null;
+        for (var n : List.of("kistenrij", "kisten rij", "werkplek", "materials rij")) for (var e : data.plekken.entrySet()) {
+            var p = e.getValue();
+            if (h == null ? e.getKey().equals(n) && p.dim().equals(dim) : e.getKey().matches(n + "(?: \\d+)?") && near(p, dim, h.x(), h.z(), RIJ_BEREIK)) return p;
+        }
+        return null;
+    }
+    /** Vrije naam voor een nieuwe kistenrij; de rij van een andere base blijft staan. */
+    String rowName() { if (!data.plekken.containsKey("kistenrij")) return "kistenrij"; for (int i = 2; ; i++) if (!data.plekken.containsKey("kistenrij " + i)) return "kistenrij " + i; }
     Map<String, Place> places() { return Collections.unmodifiableMap(data.plekken); }
     String nearestPlace(String dim, int x, int z, int within) {
         String best = null; long bd = (long) within * within;
@@ -645,6 +689,7 @@ final class Memory {
                 // Gezien 25-12: deze werden wel opgeslagen maar nooit ingelezen, dus na een herstart was hij zijn eigen opslag, eigen
                 // gear en weg naar buiten kwijt. Een nieuw veld in Data hoort hier ook bij (Tests controleert dat).
                 if (d.enchants != null) m.data.enchants.putAll(d.enchants);
+                if (d.thuis != null) m.data.thuis.putAll(d.thuis);
                 if (d.eigenOpslag != null) m.data.eigenOpslag.putAll(d.eigenOpslag);
                 if (d.spoor != null) m.data.spoor.putAll(d.spoor);
                 if (d.vuur != null) m.data.vuur.putAll(d.vuur);

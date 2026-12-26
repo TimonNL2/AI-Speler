@@ -1425,8 +1425,8 @@ public final class Brain {
         st.labelOf = pos -> memory == null ? "opslag" : storeLabel(c, pos);
         return st;
     }
-    /** De base waar ik een set aflever: de plek "base1", anders iets met "base", anders de plek van je kisten hier. */
-    BlockPos home() { var p = placeLike("base1"); return p != null ? p : placeLike("base", "basis", "thuis"); }
+    /** De base in deze wereld: de base die je koos ("dit is mijn nieuwe base"), anders een plek die zo heet. */
+    BlockPos home() { var p = memory == null ? null : memory.home(dim); return p == null ? null : new BlockPos(p.x(), p.y(), p.z()); }
     String dim() { return dim; }
     /** Enchanted books in timons kisten bij de base (dichtbij eerst), dus niet in mijn eigen opslag. */
     List<BlockPos> hisBooks(Minecraft c) {
@@ -1545,12 +1545,18 @@ public final class Brain {
         return ow && !here;
     }
     BlockPos placeLike(String... words) {
+        // Bij een zelf gekozen base de plek die daar het dichtst bij ligt (de handelshal van de nieuwe base, niet die van de oude).
+        var near = memory.homeSet(dim) ? home() : null; BlockPos best = null;
         for (var e : memory.places().entrySet()) {
             String n = e.getKey().toLowerCase(Locale.ROOT);
             if (!e.getValue().dim().equals(dim)) continue;
-            for (var w : words) if (n.contains(w)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+            for (var w : words) if (n.contains(w)) {
+                var at = new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
+                if (near == null) return at;
+                if (best == null || at.distSqr(near) < best.distSqr(near)) best = at;
+            }
         }
-        return null;
+        return best;
     }
     record Source(BlockPos getKey, int getValue, boolean shulker) {}
     /** Kisten (en shulkers in kisten) met dit item, dichtstbijzijnde eerst. Losse items vóór die in een shulker. */
@@ -2058,7 +2064,7 @@ public final class Brain {
             case Plan.Opruimen o -> storeTask(c);
             // Eerst naar base1: van ver weg ziet hij daar geen shulkers of vlakke grond (gezien 25-12 vanaf de xp farm: "0 shulkers").
             case Plan.BaseOpruimen o when home() != null && c.player.blockPosition().distSqr(home()) > 48 * 48 ->
-                new Skills.Seq(List.of(Skills.travel(c, home(), "base1"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
+                new Skills.Seq(List.of(Skills.travel(c, home(), "je base"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());

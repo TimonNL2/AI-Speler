@@ -466,11 +466,8 @@ final class Gather implements Skills.Task {
      * in een veld begon zette de shulker daar neer. */
     private Skills.Task homeTrip; private boolean homed, stopHome, clearedAtStart; private String stopWhy;
     private BlockPos home() {
-        for (var n : List.of("base1", "base", "basis", "thuis", "home")) {
-            var p = memory.place(n);
-            if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z());
-        }
-        return null;
+        var p = memory.home(dim);
+        return p == null ? null : new BlockPos(p.x(), p.y(), p.z());
     }
     public Skills.Status tick(Minecraft c, Hands h) {
         boolean here = c.level.dimension().identifier().toString().equals(dim);
@@ -1813,7 +1810,7 @@ final class Gather implements Skills.Task {
      * random"): een plek "kistenrij" als je die noemde, anders je base1 (als die binnen 100 blokken van het begin ligt), anders
      * het beginpunt. Elke opdracht vult dezelfde rijen verder, in één richting. */
     private BlockPos rowOrigin() {
-        for (var n : List.of("kistenrij", "kisten rij", "werkplek", "materials rij")) { var p = memory.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
+        var p = memory.row(dim); if (p != null) return new BlockPos(p.x(), p.y(), p.z());
         var h = home();
         if (h != null && base != null && h.distSqr(base) < 100 * 100) { var o = Tidy.origin(memory, dim, h); if (o != null) return o; }
         return base;

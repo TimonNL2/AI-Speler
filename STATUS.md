@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 Van base wisselen met één zin (nog geen versie)
+
+- "@ai dit is mijn nieuwe base" (ook "... genaamd eiland", "mijn nieuwe base is op x y z", "mijn base is weer base1", "waar is mijn base"). Werkt zonder taalmodel en ook tijdens een klus; de keuze staat per dimensie in het geheugen van die server.
+- Alles wat de base opzoekt gebruikt nu `Memory.home`. Zonder keuze blijft het zoals het was: base1, base, basis, thuis.
+- Bij een gekozen base telt alleen een kistenrij binnen 128 blokken en eigen opslag binnen 200 blokken daarvan. Anders komt er een nieuwe bij die base; de oude blijft bekend.
+- Van meerdere handelsplekken kiest hij de dichtste bij de gekozen base.
+- Getest: bouw en controles, nog niet in het spel.
+
 ## 2026-12-26 04:00, 0.15.65.51
 
 - Veranderd: bookshelves kopen. Niet getest in het spel.

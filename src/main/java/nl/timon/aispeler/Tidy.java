@@ -15,16 +15,16 @@ final class Tidy {
     /** Vaste kistenrij: de plek "kistenrij" als die er is; anders zoek ik bij base1 een vlak, leeg stuk gewone grond van 17 bij 8
      * en onthoud dat als "kistenrij" (gezien 25-12: 6 blokken van base1 lag een strook met hekken, logs en kisten; mikken lukte niet). */
     static BlockPos origin(Memory mem, String dim, BlockPos home) {
-        for (var n : List.of("kistenrij", "kisten rij", "werkplek")) { var p = mem.place(n); if (p != null && p.dim().equals(dim)) return new BlockPos(p.x(), p.y(), p.z()); }
+        var p = mem.row(dim); if (p != null) return new BlockPos(p.x(), p.y(), p.z());
         if (home == null) return null;
         var c = Minecraft.getInstance();
         var found = findRow(c, home);
         if (found != null) {
-            mem.remember("kistenrij", dim, found.getX(), found.getY(), found.getZ(), System.currentTimeMillis());
+            mem.remember(mem.rowName(), dim, found.getX(), found.getY(), found.getZ(), System.currentTimeMillis());
             Log.d("OPRUIMEN", "kistenrij gekozen op " + found.toShortString());
             return found;
         }
-        Log.d("OPRUIMEN", "geen vlak stuk grond voor de kistenrij gevonden bij base1");
+        Log.d("OPRUIMEN", "geen vlak stuk grond voor de kistenrij gevonden bij de base");
         return home.offset(0, 0, 6);
     }
     static int ROW_W = 17, ROW_D = 8;

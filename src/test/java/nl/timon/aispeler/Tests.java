@@ -1475,6 +1475,27 @@ public class Tests {
         ok(Skills.FlyRoute.lostCount(2, 1, 5000) == 3 && Skills.FlyRoute.lostCount(2, 20, 5000) == 1 && Skills.FlyRoute.lostCount(2, 1, 300_000) == 1, "drie keer geen vrije weg op dezelfde plek telt door");
         ok(!Skills.Flee.healed(16, true, 100) && Skills.Flee.healed(19, true, 100) && !Skills.Flee.healed(10, false, 100) && Skills.Flee.healed(10, false, 700), "vluchten duurt tot ik bijna heel ben");
         ok(Brain.lavaDanger(true, false, false) && !Brain.lavaDanger(false, true, false) && Brain.lavaDanger(false, true, true), "brandend zonder lava in de overworld is geen ontsnapping uit lava");
+        // --- base wisselen ---
+        for (var z : List.of("dit is mijn nieuwe base", "Dit is nu mijn base.", "hier is mijn nieuwe base", "mijn nieuwe base is hier", "onthoud dit als mijn nieuwe base", "dit wordt onze basis", "vanaf nu is dit mijn base"))
+            ok(Plan.baseOrder(z) instanceof Plan.BaseOrder o && o.naam() == null && o.plek() == null && !o.bekend() && !o.vraag(), "nieuwe base: " + z);
+        ok(Plan.baseOrder("dit is mijn nieuwe base genaamd eiland").naam().equals("eiland") && Plan.baseOrder("dit is base2").naam().equals("base2"), "nieuwe base met naam");
+        ok(Plan.baseOrder("mijn nieuwe base is op 10 64 -20").plek().equals(new Plan.Pos(10, 64, -20)), "nieuwe base op afstand");
+        ok(Plan.baseOrder("mijn base is weer base1").bekend() && Plan.baseOrder("gebruik eiland als mijn base").naam().equals("eiland"), "terug naar een bekende base");
+        ok(Plan.baseOrder("waar is mijn base?").vraag(), "waar is mijn base");
+        for (var z : List.of("dit is mijn xp farm", "ruim de base op", "ga naar base1", "base1", "bouw een base", "dit als base1 kist")) ok(Plan.baseOrder(z) == null, "geen base-opdracht: " + z);
+        var bm = new Memory(); String ow = "minecraft:overworld";
+        ok(bm.home(ow) == null && bm.baseName(ow, 0, 64, 0).equals("base1"), "zonder base: de eerste heet base1");
+        bm.remember("base1", ow, 0, 64, 0, 1); bm.remember("kistenrij", ow, 20, 64, 0, 1);
+        ok(bm.homeName(ow).equals("base1") && !bm.homeSet(ow) && bm.row(ow).x() == 20, "base1 blijft de base zolang je niets kiest");
+        ok(bm.baseName(ow, 10, 64, 10).equals("base1") && bm.baseName(ow, 5000, 64, 0).equals("base2"), "naam van een nieuwe base");
+        bm.remember("base2", ow, 5000, 64, 0, 1); ok(bm.homeName(ow).equals("base1"), "een plek onthouden wisselt niet van base");
+        bm.chooseHome("base2"); bm = Memory.fromJson(bm.toJson());
+        ok(bm.homeName(ow).equals("base2") && bm.homeSet(ow), "gekozen base ook na een herstart");
+        ok(bm.row(ow) == null && bm.rowName().equals("kistenrij 2"), "de kistenrij van de oude base doet niet mee");
+        bm.remember("kistenrij 2", ow, 5020, 64, 0, 1); ok(bm.row(ow).x() == 5020, "kistenrij bij de nieuwe base");
+        bm.chooseHome("base1"); ok(bm.home(ow).x() == 0 && bm.row(ow).x() == 20, "terug naar base1 met zijn eigen kistenrij");
+        ok(bm.home("minecraft:the_nether") == null, "base geldt per dimensie");
+        bm.chooseHome("base2"); bm.forget("base2"); ok(bm.homeName(ow).equals("base1"), "vergeten base: terug naar base1");
         var shovelOrder = new Plan.GearSet(1, false, false, true, false, true, "minecraft:diamond_shovel", Map.of("minecraft:mending", 1), "1 2 3"); var askedFor = List.<Plan.Step>of(shovelOrder);
         ok(Plan.enlarges(new Plan.GearSet(1, true, true, false, false, true), askedFor) && !Plan.enlarges(shovelOrder, askedFor) && Plan.enlarges(new Plan.Maak("diamond_pickaxe", 1), askedFor)
             && !Plan.enlarges(new Plan.Maak("crafting_table", 1), askedFor) && Plan.enlarges(new Plan.Mijn("diamond", 70), askedFor), "noodplan: maakt de opdracht nooit groter");
