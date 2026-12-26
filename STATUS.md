@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 04:30, 0.15.65.53
+
+- Veranderd: Quarry (deepslate per chunk), shulkers leegmaken. Niet getest in het spel; let op log MIJN en VERPLAATST.
+
 ## 2026-12-26 04:15, 0.15.65.52
 
 - Veranderd: farm-opdracht, base wisselen met één zin. Getest: parser (Tests). In het spel nog testen.

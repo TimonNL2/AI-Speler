@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.53
+
+- "@ai farm 200000 cobbled_deepslate in kist deepslate": per chunk uitmijnen, van y 0 omlaag in lagen van drie tot één laag boven de bedrock. Niet bij een deep dark, je bases of iets gebouwds. Alleen cobbled deepslate, diamonds en lapis houden; mijnpuin gooit hij weg. Bij een volle inventaris naar huis: in shulkers, die in dubbele kisten met het label, en terug. Voortgang in aispeler/mijn.txt.
+- Geen lege shulker: hij maakt bijna lege shulkers (hooguit 3 stapels) in kisten bij de base leeg; de inhoud gaat naar de opslag. Wat waar heen ging staat in aispeler/verplaatst.txt.
+
 ## 0.15.65.52
 
 - Nieuw: "@ai farm 200000 cobbled_deepslate in kist deepslate": hij mijnt in rondes van 1728, vers uit de wereld, en legt het los in kisten met dat label (nieuwe kisten zet hij zelf neer). Na elke ronde zegt hij hoeveel per uur.
