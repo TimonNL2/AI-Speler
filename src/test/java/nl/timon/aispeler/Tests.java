@@ -232,6 +232,7 @@ public class Tests {
         ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
         ok(!Quarry.playerBlock("minecraft:redstone_ore") && !Quarry.playerBlock("minecraft:deepslate_redstone_ore") && !Quarry.playerBlock("minecraft:rail") && !Quarry.playerBlock("minecraft:smooth_basalt") && Quarry.playerBlock("minecraft:chest") && Quarry.playerBlock("minecraft:white_wool"), "mijn: ores en mineshafts zijn niet gebouwd");
         ok(!Brain.inside("gray_shulker_box|dispenser=1").contains("shulker_box") && Brain.inside("white|wither_rose=3").contains("wither_rose"), "leegmaken: alleen de inhoud telt, niet de kleur van de shulker");
+        ok(Brain.botTest("test9") && Brain.botTest("t12") && Brain.botTest("ai test") && !Brain.botTest("materials") && !Brain.botTest("slime farm") && !Brain.botTest("pumpkin 2x2"), "leegmaken: alleen eigen testkisten");
         var fm = Plan.quickFarm("farm 200000 cobbled_deepslate in kist deepslate");
         ok(fm != null && fm.total() == 200000 && fm.item().equals("cobbled_deepslate") && fm.kist().equals("deepslate"), "farm-opdracht");
         var fm2 = Plan.quickFarm("farm cobbled deepslate");

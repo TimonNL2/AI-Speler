@@ -1217,6 +1217,8 @@ public final class Brain {
      * shulkers op niet aanraken, met wither roses, in een doelkist of verboden kist. Wat waar heen ging: log VERPLAATST en
      * aispeler/verplaatst.txt. Null als er geen is. */
     /** De inhoud van een shulkerafdruk, zonder de kleur ervoor ("gray_shulker_box|dispenser=1" → "dispenser=1"). */
+    /** Mijn eigen testkisten (test..., t8, ai test): restjes van testlijsten; de bijna lege shulkers daarin mag ik leegmaken (26-12). */
+    static boolean botTest(String label) { return label != null && label.strip().toLowerCase(Locale.ROOT).matches("test.*|t\\d+|ai test"); }
     static String inside(String print) { int i = print.indexOf('|'); return i < 0 ? print : print.substring(i + 1); }
     Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
         var base = home(); if (base == null || memory == null) { Log.d("LEEGMAKEN", "geen base bekend"); return null; }
@@ -1232,12 +1234,13 @@ public final class Brain {
             else if (Shulkers.empty(r.print())) no = "al leeg";
             else if (memory.shulkerOff(r.id())) no = "niet aanraken (shulker)";
             else if (inside(r.print()).contains("wither_rose") || inside(r.print()).contains("shulker_box")) no = "wither rose/shulker erin";
-            else if (lb != null && !lb.isBlank() && !lb.equalsIgnoreCase("opslag")) no = "kist met label (" + lb + ")"; // alleen oude shulkers in gewone kisten, nooit in sets als "slime farm" of "materials"
+            else if (inside(r.print()).contains("iron_block")) no = "iron blocks (blijft)";
+            else if (lb != null && !lb.isBlank() && !lb.equalsIgnoreCase("opslag") && !botTest(lb)) no = "kist met label (" + lb + ")"; // alleen oude shulkers in gewone kisten en mijn eigen testkisten, nooit in sets als "slime farm" of "materials"
             else if (pos.distSqr(base) > 64 * 64) no = "verder dan 64 van de base";
             else if (ch == null) no = "kist onbekend";
-            else if (!memory.mayTake(ch)) no = "kist mag niet (label " + lb + ")";
+            else if (botTest(lb) ? lb.strip().equalsIgnoreCase(activeTarget) : !memory.mayTake(ch)) no = "kist mag niet (label " + lb + ")";
             else if (memory.forbidden(r.dim(), r.x(), r.y(), r.z()) || storeLabel(c, pos).equals("niet aanraken")) no = "niet-aanraken-plek";
-            else if (lb != null && !lb.isBlank() && memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT))) no = "doelkist";
+            else if (lb != null && !lb.isBlank() && !botTest(lb) && memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT))) no = "doelkist";
             else if (stacks > maxStacks) no = "meer dan " + maxStacks + " stacks";
             if (no != null) { why.merge(no, 1, Integer::sum); if (stacks <= maxStacks && !no.equals("al leeg")) Log.d("LEEGMAKEN", "shulker " + r.id() + " (" + r.print() + ") niet: " + no); continue; }
             picks.add(r);
