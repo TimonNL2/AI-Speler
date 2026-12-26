@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.114
+
+- Shulkerplek: zeg "@ai onthoud shulkerplek" (of "... op x y z"). Binnen 64 blokken daarvan zet hij de shulkers die hij opent en gebruikt daar neer, naast elkaar op een vaste vloer met lucht erboven, en ruimt ze op als hij klaar is.
+- Iets neerzetten op een plek verder dan 8 blokken: hij gaat er eerst heen.
+
 ## 0.15.65.113
 
 - Uit een mijnschacht komen: hij denkt niet meer dat hij buiten is als hij nog diep zit, en zet zich eerst precies in het midden van een smalle schacht voordat hij omhoog vliegt.
