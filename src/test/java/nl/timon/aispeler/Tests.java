@@ -230,6 +230,7 @@ public class Tests {
         var lj = Plan.quickList("verzamel 4 warped_stem, 8 moss, 16 clay en 2 powder_snow_bucket in kist test vers");
         ok(lj != null && lj.items().size() == 4 && lj.items().get("clay_ball") == 16 && lj.items().get("moss_block") == 8 && lj.kist().equals("test") && lj.vers(), "lijst-opdracht met kist en vers");
         ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
+        ok(!Quarry.playerBlock("minecraft:redstone_ore") && !Quarry.playerBlock("minecraft:deepslate_redstone_ore") && !Quarry.playerBlock("minecraft:rail") && !Quarry.playerBlock("minecraft:smooth_basalt") && Quarry.playerBlock("minecraft:chest") && Quarry.playerBlock("minecraft:white_wool"), "mijn: ores en mineshafts zijn niet gebouwd");
         var fm = Plan.quickFarm("farm 200000 cobbled_deepslate in kist deepslate");
         ok(fm != null && fm.total() == 200000 && fm.item().equals("cobbled_deepslate") && fm.kist().equals("deepslate"), "farm-opdracht");
         var fm2 = Plan.quickFarm("farm cobbled deepslate");

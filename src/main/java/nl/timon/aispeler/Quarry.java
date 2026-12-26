@@ -33,19 +33,24 @@ final class Quarry implements Skills.Task {
         return top + 1 + 1; // de laag direct boven de hoogste bedrock blijft staan
     }
     /** Mag ik in deze chunk mijnen: geen deep dark of sculk, niet bij je bases, niets gebouwds. */
-    static boolean okChunk(Minecraft c, int cx, int cz) {
+    static boolean okChunk(Minecraft c, int cx, int cz) { return why(c, cx, cz) == null; }
+    /** Echt door spelers gebouwd (geen ores: "redstone" in redstone_ore maakte eerst elke chunk "gebouwd"; mineshafts mogen). */
+    static boolean playerBlock(String id) {
+        return id.matches("minecraft:(.*_wool|.*concrete.*|.*_bed|.*glass.*|chest|trapped_chest|barrel|furnace|blast_furnace|smoker|.*shulker_box|hopper|piston|sticky_piston|observer|dispenser|dropper|redstone_lamp|crafting_table|.*_sign|.*_hanging_sign|lantern|soul_lantern|torch|wall_torch|beacon|enchanting_table|anvil|.*_carpet|.*terracotta|repeater|comparator|redstone_wire|lever|.*_door|.*_trapdoor)");
+    }
+    /** Waarom deze chunk niet mag, of null. */
+    static String why(Minecraft c, int cx, int cz) {
         var center = new BlockPos(cx * 16 + 8, -30, cz * 16 + 8);
-        if (Resources.nearBases(center.atY(64), 150)) return false;
+        if (Resources.nearBases(center.atY(64), 150)) return "te dicht bij een base of kist";
         var biome = c.level.getBiome(center).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
-        if (biome.contains("deep_dark")) return false;
+        if (biome.contains("deep_dark")) return "deep dark (biome)";
         var q = new BlockPos.MutableBlockPos();
-        for (int x = 0; x < 16; x += 3) for (int z = 0; z < 16; z += 3) for (int yy = -55; yy <= TOP; yy += 3) {
-            var st = c.level.getBlockState(q.set(cx * 16 + x, yy, cz * 16 + z));
-            String id = World.id(st);
-            if (id.contains("sculk") || id.contains("reinforced_deepslate")) return false;
-            if (Resources.Dig.built(c.level, q)) return false;
+        for (int x = 0; x < 16; x += 2) for (int z = 0; z < 16; z += 2) for (int yy = -58; yy <= TOP + 2; yy += 2) {
+            String id = World.id(c.level.getBlockState(q.set(cx * 16 + x, yy, cz * 16 + z)));
+            if (id.contains("sculk") || id.contains("reinforced_deepslate")) return "deep dark (" + id + " op " + q.toShortString() + ")";
+            if (playerBlock(id)) return "gebouwd (" + id + " op " + q.toShortString() + ")";
         }
-        return true;
+        return null;
     }
 
     public Skills.Status tick(Minecraft c, Hands h) {
@@ -69,12 +74,23 @@ final class Quarry implements Skills.Task {
                     boolean found = false;
                     // Spiraal naar buiten vanaf hier (of vanaf de vorige chunk): de eerste chunk die mag.
                     outer:
-                    for (int r = cx == Integer.MIN_VALUE ? 10 : 1; r < 40; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                    for (int r = 0; r < 24; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
                         if (!World.has(c.level, new BlockPos((sx + dx) * 16 + 8, 0, (sz + dz) * 16 + 8))) continue;
-                        if (okChunk(c, sx + dx, sz + dz)) { cx = sx + dx; cz = sz + dz; found = true; break outer; }
+                        String w = why(c, sx + dx, sz + dz);
+                        if (w == null) { cx = sx + dx; cz = sz + dz; found = true; break outer; }
+                        if (++logged <= 12) Log.d("MIJN", "chunk " + (sx + dx) + "," + (sz + dz) + " niet: " + w);
                     }
-                    if (!found) { if (++moves > 3) return Skills.Status.fail("Ik vind geen chunk om te mijnen (te dicht bij je bases, deep dark of gebouwd)."); sub = Skills.travel(c, c.player.blockPosition().offset(200, 0, 0).atY(120), "verder kijken"); return Skills.Status.BUSY; }
+                    if (!found) {
+                        if (++moves > 8) return Skills.Status.fail("Ik vind geen chunk om te mijnen (te dicht bij je bases, deep dark of gebouwd).");
+                        // Weg van de base, 160 blokken per keer, en daar even wachten tot de chunks geladen zijn.
+                        var home = b.homeSpot(); var here = c.player.blockPosition();
+                        double ang = home == null ? 0 : Math.atan2(here.getZ() - home.getZ(), here.getX() - home.getX());
+                        if (home != null && here.distSqr(home) < 16 * 16) ang = 0;
+                        var to = here.offset((int) (Math.cos(ang) * 160), 0, (int) (Math.sin(ang) * 160)).atY(120);
+                        Log.d("MIJN", "geen chunk die mag in de buurt, ik kijk verderop bij " + to.toShortString());
+                        sub = new Skills.Seq(List.of(Skills.travel(c, to, "verder kijken"), new Skills.Wait(3))); cx = Integer.MIN_VALUE; return Skills.Status.BUSY;
+                    }
                     y = TOP; save();
                     Log.d("MIJN", "chunk " + cx + "," + cz + " gekozen");
                     b.say("Ik mijn nu chunk " + cx + ", " + cz + " uit (van y " + TOP + " omlaag tot net boven de bedrock).");
@@ -146,7 +162,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed; private boolean emptied;
+    private int tossed, logged; private boolean emptied;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
