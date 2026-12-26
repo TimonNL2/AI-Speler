@@ -27,7 +27,10 @@ final class Biomes {
         Map.entry("basalt", at("basalt_deltas", "soul_sand_valley")), Map.entry("blackstone", at("basalt_deltas")),
         Map.entry("sugar_cane", at("river", "swamp", "beach", "desert")), Map.entry("cactus", at("desert", "badlands")),
         Map.entry("pumpkin", at("plains", "sunflower_plains", "savanna", "taiga", "meadow")), Map.entry("kelp", at("ocean", "lukewarm_ocean", "cold_ocean", "deep_ocean")),
-        Map.entry("sea_pickle", at("warm_ocean")), Map.entry("snow_block", at("snowy_slopes", "grove", "frozen_peaks", "jagged_peaks")));
+        Map.entry("sea_pickle", at("warm_ocean")), Map.entry("snow_block", at("snowy_slopes", "grove", "frozen_peaks", "jagged_peaks")),
+        // timon 26-12 (geen farms): wilde melons en vines in de jungle, vines ook in swamps, hay bales in villages (vooral plains).
+        Map.entry("melon", at("jungle", "sparse_jungle", "bamboo_jungle")), Map.entry("vine", at("jungle", "sparse_jungle", "bamboo_jungle", "swamp")),
+        Map.entry("hay_block", at("plains", "sunflower_plains", "savanna", "desert", "taiga", "snowy_plains", "meadow")));
     static final int RADIUS = 3000, STEP = 32;
 
     private static volatile CompletableFuture<BiomeResolver[]> gen; private static long seed;

@@ -918,7 +918,10 @@ final class Gather implements Skills.Task {
                         say.accept("Ik mis " + shortEm + " emeralds. Die verdien ik met iron bij de villagers.");
                         var l = new ArrayList<Skills.Task>();
                         int iron = shortEm * 4 + 8 - Skills.count(mc, Skills.item("minecraft:iron_ingot"));
-                        if (iron > 0 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("iron_ingot", iron), "Iron voor emeralds"));
+                        // Via de gewone weg (kist, of craften uit iron blocks, ook in shulkers; timon 25-12: "craft iron block in ingots").
+                        if (iron > 0 && Resources.supply != null) l.add(new Skills.Optional(Resources.supply.apply("iron_ingot", iron), "Iron voor emeralds"));
+                        else if (iron > 0 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("iron_ingot", iron), "Iron voor emeralds"));
+                        l.add(new Skills.Later("genoeg iron?", () -> Skills.count(Minecraft.getInstance(), Skills.item("minecraft:iron_ingot")) >= 4 ? new Skills.Wait(0) : new Skills.Fail("Geen iron om emeralds mee te verdienen.")));
                         l.add(new Skills.Optional(new Stations.Sell("minecraft:iron_ingot", shortEm, hall0), "Iron verkopen"));
                         return new Skills.Seq(l); });
                     var pre = new ArrayList<Skills.Task>();
