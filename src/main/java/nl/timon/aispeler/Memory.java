@@ -382,6 +382,7 @@ final class Memory {
         return out;
     }
     Set<String> targets() { return Collections.unmodifiableSet(data.doelLabels); }
+    Set<String> blijfAf() { return Collections.unmodifiableSet(data.blijfAf); }
     /** Rond deze plek nooit iets pakken. */
     String verboden(String naam, String dim, int x, int y, int z, int straal, long now) {
         String n = VideoLes.naam("niet aanraken " + naam);

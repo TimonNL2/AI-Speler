@@ -339,7 +339,9 @@ public final class Brain {
         for (var q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 1, 1))) if (c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true;
         return false;
     }
-    private int fallKey;
+    private int fallKey, farmRetries;
+    /** De doelkist van de lopende opdracht (alleen daar mag iets in van de doelkisten). */
+    private volatile String activeTarget = "";
     /** Ik val diep (niet vliegend, geen elytra): meteen vliegen aanzetten met de vliegtoets. */
     private boolean fallCatch(Minecraft c) {
         var p = c.player; String key = ClientMods.flightKey();
@@ -648,6 +650,11 @@ public final class Brain {
         if (Skills.Chest.putGuard == null) Skills.Chest.putGuard = (pos, st) -> {
             if (memory == null || st.isEmpty()) return true;
             String l = label(Minecraft.getInstance(), pos);
+            // Beschermde kisten (26-12: een zelfbedacht plan legde 60 cod in "materials"): een doelkist van een andere opdracht,
+            // een kist waar ik af moet blijven of een "niet aanraken"-plek krijgt nooit iets.
+            String ll = l == null ? "" : l.strip().toLowerCase(java.util.Locale.ROOT);
+            if (!ll.isEmpty() && (memory.targets().contains(ll) && !ll.equals(activeTarget) || memory.blijfAf().contains(ll))) { Log.d("KIST", "niet in beschermde kist \"" + l + "\" bij " + pos.toShortString()); return false; }
+            if (memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ())) { Log.d("KIST", "niet in een kist bij een niet-aanraken-plek: " + pos.toShortString()); return false; }
             if (!Memory.role(l).equals("invoer")) return true;
             boolean ok = Owned.plain(st) && Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
             if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");
@@ -919,6 +926,12 @@ public final class Brain {
                     // Eerst meteen nog een keer (zonder stil te staan), pas daarna nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
                     // Niet in de nether (gezien: het taalmodel stuurde hem naar een fortress en daarna naar het lavameer).
                     boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
+                    // Een farmopdracht (mijnen, farmen): nooit een zelfbedacht plan (26-12: "cod naar iron blocks" in de kist "materials"),
+                    // maar dezelfde opdracht opnieuw, tot 20 keer, met eerst een halve minuut pauze.
+                    if (run instanceof Quarry || run instanceof FarmLoop) {
+                        if (++farmRetries <= 20) { task = null; partial = true; extra.push(new Skills.Wait(30)); say.accept("Dat lukte niet (" + s.info() + "). Ik probeer dezelfde opdracht over een halve minuut opnieuw (" + farmRetries + "/20)."); return; }
+                        partial = true; task = null; step++; say.accept("Ik stop met farmen: " + s.info()); return;
+                    }
                     if (!s.info().startsWith("Ik stop:") && !s.info().startsWith(GAVE_UP) && coachFailed(c, run, s.info(), nether)) { partial = true; return; }
                     if (!nether && stepRetries >= 1 && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
                         rethinks++; waitingHelp = true; release();
@@ -2042,13 +2055,13 @@ public final class Brain {
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Farm f -> {
-                memory.target(f.kist());
+                memory.target(f.kist()); activeTarget = f.kist().strip().toLowerCase(java.util.Locale.ROOT);
                 say.accept("Ik farm " + f.total() + " " + f.item().replace('_', ' ') + ", vers uit de wereld, los in kisten \"" + f.kist() + "\" (een dubbele kist per ronde).");
                 // Cobbled deepslate: per chunk uitmijnen (timon 26-12), anders rondes van een lijst.
                 yield f.item().equals("cobbled_deepslate") ? new Quarry(this, "minecraft:cobbled_deepslate", f.total(), f.kist()) : new FarmLoop(c, f);
             }
             case Plan.Lijst l -> {
-                memory.target(l.kist());
+                memory.target(l.kist()); activeTarget = l.kist().strip().toLowerCase(java.util.Locale.ROOT);
                 var want = new LinkedHashMap<String, Integer>();
                 l.items().forEach((k, v) -> want.put("minecraft:" + k, v));
                 say.accept("Lijst: " + want.size() + " soorten" + (l.vers() ? ", alles vers uit de wereld (niets uit je voorraad)" : "") + (l.los() ? ", los in de kist \"" : ", in shulkers in de kist \"") + l.kist() + "\".");
@@ -2057,7 +2070,7 @@ public final class Brain {
                 yield withStore(c, g);
             }
             case Plan.Materialen m -> {
-                if (m.kist() != null && !m.kist().isBlank()) memory.target(m.kist());
+                if (m.kist() != null && !m.kist().isBlank()) { memory.target(m.kist()); activeTarget = m.kist().strip().toLowerCase(java.util.Locale.ROOT); }
                 var list = ClientMods.litematicaMaterials(m.naam());
                 if (list == null && !m.naam().isEmpty()) yield Skills.failing("Ik vind geen schematic die \"" + m.naam() + "\" heet, niet bij je Litematica-plaatsingen en niet in de map schematics. Klopt de naam? Zeg het opnieuw met de goede naam.");
                 if (list == null) yield Skills.failing("Ik zie geen Litematica-schematic. Selecteer de plaatsing in Litematica (of open de materialenlijst) en zeg dan \"" + AiSpeler.prefix() + " verder\".");

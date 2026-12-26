@@ -62,6 +62,11 @@ final class Quarry implements Skills.Task {
             if (s.state() == Skills.State.BEZIG) return s;
             var was = sub; sub = null;
             if (s.state() == Skills.State.OPSLAG_NODIG) { phase = 3; return Skills.Status.BUSY; }
+            if (s.state() == Skills.State.MISLUKT && was instanceof Descend d) {
+                // Mijn schacht is niet in te komen (26-12: in ondiep water, geen droge grond ernaast): opgeven en een nieuwe op droog land.
+                bad.add(((long) d.x << 32) | (d.z & 0xffffffffL)); Log.d("MIJN", "schacht bij " + d.x + "," + d.z + " opgegeven: " + s.info());
+                sx = sz = Integer.MIN_VALUE; save();
+            }
             if (s.state() == Skills.State.MISLUKT) {
                 Log.d("MIJN", "stap mislukt (" + was.titel() + "): " + s.info());
                 if (++fails >= 6) { save(); return Skills.Status.fail("Ik stop met mijnen: " + s.info()); }
@@ -112,7 +117,8 @@ final class Quarry implements Skills.Task {
                     if (b0 < me.getY() - 4) { sx = me.getX(); sz = me.getZ(); sub = new Descend(me.getX(), me.getZ(), b0); return Skills.Status.BUSY; }
                 }
                 if (sx == Integer.MIN_VALUE || !inReach(sx, sz)) { var f = findShaft(c); if (f != null) { sx = f[0]; sz = f[1]; save(); Log.d("MIJN", "open schacht gevonden bij " + sx + "," + sz); } }
-                int tx = sx != Integer.MIN_VALUE ? sx : cx * 16 + 1, tz = sx != Integer.MIN_VALUE ? sz : cz * 16 + 1;
+                int[] dry = sx != Integer.MIN_VALUE ? null : dryStart(c);
+                int tx = sx != Integer.MIN_VALUE ? sx : dry != null ? dry[0] : cx * 16 + 1, tz = sx != Integer.MIN_VALUE ? sz : dry != null ? dry[1] : cz * 16 + 1;
                 if (Math.abs(me.getX() - tx) > 1 || Math.abs(me.getZ() - tz) > 1) {
                     int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
                     // Boven een open schacht geeft de heightmap de bodem: dan boven het maaiveld van de buren mikken.
@@ -182,7 +188,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE;
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>();
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
@@ -198,6 +204,22 @@ final class Quarry implements Skills.Task {
         return null;
     }
 
+    /** Een droge plek voor een nieuwe schacht in de chunk: vaste grond, geen water erop of ernaast (dichtst bij de hoek). */
+    int[] dryStart(Minecraft c) {
+        int[] best = null; int bd = Integer.MAX_VALUE;
+        for (int x = cx * 16 + 1; x < cx * 16 + 15; x++) for (int z = cz * 16 + 1; z < cz * 16 + 15; z++) {
+            int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            boolean ok = true;
+            for (int ddx = -1; ddx <= 1 && ok; ddx++) for (int ddz = -1; ddz <= 1 && ok; ddz++) {
+                var g = new BlockPos(x + ddx, surf - 1, z + ddz);
+                var gs = c.level.getBlockState(g);
+                if (!gs.getFluidState().isEmpty() || !c.level.getFluidState(g.above()).isEmpty() || gs.getCollisionShape(c.level, g).isEmpty() || Resources.Dig.falling(gs)) ok = false;
+            }
+            int d = (x - cx * 16) + (z - cz * 16);
+            if (ok && d < bd) { bd = d; best = new int[]{x, z}; }
+        }
+        return best;
+    }
     /** Hoe ver deze kolom vanaf y open (lucht) is: de y waar ik zou staan. */
     static int airBottom(Minecraft c, int x, int z, int from) {
         int b = from; var q = new BlockPos.MutableBlockPos();
@@ -209,7 +231,7 @@ final class Quarry implements Skills.Task {
     int[] findShaft(Minecraft c) {
         int[] best = null; int bestY = Integer.MAX_VALUE;
         for (int x = cx * 16 - 4; x < cx * 16 + 20; x++) for (int z = cz * 16 - 4; z < cz * 16 + 20; z++) {
-            if (!World.has(c.level, new BlockPos(x, 0, z))) continue;
+            if (!World.has(c.level, new BlockPos(x, 0, z)) || bad.contains(((long) x << 32) | (z & 0xffffffffL))) continue;
             int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             if (surf > y + 8) continue; // de heightmap ligt diep: hier staat een gat
             int top = 0; for (var d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) top = Math.max(top, c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + d[0], z + d[1]));
@@ -282,11 +304,12 @@ final class Quarry implements Skills.Task {
         var sb = new StringBuilder(cx + " " + cz + " " + y + " " + ox + " " + oz);
         for (long k : finished) sb.append(' ').append(k);
         if (sx != Integer.MIN_VALUE) sb.append(" s").append(sx).append(',').append(sz);
+        for (long k : bad) sb.append(" b").append((int) (k >> 32)).append(',').append((int) k);
         try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb.toString()); } catch (Exception ignored) {}
     }
     private void load() {
         var f = file();
         try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]);
-            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
+            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("b")) { var q = p[i].substring(1).split(","); bad.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
     }
 }
