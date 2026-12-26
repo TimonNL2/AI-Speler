@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 06:45, 0.15.65.61
+
+- Veranderd: Quarry slaat opgegeven schachten ook over als hij erboven hangt. Getest op .60: geen eigen plan meer na een fout (goed); bleef de natte schacht proberen. Niet getest: .61.
+
 ## 2026-12-26 06:35, 0.15.65.60
 
 - Veranderd: putGuard beschermt doelkisten van andere opdrachten, blijf-af-kisten en niet-aanraken-plekken; geen taalmodelplan bij Quarry/FarmLoop; Quarry geeft een natte schacht op. Getest op .59: landen naast de schacht faalde (water). Niet getest: .60.
