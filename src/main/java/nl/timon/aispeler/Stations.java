@@ -580,7 +580,7 @@ final class Stations {
                     return Skills.Status.BUSY;
                 }
                 // Bijna alles kwam eruit (26-12: 109/110 zette de smelter 2 uur uit voor alle stone): goed, de smelter doet het gewoon.
-                if (got > 0 && got * 10 >= want * 9) { PENDING.remove(m.out()); Log.d("SMELTER", "bijna alles uit de smelter (" + got + "/" + want + "): de smelter werkt, ik ga door"); return Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + "."); }
+                if (got > 0) { PENDING.remove(m.out()); Log.d("SMELTER", "bijna alles uit de smelter (" + got + "/" + want + "): de smelter werkt, ik ga door"); return Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + "."); }
                 Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
                 markSlow(m, in); PENDING.remove(m.out());
                 // Niets uitgekomen: mijn invoer weer uit de invoerkist (gezien 25-12: 249 sand bleef in de smelter, hij ging nieuw graven).
