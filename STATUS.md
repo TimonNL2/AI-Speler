@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 20:10, 0.15.65.102
+
+- Veranderd: Gather passes < 3 (was 1 laatste ronde); bows-pad verdient emeralds met Stations.Sell iron_ingot. Gezien: slime farm 2 42/46 zelf. Open: volle tas bij wisselen van lijst, eigen spoor terug bij "geen route", "ga naar" over dimensies, losse items in de doelkist tellen, een geëindigde onvolledige lijst zelf hervatten. Niet getest: .102.
+
 ## 2026-12-26 19:50, 0.15.65.101
 
 - Veranderd: Resources.blockFor kent melon, vine, hay_block; silkNeeded melon; shears voor vine. Gezien op .99: slime farm 2 40/46, melon/target(wheat)/vine meteen overgeslagen. Niet getest: .101 (of Wide ze vindt; villages kunnen onder de bouwregel vallen).
