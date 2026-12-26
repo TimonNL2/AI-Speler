@@ -2991,14 +2991,14 @@ final class Skills {
         var cont = s.get(DataComponents.CONTAINER);
         return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
     }
-    /** Een vrije plek op de plek "shulkerplek" (binnen 64 blokken, deze dimensie): vaste vloer, lucht erboven, naast elkaar mag. */
+    /** Een vrije plek op de plek "shulkerplek" (gebied tot 16 blokken om het midden; binnen 64 blokken, deze dimensie): vaste vloer, lucht erboven, naast elkaar mag. */
     static BlockPos shulkerArea(Minecraft c, Set<BlockPos> skip) {
         var m = Memory.current; if (m == null) return null;
         var pl = m.place("shulkerplek"); if (pl == null || !pl.dim().equals(c.level.dimension().identifier().toString())) return null;
         var mid = new BlockPos(pl.x(), pl.y(), pl.z());
         if (c.player.blockPosition().distSqr(mid) > 64 * 64 || !World.has(c.level, mid)) return null;
         var lvl = c.level; BlockPos best = null; double bd = 1e9;
-        for (var q : BlockPos.betweenClosed(mid.offset(-6, -1, -6), mid.offset(6, 1, 6))) {
+        for (var q : BlockPos.betweenClosed(mid.offset(-16, -1, -16), mid.offset(16, 1, 16))) {
             var p = q.immutable(); if (skip.contains(p)) continue;
             var st = lvl.getBlockState(p);
             if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;

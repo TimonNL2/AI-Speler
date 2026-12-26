@@ -196,6 +196,27 @@ public final class AiSpeler implements ClientModInitializer {
         }
     }
 
+    /** Een bord aan of op de kist (timon zet op zijn main zonder mod borden op zijn kisten): de tekst wordt het label, als de kist
+     * nog gewoon "opslag" is. Een label dat jij in het menu typte, blijft. */
+    static void signLabel(Minecraft c, String d, BlockPos pos) {
+        var m = Memory.current; if (m == null || c.level == null) return;
+        String cur = m.label(d, pos.getX(), pos.getY(), pos.getZ());
+        if (cur != null && !cur.isBlank() && !cur.equals("opslag")) return;
+        for (var q : BlockPos.betweenClosed(pos.offset(-1, 0, -1), pos.offset(1, 1, 1))) {
+            if (!(c.level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sg)) continue;
+            // Alleen een bord dat aan deze kist hangt, of er recht bovenop staat (niet het bord van de buurkist).
+            var bs = c.level.getBlockState(q);
+            boolean on = bs.getBlock() instanceof net.minecraft.world.level.block.WallSignBlock ? q.relative(bs.getValue(net.minecraft.world.level.block.WallSignBlock.FACING).getOpposite()).equals(pos) : q.equals(pos.above());
+            if (!on) continue;
+            var sb = new StringBuilder();
+            for (var line : sg.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT).getMessages(false)) { String l = line.getString().strip(); if (!l.isEmpty()) sb.append(sb.isEmpty() ? "" : " ").append(l); }
+            String v = sb.toString().strip().toLowerCase(Locale.ROOT);
+            if (v.isEmpty() || v.length() > 40) continue;
+            m.label(d, pos.getX(), pos.getY(), pos.getZ(), v);
+            Log.d("LABEL", "bord bij kist " + pos.toShortString() + ": \"" + v + "\"");
+            return;
+        }
+    }
     /** Knop boven een kistmenu (kist, vat, shulker...): waarvoor deze kist is. Klikken wisselt opslag → invoer → uitvoer → niet aanraken. */
     private void labelButton(Minecraft c, net.minecraft.client.gui.screens.Screen screen) {
         if (!(screen instanceof AbstractContainerScreen<?> s) || s.getMenu() instanceof InventoryMenu || memory == null || lastUsed == null || c.level == null) return;
@@ -649,6 +670,7 @@ public final class AiSpeler implements ClientModInitializer {
                     var before = memory.chestAt(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
                     if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 40) items.putAll(before.items());
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
+                    signLabel(c, dim, lastUsed);
                     if (!items.isEmpty() || containerTicks >= 40) memory.enchanted(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), ench);
                     // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
                     // weghalen, anders telt hij spullen dubbel of zoekt hij iets wat er niet meer ligt (gezien bij de uitvoerkist van een smelter).
