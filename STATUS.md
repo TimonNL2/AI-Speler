@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 12:50, 0.15.65.82
+
+- Veranderd: Quarry muur rond elke vloeistof, wet telt alleen stromend, schacht alleen in eigen chunk, DigOut uit een oude chunk. Getest op .79/.81: tweede chunk liep op y -29 onder; daarna 898x "schacht staat bij" met de oude schacht. Niet getest: .82.
+
 ## 2026-12-26 12:35, 0.15.65.81
 
 - Veranderd: Skills.OwnShulkers (PlaceAt voegt toe, pickUpShulker haalt weg), Quarry ruimt alleen die op. .80 zou shulkers van timon hebben opgepakt (niet geïnstalleerd). Niet getest: .81.

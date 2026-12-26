@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.82
+
+- Mijnen: elk blok dat aan water of lava grenst blijft staan als muur, ook binnen de chunk (diep in deepslate zitten aquifers; twee chunks liepen zo onder). Alleen stromend water telt nog als "ondergelopen".
+- Een schacht telt alleen in de chunk waar hij nu mijnt; zit hij nog onder de grond in een oude chunk, dan eerst naar boven.
+
 ## 0.15.65.81
 
 - Losse lege shulkers opruimen: alleen shulkers die de bot zelf neerzette. Hij houdt ze bij in aispeler/eigen-shulkers.txt ("x y z tijd waarvoor") en haalt ze eruit als hij ze oppakt. "Leeg en neergezet" in het geheugen telt niet, want dat kunnen ook shulkers van jou zijn.
