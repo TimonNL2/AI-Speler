@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.110
+
+- Wheat verbouwen: hij onthoudt zijn veldje precies en gaat er na slapen of een nieuwe poging weer midden op staan. Een vak dat hij niet kan raken slaat hij over, in plaats van te stoppen.
+
 ## 0.15.65.109
 
 - Wheat verbouwen: zaaien en bone meal werkten niet (de klik wisselde de seeds weg). Hij zoekt nu een veldje tot 40 blokken ver, weg van kisten en gebouwen, staat ernaast in plaats van erop, en gebruikt zijn eigen farmland opnieuw.

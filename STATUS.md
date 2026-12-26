@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 22:40, 0.15.65.110
+
+- Veranderd: WheatPlot.last (exact veldje), midden erop staan, Click-fout = vak overslaan. Gezien op .109: 8 gezaaid, 19 bone meal, daarna slapen en "niet raken", nieuwe poging 1 blok verschoven. Niet getest: .110.
+
 ## 2026-12-26 22:20, 0.15.65.109
 
 - Veranderd: WheatPlot.Click (eigen rechtsklik zonder safeHand), findPlot r<=40 zonder block entities/usable binnen 6, statische eigen-veldjes, naast het veld staan. Gezien op .108: geploegd, maar 0 gezaaid (UseBlock wisselde naar een veilig vak). Open: "voeg kisten samen" (losse items in shulkers, lege kisten breken), shulker op nummer verplaatsen, kistgeheugen na pakken. Niet getest: .109.
