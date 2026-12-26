@@ -229,6 +229,8 @@ final class Skills {
         final BlockPos target; final double within; final String naam;
         private List<Pathfinder.Node> path; private int index, stuck, replans, cooldown;
         private Vec3 last;
+        /** Hoe vaak ik (ergens) vast kwam te zitten in het water; de mijn telt dit om een ondergelopen chunk te herkennen. */
+        static volatile int wetStuck;
         Walk(BlockPos target, double within, String naam) { this.target = target; this.within = within; this.naam = naam; }
         public String titel() { return "Lopen naar " + (naam != null ? naam : target.toShortString()); }
         /** Is dit een goede plek om te staan? */
@@ -253,7 +255,7 @@ final class Skills {
                 double d = q.distSqr(me) + q.distSqr(target) * .1; if (d < bd) { bd = d; best = q; }
             }
             if (best == null) return false;
-            shores++; stop(c, h); path = null; Log.d("LOPEN", "vast in het water: naar de kant bij " + best.toShortString());
+            shores++; wetStuck++; stop(c, h); path = null; Log.d("LOPEN", "vast in het water: naar de kant bij " + best.toShortString());
             // Eerst recht omhoog het water uit, dan pas opzij: anders duwt hij tegen de oever.
             hop = new Seq(List.of(Fly.to(c, me.getX(), best.getY() + 1, me.getZ(), "Uit het water"), new Later("Naar de kant", toFly(best))));
             return true;
@@ -2344,7 +2346,7 @@ final class Skills {
                 // Een ingang die je onthield ("farm ingang", "farm ingang 2", "hal ingang 1" ...): precies langs die punten
                 // naar binnen, en andersom weer naar buiten (gezien: de villager hall en de xp farm zijn alleen zo te bereiken).
                 // Diep onder de grond (in mijn eigen gang): eerst naar boven, vóór elke andere route (24-12: "ga naar" lukte niet vanaf y 28).
-                if (!triedOut && DigOut.first(feet, to) && DigOut.deep(c) && !DigOut.hopeless(feet)) {
+                if (!triedOut && System.currentTimeMillis() > stayDownUntil && DigOut.first(feet, to) && DigOut.deep(c) && !DigOut.hopeless(feet)) {
                     triedOut = true; Log.d("UITGANG", "diep onder de grond: eerst naar boven"); inner = new Optional(DigOut.toSurface(), "Naar boven"); goingOut = true; return Status.BUSY;
                 }
                 if (!noChain) { noChain = true; var ch = chainFor(c, feet, to); if (ch != null) { inner = ch; return Status.BUSY; } }
@@ -2956,6 +2958,8 @@ final class Skills {
         }
     }
     // ------------------------------------------------------------------ kisten en shulkers neerzetten
+    /** Tot wanneer ik onder de grond moet blijven (de mijn zet dit tijdens het hakken: niet voor elk stukje lopen naar boven). */
+    static volatile long stayDownUntil;
     static boolean shulker(ItemStack s) { return BuiltInRegistries.ITEM.getKey(s.getItem()).getPath().endsWith("shulker_box"); }
     /** Hoeveel plekken er nog vrij zijn in een shulker in je inventaris (27 per shulker). */
     /** De naam die je een item in een aambeeld gaf (leeg als het geen eigen naam heeft). */

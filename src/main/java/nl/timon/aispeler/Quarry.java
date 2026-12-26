@@ -65,6 +65,7 @@ final class Quarry implements Skills.Task {
             if (sub != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); sub = null; }
             Log.d("MIJN", "boven de laag (y " + (int) c.player.getY() + "): eerst terug door de schacht"); phase = 1; return Skills.Status.BUSY;
         }
+        if (phase == 2 || sub instanceof Skills.Mine) Skills.stayDownUntil = System.currentTimeMillis() + 3000;
         if (sub != null) {
             var s = sub.tick(c, h);
             if (s.state() == Skills.State.BEZIG) return s;
@@ -95,7 +96,7 @@ final class Quarry implements Skills.Task {
                 }
             }
             // Een laag helemaal af (niets meer te hakken): pas dan de volgende laag.
-            if (was instanceof Skills.Mine m0 && s.state() == Skills.State.KLAAR && bandLow != Integer.MIN_VALUE) { y = bandLow - 1; bandLow = Integer.MIN_VALUE; save(); }
+            if (was instanceof Skills.Mine m0 && s.state() == Skills.State.KLAAR && bandLow != Integer.MIN_VALUE) { y = bandLow - 1; bandLow = Integer.MIN_VALUE; wetBase = -1; save(); }
         }
         switch (phase) {
             case 0 -> { // een chunk kiezen
@@ -170,6 +171,8 @@ final class Quarry implements Skills.Task {
             }
             case 2 -> { // één laag van drie hoog hakken
                 roomMade = false;
+                if (wetBase < 0) wetBase = Skills.Walk.wetStuck;
+                pushed = Skills.Walk.wetStuck - wetBase;
                 int low = floor(c, cx, cz);
                 if (y < low) { // chunk klaar: de volgende
                     Log.d("MIJN", "chunk " + cx + "," + cz + " klaar"); chunks++;
@@ -179,11 +182,25 @@ final class Quarry implements Skills.Task {
                     cx = nx[0]; cz = nx[1]; y = TOP; sx = sz = Integer.MIN_VALUE; save(); phase = 1; return Skills.Status.BUSY;
                 }
                 int y0 = Math.max(low, y - 2);
+                // Ondergelopen (26-12: water van buiten de chunk liep de ruimte in, hij werd steeds weggeduwd): deze chunk laten
+                // en de volgende in het vierkant nemen.
+                int wet = 0;
+                for (int yy = y + 6; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) if (!c.level.getFluidState(new BlockPos(cx * 16 + x, yy, cz * 16 + z)).isEmpty()) wet++;
+                if (wet > 20 || pushed >= 3) {
+                    Log.d("MIJN", "chunk " + cx + "," + cz + " is ondergelopen (" + wet + " blokken water/lava, " + pushed + "x weggeduwd): de volgende");
+                    b.say("Chunk " + cx + ", " + cz + " loopt onder water. Ik ga naar de volgende chunk.");
+                    pushed = 0; wetBase = -1; var nx = nextChunk(c); if (nx == null) { save(); return Skills.Status.fail("Ik vind geen volgende chunk om te mijnen."); }
+                    cx = nx[0]; cz = nx[1]; y = TOP; sx = sz = Integer.MIN_VALUE; save(); phase = 1; return Skills.Status.BUSY;
+                }
                 var targets = new ArrayList<BlockPos>();
                 for (int yy = y; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                     var q = new BlockPos(cx * 16 + (yy % 2 == 0 ? x : 15 - x), yy, cz * 16 + z);
                     var st = c.level.getBlockState(q);
-                    if (!st.isAir() && st.getFluidState().isEmpty() && !st.is(Blocks.BEDROCK)) targets.add(q);
+                    if (st.isAir() || !st.getFluidState().isEmpty() || st.is(Blocks.BEDROCK)) continue;
+                    // Een randblok met water of lava erachter (buiten de chunk, of erboven) blijft staan als muur.
+                    boolean wall = !c.level.getFluidState(q.above()).isEmpty();
+                    for (var d : Direction.Plane.HORIZONTAL) { var o = q.relative(d); if ((o.getX() >> 4 != cx || o.getZ() >> 4 != cz) && !c.level.getFluidState(o).isEmpty()) wall = true; }
+                    if (!wall) targets.add(q);
                 }
                 if (Skills.free(c) < 4) { phase = 3; return Skills.Status.BUSY; }
                 Log.d("MIJN", "laag y " + y0 + ".." + y + " in chunk " + cx + "," + cz + ": " + targets.size() + " blokken");
@@ -228,7 +245,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting, roomMade; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom;
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting, roomMade; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom, pushed, wetBase = -1;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
