@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 04:45, 0.15.65.54
+
+- Veranderd: vierkant van chunks, onbereikbaar-fix. Getest in het spel op .50 (test22, los): 64/64 in 24 min. Niet getest: Quarry.
+
 ## 2026-12-26 04:30, 0.15.65.53
 
 - Veranderd: Quarry (deepslate per chunk), shulkers leegmaken. Niet getest in het spel; let op log MIJN en VERPLAATST.

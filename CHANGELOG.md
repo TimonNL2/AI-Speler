@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.54
+
+- Mijnen per chunk in een groeiend vierkant (1x1, 2x2, 3x3, ...), voortgang en klare chunks in aispeler/mijn.txt.
+- Onbereikbare kist: alleen de kist waar de fout echt over ging wordt onthouden (een gewone opslagkist kwam er per ongeluk bij).
+
 ## 0.15.65.53
 
 - "@ai farm 200000 cobbled_deepslate in kist deepslate": per chunk uitmijnen, van y 0 omlaag in lagen van drie tot één laag boven de bedrock. Niet bij een deep dark, je bases of iets gebouwds. Alleen cobbled deepslate, diamonds en lapis houden; mijnpuin gooit hij weg. Bij een volle inventaris naar huis: in shulkers, die in dubbele kisten met het label, en terug. Voortgang in aispeler/mijn.txt.
