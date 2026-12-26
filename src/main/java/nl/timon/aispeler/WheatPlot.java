@@ -13,6 +13,8 @@ import java.util.function.Predicate;
 final class WheatPlot implements Skills.Task {
     final int want; private int start = -1, t, rounds, stuck; private List<BlockPos> plot; private Skills.Task sub; private Skills.ToHotbar fetch;
     /** Mijn eigen veldjes (ook na een nieuwe poging: dan is het farmland en anders zou ik het weigeren). */
+    private static volatile List<BlockPos> last;
+    private final Set<BlockPos> skipTile = new HashSet<>();
     private static final Set<BlockPos> mine = java.util.concurrent.ConcurrentHashMap.newKeySet();
     WheatPlot(int want) { this.want = want; }
     public String titel() { return "Wheat verbouwen (" + got() + "/" + want + ")"; }
@@ -72,16 +74,22 @@ final class WheatPlot implements Skills.Task {
         if (start < 0) start = Skills.count(c, Skills.item("minecraft:wheat"));
         if (got() >= want) return Skills.Status.done("");
         if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; if (s.state() == Skills.State.MISLUKT) return s; }
-        if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; if (s.state() == Skills.State.MISLUKT && ++stuck > 12) return Skills.Status.fail("Wheat verbouwen lukt niet: " + s.info()); return Skills.Status.BUSY; }
+        if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; var was = sub; sub = null;
+            if (s.state() == Skills.State.MISLUKT && was instanceof Click ck) { skipTile.add(ck.at); skipTile.add(ck.at.below()); Log.d("WHEAT", "vak " + ck.at.toShortString() + " niet te raken: overslaan"); }
+            if (s.state() == Skills.State.MISLUKT && ++stuck > 12) return Skills.Status.fail("Wheat verbouwen lukt niet: " + s.info()); return Skills.Status.BUSY; }
         if (Skills.count(c, WheatPlot::hoe) == 0) return Skills.Status.fail("Ik heb geen hoe.");
         if (Skills.count(c, WheatPlot::seeds) == 0) return Skills.Status.fail("Ik heb geen wheat seeds.");
-        if (plot == null) { plot = findPlot(c); if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); }
+        if (plot == null && last != null && World.id(c.level.getBlockState(last.get(4))).equals("minecraft:farmland")) { plot = last; Log.d("WHEAT", "mijn veldje van eerder op " + plot.get(4).toShortString()); }
+        if (plot == null) { plot = findPlot(c); if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); last = plot; }
         if (++t > 20 * 60 * 15) return Skills.Status.fail("Wheat verbouwen duurde te lang (" + got() + "/" + want + ").");
         // Midden op het veldje staan, dan raap ik de oogst vanzelf op.
         var mid = plot.get(4);
-        var stand = mid.offset(2, 1, 0);
-        if (c.player.blockPosition().distSqr(stand) > 2) { sub = new Skills.Go(stand, "naast het wheatveldje"); return Skills.Status.BUSY; }
+        // Midden op het veldje staan: alle negen vakken binnen bereik, de oogst raap ik vanzelf op.
+        var stand = mid.above();
+        if (c.player.blockPosition().distSqr(stand) > 1) { sub = new Skills.Go(stand, "het wheatveldje"); return Skills.Status.BUSY; }
+        if (skipTile.size() >= 12) { skipTile.clear(); sub = new Skills.Go(mid.above(), "het wheatveldje"); return Skills.Status.BUSY; }
         for (var q : plot) {
+            if (skipTile.contains(q)) continue;
             String g = World.id(c.level.getBlockState(q)); var up = q.above(); var crop = c.level.getBlockState(up);
             if ((g.equals("minecraft:grass_block") || g.equals("minecraft:dirt")) && crop.isAir()) {
                 var r = hold(c, h, WheatPlot::hoe); if (r == null) return Skills.Status.fail("Ik heb geen hoe."); if (!r) return Skills.Status.BUSY;
