@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 12:35, 0.15.65.81
+
+- Veranderd: Skills.OwnShulkers (PlaceAt voegt toe, pickUpShulker haalt weg), Quarry ruimt alleen die op. .80 zou shulkers van timon hebben opgepakt (niet geïnstalleerd). Niet getest: .81.
+
 ## 2026-12-26 12:20, 0.15.65.80
 
 - Veranderd: Quarry fase 5 pakt neergezette lege shulkers binnen 32 blokken van de base op. Getest op .79: schone opslagronde in 31 s, 1160 in shulker 285, dubbele kist gelukt, totaal 10851. Niet getest: .80.

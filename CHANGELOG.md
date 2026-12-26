@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.81
+
+- Losse lege shulkers opruimen: alleen shulkers die de bot zelf neerzette. Hij houdt ze bij in aispeler/eigen-shulkers.txt ("x y z tijd waarvoor") en haalt ze eruit als hij ze oppakt. "Leeg en neergezet" in het geheugen telt niet, want dat kunnen ook shulkers van jou zijn.
+
 ## 0.15.65.80
 
 - Mijnen: bij een opslagronde pakt hij lege shulkers op die hij eerder bij de base liet staan (tot 3 per ronde) en gebruikt ze voor de deepslate.
