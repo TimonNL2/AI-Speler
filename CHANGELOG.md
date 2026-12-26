@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.100
+
+- Borden: de doelkist wordt nu in het geheugen gezocht op label (ook als hij vol is), met een logregel als hij er geen vindt.
+- Nether: na inloggen in de nether gold de inlogplek als portaal terug. Nu telt dat alleen als er echt een portaal staat; anders kiest hij een bekend portaal.
+
 ## 0.15.65.99
 
 - Borden: de controle op een bord bij de doelkist werd overgeslagen als hij bij de start eerst iets anders deed (wegleggen, dubbele kist maken). Nu gebeurt het zodra de kist er is.

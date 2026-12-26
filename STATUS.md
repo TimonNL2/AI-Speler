@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 19:20, 0.15.65.100
+
+- Veranderd: Gather bordcontrole zoekt de kist op label in Memory; Resources.Nether.back negeert cameAt zonder nether_portal binnen 3 blokken. Gezien op .99: eerste echte MEEKIJKEN-ingreep hielp (vast in de nether, open_ruimte); bord nog nooit gezet; terug naar de inlogplek i.p.v. het portaal. Open: eigen spoor terugvliegen bij "geen vrije weg", "ga naar base1" vanuit de nether, losse items in de doelkist niet geteld (white_shulker_box opnieuw gemaakt), oude "ga naar" hervat. Niet getest: .100.
+
 ## 2026-12-26 18:45, 0.15.65.99
 
 - Veranderd: bordcontrole in Gather staat los van het told-blok en logt "heeft al een bord". Gezien op .97/.98: geen bordstap in het log. Slime farm 2: 18 van 46 soorten in 7 min. Niet getest: .99.
