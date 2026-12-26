@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.70
+
+- Mijnen: na het opslaan niet meer alles natellen (25 s per ronde).
+- Voor hij terug de mijn in gaat met minder dan 20 vrije vakken: eerst wegleggen wat niet van de mijn is (bv. de buit van de xp farm); geen kist met plek, dan prismarine, rotten flesh en mijnpuin weggooien. Tools, armor, wat eten, bogen en shulkers houdt hij.
+- Van ver weg mikt hij boven zijn schacht op hoogte (een ongeladen chunk gaf y -63).
+
 ## 0.15.65.69
 
 - Bijna lege shulkers leegmaken: per kist op de echte inhoud (hoogstens 3 stacks, geen wither roses, iron blocks of shulkers erin), niet op het geheugen; de lege shulker houdt hij voor de deepslate.
