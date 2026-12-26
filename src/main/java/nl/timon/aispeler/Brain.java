@@ -1217,20 +1217,29 @@ public final class Brain {
      * shulkers op niet aanraken, met wither roses, in een doelkist of verboden kist. Wat waar heen ging: log VERPLAATST en
      * aispeler/verplaatst.txt. Null als er geen is. */
     Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
-        var base = home(); if (base == null || memory == null) return null;
-        var picks = new ArrayList<Shulkers.Rec>();
+        var base = home(); if (base == null || memory == null) { Log.d("LEEGMAKEN", "geen base bekend"); return null; }
+        var picks = new ArrayList<Shulkers.Rec>(); var why = new TreeMap<String, Integer>();
         for (var r : memory.shulkers().values()) {
-            if (!r.plek().equals("kist") || !r.dim().equals(homeDim(c)) || Shulkers.empty(r.print()) || memory.shulkerOff(r.id()) || r.print().contains("wither_rose") || r.print().contains("shulker_box")) continue;
+            String no = null;
             var pos = new BlockPos(r.x(), r.y(), r.z());
-            if (pos.distSqr(base) > 64 * 64) continue;
             var ch = memory.chestAt(r.dim(), r.x(), r.y(), r.z());
-            if (ch == null || !memory.mayTake(ch) || memory.forbidden(r.dim(), r.x(), r.y(), r.z()) || storeLabel(c, pos).equals("niet aanraken")) continue;
             String lb = memory.label(r.dim(), r.x(), r.y(), r.z());
-            if (lb != null && !lb.isBlank() && memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT))) continue;
-            int stacks = 0; for (var part : r.print().split("\\|")) { int i = part.indexOf('='); if (i > 0) stacks += (Integer.parseInt(part.substring(i + 1)) + 63) / 64; }
-            if (stacks > maxStacks) continue;
+            int stacks = 0; for (var part : r.print().split("\\|")) { int i = part.indexOf('='); if (i > 0) try { stacks += (Integer.parseInt(part.substring(i + 1)) + 63) / 64; } catch (NumberFormatException e0) {} }
+            if (!r.plek().equals("kist")) no = "plek " + r.plek();
+            else if (!r.dim().equals(homeDim(c))) no = "andere dimensie";
+            else if (Shulkers.empty(r.print())) no = "al leeg";
+            else if (memory.shulkerOff(r.id())) no = "niet aanraken (shulker)";
+            else if (r.print().contains("wither_rose") || r.print().contains("shulker_box")) no = "wither rose/shulker erin";
+            else if (pos.distSqr(base) > 64 * 64) no = "verder dan 64 van de base";
+            else if (ch == null) no = "kist onbekend";
+            else if (!memory.mayTake(ch)) no = "kist mag niet (label " + lb + ")";
+            else if (memory.forbidden(r.dim(), r.x(), r.y(), r.z()) || storeLabel(c, pos).equals("niet aanraken")) no = "niet-aanraken-plek";
+            else if (lb != null && !lb.isBlank() && memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT))) no = "doelkist";
+            else if (stacks > maxStacks) no = "meer dan " + maxStacks + " stacks";
+            if (no != null) { why.merge(no, 1, Integer::sum); if (stacks <= maxStacks && !no.equals("al leeg")) Log.d("LEEGMAKEN", "shulker " + r.id() + " (" + r.print() + ") niet: " + no); continue; }
             picks.add(r);
         }
+        Log.d("LEEGMAKEN", picks.size() + " kandidaten van " + memory.shulkers().size() + " shulkers; afgewezen: " + why);
         picks.sort(Comparator.comparingDouble(r -> base.distSqr(new BlockPos(r.x(), r.y(), r.z()))));
         if (picks.isEmpty()) return null;
         var tasks = new ArrayList<Skills.Task>(); var moved = new HashSet<String>();

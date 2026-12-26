@@ -173,7 +173,7 @@ final class Quarry implements Skills.Task {
                 if (c.player.blockPosition().distSqr(home) > 48 * 48) { var t = new ArrayList<Skills.Task>(); if (DigOut.deep(c)) t.add(new Skills.Optional(DigOut.toSurface(), "Naar boven")); t.add(Skills.travel(c, home, "naar huis")); sub = new Skills.Seq(t); return Skills.Status.BUSY; }
                 int n = Skills.count(c, Skills.item("cobbled_deepslate"));
                 int shulkersNeeded = (n + 1727) / 1728;
-                if (!emptied && n > 0) { emptied = true; var e = b.emptyShulkers(c, shulkersNeeded + 1, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } }
+                if (!emptied && n > 0) { emptied = true; var e = b.emptyShulkers(c, shulkersNeeded + 1, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } if (!b.hasEmptyShulker(c)) loose = true; } // geen shulker te krijgen: meteen los (scheelt een plan en een kist per ronde)
                 if (n <= 0) { emptied = false; loose = false; phase = 6; return Skills.Status.BUSY; }
                 // In shulkers; lukte dat niet (geen lege shulker), dan los in de dubbele kist (nooit met "totaal 0" terug de mijn in).
                 var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
@@ -181,7 +181,7 @@ final class Quarry implements Skills.Task {
                               : b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist));
                 g.fresh = true;
                 if (loose) Log.d("MIJN", "geen lege shulker: los in de kist " + kist);
-                int before = n; loose = !loose && true; // de volgende poging (als er nog over is) los
+                loose = true; // lukte het in shulkers niet (of al los), dan de volgende poging los
                 sub = g; return Skills.Status.BUSY;
             }
             case 6 -> { // diamonds en lapis ook wegleggen, dan terug naar de mijn

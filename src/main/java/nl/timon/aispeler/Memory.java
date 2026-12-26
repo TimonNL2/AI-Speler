@@ -389,6 +389,16 @@ final class Memory {
         remember(n, dim, x, y, z, now); data.stralen.put(n, Math.max(2, Math.min(256, straal))); return n;
     }
     /** Alle verschillende labels die op kisten staan. */
+    /** Plekken met dit label (ook een kist die ik net neerzette en nog nooit opende). */
+    List<int[]> labelledAt(String dim, String label) {
+        var out = new ArrayList<int[]>(); if (data.labels == null) return out;
+        for (var e : data.labels.entrySet()) {
+            if (!labelIn(e.getValue(), label) || !e.getKey().startsWith(dim + "|")) continue;
+            var xyz = e.getKey().substring(dim.length() + 1).split(",");
+            try { out.add(new int[]{Integer.parseInt(xyz[0]), Integer.parseInt(xyz[1]), Integer.parseInt(xyz[2])}); } catch (Exception ignored) {}
+        }
+        return out;
+    }
     Set<String> labels() { return data.labels == null ? Set.of() : new TreeSet<>(data.labels.values()); }
     Map<String, VideoLes.Les> lessen() { return Collections.unmodifiableMap(data.lessen); }
     /** De les die hij bedoelt: precies die naam, anders de naam die er het meest op lijkt. */

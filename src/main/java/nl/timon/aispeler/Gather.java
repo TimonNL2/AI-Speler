@@ -1123,6 +1123,13 @@ final class Gather implements Skills.Task {
             double d = q.distSqr(at);
             if (d < bd) { bd = d; best = q; }
         }
+        // Een kist met dit label die ik nog nooit opende (26-12: na elke ronde een nieuwe kist "deepslate", 3 stuks): leeg, dus plek.
+        if (best == null) for (var xyz : memory.labelledAt(dim, storeIn)) {
+            var q = new BlockPos(xyz[0], xyz[1], xyz[2]);
+            if (memory.chestAt(dim, q.getX(), q.getY(), q.getZ()) != null || ours.contains(q) || planned.getOrDefault(q, 0) >= 26) continue;
+            if (World.has(c.level, q) && !World.id(c.level.getBlockState(q)).endsWith("chest")) continue;
+            double d = q.distSqr(at); if (d < bd) { bd = d; best = q; }
+        }
         // Net zelf neergezet en nog niet geopend: die telt ook.
         for (var q : newChestSpots) if (best == null && (!World.has(c.level, q) || World.id(c.level.getBlockState(q)).endsWith("chest")) && planned.getOrDefault(q, 0) < 26) best = q; // van ver weg niet te zien: dan staat hij er nog
         return best;
