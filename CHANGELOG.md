@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.120
+
+- Testkisten opruimen: kisten waarvan het label begint met "test spullen" (zoals "test spullen 2") ruimt hij nooit op.
+
 ## 0.15.65.119
 
 - Nieuw: "@ai ruim de testkisten op". De losse spullen uit zijn testkisten (test..., t<n>, ai test; niet test9) gaan in shulkers in kist "test spullen". Daarna opent hij elke testkist nog eens, haalt de restjes eruit en breekt de kist alleen af als hij echt leeg is.

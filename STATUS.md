@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 00:55, 0.15.65.120
+
+- Veranderd: tidyTests slaat labels die met "test spullen" beginnen over. Niet getest: .120.
+
 ## 2026-12-27 00:45, 0.15.65.119
 
 - Veranderd: Plan.TestOpruimen + Brain.tidyTests (Gather met onlyFrom/stockOnly/noRecount naar "test spullen", per testkist live leeghalen en alleen leeg afbreken + forgetAt, restjes daarna ook in shulkers). Gather.fetch/available gebruiken bij onlyFrom alleen die kisten voor lijstitems. clearInv houdt seeds, bone meal en hoes. Niet getest: .119 (eerst kijken of hij geen gevulde shulker of spullen van timon pakt).
