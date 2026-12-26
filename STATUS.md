@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 18:30, 0.15.65.98
+
+- Veranderd: Skills.Chest take met 0 gepakt en 0 vrij geeft OPSLAG_NODIG. Gezien op .97: 4 goede kisten 3 dagen overgeslagen, 6 soorten overgeslagen. Open: "niets weg te leggen" met 322 ice/512 oak_log/290 stone bij wisselen van lijst. Niet getest: .98.
+
 ## 2026-12-26 18:10, 0.15.65.97
 
 - Veranderd: Skills.Sign (PlaceAt + charTyped in AbstractSignEditScreen); Gather zet een bord bij een nieuwe doelkist en eenmaal per opdracht bij een doelkist zonder bord. Niet getest: .97 (bordscherm, of PlaceAt de kist opent).
