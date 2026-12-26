@@ -42,6 +42,10 @@ final class Resources {
             // timon 24-12: "zorg ook dat hij items doet die ik niet in kisten heb"
             case "glowstone_dust" -> "minecraft:glowstone"; // nether, aan het plafond; geeft 2-4 dust (het blok glowstone craft hij daarvan)
             case "sugar_cane", "cactus", "pumpkin", "kelp", "sea_pickle" -> "minecraft:" + id;
+            // timon 26-12 (geen farms): wilde melons (jungle, met silk touch heel), vines met shears, hay bales (villages).
+            case "melon" -> "minecraft:melon";
+            case "vine" -> "minecraft:vine";
+            case "hay_block" -> "minecraft:hay_block";
             case "snowball" -> "minecraft:snow_block"; // met een shovel: 4 snowballs per blok (het blok zelf craft hij daarvan)
             default -> null;
         };
