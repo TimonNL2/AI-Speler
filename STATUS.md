@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 06:55, 0.15.65.62
+
+- Veranderd: Quarry terug door de schacht na een onderbreking. Getest op .60: minen werkt (ongeveer 4100 per uur tijdens het hakken), schacht in via de valbeveiliging zonder schade, zelf gerepareerd; terug na repareren zocht hij een grotroute. Niet getest: .62.
+
 ## 2026-12-26 06:45, 0.15.65.61
 
 - Veranderd: Quarry slaat opgegeven schachten ook over als hij erboven hangt. Getest op .60: geen eigen plan meer na een fout (goed); bleef de natte schacht proberen. Niet getest: .61.

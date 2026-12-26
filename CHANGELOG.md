@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.62
+
+- Mijnen: na een onderbreking (repareren, eten, mobs) gaat hij eerst door zijn eigen schacht terug naar de laag in plaats van een route door een grot te zoeken.
+
 ## 0.15.65.61
 
 - Mijnen: boven een opgegeven schacht probeert hij niet meer omlaag te gaan (hij bleef het elke 50 ms opnieuw proberen); dan kiest hij een droge plek voor een nieuwe.
