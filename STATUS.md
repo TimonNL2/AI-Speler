@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 00:25, 0.15.65.118
+
+- Veranderd: WheatPlot 12 s geen verandering = nieuw veldje (de algemene stilstandcheck van 25 s kwam eerst), lava/vuur binnen 6 = geen veldje. Gezien op .116: 4/18 target zonder hulp, ~45 wheat per 10 min, stopte na 1-3 oogsten. Niet getest: .118.
+
 ## 2026-12-27 00:10, 0.15.65.117
 
 - Veranderd: Gather begin (geen junk = geen wegleggen vooraf), Plan.Leg zet activeTarget op de genoemde kist en faalt als er niets af ging. Gezien op .110: 8 min kringetje bij de deepslate-kisten met 1 vrij vak; "leg alle cobbled_deepslate in kist deepslate" 72x geweigerd en toch "Klaar". Niet getest: .117.

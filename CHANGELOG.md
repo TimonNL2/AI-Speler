@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.118
+
+- Wheat verbouwen: verandert er 12 seconden niets aan het veldje, dan begint hij meteen een nieuw veldje (was 30 s, toen gaf hij eerder op). Geen veldje meer met lava of vuur binnen 6 blokken.
+
 ## 0.15.65.117
 
 - Deepslate farm: met een tas vol deepslate bleef hij in een kringetje "eerst wegleggen" doen. Heeft hij alleen spullen voor de opdracht bij zich, dan slaat hij die stap over.
