@@ -598,7 +598,15 @@ final class Gather implements Skills.Task {
         }
         // Een doelkist zonder bord: er een bord bij met de naam (timon 26-12: hij ziet de labels van de mod niet op zijn main).
         if (!storeIn.isEmpty() && !signed) {
-            var lc = labelChestWithRoom(c, base);
+            BlockPos lc = null; double bd = Double.MAX_VALUE;
+            for (var ch : memory.chests()) {
+                if (!ch.dim().equals(dim) || ch.type().endsWith("shulker_box")) continue;
+                var lb = memory.label(dim, ch.x(), ch.y(), ch.z());
+                if (lb == null || !lb.strip().equalsIgnoreCase(storeIn.strip())) continue;
+                var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(c.player.blockPosition());
+                if (d < bd && World.has(c.level, q)) { bd = d; lc = q; }
+            }
+            if (lc == null && ++signLooks == 200) Log.d("GATHER", "bord: geen kist \"" + storeIn + "\" in het geheugen gevonden");
             if (lc != null) { signed = true;
                 boolean has = false;
                 for (var q : BlockPos.betweenClosed(lc.offset(-2, -1, -2), lc.offset(2, 1, 2))) if (World.id(c.level.getBlockState(q)).endsWith("_sign")) { has = true; break; }
@@ -1200,7 +1208,7 @@ final class Gather implements Skills.Task {
         return null;
     }
     /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
-    private boolean signed;
+    private boolean signed; private int signLooks;
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 4) return null;
         infra = true;

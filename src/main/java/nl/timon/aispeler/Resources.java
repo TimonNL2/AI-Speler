@@ -555,7 +555,10 @@ final class Resources {
                 }
             }
             // Het portaal waar ik net door kwam gaat voor elk onthouden portaal (gezien: hij koos er een op y 23, midden in het gesteente).
-            if (cameAt != null && cameDim.equals("minecraft:the_nether") && me.distSqr(cameAt) < 1500.0 * 1500 && (cameAt.getY() >= 128) == onRoof) best = new Memory.Portal(cameDim, cameAt.getX(), cameAt.getY(), cameAt.getZ(), "minecraft:overworld", 0, 64, 0, 0);
+            // Maar alleen als daar echt een portaal staat (26-12: na inloggen in de nether gold de inlogplek als portaal).
+            boolean realPortal = cameAt != null && (!World.has(c.level, cameAt) || java.util.stream.StreamSupport.stream(BlockPos.betweenClosed(cameAt.offset(-3, -3, -3), cameAt.offset(3, 3, 3)).spliterator(), false).anyMatch(q -> World.id(c.level.getBlockState(q)).equals("minecraft:nether_portal")));
+            if (cameAt != null && !realPortal) Log.d("NETHER", "geen portaal bij " + cameAt.toShortString() + " (inlogplek?): ik kies een bekend portaal");
+            if (realPortal && cameDim.equals("minecraft:the_nether") && me.distSqr(cameAt) < 1500.0 * 1500 && (cameAt.getY() >= 128) == onRoof) best = new Memory.Portal(cameDim, cameAt.getX(), cameAt.getY(), cameAt.getZ(), "minecraft:overworld", 0, 64, 0, 0);
             if (best == null) return null;
             var n = doing("", "terug naar de overworld", null); n.portalN = new BlockPos(best.fx(), best.fy(), best.fz()); n.arrival = n.portalN; n.result = "terug";
             n.sub = home(new Skills.Go(beside(c, n.portalN), "het portaal terug"), n.portalN); n.phase = 3; return n;
