@@ -73,7 +73,10 @@ final class Owned {
 
     // ---- kisten en recepten
     /** Een item zonder enchants en zonder eigen naam: alleen dat gaat op als materiaal (recept, smelter, brandstof). */
-    static boolean plain(ItemStack s) { return !enchanted(s) && !s.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME); }
+    /** Gewoon te gebruiken als grondstof: geen enchants, geen eigen naam, en geen shulker met inhoud (26-12: een shulker met 1719
+     * iron blocks van timon werd wit geverfd als "lege shulker voor white_shulker_box"). */
+    static boolean plain(ItemStack s) { return !enchanted(s) && !s.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) && !filled(s); }
+    static boolean filled(ItemStack s) { var ct = s.get(net.minecraft.core.component.DataComponents.CONTAINER); return ct != null && ct.nonEmptyItems().iterator().hasNext(); }
     static boolean enchanted(ItemStack s) { return s.isEnchanted() || s.is(Items.ENCHANTED_BOOK); }
     /** Mag dit uit een kist? Iets met enchants alleen als de taak daar zelf om vraagt (jouw "pak", of je eigen gear terug). */
     static boolean fromChest(boolean enchanted, boolean asked) { return !enchanted || asked; }
