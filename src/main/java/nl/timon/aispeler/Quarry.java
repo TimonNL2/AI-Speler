@@ -91,7 +91,7 @@ final class Quarry implements Skills.Task {
             if (was instanceof Gather g) { done += g.total(); stored += g.total(); save(); report(); }
             if (was instanceof Resources.Shaft && shafting) {
                 shafting = false; var mp = c.player.blockPosition();
-                if (mp.getY() <= y + 1) { sx = mp.getX(); sz = mp.getZ(); good.add(((long) sx << 32) | (sz & 0xffffffffL)); save(); Log.d("MIJN", "schacht staat bij " + sx + "," + sz); }
+                if (mp.getY() <= y + 1 && mp.getX() >> 4 == cx && mp.getZ() >> 4 == cz) { sx = mp.getX(); sz = mp.getZ(); good.add(((long) sx << 32) | (sz & 0xffffffffL)); save(); Log.d("MIJN", "schacht staat bij " + sx + "," + sz); }
                 else if (mp.getY() >= shaftFrom - 1) {
                     // Geen blok verder (26-12: "grot, water of gravel eronder" elke 150 ms op y 36): deze kolom opgeven, een andere droge plek.
                     bad.add(((long) mp.getX() << 32) | (mp.getZ() & 0xffffffffL)); sx = sz = Integer.MIN_VALUE; save();
@@ -141,6 +141,9 @@ final class Quarry implements Skills.Task {
                 boolean inChunk = me.getX() >= cx * 16 - 1 && me.getX() < cx * 16 + 17 && me.getZ() >= cz * 16 - 1 && me.getZ() < cz * 16 + 17;
                 if (inChunk && me.getY() <= TOP + 1 && !c.player.onGround()) { int b1 = airBottom(c, me.getX(), me.getZ(), me.getY()); if (b1 < me.getY()) { sub = new Descend(me.getX(), me.getZ(), b1); return Skills.Status.BUSY; } }
                 if (inChunk && me.getY() <= TOP + 1 && c.player.onGround()) { phase = 2; return Skills.Status.BUSY; }
+                // Nog onder de grond in een andere (oude) chunk: eerst naar boven (26-12: na een ondergelopen chunk dacht hij dat de
+                // oude schacht de nieuwe was, 898 keer "schacht staat bij").
+                if (!inChunk && me.getY() < 40 && DigOut.deep(c)) { Log.d("MIJN", "nog onder de grond buiten de chunk: eerst naar boven"); sub = DigOut.toSurface(); return Skills.Status.BUSY; }
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
                 if (!c.player.onGround() && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
@@ -190,7 +193,7 @@ final class Quarry implements Skills.Task {
                 // Ondergelopen (26-12: water van buiten de chunk liep de ruimte in, hij werd steeds weggeduwd): deze chunk laten
                 // en de volgende in het vierkant nemen.
                 int wet = 0;
-                for (int yy = y + 6; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) if (!c.level.getFluidState(new BlockPos(cx * 16 + x, yy, cz * 16 + z)).isEmpty()) wet++;
+                for (int yy = y + 6; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { var fs = c.level.getFluidState(new BlockPos(cx * 16 + x, yy, cz * 16 + z)); if (!fs.isEmpty() && !fs.isSource()) wet++; } // alleen stromend: water dat de ruimte in loopt
                 if (wet > 20 || pushed >= 3) {
                     Log.d("MIJN", "chunk " + cx + "," + cz + " is ondergelopen (" + wet + " blokken water/lava, " + pushed + "x weggeduwd): de volgende");
                     b.say("Chunk " + cx + ", " + cz + " loopt onder water. Ik ga naar de volgende chunk.");
@@ -203,8 +206,10 @@ final class Quarry implements Skills.Task {
                     var st = c.level.getBlockState(q);
                     if (st.isAir() || !st.getFluidState().isEmpty() || st.is(Blocks.BEDROCK)) continue;
                     // Een randblok met water of lava erachter (buiten de chunk, of erboven) blijft staan als muur.
-                    boolean wall = !c.level.getFluidState(q.above()).isEmpty();
-                    for (var d : Direction.Plane.HORIZONTAL) { var o = q.relative(d); if ((o.getX() >> 4 != cx || o.getZ() >> 4 != cz) && !c.level.getFluidState(o).isEmpty()) wall = true; }
+                    // Ook water of lava in de chunk zelf (26-12: op y -24..-29 zitten aquifers; twee chunks liepen zo onder): elk blok
+                    // dat aan water of lava grenst blijft staan als muur, ook eronder.
+                    boolean wall = false;
+                    for (var d : Direction.values()) if (!c.level.getFluidState(q.relative(d)).isEmpty()) wall = true;
                     if (!wall) targets.add(q);
                 }
                 if (Skills.free(c) < 4) { phase = 3; return Skills.Status.BUSY; }
