@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 14:15, 0.15.65.86
+
+- Veranderd: Quarry slaat eigen shulkers met "materialen" in de reden over (de client ziet de inhoud van een geplaatste shulker niet). Getest: stone farm b liep tot de lege shulkers op waren (1 vol). Open: trage smelter (1847 s stil van 2270 s), los opslaan als shulkers op zijn. Niet getest: .85/.86 oprapen.
+
 ## 2026-12-26 13:40, 0.15.65.85
 
 - Veranderd: Quarry raapt eigen shulkers op na het wegleggen (vrije plekken >= 4); OwnShulkers.remove pas na oprapen of als het blok weg is. Getest op .83: opslagronde 1218 in shulker 286; oprapen faalde op volle tas en de lijst werd leeg. Niet getest: .84 dichtmaken, .85.

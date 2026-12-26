@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.86
+
+- Mijnen: een shulker die hij voor een materiaallijst neerzette (met inhoud) raapt hij niet meer op als "lege shulker".
+
 ## 0.15.65.85
 
 - Mijnen: zijn eigen lege shulkers bij de base raapt hij pas op nadat de deepslate weggelegd is (met een volle tas lukte dat niet), en hij vergeet ze pas als hij ze echt heeft of als ze weg zijn.
