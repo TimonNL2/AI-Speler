@@ -446,7 +446,7 @@ final class Stations {
             loadSlow();
             // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).
             long now = System.currentTimeMillis(); String pre = m.out() + "|";
-            for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 120 * 60_000L) return true;
+            for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 120 * 60_000L) { Log.d("SMELTER", "smelter " + m.out().toShortString() + " overgeslagen: stil gezien om " + java.time.Instant.ofEpochMilli(e.getValue()) + " (" + e.getKey() + "); '@ai smelter aan' wist dat"); return true; }
             return false; } // 2 uur: hij staat dan echt stil (gezien 25-12: na een uur weer 200 s wachten)
         private long lastGain; private int flushes;
         /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
@@ -576,6 +576,8 @@ final class Stations {
                     sub = new Skills.Chest(m.in(), false, Skills.item(in), n, "Smelter bijvullen: " + n + "x " + in.replace("minecraft:", ""));
                     return Skills.Status.BUSY;
                 }
+                // Bijna alles kwam eruit (26-12: 109/110 zette de smelter 2 uur uit voor alle stone): goed, de smelter doet het gewoon.
+                if (got > 0 && got * 10 >= want * 9) { PENDING.remove(m.out()); Log.d("SMELTER", "bijna alles uit de smelter (" + got + "/" + want + "): de smelter werkt, ik ga door"); return Skills.Status.done("De smelter gaf " + got + " van " + want + " " + out.replace("minecraft:", "") + "."); }
                 Log.d("SMELTER", "gestopt bij " + got + "/" + want + "; de rest van " + in + " doe ik 20 min in een gewone oven");
                 markSlow(m, in); PENDING.remove(m.out());
                 // Niets uitgekomen: mijn invoer weer uit de invoerkist (gezien 25-12: 249 sand bleef in de smelter, hij ging nieuw graven).
