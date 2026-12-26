@@ -134,6 +134,7 @@ final class DigOut implements Skills.Task {
         if (s.state() == Skills.State.MISLUKT) { failT = busyT; failAt = c.player.blockPosition(); Skills.Mine.release(c, h); Skills.Fly.stop(c, h); }
         return s;
     }
+    private boolean centred;
     private int bestI = -1, bestY = Integer.MIN_VALUE; private long progT;
     private Skills.Status run(Minecraft c, Hands h) {
         var me = c.player.blockPosition(); if (startY == Integer.MIN_VALUE) startY = me.getY();
@@ -226,7 +227,12 @@ final class DigOut implements Skills.Task {
             if (!was) i++; else if (++dug > (up ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
             return Skills.Status.BUSY;
         }
-        if (i >= path.size()) { Log.d("UITGANG", "buiten bij " + me.toShortString()); return Skills.Status.done(""); }
+        if (i >= path.size()) {
+            // Echt aan het einde? (26-12: "buiten bij y -5" terwijl mijn weg naar y 63 ging; de vlucht meldde klaar zonder er te zijn.)
+            var end = path.getLast();
+            if (me.distSqr(end) > 3 * 3 && (deep(c) || !c.level.canSeeSky(me.above()))) { again("niet bij het einde van mijn weg (" + me.toShortString() + ", einde " + end.toShortString() + ")"); return Skills.Status.BUSY; }
+            Log.d("UITGANG", "buiten bij " + me.toShortString()); return Skills.Status.done("");
+        }
         var next = path.get(i);
         var cells = new ArrayList<BlockPos>();
         if (solid(c, next.above())) cells.add(next.above());
@@ -255,6 +261,12 @@ final class DigOut implements Skills.Task {
         }
         // Rechte vrije stukken in één keer vliegen.
         int last = i; var d = next.subtract(path.get(i - 1));
+        // Recht omhoog of omlaag door een schacht van 1x1: eerst precies in het midden (26-12: 5 cm ernaast en hij bleef aan de rand hangen).
+        if (d.getX() == 0 && d.getZ() == 0 && !centred) {
+            var p0 = path.get(i - 1); double ox = c.player.getX() - (p0.getX() + .5), oz = c.player.getZ() - (p0.getZ() + .5);
+            if (ox * ox + oz * oz > .15 * .15) { centred = true; var cf = Skills.Fly.to(c, p0.getX(), c.player.getBlockY(), p0.getZ(), "Midden in de schacht").precise(.1); cf.raw = true; sub = cf; i--; return Skills.Status.BUSY; }
+        }
+        centred = false;
         while (last + 1 < path.size() && path.get(last + 1).subtract(path.get(last)).equals(d) && !solid(c, path.get(last + 1)) && !solid(c, path.get(last + 1).above())) last++;
         i = last; var to = path.get(last);
         var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit het gat komen").precise(.2); f.raw = true; sub = f;
