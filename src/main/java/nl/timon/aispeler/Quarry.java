@@ -96,7 +96,9 @@ final class Quarry implements Skills.Task {
                 if (y < low) { // chunk klaar: de volgende
                     Log.d("MIJN", "chunk " + cx + "," + cz + " klaar"); chunks++;
                     b.say("Chunk " + cx + ", " + cz + " is uitgemijnd. Ik ga naar de volgende.");
-                    cx += 1; y = TOP; save(); phase = 4; return Skills.Status.BUSY;
+                    // In een groeiend vierkant (timon 26-12: "eerst 1x1 dan 2x2 dan 4x4"): de volgende chunk met de kleinste max(dx, dz).
+                    var nx = nextChunk(c); if (nx == null) { save(); return Skills.Status.fail("Ik vind geen volgende chunk om te mijnen."); }
+                    cx = nx[0]; cz = nx[1]; y = TOP; save(); phase = 1; return Skills.Status.BUSY;
                 }
                 int y0 = Math.max(low, y - 2);
                 var targets = new ArrayList<BlockPos>();
@@ -145,6 +147,20 @@ final class Quarry implements Skills.Task {
         return Skills.Status.BUSY;
     }
     private int tossed; private boolean emptied;
+    /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
+    private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
+    private int[] nextChunk(Minecraft c) {
+        if (ox == Integer.MIN_VALUE) { ox = cx; oz = cz; }
+        finished.add(((long) cx << 32) ^ (cz & 0xffffffffL));
+        for (int size = 1; size < 64; size++) for (int i = 0; i < size; i++) for (int j = 0; j < size; j++) {
+            if (Math.max(i, j) != size - 1) continue;
+            int x = ox + i, z = oz + j;
+            if (finished.contains(((long) x << 32) ^ (z & 0xffffffffL))) continue;
+            if (World.has(c.level, new BlockPos(x * 16 + 8, 0, z * 16 + 8)) && !okChunk(c, x, z)) { finished.add(((long) x << 32) ^ (z & 0xffffffffL)); continue; }
+            return new int[] { x, z };
+        }
+        return null;
+    }
 
     private void report() {
         double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
@@ -152,9 +168,16 @@ final class Quarry implements Skills.Task {
         b.say("Mijn: " + done + " van " + total + " cobbled deepslate weggelegd (" + (int) (done / hours) + " per uur).");
     }
     private static java.nio.file.Path file() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("mijn.txt"); } catch (Throwable t) { return null; } }
-    private void save() { var f = file(); if (f == null || cx == Integer.MIN_VALUE) return; try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, cx + " " + cz + " " + y); } catch (Exception ignored) {} }
+    private void save() {
+        var f = file(); if (f == null || cx == Integer.MIN_VALUE) return;
+        if (ox == Integer.MIN_VALUE) { ox = cx; oz = cz; }
+        var sb = new StringBuilder(cx + " " + cz + " " + y + " " + ox + " " + oz);
+        for (long k : finished) sb.append(' ').append(k);
+        try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb.toString()); } catch (Exception ignored) {}
+    }
     private void load() {
         var f = file();
-        try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]); } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
+        try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]);
+            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) finished.add(Long.parseLong(p[i])); } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
     }
 }

@@ -383,7 +383,7 @@ final class Gather implements Skills.Task {
         // Je kisten in de nether tellen ook mee, als ik een portaal ken (timon 23-12: nether bricks uit zijn kisten daar).
         if (netherSource(ch)) return memory.mayTake(ch) && !Skills.Open.UNREACHABLE.contains(p);
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch)) return false;
-        if (Skills.Open.UNREACHABLE.contains(p)) { if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) farOff(ch.dim(), p, true); return false; }
+        if (Skills.Open.UNREACHABLE.contains(p)) return false;
         // "Kom niet snel bij de losse kist" (2 keer mislukt): niet meer als voorraad tellen (gezien 25-12: elke test rekende hij op
         // 5 paper uit dezelfde onbereikbare kist en maakte hij voor de laatste bookshelf een extra tocht).
         if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) { farOff(ch.dim(), p, true); return false; }
@@ -540,7 +540,11 @@ final class Gather implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
-                    if (dd > 6 * 6 || s.info() != null && s.info().contains(q.toShortString())) { Skills.Open.UNREACHABLE.add(q); Skills.Open.FAILS.merge(q, 2, Math::max); farOff(dim, q, true); Log.d("GATHER", "kist " + q.toShortString() + " sla ik over (ook na een herstart, 3 dagen): " + s.info()); }
+                    boolean named = s.info() != null && s.info().contains(q.toShortString());
+                    // Na een herstart alleen onthouden als de fout echt over deze kist ging (gezien 26-12: een gewone opslagkist kwam mee op
+                    // de lijst, omdat ik er net uit gepakt had toen een andere kist mislukte).
+                    if (named) farOff(dim, q, true);
+                    if (dd > 6 * 6 || named) { Skills.Open.UNREACHABLE.add(q); if (named) Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik over (ook na een herstart, 3 dagen): " + s.info()); }
                 }
                 fetchFrom.clear();
                 if (fetchFails >= 2) {
