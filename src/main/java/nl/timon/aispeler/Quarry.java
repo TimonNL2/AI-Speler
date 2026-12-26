@@ -140,7 +140,8 @@ final class Quarry implements Skills.Task {
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
                 if (!c.player.onGround() && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
-                    if (b0 < me.getY() - 4) { sx = me.getX(); sz = me.getZ(); sub = new Descend(me.getX(), me.getZ(), b0); return Skills.Status.BUSY; }
+                    // Alleen een echte schacht (open tot in de mijn), niet gewoon lucht boven het maaiveld (26-12: op y 101 naast de schacht).
+                    if (b0 < me.getY() - 4 && b0 <= TOP) { sx = me.getX(); sz = me.getZ(); sub = new Descend(me.getX(), me.getZ(), b0); return Skills.Status.BUSY; }
                 }
                 if (sx == Integer.MIN_VALUE || !inReach(sx, sz)) { var f = findShaft(c); if (f != null) { sx = f[0]; sz = f[1]; save(); Log.d("MIJN", "open schacht gevonden bij " + sx + "," + sz); } }
                 int[] dry = sx != Integer.MIN_VALUE ? null : dryStart(c);
@@ -340,7 +341,7 @@ final class Quarry implements Skills.Task {
                 lastY = p.getY(); return Skills.Status.BUSY;
             }
             // Hoog boven de schacht (26-12: op y 101 "Geen vaste grond naast mijn schacht"): eerst recht omlaag tot vlak boven het maaiveld.
-            if (Skills.Fly.flying(c) && over) {
+            if (Skills.Fly.flying(c) && Math.abs(dx) < 4 && Math.abs(dz) < 4) {
                 int top = 0; for (var d : Direction.Plane.HORIZONTAL) top = Math.max(top, c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + d.getStepX(), z + d.getStepZ()));
                 if (p.getY() > top + 2.5) { Skills.Walk.stop(c, h); h.hold(c, Hands.Key.SNEAK, true); return Skills.Status.BUSY; }
             }
