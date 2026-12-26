@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 05:00, 0.15.65.55
+
+- Veranderd: chunk-keuze Quarry. Getest in het spel op .54: elke chunk afgekeurd (nu gefixt). Niet getest: .55.
+
 ## 2026-12-26 04:45, 0.15.65.54
 
 - Veranderd: vierkant van chunks, onbereikbaar-fix. Getest in het spel op .50 (test22, los): 64/64 in 24 min. Niet getest: Quarry.

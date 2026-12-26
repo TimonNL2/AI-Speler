@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.55
+
+- Mijnen per chunk: elke chunk werd afgekeurd als "gebouwd" omdat redstone ore op "redstone" leek. Nu tellen alleen echte spelersblokken (kisten, glass, wool, ...). Per afgekeurde chunk staat de reden in het log (MIJN), en hij zoekt verderop, weg van de base.
+
 ## 0.15.65.54
 
 - Mijnen per chunk in een groeiend vierkant (1x1, 2x2, 3x3, ...), voortgang en klare chunks in aispeler/mijn.txt.
