@@ -59,7 +59,9 @@ final class Quarry implements Skills.Task {
         if (!c.level.dimension().identifier().toString().equals("minecraft:overworld")) return Skills.Status.fail("Mijnen per chunk kan alleen in de overworld.");
         // Na een onderbreking (repareren, eten, slapen, mobs) sta ik boven de laag: eerst weer door mijn schacht omlaag,
         // niet een route door een grot zoeken (26-12: "geen vrije weg naar …, eerst uit het gat", op en neer tussen y 64 en 26).
-        if ((phase == 2 || sub instanceof Skills.Mine) && c.player.getY() > y + 4) {
+        // In mijn eigen uitgehakte ruimte (onder de schachtmond, in de chunk) is dat niet nodig: daar hakt hij gewoon verder.
+        boolean inRoom = cx != Integer.MIN_VALUE && c.player.getY() <= TOP + 2 && c.player.getX() >= cx * 16 - 2 && c.player.getX() < cx * 16 + 18 && c.player.getZ() >= cz * 16 - 2 && c.player.getZ() < cz * 16 + 18;
+        if ((phase == 2 || sub instanceof Skills.Mine) && c.player.getY() > y + 4 && !inRoom) {
             if (sub != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); sub = null; }
             Log.d("MIJN", "boven de laag (y " + (int) c.player.getY() + "): eerst terug door de schacht"); phase = 1; return Skills.Status.BUSY;
         }
@@ -144,9 +146,10 @@ final class Quarry implements Skills.Task {
                     if (!roomMade && Skills.free(c) < 20 && me.getY() > 40) {
                         roomMade = true;
                         java.util.function.Predicate<net.minecraft.world.item.ItemStack> extra = st -> !st.isEmpty() && !KEEP.contains(Workbench.id(st)) && !Skills.tool(st) && !Skills.shulker(st) && !(Skills.food(st) && Skills.count(c, x -> Workbench.id(x).equals(Workbench.id(st))) <= 64) && !Workbench.id(st).matches("minecraft:(bow|crossbow|arrow|flint_and_steel|shears|.*_helmet|.*_chestplate|.*_leggings|.*_boots|elytra|totem_of_undying|ender_pearl|chest)");
-                        java.util.function.Predicate<net.minecraft.world.item.ItemStack> loot = st -> !st.isEmpty() && Workbench.id(st).matches("minecraft:(prismarine_shard|prismarine_crystals|rotten_flesh|string|spider_eye|bone|arrow|gunpowder|tuff|cobblestone|andesite|diorite|granite|gravel|dirt|tropical_fish|pufferfish|raw_gold|raw_iron|raw_copper|coal|redstone|ink_sac|kelp|nautilus_shell)");
+                        java.util.function.Predicate<net.minecraft.world.item.ItemStack> loot = st -> !st.isEmpty() && (Workbench.id(st).matches("minecraft:(prismarine_shard|prismarine_crystals|rotten_flesh|string|spider_eye|bone|arrow|gunpowder|tuff|cobblestone|andesite|diorite|granite|gravel|dirt|tropical_fish|pufferfish|raw_gold|raw_iron|raw_copper|coal|redstone|ink_sac|kelp|nautilus_shell)")
+                            || Workbench.id(st).matches("minecraft:(cod|salmon)") && Skills.count(c, x -> Workbench.id(x).equals(Workbench.id(st))) > 128); // vis van de xp farm: 2 stacks houden
                         var st0 = b.storeTask(c, extra);
-                        if (st0 != null) { Log.d("MIJN", "eerst ruimte maken (vrij " + Skills.free(c) + "): wegleggen"); sub = new Skills.OnFail(st0, () -> new Resources.Toss(30, loot)); return Skills.Status.BUSY; }
+                        if (st0 != null) { Log.d("MIJN", "eerst ruimte maken (vrij " + Skills.free(c) + "): wegleggen"); sub = new Skills.Seq(List.of(new Skills.OnFail(st0, () -> new Resources.Toss(30, loot)), new Skills.Later("rest weggooien", () -> Skills.free(Minecraft.getInstance()) < 20 && Resources.Toss.stacks(Minecraft.getInstance(), loot) > 0 ? new Resources.Toss(30, loot) : new Skills.Wait(0)))); return Skills.Status.BUSY; }
                         if (Resources.Toss.stacks(c, loot) > 0) { Log.d("MIJN", "eerst ruimte maken (vrij " + Skills.free(c) + "): geen kist met plek, farmbuit weggooien"); sub = new Resources.Toss(30, loot); return Skills.Status.BUSY; }
                     }
                     int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);

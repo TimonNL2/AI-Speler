@@ -971,6 +971,8 @@ public final class Brain {
         if (goodAt != null && goodDim.equals(dim) && goodAt.distSqr(c.player.blockPosition()) > 8 * 8) out.add(Coach.Act.TERUG);
         // Bij een lijst nooit de hele lijst opnieuw opbouwen, maar als laatste alleen dit item laten zitten (die kwam eerst nooit aan de beurt).
         if (!failed && task instanceof Gather) { out.add(Coach.Act.OVERSLAAN); out.remove(Coach.Act.OPNIEUW); }
+        // Mijnen: niet de mijn uit voor één vast blok (26-12: "lava/water dichtmaken" 6 s vast, toen 135 stappen naar boven en terug).
+        if (task instanceof Quarry) { out.remove(Coach.Act.OPEN_RUIMTE); out.remove(Coach.Act.TERUG); out.remove(Coach.Act.ANDERE_PLEK); }
         return out;
     }
     /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
