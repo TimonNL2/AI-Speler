@@ -655,6 +655,9 @@ public final class Brain {
             String ll = l == null ? "" : l.strip().toLowerCase(java.util.Locale.ROOT);
             if (!ll.isEmpty() && (memory.targets().contains(ll) && !ll.equals(activeTarget) || memory.blijfAf().contains(ll))) { Log.d("KIST", "niet in beschermde kist \"" + l + "\" bij " + pos.toShortString()); return false; }
             if (memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ())) { Log.d("KIST", "niet in een kist bij een niet-aanraken-plek: " + pos.toShortString()); return false; }
+            // Tijdens het mijnen gaat de opbrengst (deepslate, diamonds, lapis) alleen in de doelkist, langs welke route ook
+            // (26-12: "Eerst ruimte" legde 1000 deepslate in gewone kisten tussen timons spullen).
+            if (task instanceof Quarry && itemId(st).equals("minecraft:cobbled_deepslate") && !ll.equals(activeTarget) && !Skills.shulker(st)) { Log.d("KIST", "mijnopbrengst niet in " + (l == null ? "een kist" : "\"" + l + "\"") + " bij " + pos.toShortString()); return false; }
             if (!Memory.role(l).equals("invoer")) return true;
             boolean ok = Owned.plain(st) && Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
             if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");
@@ -1245,7 +1248,7 @@ public final class Brain {
             return new Skills.Wait(0);
         };
         return new Skills.OnFail(new Skills.Seq(List.of(
-            new Skills.Later("Eerst ruimte", () -> Skills.free(Minecraft.getInstance()) >= 4 ? new Skills.Wait(0) : java.util.Objects.requireNonNullElse(storeTask(Minecraft.getInstance(), st -> !Skills.tool(st) && !Skills.shulker(st) && !Skills.food(st)), new Skills.Wait(0))),
+            new Skills.Later("Eerst ruimte", () -> Skills.free(Minecraft.getInstance()) >= 4 ? new Skills.Wait(0) : java.util.Objects.requireNonNullElse(storeTask(Minecraft.getInstance(), st -> !Skills.tool(st) && !Skills.shulker(st) && !Skills.food(st) && !Quarry.KEEP.contains(itemId(st))), new Skills.Wait(0))),
             new Skills.Later("Shulker uit de kist pakken", () -> {
                 print[0] = null;
                 if (deadChests.contains(chest)) return new Skills.Fail("Kist " + chest.toShortString() + " had geen bijna lege shulker.");
