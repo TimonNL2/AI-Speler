@@ -1109,7 +1109,7 @@ public final class Brain {
         }
         hands.releaseAll(c);
         var back = c.player.blockPosition();
-        if (!asked) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (!asked && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk")); // mijnen: zelf terug door de schacht
         var spot = memory.spot(farmName);
         // In dezelfde reis ook de andere tools die al een flink stuk op zijn: scheelt straks weer een reis.
         var more = new LinkedHashSet<net.minecraft.world.item.Item>();
@@ -1151,7 +1151,7 @@ public final class Brain {
         var back = c.player.blockPosition();
         var t = stashTask(c);
         if (t == null) return false;
-        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (returnAfter && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk"));
         extra.push(t);
         return true;
     }
@@ -1357,7 +1357,7 @@ public final class Brain {
         boolean any = false;
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && notList.test(st)) { any = true; break; }
         if (!any) return false;
-        if (returnAfter) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (returnAfter && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk"));
         extra.push(storeTask(c, notList));
         return true;
     }

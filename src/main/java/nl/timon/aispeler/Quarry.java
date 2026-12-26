@@ -68,7 +68,11 @@ final class Quarry implements Skills.Task {
             if (s.state() == Skills.State.BEZIG) return s;
             var was = sub; sub = null;
             if (s.state() == Skills.State.OPSLAG_NODIG) { phase = 3; return Skills.Status.BUSY; }
-            if (s.state() == Skills.State.MISLUKT && was instanceof Descend d) {
+            if (s.state() == Skills.State.KLAAR && was instanceof Descend d0) good.add(((long) d0.x << 32) | (d0.z & 0xffffffffL));
+            if (s.state() == Skills.State.MISLUKT && was instanceof Descend d && good.contains(((long) d.x << 32) | (d.z & 0xffffffffL))) {
+                // Deze schacht werkte al (26-12: mobs bij het gat, hij vluchtte omhoog, en de goede schacht werd opgegeven): gewoon opnieuw.
+                Log.d("MIJN", "schacht bij " + d.x + "," + d.z + " werkte eerder: opnieuw proberen (" + s.info() + ")");
+            } else if (s.state() == Skills.State.MISLUKT && was instanceof Descend d) {
                 // Mijn schacht is niet in te komen (26-12: in ondiep water, geen droge grond ernaast): opgeven en een nieuwe op droog land.
                 bad.add(((long) d.x << 32) | (d.z & 0xffffffffL)); Log.d("MIJN", "schacht bij " + d.x + "," + d.z + " opgegeven: " + s.info());
                 sx = sz = Integer.MIN_VALUE; save();
@@ -78,7 +82,16 @@ final class Quarry implements Skills.Task {
                 if (++fails >= 6) { save(); return Skills.Status.fail("Ik stop met mijnen: " + s.info()); }
             } else if (phase != 2) fails = 0;
             if (was instanceof Gather g) { done += g.total(); stored += g.total(); save(); report(); }
-            if (was instanceof Resources.Shaft && shafting) { shafting = false; var mp = c.player.blockPosition(); if (mp.getY() < 40) { sx = mp.getX(); sz = mp.getZ(); save(); Log.d("MIJN", "schacht staat bij " + sx + "," + sz); } }
+            if (was instanceof Resources.Shaft && shafting) {
+                shafting = false; var mp = c.player.blockPosition();
+                if (mp.getY() <= y + 1) { sx = mp.getX(); sz = mp.getZ(); good.add(((long) sx << 32) | (sz & 0xffffffffL)); save(); Log.d("MIJN", "schacht staat bij " + sx + "," + sz); }
+                else if (mp.getY() >= shaftFrom - 1) {
+                    // Geen blok verder (26-12: "grot, water of gravel eronder" elke 150 ms op y 36): deze kolom opgeven, een andere droge plek.
+                    bad.add(((long) mp.getX() << 32) | (mp.getZ() & 0xffffffffL)); sx = sz = Integer.MIN_VALUE; save();
+                    Log.d("MIJN", "schacht bij " + mp.getX() + "," + mp.getZ() + " komt niet verder dan y " + mp.getY() + ": andere plek");
+                    sub = DigOut.toSurface(); return Skills.Status.BUSY;
+                }
+            }
             // Een laag helemaal af (niets meer te hakken): pas dan de volgende laag.
             if (was instanceof Skills.Mine m0 && s.state() == Skills.State.KLAAR && bandLow != Integer.MIN_VALUE) { y = bandLow - 1; bandLow = Integer.MIN_VALUE; save(); }
         }
@@ -134,7 +147,7 @@ final class Quarry implements Skills.Task {
                 int bottom = airBottom(c, tx, tz, me.getY());
                 if (bottom < me.getY() - 2) { sub = new Descend(tx, tz, bottom); return Skills.Status.BUSY; }
                 if (Skills.Fly.flying(c)) { sub = new Skills.Land(); return Skills.Status.BUSY; }
-                shafting = true; sub = new Resources.Shaft(y - 1); return Skills.Status.BUSY;
+                shafting = true; shaftFrom = me.getY(); sub = new Resources.Shaft(y - 1); return Skills.Status.BUSY;
             }
             case 2 -> { // één laag van drie hoog hakken
                 int low = floor(c, cx, cz);
@@ -194,7 +207,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>();
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
@@ -221,6 +234,9 @@ final class Quarry implements Skills.Task {
                 var gs = c.level.getBlockState(g);
                 if (!gs.getFluidState().isEmpty() || !c.level.getFluidState(g.above()).isEmpty() || gs.getCollisionShape(c.level, g).isEmpty() || Resources.Dig.falling(gs)) ok = false;
             }
+            for (int ddx = -1; ddx <= 1 && ok; ddx++) for (int ddz = -1; ddz <= 1 && ok; ddz++) if (bad.contains(((long) (x + ddx) << 32) | ((z + ddz) & 0xffffffffL))) ok = false;
+            // Dicht tot de laag: geen grot, water of lava in de kolom (anders komt de schacht daar niet verder).
+            for (int yy = surf - 2; yy > y && ok; yy--) { var q = new BlockPos(x, yy, z); var st = c.level.getBlockState(q); if (st.isAir() || !st.getFluidState().isEmpty() || Resources.Dig.falling(st)) ok = false; }
             int d = (x - cx * 16) + (z - cz * 16);
             if (ok && d < bd) { bd = d; best = new int[]{x, z}; }
         }
@@ -311,12 +327,13 @@ final class Quarry implements Skills.Task {
         for (long k : finished) sb.append(' ').append(k);
         if (sx != Integer.MIN_VALUE) sb.append(" s").append(sx).append(',').append(sz);
         sb.append(" t").append(done);
+        for (long k : good) sb.append(" g").append((int) (k >> 32)).append(',').append((int) k);
         for (long k : bad) sb.append(" b").append((int) (k >> 32)).append(',').append((int) k);
         try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb.toString()); } catch (Exception ignored) {}
     }
     private void load() {
         var f = file();
         try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]);
-            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("t")) done = Integer.parseInt(p[i].substring(1)); else if (p[i].startsWith("b")) { var q = p[i].substring(1).split(","); bad.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
+            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("g")) { var q = p[i].substring(1).split(","); good.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("t")) done = Integer.parseInt(p[i].substring(1)); else if (p[i].startsWith("b")) { var q = p[i].substring(1).split(","); bad.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
     }
 }
