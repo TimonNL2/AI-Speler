@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 23:58, 0.15.65.116
+
+- Veranderd: signLabel wordt niet meer aangeroepen (timon: "daarvoor hebben we de tags"). Wens timon: in de nieuwe storage alleen shulkers in de kisten, nooit losse items, en elke shulker na gebruik terug op zijn plek. Nog te bouwen. Niet getest: .116.
+
 ## 2026-12-26 23:50, 0.15.65.115
 
 - Veranderd: AiSpeler.signLabel (wandbord aan de kist of bord erbovenop, alleen als het label nog "opslag" is), shulkerArea 33x33. Niet getest: .115.

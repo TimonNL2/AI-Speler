@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.116
+
+- Borden op kisten worden toch geen label: labels zet je met de tags in het kistmenu.
+
 ## 0.15.65.115
 
 - Borden op kisten: hangt er een bord aan een kist (of staat het erop), dan wordt de tekst het label zodra de kist opengaat. Zo kun je zonder mod aangeven waarvoor een kist is. Een label dat je in het menu typte, blijft.
