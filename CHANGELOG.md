@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.96
+
+- Een lijst die begint met een volle tas ver van huis: lukt wegleggen in de buurt niet, dan vliegt hij naar huis om weg te leggen in plaats van items over te slaan.
+
 ## 0.15.65.95
 
 - Volle tas: staat het grotere blok op de lijst, dan maakt hij eerst ter plekke compacter (9 ice tot packed ice tot blue ice, ingots tot blocks, enzovoort).

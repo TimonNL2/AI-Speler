@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 17:55, 0.15.65.96
+
+- Veranderd: Gather geeft OPSLAG_NODIG als de tas na het wegleggen bij de start nog vol is. Gezien op .94: lijst ver weg met 0 vrij sloeg items over. Niet getest: .95/.96.
+
 ## 2026-12-26 17:45, 0.15.65.95
 
 - Veranderd: Brain.storage compact maken (COMPACT-paren, alleen als het doel op de lijst staat) voor de tocht naar huis; lege shulkers mee terug. Niet getest: .95.
