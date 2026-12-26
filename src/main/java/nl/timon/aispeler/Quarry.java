@@ -3,6 +3,7 @@ package nl.timon.aispeler;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
@@ -221,30 +222,53 @@ final class Quarry implements Skills.Task {
     }
     /** Recht omlaag vliegen door mijn eigen open schacht (sneak houdt de vlucht omlaag), dan landen. */
     static final class Descend implements Skills.Task {
-        final int x, z, bottom; int t, still, steer; double lastY = 1e9;
+        final int x, z, bottom; int t, still, steer; double lastY = 1e9; Skills.Task sub;
         Descend(int x, int z, int bottom) { this.x = x; this.z = z; this.bottom = bottom; }
         public String titel() { return "Door de schacht omlaag naar y " + bottom; }
+        public String doing() { return "door mijn schacht omlaag"; }
+        private static boolean solid(Minecraft c, BlockPos q) { return !c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
+        /** In de schacht zelf (vaste wanden om me heen): dan maakt midden of niet niets uit. */
+        private boolean enclosed(Minecraft c) {
+            int fy = (int) Math.floor(c.player.getY() + .1), n = 0;
+            for (var d : Direction.Plane.HORIZONTAL) if (solid(c, new BlockPos(x + d.getStepX(), fy, z + d.getStepZ()))) n++;
+            return n >= 3 && c.player.getY() < fy + 1;
+        }
         public Skills.Status tick(Minecraft c, Hands h) {
             var p = c.player; t++;
+            if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; sub = null; Skills.Walk.stop(c, h); }
+            if (t > 20 * 120) { release(c, h); return Skills.Status.fail("Kom niet omlaag in mijn schacht."); }
+            if (p.getY() <= bottom + .2 || p.onGround() && p.getY() < bottom + 2) { release(c, h); return Skills.Status.done(""); }
             double dx = x + .5 - p.getX(), dz = z + .5 - p.getZ();
-            // Precies midden boven het gat: ik ben 0,6 breed, dus met meer dan 0,2 ernaast hang ik op de rand (gezien 26-12: 0,3 ernaast, "Kom niet verder omlaag").
-            double off = Math.max(Math.abs(dx), Math.abs(dz)), v = Math.hypot(p.getDeltaMovement().x, p.getDeltaMovement().z);
-            if (off > .12 || (off > .05 && v > .03)) {
-                h.hold(c, Hands.Key.SNEAK, false);
-                if (++steer > 300) { Skills.Walk.stop(c, h); return Skills.Status.fail("Kwam niet midden boven mijn schacht."); }
-                if (v > .08 && off < .4) { Skills.Walk.stop(c, h); return Skills.Status.BUSY; } // eerst afremmen
-                boolean ready = Skills.turn(c, Math.toDegrees(Math.atan2(-dx, dz)), p.getXRot(), 6);
-                Skills.Walk.stop(c, h); h.hold(c, Hands.Key.VOORUIT, ready && v < .1);
+            boolean over = Math.abs(dx) < .8 && Math.abs(dz) < .8;
+            if (over && (enclosed(c) || !p.onGround() && !Skills.Fly.flying(c))) {
+                // In de schacht of aan het vallen: vliegend met sneak omlaag; vallend vangt de valbeveiliging me op.
+                Skills.Walk.stop(c, h);
+                h.hold(c, Hands.Key.SNEAK, Skills.Fly.flying(c));
+                if (Math.abs(p.getY() - lastY) < .01) { if (++still > 60) { release(c, h); return Skills.Status.fail("Kom niet verder omlaag in de schacht."); } } else still = 0;
+                lastY = p.getY(); return Skills.Status.BUSY;
+            }
+            h.hold(c, Hands.Key.SNEAK, false);
+            if (Skills.Fly.flying(c)) {
+                // Vliegend is midden boven een gat van 1 blok niet te halen (hij schiet heen en weer, gezien 26-12): naast het gat landen.
+                int fy = (int) Math.floor(p.getY() + .1);
+                BlockPos side = null;
+                for (int up = 0; up <= 3 && side == null; up++) for (var d : Direction.Plane.HORIZONTAL) {
+                    var q = new BlockPos(x + d.getStepX(), fy - 1 - up, z + d.getStepZ());
+                    if (solid(c, q) && !solid(c, q.above()) && !solid(c, q.above(2)) && c.level.getFluidState(q.above()).isEmpty()) { side = q.above(); break; }
+                }
+                if (side == null) { release(c, h); return Skills.Status.fail("Geen vaste grond naast mijn schacht om te landen."); }
+                if (++steer > 6) { release(c, h); return Skills.Status.fail("Kwam niet naast mijn schacht te staan."); }
+                sub = new Skills.Seq(List.of(new Skills.Optional(new Skills.Walk(side, .3, "naast de schacht"), "naast de schacht"), new Skills.Optional(new Skills.Land(), "Landen")));
                 return Skills.Status.BUSY;
             }
-            Skills.Walk.stop(c, h);
-            if (p.getY() <= bottom + .2 || p.onGround() && p.getY() < bottom + 2) { h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.done(""); }
-            if (!Skills.Fly.flying(c)) { h.hold(c, Hands.Key.SNEAK, false); return p.onGround() ? Skills.Status.done("") : Skills.Status.BUSY; } // vallen kan ook: de schacht is smal
-            h.hold(c, Hands.Key.SNEAK, true);
-            if (Math.abs(p.getY() - lastY) < .01) { if (++still > 60) { h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.fail("Kom niet verder omlaag in de schacht."); } } else still = 0;
-            lastY = p.getY();
+            if (!p.onGround()) return Skills.Status.BUSY;
+            // Op de grond naast het gat: gewoon het gat in lopen (lopend remt hij meteen af); vallend vangt de valbeveiliging me op.
+            boolean ready = Skills.turn(c, Math.toDegrees(Math.atan2(-dx, dz)), 20, 10);
+            Skills.Walk.stop(c, h); h.hold(c, Hands.Key.VOORUIT, ready);
+            if (++still > 200) { release(c, h); return Skills.Status.fail("Kwam het gat niet in."); }
             return Skills.Status.BUSY;
         }
+        private static void release(Minecraft c, Hands h) { h.hold(c, Hands.Key.SNEAK, false); Skills.Walk.stop(c, h); }
     }
     private void report() {
         double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
