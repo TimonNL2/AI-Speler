@@ -1199,6 +1199,33 @@ public final class Brain {
         return null;
     }
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
+    /** Rondes van 1728 (een halve dubbele kist) tot het totaal er is; drie mislukte rondes op rij: stoppen. */
+    final class FarmLoop implements Skills.Task {
+        final Plan.Farm f; int done, fails, round; Gather cur; final long start = System.currentTimeMillis();
+        FarmLoop(Minecraft c, Plan.Farm f) { this.f = f; }
+        public String titel() { return "Farm " + f.item().replace('_', ' ') + " (" + done + "/" + f.total() + ")"; }
+        public String doing() { return cur != null ? cur.doing() : ""; }
+        public void reset() { if (cur != null) cur.reset(); }
+        @Override public boolean unstick(String why) { return cur != null && cur.unstick(why); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (done >= f.total()) return Skills.Status.done("Klaar: " + done + " " + f.item() + " gefarmd.");
+            if (cur == null) {
+                int n = Math.min(1728, f.total() - done); round++;
+                var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:" + f.item(), n);
+                cur = withStore(c, new Gather("farm " + f.kist(), want, memory, homeDim(c), say, false, f.kist(), f.kist()));
+                cur.fresh = true;
+                Log.d("FARM", "ronde " + round + ": " + n + "x " + f.item() + " (al " + done + ")");
+            }
+            var s = cur.tick(c, h);
+            if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
+            int got = cur.total(); cur = null; done += got;
+            double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
+            Log.d("FARM", "ronde " + round + " klaar: " + got + " erbij, totaal " + done + ", " + (int) (done / hours) + " per uur");
+            say.accept("Farm: " + done + " van " + f.total() + " " + f.item().replace('_', ' ') + " (" + (int) (done / hours) + " per uur).");
+            if (got <= 0) { if (++fails >= 3) return Skills.Status.fail("Ik stop met farmen: drie rondes op rij niets erbij (" + s.info() + ")."); } else fails = 0;
+            return Skills.Status.BUSY;
+        }
+    }
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
         Wide.shears = () -> { boolean worn = Skills.count(c, Skills.item("minecraft:shears")) > 0; var t = worn ? null : fetchTask(c, "minecraft:shears", 1); return t != null ? t : make(c, new Plan.Maak("shears", 1)); };
@@ -1962,6 +1989,11 @@ public final class Brain {
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
+            case Plan.Farm f -> {
+                memory.target(f.kist());
+                say.accept("Ik farm " + f.total() + " " + f.item().replace('_', ' ') + ", vers uit de wereld, los in kisten \"" + f.kist() + "\" (een dubbele kist per ronde).");
+                yield new FarmLoop(c, f);
+            }
             case Plan.Lijst l -> {
                 memory.target(l.kist());
                 var want = new LinkedHashMap<String, Integer>();

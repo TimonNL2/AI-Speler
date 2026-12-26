@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen {
+    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, Farm {
         String titel();
         default boolean risico() { return false; }
     }
@@ -82,6 +82,18 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers, boolean los) implements Step {
         Lijst(java.util.LinkedHashMap<String, Integer> items, String kist, boolean vers) { this(items, kist, vers, false); }
         public String titel() { return "Verzamel " + items.size() + " soorten" + (vers ? " (vers)" : "") + (los ? " (los)" : "") + " in kist " + kist; }
+    }
+    /** Heel veel van één blok farmen (timon 26-12: "200k cobbled deepslate"), in rondes van een dubbele kist, los in kisten met dit label. */
+    record Farm(String item, int total, String kist) implements Step {
+        public String titel() { return "Farm " + total + " " + item + " in kisten " + kist; }
+    }
+    /** "farm 200000 cobbled_deepslate in kist deepslate" of "farm cobbled deepslate" (dan 200000 in kist "<item>"). */
+    static Farm quickFarm(String text) {
+        var m = java.util.regex.Pattern.compile("^(?:ga |kun je |kan je )?farm(?:en)? (?:(\\d{1,7})k? )?([a-z_ ]+?)(?: in (?:de )?kist(?:en)? \"?([a-z0-9 _-]+?)\"?)?$").matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]$", ""));
+        if (!m.matches()) return null;
+        String item = m.group(2).strip().replace(' ', '_');
+        int n = m.group(1) == null ? 200_000 : Integer.parseInt(m.group(1)) * (text.toLowerCase(Locale.ROOT).matches(".*\\d+k .*") ? 1000 : 1);
+        return new Farm(item, Math.max(1, n), m.group(3) == null ? item.replace("_", " ") : m.group(3).strip());
     }
     /** keer: hoe vaak de schematic ("5x de waystone"); 1 = gewoon. */
     record Materialen(String naam, boolean shulkers, String shulkerLabel, String kist, int keer) implements Step {

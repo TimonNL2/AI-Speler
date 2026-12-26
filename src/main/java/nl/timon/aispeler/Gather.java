@@ -1294,7 +1294,7 @@ final class Gather implements Skills.Task {
         return out;
     }
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
-    private int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
+    int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private boolean wrapping;
     private int newChests; private boolean cleaned;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;

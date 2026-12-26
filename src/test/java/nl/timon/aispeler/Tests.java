@@ -230,6 +230,10 @@ public class Tests {
         var lj = Plan.quickList("verzamel 4 warped_stem, 8 moss, 16 clay en 2 powder_snow_bucket in kist test vers");
         ok(lj != null && lj.items().size() == 4 && lj.items().get("clay_ball") == 16 && lj.items().get("moss_block") == 8 && lj.kist().equals("test") && lj.vers(), "lijst-opdracht met kist en vers");
         ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
+        var fm = Plan.quickFarm("farm 200000 cobbled_deepslate in kist deepslate");
+        ok(fm != null && fm.total() == 200000 && fm.item().equals("cobbled_deepslate") && fm.kist().equals("deepslate"), "farm-opdracht");
+        var fm2 = Plan.quickFarm("farm cobbled deepslate");
+        ok(fm2 != null && fm2.total() == 200000 && fm2.item().equals("cobbled_deepslate"), "farm zonder aantal");
         var los = Plan.quickList("verzamel 6 white_bed, 8 torch in kist test17 vers los");
         ok(los != null && los.los() && los.vers() && los.kist().equals("test17") && los.items().size() == 2 && !lj.los(), "lijst los in de kist");
         var qz = Plan.parse("{\"stappen\":[{\"actie\":\"mine_erts\",\"item\":\"quartz\",\"aantal\":900}]}", c);
