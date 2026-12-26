@@ -670,7 +670,6 @@ public final class AiSpeler implements ClientModInitializer {
                     var before = memory.chestAt(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
                     if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 40) items.putAll(before.items());
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
-                    signLabel(c, dim, lastUsed);
                     if (!items.isEmpty() || containerTicks >= 40) memory.enchanted(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), ench);
                     // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
                     // weghalen, anders telt hij spullen dubbel of zoekt hij iets wat er niet meer ligt (gezien bij de uitvoerkist van een smelter).
