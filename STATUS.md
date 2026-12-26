@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 15:20, 0.15.65.89
+
+- Veranderd: Verplaats roept memory.target niet meer aan. Getest op .88: blijft bij de smelter als de uitvoerkist niet te bereiken is (werkte meteen). Open: geen mob/End-plan voor ontbrekende ingrediënten, shulkers craften met volle tas, lege shulkers in een kist i.p.v. de tas, grotere smelterporties. Niet getest: .89.
+
 ## 2026-12-26 15:00, 0.15.65.88
 
 - Veranderd: MachineSmelt faalt niet op "niet zien of bereiken" zolang PENDING invoer heeft (< 10 min). Gezien op .87: smelter goed (307 in 1,5 min), daarna onbereikbare uitvoerkist, bot vloog 300 blokken weg, smelter gaf ongesmolten stone. Niet getest: .88. Open: kisten met een wither ernaast overslaan, ongesmolten uitvoer melden.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.89
+
+- "haal ... en leg in kist X": kist X wordt geen eindopslag meer, dus hij mag er later zelf weer uit pakken (gezien 26-12: shulker shells die hij verplaatste kon hij daarna niet gebruiken).
+
 ## 0.15.65.88
 
 - Smelter: kan hij niet bij de uitvoerkist terwijl er nog invoer van hem in zit, dan blijft hij in de buurt en probeert het opnieuw (tot 10 minuten), in plaats van weg te vliegen (dan breken de carpet dupers).
