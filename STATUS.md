@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 11:10, 0.15.65.77
+
+- Veranderd: emptyOne "Eerst ruimte" zonder KEEP-items, putGuard laat cobbled deepslate tijdens Quarry alleen in de doelkist. Getest op .76: terug de mijn in na repareren werkt; .75 legde deepslate in gewone kisten. Niet getest: .77.
+
 ## 2026-12-26 10:45, 0.15.65.76
 
 - Veranderd: Descend zakt binnen 4 blokken van de schacht, hover-pad alleen bij een kolom tot onder TOP. Getest op .75: bleef op y 101 naast de schacht hangen. Niet getest: .76.

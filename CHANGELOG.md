@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.77
+
+- Mijnen: cobbled deepslate gaat langs geen enkele route meer in een gewone kist, alleen in de doelkist (ruimte maken voor het leegmaken van een shulker legde ongeveer 1000 in gewone kisten).
+
 ## 0.15.65.76
 
 - Mijnen: komt hij hoog aanvliegen een paar blokken naast zijn schacht, dan zakt hij eerst tot vlak boven het maaiveld; lucht boven het maaiveld telt niet meer als schacht.
