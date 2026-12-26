@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 14:40, 0.15.65.87
+
+- Veranderd: MachineSmelt markeert de smelter niet als stil bij >= 90% uitvoer; slow() logt de reden. Gezien: 109/110 smooth stone zette de grote smelter 2 uur uit (smelter-stil.txt, ook na herstart). Niet getest: .87. Open: grotere porties en ander werk tijdens het smelten.
+
 ## 2026-12-26 14:15, 0.15.65.86
 
 - Veranderd: Quarry slaat eigen shulkers met "materialen" in de reden over (de client ziet de inhoud van een geplaatste shulker niet). Getest: stone farm b liep tot de lege shulkers op waren (1 vol). Open: trage smelter (1847 s stil van 2270 s), los opslaan als shulkers op zijn. Niet getest: .85/.86 oprapen.
