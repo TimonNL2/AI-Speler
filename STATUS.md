@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 00:45, 0.15.65.119
+
+- Veranderd: Plan.TestOpruimen + Brain.tidyTests (Gather met onlyFrom/stockOnly/noRecount naar "test spullen", per testkist live leeghalen en alleen leeg afbreken + forgetAt, restjes daarna ook in shulkers). Gather.fetch/available gebruiken bij onlyFrom alleen die kisten voor lijstitems. clearInv houdt seeds, bone meal en hoes. Niet getest: .119 (eerst kijken of hij geen gevulde shulker of spullen van timon pakt).
+
 ## 2026-12-27 00:25, 0.15.65.118
 
 - Veranderd: WheatPlot 12 s geen verandering = nieuw veldje (de algemene stilstandcheck van 25 s kwam eerst), lava/vuur binnen 6 = geen veldje. Gezien op .116: 4/18 target zonder hulp, ~45 wheat per 10 min, stopte na 1-3 oogsten. Niet getest: .118.

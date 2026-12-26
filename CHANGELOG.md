@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.119
+
+- Nieuw: "@ai ruim de testkisten op". De losse spullen uit zijn testkisten (test..., t<n>, ai test; niet test9) gaan in shulkers in kist "test spullen". Daarna opent hij elke testkist nog eens, haalt de restjes eruit en breekt de kist alleen af als hij echt leeg is.
+- Wheat: hij maakt twee stone hoes in plaats van één wooden hoe, en legt seeds en bone meal niet meer weg aan het begin van een ronde.
+
 ## 0.15.65.118
 
 - Wheat verbouwen: verandert er 12 seconden niets aan het veldje, dan begint hij meteen een nieuw veldje (was 30 s, toen gaf hij eerder op). Geen veldje meer met lava of vuur binnen 6 blokken.
