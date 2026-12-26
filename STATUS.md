@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 09:55, 0.15.65.74
+
+- Veranderd: Quarry randmuur tegen water, chunk "ondergelopen" overslaan (Walk.wetStuck), Skills.stayDownUntil tegen "Naar boven" in Go. Getest op .73: omlaag tot y -27 werkte; daarna liep de ruimte onder water. Niet getest: .74.
+
 ## 2026-12-26 09:30, 0.15.65.73
 
 - Veranderd: Descend zakt onder TOP altijd door, Quarry fase 1 in de ruimte, Brain farmRetries na 20 naar huis. Getest op .71/.72: vast op y -13 in de 26 diepe ruimte. Niet getest: .73.

@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.74
+
+- Mijnen: een blok aan de rand van de chunk met water of lava erachter (of erboven) blijft staan als muur.
+- Een ondergelopen chunk (meer dan 20 blokken water of lava, of 3 keer vast in het water) laat hij liggen: door naar de volgende chunk in het vierkant.
+- Tijdens het hakken loopt hij niet meer eerst helemaal naar boven voor een stukje lopen in de mijn.
+- Bij vol in de mijn gooit hij ook farmbuit (prismarine, vis boven 2 stacks) weg.
+
 ## 0.15.65.73
 
 - Mijnen: in zijn eigen ruimte zakt hij altijd door tot de vloer, hoe diep die ook is (bij 26 diep bleef hij op y -13 hangen); een opdracht terwijl hij in de ruimte hangt gaat meteen omlaag.
