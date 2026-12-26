@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.52
+
+- Nieuw: "@ai farm 200000 cobbled_deepslate in kist deepslate": hij mijnt in rondes van 1728, vers uit de wereld, en legt het los in kisten met dat label (nieuwe kisten zet hij zelf neer). Na elke ronde zegt hij hoeveel per uur.
+- Van de gear-thread: "@ai dit is mijn nieuwe base" (ook "genaamd ...", of "op x y z"), "@ai mijn base is weer base1", "@ai waar is mijn base".
+
 ## 0.15.65.51
 
 - Bookshelves koopt hij bij de librarians als er iets ontbreekt (sugar cane, leather), met emeralds uit een kist als hij er te weinig heeft (timon 26-12).

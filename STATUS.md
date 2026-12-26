@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 04:15, 0.15.65.52
+
+- Veranderd: farm-opdracht, base wisselen met één zin. Getest: parser (Tests). In het spel nog testen.
+
 ## 2026-12-26 Van base wisselen met één zin (nog geen versie)
 
 - "@ai dit is mijn nieuwe base" (ook "... genaamd eiland", "mijn nieuwe base is op x y z", "mijn base is weer base1", "waar is mijn base"). Werkt zonder taalmodel en ook tijdens een klus; de keuze staat per dimensie in het geheugen van die server.
