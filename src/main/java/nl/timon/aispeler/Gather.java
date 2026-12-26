@@ -777,6 +777,22 @@ final class Gather implements Skills.Task {
         }
         portion:
         if (n <= 0 || plan == null) {
+            // Bookshelves mag hij kopen bij de librarians (timon 26-12: "Je mag traden voor book shelfs en books"); dat is veel sneller
+            // dan sugar cane en leather zoeken. Alleen als er iets ontbreekt; eerst emeralds uit een kist als ik er te weinig heb.
+            if (item.equals("minecraft:bookshelf") && obtainTries.getOrDefault("trade:bookshelf", 0) < 2) {
+                BlockPos hall0 = null;
+                for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall0 = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
+                if (hall0 != null) {
+                    obtainTries.merge("trade:bookshelf", 1, Integer::sum);
+                    int em0 = Skills.count(c, Skills.item("minecraft:emerald")), need0 = rest * 9;
+                    say.accept("Voor " + rest + " bookshelves koop ik ze bij de librarians.");
+                    Log.d("GATHER", "bookshelf: " + rest + " kopen (emeralds bij me " + em0 + ")");
+                    var trade0 = Stations.Trade.item("minecraft:bookshelf", rest, hall0);
+                    var fetchEm0 = em0 < need0 && Stations.Strip.fetchN != null ? Stations.Strip.fetchN.apply("emerald", need0 - em0 + 4) : null;
+                    batch = fetchEm0 != null ? new Skills.Seq(List.of(new Skills.Optional(fetchEm0, "Emeralds voor bookshelves"), trade0)) : trade0; batchItem = null; fetching = false;
+                    return Skills.Status.BUSY;
+                }
+            }
             var p = Crafting.plan(Map.of(item, rest), have, item.matches("minecraft:(dispenser|bow|crossbow)") ? noWebString(noBambooSticks(recipes, Map.of())) : noBambooSticks(recipes, Map.of()));
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
