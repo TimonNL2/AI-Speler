@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 23:20, 0.15.65.113
+
+- Veranderd: DigOut einde-check (binnen 3 blokken van het einde of open lucht, anders opnieuw zoeken), centreren voor een verticaal stuk (afwijking > 0,15). Gezien op .110: na "ga naar base1" 3 min vast op y -5 in de eigen schacht, "buiten" na 1 s. Niet getest: .113.
+
 ## 2026-12-26 23:05, 0.15.65.112
 
 - Veranderd: WheatPlot.side (staplek 2 naast het midden, vaste vloer), handtekening van het veldje, 30 s gelijk of 18 overgeslagen = nieuw veldje. Gezien op .110: 4 wheat geoogst, daarna een vak weer dirt (vertrapt) en 2 min stil. Niet getest: .112.

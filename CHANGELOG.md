@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.113
+
+- Uit een mijnschacht komen: hij denkt niet meer dat hij buiten is als hij nog diep zit, en zet zich eerst precies in het midden van een smalle schacht voordat hij omhoog vliegt.
+
 ## 0.15.65.112
 
 - Wheat verbouwen: hij staat naast het veldje in plaats van erop, zodat hij het farmland niet meer kapot springt. Verandert er 30 seconden niets aan het veldje, dan begint hij een nieuw veldje.
