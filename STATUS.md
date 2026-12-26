@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 04:00, 0.15.65.51
+
+- Veranderd: bookshelves kopen. Niet getest in het spel.
+
 ## 2026-12-26 03:50, 0.15.65.50
 
 - Veranderd: steen weggooien bij een volle inventaris, onbereikbare kist onthouden.

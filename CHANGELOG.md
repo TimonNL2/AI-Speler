@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.51
+
+- Bookshelves koopt hij bij de librarians als er iets ontbreekt (sugar cane, leather), met emeralds uit een kist als hij er te weinig heeft (timon 26-12).
+
 ## 0.15.65.50
 
 - Volle inventaris met steen: de tweede keer gooit hij cobblestone, deepslate en tuff weg, ook als een item op de lijst er wat van nodig heeft. Ook onder de grond (vol tijdens een gang).
