@@ -614,6 +614,21 @@ final class Gather implements Skills.Task {
             }
             // timon 23-12: "maak de materials kist een dubbel kist". Een enkele doelkist: er een kist naast zetten.
             if (!storeIn.isEmpty()) { var t = makeDouble(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
+            // Een doelkist zonder bord: er een bord bij met de naam (timon 26-12: hij ziet de labels van de mod niet op zijn main).
+            if (!storeIn.isEmpty() && !signed) {
+                signed = true; var lc = labelChestWithRoom(c, base);
+                if (lc != null) {
+                    boolean has = false;
+                    for (var q : BlockPos.betweenClosed(lc.offset(-2, -1, -2), lc.offset(2, 1, 2))) if (World.id(c.level.getBlockState(q)).endsWith("_sign")) { has = true; break; }
+                    if (!has) for (var d : new net.minecraft.core.Direction[] { net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST }) {
+                        var f = lc.relative(d);
+                        if (c.level.getBlockState(f).isAir() && c.level.getBlockState(f.below()).isFaceSturdy(c.level, f.below(), net.minecraft.core.Direction.UP)) {
+                            Log.d("GATHER", "kist " + storeIn + " heeft geen bord: ik zet er een bij op " + f.toShortString());
+                            batch = new Skills.Optional(new Skills.Sign(f, storeIn), "Bord bij de kist"); batchItem = null; fetching = false; return Skills.Status.BUSY;
+                        }
+                    }
+                }
+            }
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
@@ -1184,6 +1199,7 @@ final class Gather implements Skills.Task {
         return null;
     }
     /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
+    private boolean signed;
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 4) return null;
         infra = true;
@@ -1227,7 +1243,12 @@ final class Gather implements Skills.Task {
                 var lb = memory.label(dim, q.getX(), q.getY(), q.getZ());
                 if (World.id(lvl.getBlockState(q)).equals("minecraft:chest") && (lb == null || lb.isBlank()) && memory.chestAt(dim, q.getX(), q.getY(), q.getZ()) == null) { at = q.immutable(); Log.d("GATHER", "kist kwam op " + at.toShortString() + " in plaats van " + sp.toShortString()); break; }
             }
-            memory.label(dim, at.getX(), at.getY(), at.getZ(), storeIn); return new Skills.Wait(0); }));
+            memory.label(dim, at.getX(), at.getY(), at.getZ(), storeIn);
+            // Een echt bord ervoor met de naam (timon ziet de labels van de mod niet). Op de grond aan de kant waar ik stond.
+            var front = at.north(); var lv = Minecraft.getInstance().level;
+            if (lv.getBlockState(front).canBeReplaced() && lv.getBlockState(front.below()).isFaceSturdy(lv, front.below(), net.minecraft.core.Direction.UP))
+                return new Skills.Optional(new Skills.Sign(front, storeIn), "Bord bij de kist");
+            return new Skills.Wait(0); }));
         return get;
     }
     private Skills.Task putAway(Minecraft c, BlockPos at) {

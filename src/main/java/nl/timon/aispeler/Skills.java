@@ -3098,6 +3098,32 @@ final class Skills {
         static void add(BlockPos p, String why) { var m = all(); m.put(p.immutable(), java.time.LocalDateTime.now().withNano(0) + " " + why); write(m); }
         static void remove(BlockPos p) { var m = all(); if (m.remove(p) != null) write(m); }
     }
+    /** Een bord met tekst bij een kist (timon 26-12: "laat hem er een sign op zetten", hij heeft de mod niet op zijn main).
+     * Neerzetten via PlaceAt, dan typen in het bordscherm (toetsen, zoals jij) en sluiten. */
+    static final class Sign implements Task {
+        final BlockPos at; final String text; private Task sub; private int t, phase; private boolean asked;
+        Sign(BlockPos at, String text) { this.at = at.immutable(); this.text = text.length() > 15 ? text.substring(0, 15) : text; }
+        static boolean signItem(ItemStack s) { String p = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath(); return p.endsWith("_sign") && !p.contains("hanging"); }
+        public String titel() { return "Bord \"" + text + "\" neerzetten"; }
+        public void reset() { sub = null; }
+        public Status tick(Minecraft c, Hands h) {
+            if (c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen sc) {
+                for (int i = 0; i < text.length(); i++) sc.charTyped(new net.minecraft.client.input.CharacterEvent(text.charAt(i)));
+                sc.onClose(); Log.d("BORD", "bord \"" + text + "\" op " + at.toShortString()); return Status.done("");
+            }
+            if (sub != null) { var s = sub.tick(c, h); if (s.state() == State.BEZIG) return s; sub = null; if (s.state() == State.MISLUKT && phase == 1) return s; t = 0; return Status.BUSY; }
+            if (phase == 0) {
+                phase = 1;
+                if (count(c, Sign::signItem) == 0 && !asked && Resources.supply != null) { asked = true; phase = 0; sub = new Optional(Resources.supply.apply("oak_sign", 1), "Bord maken"); return Status.BUSY; }
+                if (count(c, Sign::signItem) == 0) return Status.fail("Ik heb geen bord.");
+                if (!c.level.getBlockState(at).canBeReplaced()) return Status.fail("Geen plek voor een bord op " + at.toShortString() + ".");
+                sub = new PlaceAt(at, Sign::signItem, "bord"); return Status.BUSY;
+            }
+            // Bord staat er; wachten op het scherm (een paar ticks).
+            if (++t > 60) { if (c.gui.screen() != null) Hands.closeScreen(c); return Status.fail("Het bordscherm ging niet open."); }
+            return Status.BUSY;
+        }
+    }
     static final class PlaceAt implements Task {
         private int farSteps, offSteps, cuts; private Set<BlockPos> before; BlockPos elsewhere;
         /** Bedoelde plek → waar het echt kwam (voor de opdracht die er daarna iets in wil leggen). */
