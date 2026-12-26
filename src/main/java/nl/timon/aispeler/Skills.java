@@ -3105,6 +3105,7 @@ final class Skills {
      * Neerzetten via PlaceAt, dan typen in het bordscherm (toetsen, zoals jij) en sluiten. */
     static final class Sign implements Task {
         final BlockPos at; final String text; private Task sub; private int t, phase; private boolean asked;
+        static volatile String pending; static volatile long pendingT; static volatile boolean typed;
         Sign(BlockPos at, String text) { this.at = at.immutable(); this.text = text.length() > 15 ? text.substring(0, 15) : text; }
         static boolean signItem(ItemStack s) { String p = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath(); return p.endsWith("_sign") && !p.contains("hanging"); }
         public String titel() { return "Bord \"" + text + "\" neerzetten"; }
@@ -3120,8 +3121,10 @@ final class Skills {
                 if (count(c, Sign::signItem) == 0 && !asked && Resources.supply != null) { asked = true; phase = 0; sub = new Optional(Resources.supply.apply("oak_sign", 1), "Bord maken"); return Status.BUSY; }
                 if (count(c, Sign::signItem) == 0) return Status.fail("Ik heb geen bord.");
                 if (!c.level.getBlockState(at).canBeReplaced()) return Status.fail("Geen plek voor een bord op " + at.toShortString() + ".");
+                pending = text; pendingT = System.currentTimeMillis(); typed = false;
                 sub = new PlaceAt(at, Sign::signItem, "bord"); return Status.BUSY;
             }
+            if (typed) { typed = false; return Status.done(""); }
             // Bord staat er; wachten op het scherm (een paar ticks).
             if (++t > 60) { if (c.gui.screen() != null) Hands.closeScreen(c); return Status.fail("Het bordscherm ging niet open."); }
             return Status.BUSY;

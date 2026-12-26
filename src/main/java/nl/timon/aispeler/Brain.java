@@ -764,6 +764,12 @@ public final class Brain {
             if (st.state() != Skills.State.BEZIG) { extra.pop(); hands.releaseAll(c); }
             return;
         }
+        // Een bord dat ik net neerzette: de tekst typen (het bordscherm telt niet als mijn eigen scherm, dus de taak tikt dan niet).
+        if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen sc && Skills.Sign.pending != null && System.currentTimeMillis() - Skills.Sign.pendingT < 30_000) {
+            String tx = Skills.Sign.pending; Skills.Sign.pending = null; Skills.Sign.typed = true;
+            for (int i = 0; i < tx.length(); i++) sc.charTyped(new net.minecraft.client.input.CharacterEvent(tx.charAt(i)));
+            sc.onClose(); Log.d("BORD", "tekst \"" + tx + "\" getypt"); return;
+        }
         if (screen != null && !ownScreen) {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
             hands.releaseAll(c); playing = false; Recorder.botActive = false;
