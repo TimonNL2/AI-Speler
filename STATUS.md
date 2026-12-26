@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 22:20, 0.15.65.109
+
+- Veranderd: WheatPlot.Click (eigen rechtsklik zonder safeHand), findPlot r<=40 zonder block entities/usable binnen 6, statische eigen-veldjes, naast het veld staan. Gezien op .108: geploegd, maar 0 gezaaid (UseBlock wisselde naar een veilig vak). Open: "voeg kisten samen" (losse items in shulkers, lege kisten breken), shulker op nummer verplaatsen, kistgeheugen na pakken. Niet getest: .109.
+
 ## 2026-12-26 22:00, 0.15.65.108
 
 - Veranderd: nieuw WheatPlot (3x3 gras/dirt, hoe, seeds, bone meal, oogsten met Mine); Gather start het als wheat ontbreekt. Gezien op .107: slime farm 2 45/46, vines zelf met nieuwe shears; villages uit de seed: 13 kandidaten, geen enkel village (formule of server-instelling klopt niet). Niet getest: .108.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.109
+
+- Wheat verbouwen: zaaien en bone meal werkten niet (de klik wisselde de seeds weg). Hij zoekt nu een veldje tot 40 blokken ver, weg van kisten en gebouwen, staat ernaast in plaats van erop, en gebruikt zijn eigen farmland opnieuw.
+
 ## 0.15.65.108
 
 - Wheat: heeft hij wheat nodig (bijvoorbeeld voor hay bales en targets) en ligt het nergens, dan verbouwt hij het zelf. Op een eigen stukje gras van 3x3 ploegt hij met een hoe, zaait hij seeds, laat hij het groeien met bone meal en oogst hij, net zo vaak als nodig.
