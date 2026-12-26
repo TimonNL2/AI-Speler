@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.92
+
+- Oven: geeft een gewone furnace 3 minuten niets (ook als hij er niet bij komt), dan stopt hij ermee en gaat de opdracht verder.
+- Meekijken: bij een oven die 2 minuten niets oplevert, kijkt de Coach (jouw AI) weer mee en grijpt in. Eerder stond meekijken bij ovens altijd uit.
+
 ## 0.15.65.91
 
 - Smelter: een restje van 32 of minder van een eerdere portie telt niet meer als stilstand.

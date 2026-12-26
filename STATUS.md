@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 16:30, 0.15.65.92
+
+- Veranderd: Stations.Smelt faalt na 180 s zonder voortgang; Brain.coachTick slaat een stilstaande oven (Smelt.stalled, 120 s) niet meer over. Gezien: twee keer vast op een gewone furnace, Coach keek niet mee (stationary-skip). Niet getest: .92.
+
 ## 2026-12-26 16:15, 0.15.65.91
 
 - Veranderd: PENDING-restje <= 32 is geen stilstand. Getest op .90: 25 van 94 soorten in 10 min, geen vastloper; valse stilstand door 25 restjes. Open: marge-restje in de smelter terwijl hij wegvliegt (dupers). Niet getest: .91.
