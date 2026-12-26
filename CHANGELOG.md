@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.105
+
+- Borden: de tekst komt er nu echt op. Het bordscherm hield zijn taak stil, waardoor het bord leeg bleef; nu typt hij de naam zodra het scherm opengaat.
+
 ## 0.15.65.104
 
 - Melons en vines zoekt hij in de dichtstbijzijnde jungle (vines ook in een swamp), hay bales in plains en andere village-biomes, berekend uit de seed.

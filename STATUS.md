@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 21:00, 0.15.65.105
+
+- Veranderd: Brain typt Skills.Sign.pending in een AbstractSignEditScreen (taken tikken niet bij een vreemd scherm). Gezien op .103: bord geplaatst, scherm open, na een minuut dicht, leeg bord bij slime farm 2; emeralds verkopen werkt (1 per 4 ingots). Niet getest: .104/.105.
+
 ## 2026-12-26 20:45, 0.15.65.104
 
 - Veranderd: Biomes.WHERE melon/vine/hay_block; emerald-pad via Resources.supply("iron_ingot"). Gezien op .102 (één opdracht, zonder hulp): 0 van 4; emeralds faalden (alleen losse ingots), wereldzoeken bleef in dezelfde strook zonder jungle. Open: bord nog nooit gezet, hele iron-shulkers terugleggen, parser. Niet getest: .104.
