@@ -1393,6 +1393,8 @@ final class Skills {
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
         /** De kist waar bij het laatste wegleggen geen leeg vak meer was. */
         static volatile BlockPos lastFull;
+        /** De kist waar ik het laatst echt iets in legde. */
+        static volatile BlockPos lastPut;
         /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
         Chest strict() { strict = true; return this; }
         /** Ook items met enchants pakken: alleen als jij erom vroeg of het om vaste, bekende stukken gaat. */
@@ -1482,6 +1484,7 @@ final class Skills {
                 // Geteld als verplaatst maar er kwam niets aan: nog één keer, nu direct (zoals een shift-klik zelf doet).
                 if (real == 0 && moved > 0 && !direct && clicks < 90) { direct = true; moved = 0; Brain.note("Kist " + box.toShortString() + ": klik deed niets, ik probeer het direct (" + titel + ")."); return Status.BUSY; }
                 Hands.closeScreen(c);
+                if (!take && real > 0) lastPut = box.immutable();
                 Log.d("KIST", (take ? "pakken" : "wegleggen") + " bij " + box.toShortString() + ": gevraagd " + (amount >= Integer.MAX_VALUE - 1 ? "alles" : amount) + ", geklikt " + moved + ", echt " + real + " [" + titel + "] (in inventaris " + base + " → " + count(c, what) + ", " + clicks + " klikken" + (direct ? ", direct" : "") + ") — " + titel);
                 if (real == 0 && moved > 0) Brain.note("Kist " + box.toShortString() + ": " + clicks + " klikken maar niets verplaatst (" + titel + ").");
                 // Niets om te pakken terwijl ik dacht dat het er lag: vergeten (gezien: vier keer "4x spruce planks ophalen" uit

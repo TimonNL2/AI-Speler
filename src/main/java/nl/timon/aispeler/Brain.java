@@ -1220,6 +1220,51 @@ public final class Brain {
     /** Mijn eigen testkisten (test..., t8, ai test): restjes van testlijsten; de bijna lege shulkers daarin mag ik leegmaken (26-12). */
     static boolean botTest(String label) { return label != null && label.strip().toLowerCase(Locale.ROOT).matches("test.*|t\\d+|ai test"); }
     static String inside(String print) { int i = print.indexOf('|'); return i < 0 ? print : print.substring(i + 1); }
+    /** Kan deze shulker leeg: echte inhoud hoogstens maxStacks stacks, geen wither roses, iron blocks of shulkers erin. */
+    static boolean smallShulker(net.minecraft.world.item.ItemStack st, int maxStacks) {
+        if (!Skills.shulker(st) || Gather.empty(st)) return false;
+        var cont = st.get(net.minecraft.core.component.DataComponents.CONTAINER); if (cont == null) return false;
+        int[] stacks = {0}; boolean[] no = {false};
+        cont.nonEmptyItemCopyStream().forEach(x -> { stacks[0]++; String id = itemId(x); if (id.contains("wither_rose") || id.contains("iron_block") || id.contains("shulker_box")) no[0] = true; });
+        return !no[0] && stacks[0] <= maxStacks;
+    }
+    private Skills.Task emptyOne(BlockPos chest, int maxStacks, boolean ownTest) {
+        String[] print = new String[1]; BlockPos[] spot = new BlockPos[1]; var got = new LinkedHashMap<String, Integer>();
+        return new Skills.Seq(List.of(
+            new Skills.Later("Shulker uit de kist pakken", () -> {
+                print[0] = null;
+                return new Skills.Chest(chest, true, st -> smallShulker(st, maxStacks) && (ownTest || !Memory.packetItem(st)), 1, "Bijna lege shulker uit de kist pakken").strict();
+            }),
+            new Skills.Later("Shulker neerzetten", () -> {
+                var mc = Minecraft.getInstance();
+                for (var st : mc.player.getInventory().getNonEquipmentItems()) if (smallShulker(st, maxStacks)) { print[0] = Skills.shulkerPrint(st); break; }
+                if (print[0] == null) return new Skills.Fail("Geen bijna lege shulker gekregen uit " + chest.toShortString() + ".");
+                spot[0] = Skills.freeSpot(mc); if (spot[0] == null) return new Skills.Fail("Geen plek om de shulker neer te zetten.");
+                return new Skills.PlaceAt(spot[0], st -> Skills.shulker(st) && Skills.shulkerPrint(st).equals(print[0]), "shulker");
+            }),
+            new Skills.Later("Leeghalen", () -> {
+                if (spot[0] != null && Skills.PlaceAt.MOVED.containsKey(spot[0])) spot[0] = Skills.PlaceAt.MOVED.remove(spot[0]);
+                return new Skills.Chest(spot[0], true, st -> !st.isEmpty(), Integer.MAX_VALUE - 1, "Shulker leeghalen");
+            }),
+            new Skills.Later("Lege shulker oppakken", () -> {
+                got.clear(); for (var part : inside(print[0]).split("\\|")) { int k = part.indexOf('='); if (k > 0) try { got.put("minecraft:" + part.substring(0, k), Integer.parseInt(part.substring(k + 1))); } catch (NumberFormatException ignored) {} }
+                return Skills.pickUpShulker(spot[0], "Lege shulker oppakken");
+            }),
+            new Skills.Later("Inhoud naar de opslag", () -> {
+                var t = storeTask(Minecraft.getInstance(), st -> got.containsKey(itemId(st)));
+                return t == null ? new Skills.Wait(0) : t;
+            }),
+            new Skills.Later("Opschrijven", () -> {
+                var mc = Minecraft.getInstance(); var left = new ArrayList<String>();
+                for (var id : got.keySet()) { int k = Skills.count(mc, st -> itemId(st).equals(id)); if (k > 0) left.add(id.replace("minecraft:", "") + "=" + k + " nog bij mij"); }
+                String to = Skills.Chest.lastPut == null ? "de opslag" : "kist " + Skills.Chest.lastPut.getX() + " " + Skills.Chest.lastPut.getY() + " " + Skills.Chest.lastPut.getZ();
+                String line = java.time.LocalDateTime.now().withNano(0) + " shulker uit kist " + chest.getX() + " " + chest.getY() + " " + chest.getZ() + " leeggemaakt (" + print[0] + "); inhoud naar " + to + (left.isEmpty() ? "" : " (" + String.join(", ", left) + ")");
+                Log.d("VERPLAATST", line);
+                try { var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("verplaatst.txt"); java.nio.file.Files.createDirectories(f.getParent());
+                    java.nio.file.Files.writeString(f, line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Exception ignored) {}
+                return new Skills.Wait(0);
+            })));
+    }
     Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
         var base = home(); if (base == null || memory == null) { Log.d("LEEGMAKEN", "geen base bekend"); return null; }
         var picks = new ArrayList<Shulkers.Rec>(); var why = new TreeMap<String, Integer>();
@@ -1248,21 +1293,14 @@ public final class Brain {
         Log.d("LEEGMAKEN", picks.size() + " kandidaten van " + memory.shulkers().size() + " shulkers; afgewezen: " + why);
         picks.sort(Comparator.comparingDouble(r -> base.distSqr(new BlockPos(r.x(), r.y(), r.z()))));
         if (picks.isEmpty()) return null;
-        var tasks = new ArrayList<Skills.Task>(); var moved = new HashSet<String>();
-        for (var r : picks.subList(0, Math.min(want, picks.size()))) {
-            var pos = new BlockPos(r.x(), r.y(), r.z());
-            for (var part : r.print().split("\\|")) {
-                int i = part.indexOf('='); if (i <= 0) continue;
-                String id = "minecraft:" + part.substring(0, i); int n = Integer.parseInt(part.substring(i + 1));
-                moved.add(id); tasks.add(new Skills.Optional(Skills.fromShulker(pos, id, n, true), "Shulker " + r.id() + " leegmaken"));
-            }
-            String line = java.time.LocalDateTime.now().withNano(0) + " shulker " + r.id() + " (" + r.print() + ") in kist " + r.x() + " " + r.y() + " " + r.z() + " leeggemaakt; inhoud naar de opslag";
-            Log.d("VERPLAATST", line);
-            try { var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("verplaatst.txt"); java.nio.file.Files.createDirectories(f.getParent());
-                java.nio.file.Files.writeString(f, line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Exception ignored) {}
-        }
-        tasks.add(new Skills.Later("Inhoud naar de opslag", () -> storeTask(Minecraft.getInstance(), st -> moved.contains(itemId(st)))));
-        say.accept("Ik maak " + Math.min(want, picks.size()) + " bijna lege shulker(s) leeg; de inhoud gaat naar de opslag (lijst in aispeler/verplaatst.txt).");
+        // Per kist (niet per item uit het geheugen, dat kan oud zijn: 26-12 "Er lag niets om te pakken", 0 klikken): de kist openen,
+        // een shulker pakken waarvan de ECHTE inhoud klein is, neerzetten, leeghalen, de lege shulker houden, de inhoud wegleggen,
+        // en pas daarna in verplaatst.txt schrijven wat waarheen ging.
+        var tasks = new ArrayList<Skills.Task>(); var chests = new LinkedHashMap<BlockPos, Boolean>();
+        for (var r : picks) { var cp = new BlockPos(r.x(), r.y(), r.z()); chests.putIfAbsent(cp, botTest(memory.label(r.dim(), r.x(), r.y(), r.z()))); }
+        int n = 0;
+        for (var e : chests.entrySet()) { if (n >= want) break; for (int k = 0; k < want - n; k++) tasks.add(new Skills.Optional(emptyOne(e.getKey(), maxStacks, e.getValue()), "Shulker leegmaken")); n += Math.min(want - n, (int) picks.stream().filter(r -> new BlockPos(r.x(), r.y(), r.z()).equals(e.getKey())).count()); }
+        say.accept("Ik maak bijna lege shulkers leeg (tot " + want + "); de inhoud gaat naar de opslag (lijst in aispeler/verplaatst.txt).");
         return new Skills.Seq(tasks);
     }
     /** Rondes van 1728 (een halve dubbele kist) tot het totaal er is; drie mislukte rondes op rij: stoppen. */
