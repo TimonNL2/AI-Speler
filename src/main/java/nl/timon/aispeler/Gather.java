@@ -897,6 +897,19 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "zelf halen voor " + item + ": " + amount + "x " + m.getKey() + " (poging " + (tries + 1) + ")");
             }
             // Geen string voor de bows van een dispenser: bows kopen bij de fletcher (er is geen spider farm).
+            // Wheat (bv. voor hay bales en targets) en geen voorraad: zelf verbouwen (timon 26-12: "ik heb geen farms ervoor").
+            if ((p.missing().containsKey("minecraft:wheat") || item.equals("minecraft:wheat")) && obtainTries.getOrDefault("minecraft:wheat", 0) < 2 && Resources.supply != null) {
+                obtainTries.merge("minecraft:wheat", 1, Integer::sum);
+                int nW = item.equals("minecraft:wheat") ? rest : p.missing().get("minecraft:wheat");
+                say.accept("Ik heb geen " + nW + " wheat. Die verbouw ik zelf, met seeds en bone meal.");
+                Log.d("GATHER", "wheat verbouwen: " + nW);
+                var l = new ArrayList<Skills.Task>();
+                if (Skills.count(c, st -> Workbench.id(st).endsWith("_hoe")) == 0) l.add(new Skills.Optional(Resources.supply.apply("wooden_hoe", 1), "Hoe maken"));
+                if (Skills.count(c, Skills.item("minecraft:wheat_seeds")) < 9 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("wheat_seeds", 32), "Wheat seeds halen"));
+                if (Skills.count(c, Skills.item("minecraft:bone_meal")) < 27) l.add(new Skills.Optional(Resources.supply.apply("bone_meal", Math.min(192, nW * 2)), "Bone meal maken"));
+                l.add(new WheatPlot(nW));
+                batch = new Skills.Seq(l); batchItem = null; fetching = false; return Skills.Status.BUSY;
+            }
             if (item.equals("minecraft:dispenser") && (p.missing().containsKey("minecraft:string") || p.missing().containsKey("minecraft:bow")) && obtainTries.getOrDefault("minecraft:bow", 0) < 2) {
                 BlockPos hall = null;
                 for (var pe : memory.places().entrySet()) { String nm = pe.getKey().toLowerCase(Locale.ROOT); if (pe.getValue().dim().equals(dim) && (nm.contains("villager") || nm.contains("trading") || nm.contains("handel") || nm.contains("librarian"))) { hall = new BlockPos(pe.getValue().x(), pe.getValue().y(), pe.getValue().z()); break; } }
