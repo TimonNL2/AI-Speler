@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 03:50, 0.15.65.50
+
+- Veranderd: steen weggooien bij een volle inventaris, onbereikbare kist onthouden.
+- Getest in het spel op .49 (test21, los): 60/64 in 31 min; jukeboxes overgeslagen door een volle inventaris; daarna vast onder de grond. Niet getest: .50.
+
 ## 2026-12-26 02:30, 0.15.65.49
 
 - Veranderd: grondstoffen van de lijst blijven bij hem bij opruimen.
