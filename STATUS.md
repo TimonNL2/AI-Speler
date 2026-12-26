@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 22:55, 0.15.65.111
+
+- Veranderd: Gather farOff/UNREACHABLE niet bij "ging dicht"/"vol", nieuw bestand onbereikbaar2.txt (oude bans weg), bulk fits free-10, Brain.sortAway fallback (grootste lijstitem met 4+ vakken terug). Gezien op .109: 832 oak logs in één keer, daarna 5 goede kisten verbannen (ook de smelteruitvoer), pauze. Op .110 oogst wheat zonder hulp. Niet getest: .111.
+
 ## 2026-12-26 22:40, 0.15.65.110
 
 - Veranderd: WheatPlot.last (exact veldje), midden erop staan, Click-fout = vak overslaan. Gezien op .109: 8 gezaaid, 19 bone meal, daarna slapen en "niet raken", nieuwe poging 1 blok verschoven. Niet getest: .110.

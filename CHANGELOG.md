@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.111
+
+- Een kist wordt niet meer dagen overgeslagen als het misging door een volle tas of een kist die dichtging. De oude lijst met overgeslagen kisten begint opnieuw.
+- Veel tegelijk ophalen uit een verre kist laat nu minstens 10 vakken vrij.
+- Tas vol met alleen spullen voor de lijst: hij legt de grootste stapel terug in een kist in plaats van te pauzeren.
+
 ## 0.15.65.110
 
 - Wheat verbouwen: hij onthoudt zijn veldje precies en gaat er na slapen of een nieuwe poging weer midden op staan. Een vak dat hij niet kan raken slaat hij over, in plaats van te stoppen.
