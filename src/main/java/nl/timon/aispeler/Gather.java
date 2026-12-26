@@ -1624,7 +1624,9 @@ final class Gather implements Skills.Task {
         }
         // Hervatten: shulkers die ik eerder voor deze schematic vulde, tellen als al gedaan (gezien: na een stop begon hij
         // helemaal opnieuw, terwijl shulker 94 al 1416 items had). Staat er een neergezet, dan gaat die straks mee in de kist.
-        if (shulkers && label.isEmpty()) {
+        // Farmen (noRecount): elke ronde staat op zichzelf; wat al in de kist ligt telt niet (26-12: shulker 284 van de vorige
+        // ronde "dekte" de nieuwe lading, en die ging daarna als "niet nodig" in gewone kisten).
+        if (shulkers && label.isEmpty() && !noRecount) {
             var prev = new HashMap<String, Integer>(); var ids0 = new ArrayList<String>();
             for (var r : memory.packetsFor(name)) {
                 if (!r.dim().equals(dim)) continue;
@@ -1661,7 +1663,7 @@ final class Gather implements Skills.Task {
         }
         // Shulkers in de doelkist die niet als pakket van deze opdracht bekend zijn (gezien: een shulker met 1728 nether
         // bricks die met de hand in "materials" ging): wat erin zit telt ook als binnen, anders haalt hij het opnieuw.
-        if (!storeIn.isEmpty()) {
+        if (!storeIn.isEmpty() && !noRecount) {
             var inChest = new HashMap<String, Integer>();
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn))
                 ch.items().forEach((k, v) -> { if (k.endsWith("@shulker")) inChest.merge(k.substring(0, k.length() - 8), v, Integer::sum); });

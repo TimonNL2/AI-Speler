@@ -1203,6 +1203,8 @@ public final class AiSpeler implements ClientModInitializer {
             if (back != null) { start(c, new Plan(List.of(back), "", null)); return true; }
             var sm = Plan.quickSmelt(text);
             if (sm != null) { start(c, sm); return true; }
+            var mv = Plan.quickMove(text);
+            if (mv != null && BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(mv.item()))) { start(c, new Plan(List.of(mv), "", null)); return true; }
             var farm = Plan.quickFarm(text);
             if (farm != null && BuiltInRegistries.ITEM.containsKey(Identifier.withDefaultNamespace(farm.item()))) { start(c, new Plan(List.of(farm), "", null)); return true; }
             var lst = Plan.quickList(text);

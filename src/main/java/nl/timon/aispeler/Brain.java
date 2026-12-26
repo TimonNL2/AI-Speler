@@ -657,7 +657,7 @@ public final class Brain {
             if (memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ())) { Log.d("KIST", "niet in een kist bij een niet-aanraken-plek: " + pos.toShortString()); return false; }
             // Tijdens het mijnen gaat de opbrengst (deepslate, diamonds, lapis) alleen in de doelkist, langs welke route ook
             // (26-12: "Eerst ruimte" legde 1000 deepslate in gewone kisten tussen timons spullen).
-            if (task instanceof Quarry && itemId(st).equals("minecraft:cobbled_deepslate") && !ll.equals(activeTarget) && !Skills.shulker(st)) { Log.d("KIST", "mijnopbrengst niet in " + (l == null ? "een kist" : "\"" + l + "\"") + " bij " + pos.toShortString()); return false; }
+            if (Quarry.active() && itemId(st).equals("minecraft:cobbled_deepslate") && !ll.equals(activeTarget) && !Skills.shulker(st)) { Log.d("KIST", "mijnopbrengst niet in " + (l == null ? "een kist" : "\"" + l + "\"") + " bij " + pos.toShortString()); return false; }
             if (!Memory.role(l).equals("invoer")) return true;
             boolean ok = Owned.plain(st) && Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
             if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");
@@ -931,7 +931,7 @@ public final class Brain {
                     boolean nether = c.level.dimension().equals(net.minecraft.world.level.Level.NETHER);
                     // Een farmopdracht (mijnen, farmen): nooit een zelfbedacht plan (26-12: "cod naar iron blocks" in de kist "materials"),
                     // maar dezelfde opdracht opnieuw, tot 20 keer, met eerst een halve minuut pauze.
-                    if (run instanceof Quarry || run instanceof FarmLoop) {
+                    if (run instanceof Quarry || run instanceof FarmLoop || Quarry.active()) {
                         if (++farmRetries <= 20) { task = null; partial = true; extra.push(new Skills.Wait(30)); say.accept("Dat lukte niet (" + s.info() + "). Ik probeer dezelfde opdracht over een halve minuut opnieuw (" + farmRetries + "/20)."); return; }
                         // Twintig keer niet: naar huis, vijf minuten wachten en dan opnieuw (niet zonder plan in de mijn blijven hangen).
                         farmRetries = 0; task = null; partial = true;
@@ -980,7 +980,7 @@ public final class Brain {
         // Bij een lijst nooit de hele lijst opnieuw opbouwen, maar als laatste alleen dit item laten zitten (die kwam eerst nooit aan de beurt).
         if (!failed && task instanceof Gather) { out.add(Coach.Act.OVERSLAAN); out.remove(Coach.Act.OPNIEUW); }
         // Mijnen: niet de mijn uit voor één vast blok (26-12: "lava/water dichtmaken" 6 s vast, toen 135 stappen naar boven en terug).
-        if (task instanceof Quarry) { out.remove(Coach.Act.OPEN_RUIMTE); out.remove(Coach.Act.TERUG); out.remove(Coach.Act.ANDERE_PLEK); }
+        if (Quarry.active()) { out.remove(Coach.Act.OPEN_RUIMTE); out.remove(Coach.Act.TERUG); out.remove(Coach.Act.ANDERE_PLEK); }
         return out;
     }
     /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
@@ -1119,7 +1119,7 @@ public final class Brain {
         }
         hands.releaseAll(c);
         var back = c.player.blockPosition();
-        if (!asked && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk")); // mijnen: zelf terug door de schacht
+        if (!asked && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk")); // mijnen: zelf terug door de schacht
         var spot = memory.spot(farmName);
         // In dezelfde reis ook de andere tools die al een flink stuk op zijn: scheelt straks weer een reis.
         var more = new LinkedHashSet<net.minecraft.world.item.Item>();
@@ -1161,7 +1161,7 @@ public final class Brain {
         var back = c.player.blockPosition();
         var t = stashTask(c);
         if (t == null) return false;
-        if (returnAfter && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
         extra.push(t);
         return true;
     }
@@ -1424,7 +1424,7 @@ public final class Brain {
         boolean any = false;
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && notList.test(st)) { any = true; break; }
         if (!any) return false;
-        if (returnAfter && !(task instanceof Quarry)) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
         extra.push(storeTask(c, notList));
         return true;
     }
@@ -2130,6 +2130,18 @@ public final class Brain {
                 yield tasks.size() == 1 ? tasks.get(0) : new Skills.Seq(tasks);
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
+            case Plan.Verplaats v -> {
+                memory.target(v.kist()); activeTarget = v.kist().strip().toLowerCase(java.util.Locale.ROOT);
+                String id = "minecraft:" + v.item(); var from = new BlockPos(v.van().x(), v.van().y(), v.van().z());
+                say.accept("Ik haal " + v.aantal() + " " + v.item().replace('_', ' ') + " uit de kist op " + from.toShortString() + " en leg ze in kist \"" + v.kist() + "\".");
+                yield new Skills.Seq(List.of(
+                    new Skills.Chest(from, true, x0 -> itemId(x0).equals(id), v.aantal(), v.aantal() + "x " + v.item() + " uit de kist halen").strict(),
+                    new Skills.Later("in kist " + v.kist(), () -> {
+                        var want = new LinkedHashMap<String, Integer>(); want.put(id, Math.max(1, Skills.count(Minecraft.getInstance(), x0 -> itemId(x0).equals(id))));
+                        var g = withStore(Minecraft.getInstance(), new Gather("verplaats " + v.kist(), want, memory, homeDim(Minecraft.getInstance()), say, false, v.kist(), v.kist()));
+                        g.fresh = true; g.noRecount = true; return g;
+                    })));
+            }
             case Plan.Farm f -> {
                 memory.target(f.kist()); activeTarget = f.kist().strip().toLowerCase(java.util.Locale.ROOT);
                 say.accept("Ik farm " + f.total() + " " + f.item().replace('_', ' ') + ", vers uit de wereld, los in kisten \"" + f.kist() + "\" (een dubbele kist per ronde).");

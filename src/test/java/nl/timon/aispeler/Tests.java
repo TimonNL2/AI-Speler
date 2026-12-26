@@ -236,6 +236,8 @@ public class Tests {
         var fm = Plan.quickFarm("farm 200000 cobbled_deepslate in kist deepslate");
         ok(fm != null && fm.total() == 200000 && fm.item().equals("cobbled_deepslate") && fm.kist().equals("deepslate"), "farm-opdracht");
         var fm2 = Plan.quickFarm("farm cobbled deepslate");
+        var mv = Plan.quickMove("haal 274 cobbled_deepslate uit kist op -1766 64 -2989 en leg in kist deepslate");
+        ok(mv != null && mv.aantal() == 274 && mv.item().equals("cobbled_deepslate") && mv.van().x() == -1766 && mv.van().z() == -2989 && mv.kist().equals("deepslate"), "verplaats: vast aantal uit een bepaalde kist");
         ok(fm2 != null && fm2.total() == 200000 && fm2.item().equals("cobbled_deepslate"), "farm zonder aantal");
         var los = Plan.quickList("verzamel 6 white_bed, 8 torch in kist test17 vers los");
         ok(los != null && los.los() && los.vers() && los.kist().equals("test17") && los.items().size() == 2 && !lj.los(), "lijst los in de kist");

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, Farm {
+    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, Farm, Verplaats {
         String titel();
         default boolean risico() { return false; }
     }
@@ -86,6 +86,16 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** Heel veel van één blok farmen (timon 26-12: "200k cobbled deepslate"), in rondes van een dubbele kist, los in kisten met dit label. */
     record Farm(String item, int total, String kist) implements Step {
         public String titel() { return "Farm " + total + " " + item + " in kisten " + kist; }
+    }
+    /** Een vast aantal van één item uit één bepaalde kist naar kisten met een label (timon 26-12: de verkeerd weggelegde deepslate terug). */
+    record Verplaats(String item, int aantal, Pos van, String kist) implements Step {
+        public String titel() { return "Verplaats " + aantal + " " + item + " uit de kist op " + van.x() + " " + van.y() + " " + van.z() + " naar kist " + kist; }
+    }
+    /** "haal 274 cobbled_deepslate uit kist op -1766 64 -2989 en leg in kist deepslate" */
+    static Verplaats quickMove(String text) {
+        var m = java.util.regex.Pattern.compile("^haal (\\d{1,6}) ([a-z_ ]+?) uit (?:de )?kist (?:op |bij )?(-?\\d+) (-?\\d+) (-?\\d+) en leg (?:ze |het )?in (?:de )?kist(?:en)? \"?([a-z0-9 _-]+?)\"?$").matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]$", ""));
+        if (!m.matches()) return null;
+        return new Verplaats(m.group(2).strip().replace(' ', '_'), Integer.parseInt(m.group(1)), new Pos(Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)), Integer.parseInt(m.group(5))), m.group(6).strip());
     }
     /** "farm 200000 cobbled_deepslate in kist deepslate" of "farm cobbled deepslate" (dan 200000 in kist "<item>"). */
     static Farm quickFarm(String text) {

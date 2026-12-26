@@ -54,7 +54,11 @@ final class Quarry implements Skills.Task {
         return null;
     }
 
+    /** Loopt er nu een mijnopdracht (ook als hij in een omhulsel zit, zoals withStore)? */
+    static volatile long activeUntil;
+    static boolean active() { return System.currentTimeMillis() < activeUntil; }
     public Skills.Status tick(Minecraft c, Hands h) {
+        activeUntil = System.currentTimeMillis() + 5000;
         if (done >= total) return Skills.Status.done("Klaar: " + done + " " + item.replace("minecraft:", "") + " gemijnd.");
         if (!c.level.dimension().identifier().toString().equals("minecraft:overworld")) return Skills.Status.fail("Mijnen per chunk kan alleen in de overworld.");
         // Na een onderbreking (repareren, eten, slapen, mobs) sta ik boven de laag: eerst weer door mijn schacht omlaag,
