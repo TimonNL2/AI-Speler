@@ -1152,8 +1152,8 @@ final class Resources {
             loadFire(c);
             if (escape != null) { if (escape.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; escape = null; Skills.Mine.release(c, h); Skills.Fly.stop(c, h); return Skills.Status.BUSY; }
             if (oreItem(item, block)) oreT = System.currentTimeMillis();
-            if (block.endsWith("_leaves")) {
-                Wide.leavesT = System.currentTimeMillis();
+            if (block.endsWith("_leaves") || block.equals("minecraft:vine") || block.equals("minecraft:short_grass") || block.equals("minecraft:tall_grass")) {
+                Wide.leavesT = System.currentTimeMillis(); // ook vines en gras: alleen met shears (26-12: tientallen vines met de axe, 0 gekregen)
                 // Shears op: nieuwe halen of craften (gezien 25-12: 5 minuten met een sword op leaves geslagen, daar valt niets uit).
                 if (shears != null) { var ss = shears.tick(c, h); if (ss.state() == Skills.State.BEZIG) return Skills.Status.BUSY; shears = null; }
                 if (!Wide.usableShears(c) && c.gui.screen() == null) {

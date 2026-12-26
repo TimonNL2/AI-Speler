@@ -446,7 +446,7 @@ final class Wide {
         return new Skills.Seq(List.of(needShears("cobweb"), new Skills.Else(search.apply(70, 3), () -> search.apply(400, 10))));
     }
     /** Shears die nog niet bijna op zijn (de laatste 8 keer gebruikt bestTool ze niet meer). */
-    static boolean usableShears(Minecraft c) { return Skills.count(c, s -> Workbench.id(s).equals("minecraft:shears") && s.getMaxDamage() - s.getDamageValue() > Resources.Kit.spare(s) + 1) > 0; }
+    static boolean usableShears(Minecraft c) { return Skills.count(c, s -> Workbench.id(s).equals("minecraft:shears") && s.getMaxDamage() - s.getDamageValue() > Resources.Kit.spare(s) + 8) > 0; } // bijna kapot telt niet: dan nieuwe maken
     static Skills.Task needShears(String what) {
         return new Skills.Later("Shears pakken", () -> {
             if (usableShears(Minecraft.getInstance())) return new Skills.Wait(1);
