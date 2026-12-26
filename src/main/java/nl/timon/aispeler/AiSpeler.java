@@ -668,7 +668,7 @@ public final class AiSpeler implements ClientModInitializer {
                     String type = BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(lastUsed).getBlock()).toString();
                     // Leeg na volle kennis: pas geloven als het na 2 s nog steeds leeg is (de inhoud kan nog onderweg zijn).
                     var before = memory.chestAt(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ());
-                    if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 40) items.putAll(before.items());
+                    if (items.isEmpty() && before != null && !before.items().isEmpty() && containerTicks < 10) items.putAll(before.items());
                     memory.chest(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), type, items, System.currentTimeMillis());
                     if (!items.isEmpty() || containerTicks >= 40) memory.enchanted(dim, lastUsed.getX(), lastUsed.getY(), lastUsed.getZ(), ench);
                     // Dubbele kist: de hele inhoud staat nu bij deze helft. Een oude momentopname van de andere helft
