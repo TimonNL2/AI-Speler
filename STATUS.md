@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 05:15, 0.15.65.56
+
+- Veranderd: Quarry opslaan, terugweg, puin, laagvolgorde. Getest in het spel op .55: chunk kiezen en schacht werken; opslaan en terugweg niet (nu gefixt). Niet getest: .56.
+
 ## 2026-12-26 05:00, 0.15.65.55
 
 - Veranderd: chunk-keuze Quarry. Getest in het spel op .54: elke chunk afgekeurd (nu gefixt). Niet getest: .55.

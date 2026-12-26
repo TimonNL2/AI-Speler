@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.56
+
+- Mijnen: eerst de inventaris leeg; bij vol eerst mijnpuin weggooien; thuis eerst bijna lege shulkers leegmaken, en lukt een shulker niet dan los in de dubbele kist.
+- Terug naar de mijn: omlaag vliegen door zijn eigen schacht in plaats van boven de schacht te blijven hangen.
+- Een laag gaat pas omlaag als hij helemaal af is; beginnen op y -4 (daar is het echt deepslate).
+
 ## 0.15.65.55
 
 - Mijnen per chunk: elke chunk werd afgekeurd als "gebouwd" omdat redstone ore op "redstone" leek. Nu tellen alleen echte spelersblokken (kisten, glass, wool, ...). Per afgekeurde chunk staat de reden in het log (MIJN), en hij zoekt verderop, weg van de base.
