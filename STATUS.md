@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 13:20, 0.15.65.84
+
+- Veranderd: Quarry plugt open waterbronnen (PlaceAt cobbled deepslate, max 40 per chunk), hover-pad alleen in eigen chunk. Getest op .82/.83: vijverregel werkt; derde chunk liep onder op y -6; lus "eerst naar boven" boven de oude schacht. Eindstand 12:00: 11868. Niet getest: .84.
+
 ## 2026-12-26 13:00, 0.15.65.83
 
 - Veranderd: Quarry slaat een chunk zonder droge schachtplek over. Getest op .81: valse "ondergelopen" door staand water (in .82 aangepast), vijver boven chunk -114,-197. Niet getest: .82/.83.
