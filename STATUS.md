@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 23:05, 0.15.65.112
+
+- Veranderd: WheatPlot.side (staplek 2 naast het midden, vaste vloer), handtekening van het veldje, 30 s gelijk of 18 overgeslagen = nieuw veldje. Gezien op .110: 4 wheat geoogst, daarna een vak weer dirt (vertrapt) en 2 min stil. Niet getest: .112.
+
 ## 2026-12-26 22:55, 0.15.65.111
 
 - Veranderd: Gather farOff/UNREACHABLE niet bij "ging dicht"/"vol", nieuw bestand onbereikbaar2.txt (oude bans weg), bulk fits free-10, Brain.sortAway fallback (grootste lijstitem met 4+ vakken terug). Gezien op .109: 832 oak logs in één keer, daarna 5 goede kisten verbannen (ook de smelteruitvoer), pauze. Op .110 oogst wheat zonder hulp. Niet getest: .111.
