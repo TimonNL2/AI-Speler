@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.48
+
+- Begint een lijst met een bijna volle inventaris (minder dan 12 vrij), dan eerst wegleggen.
+- Vol tijdens een gang: eerst wegleggen in plaats van de plek overslaan; meer grotpuin mag weg.
+- "Ik kom niet door de gang" kost alleen dat item, de rest van de lijst gaat door.
+- Ook als er niets geleverd is gaat hij bij stoppen eerst naar de base.
+- Een nieuwe doelkist die een blok verderop kwam, krijgt toch het label.
+- Van de gear-thread: in brand zonder lava start de lava-ontsnapping niet meer.
+
 ## 0.15.65.47
 
 - String voor een loom e.d. haalt hij uit cobwebs; alleen voor bows (dispensers) blijft het traden.

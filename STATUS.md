@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 01:10, 0.15.65.48
+
+- Veranderd: zie CHANGELOG (ruimte bij begin, vol in gang, gang-fout per item, naar huis bij stoppen, label kist ernaast, brand zonder lava).
+- Getest in het spel op .47 (test19): 0/7, volle inventaris liet de cobwebs vastlopen en de gang-fout stopte de lijst. Niet getest: .48.
+
 ## 2026-12-25 In brand zonder lava (nog geen versie)
 
 - Vliegend in brand startte in de overworld steeds de ontsnapping uit lava, ook als er geen lava was (geraakt door een brandende zombie). Nu alleen met echte lava onder of naast hem; in de nether blijft het zoals het was.
