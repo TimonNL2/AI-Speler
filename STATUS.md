@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 09:10, 0.15.65.72
+
+- Veranderd: Quarry inRoom, Coach-acties beperkt bij Quarry, cod/salmon boven 128 weg. Getest op .71: 5269 totaal, ~1600/h door onnodig uit de mijn klimmen en vastzitten bij lava/water dichtmaken. Niet getest: .72.
+
 ## 2026-12-26 08:45, 0.15.65.71
 
 - Veranderd: emptyOne zonder packetItem-uitsluiting, deadChests. Getest op .69: pakken klikte 0 keer bij shulkers die er wel lagen (vermoedelijk eigen pakketten). Niet getest: .71.

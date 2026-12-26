@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.72
+
+- Mijnen: in zijn eigen uitgehakte ruimte gaat hij niet meer eerst terug door de schacht; de meekijker haalt hem niet meer de mijn uit voor één vast blok.
+- Ruimte maken voor de mijn: vis van de xp farm boven 2 stacks gaat weg als wegleggen niet genoeg ruimte gaf.
+
 ## 0.15.65.71
 
 - Bijna lege shulkers leegmaken: ook shulkers die de bot zelf ooit vulde (restjes van testlijsten; die werden steeds overgeslagen, "geklikt 0"); een kist zonder geschikte shulker slaat hij daarna over en hij gaat naar de volgende.
