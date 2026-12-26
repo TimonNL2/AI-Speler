@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 20:45, 0.15.65.104
+
+- Veranderd: Biomes.WHERE melon/vine/hay_block; emerald-pad via Resources.supply("iron_ingot"). Gezien op .102 (één opdracht, zonder hulp): 0 van 4; emeralds faalden (alleen losse ingots), wereldzoeken bleef in dezelfde strook zonder jungle. Open: bord nog nooit gezet, hele iron-shulkers terugleggen, parser. Niet getest: .104.
+
 ## 2026-12-26 20:25, 0.15.65.103
 
 - Veranderd: Owned.plain weigert shulkers met CONTAINER-inhoud. Gezien op .99: paarse shulker 117 (1719 iron_block uit de nether-opslag) werd wit geverfd en in "slime farm 2" gelegd. Open: hele iron-block-shulkers terugleggen na gebruik; parser "en N item in shulkers" en "vers" in een kistnaam. Niet getest: .103.

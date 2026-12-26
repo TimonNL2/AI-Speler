@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.104
+
+- Melons en vines zoekt hij in de dichtstbijzijnde jungle (vines ook in een swamp), hay bales in plains en andere village-biomes, berekend uit de seed.
+- Iron voor emeralds haalt hij op de gewone manier, dus ook door iron blocks (ook uit shulkers) tot ingots te craften. Zonder iron gaat hij niet naar de villagers.
+
 ## 0.15.65.103
 
 - Craften en smelten: een shulker met inhoud gebruikt hij nooit als grondstof (gezien 26-12: een shulker met 1719 iron blocks werd wit geverfd voor een white shulker box).
