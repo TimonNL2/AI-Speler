@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 19:50, 0.15.65.101
+
+- Veranderd: Resources.blockFor kent melon, vine, hay_block; silkNeeded melon; shears voor vine. Gezien op .99: slime farm 2 40/46, melon/target(wheat)/vine meteen overgeslagen. Niet getest: .101 (of Wide ze vindt; villages kunnen onder de bouwregel vallen).
+
 ## 2026-12-26 19:20, 0.15.65.100
 
 - Veranderd: Gather bordcontrole zoekt de kist op label in Memory; Resources.Nether.back negeert cameAt zonder nether_portal binnen 3 blokken. Gezien op .99: eerste echte MEEKIJKEN-ingreep hielp (vast in de nether, open_ruimte); bord nog nooit gezet; terug naar de inlogplek i.p.v. het portaal. Open: eigen spoor terugvliegen bij "geen vrije weg", "ga naar base1" vanuit de nether, losse items in de doelkist niet geteld (white_shulker_box opnieuw gemaakt), oude "ga naar" hervat. Niet getest: .100.

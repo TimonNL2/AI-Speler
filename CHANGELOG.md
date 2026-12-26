@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.101
+
+- Uit de wereld: melon (heel, met silk touch), vine (met shears) en hay_block (zoals in villages) haalt hij nu zelf, in plaats van ze meteen over te slaan.
+
 ## 0.15.65.100
 
 - Borden: de doelkist wordt nu in het geheugen gezocht op label (ook als hij vol is), met een logregel als hij er geen vindt.
