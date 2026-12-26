@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 06:10, 0.15.65.58
+
+- Veranderd: Quarry Descend centreert precies. Getest op .57: schacht teruggevonden, inventaris eerst leeg; hing op de rand. Niet getest: .58.
+
 ## 2026-12-26 05:50, 0.15.65.57
 
 - Veranderd: Quarry terugweg door de eigen schacht (op .56 viel hij erin en bleef hangen met "Hier land ik niet"). Niet getest in het spel.

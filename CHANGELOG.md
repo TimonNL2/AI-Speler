@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.58
+
+- Mijnen: door de schacht omlaag gaat hij eerst precies midden boven het gat hangen (binnen 0,12 blok, eerst afremmen); op .57 hing hij 0,3 ernaast op de rand.
+
 ## 0.15.65.57
 
 - Mijnen: hij onthoudt waar zijn schacht staat (mijn.txt) en vindt een open schacht in de chunk terug; hangt of valt hij boven een open kolom, dan vliegt hij gewoon omlaag in plaats van te proberen te landen; hij graaft pas een nieuwe schacht als hij op de grond staat.
