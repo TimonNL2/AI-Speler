@@ -203,7 +203,29 @@ final class Gather implements Skills.Task {
         return best;
     }
     /** Staat dit op een lijst die nog loopt? */
-    static boolean wanted(String id) { var g = current; return g != null && !g.finished && g.wants(id); }
+    static boolean wanted(String id) { var g = current; return g != null && !g.finished && (g.wants(id) || g.ingredient(id)); }
+    /** Grondstoffen en tussenproducten die de rest van de lijst nog nodig heeft: niet wegleggen of weggooien (gezien 26-12: 24
+     * cobwebs weggelegd bij het opruimen, daarna voor alle 55 opnieuw de grot in). Tien seconden onthouden. */
+    private Set<String> ingredients = Set.of(); private long ingredientsT;
+    boolean ingredient(String id) {
+        if (recipes == null) return false;
+        if (System.currentTimeMillis() - ingredientsT > 10_000) {
+            ingredientsT = System.currentTimeMillis();
+            try {
+                var remain = new LinkedHashMap<String, Integer>();
+                for (var en : items) { if (skip.contains(en.getKey())) continue; int r = en.getValue() - delivered.getOrDefault(en.getKey(), 0); if (r > 0) remain.merge(en.getKey(), r, Integer::sum); }
+                var set = new HashSet<String>();
+                if (!remain.isEmpty()) {
+                    var pl = Crafting.plan(remain, new HashMap<>(), recipes);
+                    set.addAll(pl.raw().keySet()); set.addAll(pl.missing().keySet());
+                    for (var st : pl.steps()) { set.add(st.recipe().result()); set.addAll(st.chosen()); }
+                }
+                set.removeIf(k -> k.endsWith("_planks") || k.equals("minecraft:stick")); // goedkoop, mag weg
+                ingredients = set;
+            } catch (RuntimeException e) { ingredients = Set.of(); }
+        }
+        return ingredients.contains(id);
+    }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
     private final Set<BlockPos> placed = new HashSet<>();

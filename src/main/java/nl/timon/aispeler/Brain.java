@@ -1206,7 +1206,7 @@ public final class Brain {
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
-        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)));
+        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)) && !g.ingredient(itemId(s)));
         return g;
     }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
