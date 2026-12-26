@@ -1,0 +1,160 @@
+package nl.timon.aispeler;
+
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+/** Cobbled deepslate per chunk uitmijnen (timon 26-12): eerst één chunk helemaal, dan de volgende ernaast. Van y 0 omlaag in lagen van
+ * drie, tot één laag boven de eerste bedrock (die laag blijft, de bedrock zie je wel). Alleen cobbled deepslate, diamonds en lapis
+ * houden; de rest gooit hij weg. Nooit bij een deep dark (sculk), nooit binnen 150 blokken van je bases of bij iets gebouwds. Lava en
+ * water maakt Skills.Mine dicht of slaat hij over; spawners breekt hij mee. Is de inventaris vol, dan naar huis: in shulkers en die in
+ * dubbele kisten met het label (via Gather), en terug naar dezelfde plek. Voortgang (chunk en laag) in aispeler/mijn.txt. */
+final class Quarry implements Skills.Task {
+    static final Set<String> KEEP = Set.of("minecraft:cobbled_deepslate", "minecraft:diamond", "minecraft:lapis_lazuli");
+    private final Brain b; private final String item, kist; private final int total;
+    private int cx = Integer.MIN_VALUE, cz, y, done, fails, phase, chunks, moves; private Skills.Task sub; private final long start = System.currentTimeMillis();
+    private static final int TOP = 0;
+
+    Quarry(Brain b, String item, int total, String kist) { this.b = b; this.item = item; this.total = total; this.kist = kist; load(); }
+
+    public String titel() { return "Deepslate mijnen per chunk (" + done + "/" + total + ", chunk " + (cx == Integer.MIN_VALUE ? "?" : cx + "," + cz) + ", laag " + y + ")"; }
+    public String doing() { return sub != null ? sub.doing() : ""; }
+    public void reset() { if (sub != null) sub.reset(); }
+    @Override public boolean unstick(String why) { if (sub instanceof Skills.Mine) { sub = null; phase = 2; return true; } return sub != null && sub.unstick(why); }
+
+    /** Laagste laag die ik hak: één boven de hoogste bedrock in deze chunk (normaal y -59). */
+    static int floor(Minecraft c, int cx, int cz) {
+        var l = c.level; int lowest = l.getMinY(); int top = lowest;
+        var q = new BlockPos.MutableBlockPos();
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int yy = lowest; yy < lowest + 8; yy++)
+            if (l.getBlockState(q.set(cx * 16 + x, yy, cz * 16 + z)).is(Blocks.BEDROCK)) top = Math.max(top, yy);
+        return top + 1 + 1; // de laag direct boven de hoogste bedrock blijft staan
+    }
+    /** Mag ik in deze chunk mijnen: geen deep dark of sculk, niet bij je bases, niets gebouwds. */
+    static boolean okChunk(Minecraft c, int cx, int cz) {
+        var center = new BlockPos(cx * 16 + 8, -30, cz * 16 + 8);
+        if (Resources.nearBases(center.atY(64), 150)) return false;
+        var biome = c.level.getBiome(center).unwrapKey().map(k -> k.identifier().getPath()).orElse("");
+        if (biome.contains("deep_dark")) return false;
+        var q = new BlockPos.MutableBlockPos();
+        for (int x = 0; x < 16; x += 3) for (int z = 0; z < 16; z += 3) for (int yy = -55; yy <= TOP; yy += 3) {
+            var st = c.level.getBlockState(q.set(cx * 16 + x, yy, cz * 16 + z));
+            String id = World.id(st);
+            if (id.contains("sculk") || id.contains("reinforced_deepslate")) return false;
+            if (Resources.Dig.built(c.level, q)) return false;
+        }
+        return true;
+    }
+
+    public Skills.Status tick(Minecraft c, Hands h) {
+        if (done >= total) return Skills.Status.done("Klaar: " + done + " " + item.replace("minecraft:", "") + " gemijnd.");
+        if (!c.level.dimension().identifier().toString().equals("minecraft:overworld")) return Skills.Status.fail("Mijnen per chunk kan alleen in de overworld.");
+        if (sub != null) {
+            var s = sub.tick(c, h);
+            if (s.state() == Skills.State.BEZIG) return s;
+            var was = sub; sub = null;
+            if (s.state() == Skills.State.OPSLAG_NODIG) { phase = 5; return Skills.Status.BUSY; }
+            if (s.state() == Skills.State.MISLUKT) {
+                Log.d("MIJN", "stap mislukt (" + was.titel() + "): " + s.info());
+                if (++fails >= 6) { save(); return Skills.Status.fail("Ik stop met mijnen: " + s.info()); }
+            } else if (phase != 2) fails = 0;
+            if (was instanceof Gather g) { done += g.total(); report(); }
+        }
+        switch (phase) {
+            case 0 -> { // een chunk kiezen
+                if (cx == Integer.MIN_VALUE || !okChunk(c, cx, cz)) {
+                    var me = c.player.blockPosition(); int sx = (cx == Integer.MIN_VALUE ? me.getX() : cx * 16) >> 4, sz = (cx == Integer.MIN_VALUE ? me.getZ() : cz * 16) >> 4;
+                    boolean found = false;
+                    // Spiraal naar buiten vanaf hier (of vanaf de vorige chunk): de eerste chunk die mag.
+                    outer:
+                    for (int r = cx == Integer.MIN_VALUE ? 10 : 1; r < 40; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        if (!World.has(c.level, new BlockPos((sx + dx) * 16 + 8, 0, (sz + dz) * 16 + 8))) continue;
+                        if (okChunk(c, sx + dx, sz + dz)) { cx = sx + dx; cz = sz + dz; found = true; break outer; }
+                    }
+                    if (!found) { if (++moves > 3) return Skills.Status.fail("Ik vind geen chunk om te mijnen (te dicht bij je bases, deep dark of gebouwd)."); sub = Skills.travel(c, c.player.blockPosition().offset(200, 0, 0).atY(120), "verder kijken"); return Skills.Status.BUSY; }
+                    y = TOP; save();
+                    Log.d("MIJN", "chunk " + cx + "," + cz + " gekozen");
+                    b.say("Ik mijn nu chunk " + cx + ", " + cz + " uit (van y " + TOP + " omlaag tot net boven de bedrock).");
+                }
+                phase = 1;
+            }
+            case 1 -> { // erheen en omlaag door een schacht in de hoek
+                var corner = new BlockPos(cx * 16 + 1, 0, cz * 16 + 1);
+                var me = c.player.blockPosition();
+                if (me.getY() <= y + 1 && Math.abs(me.getX() - (cx * 16 + 8)) <= 12 && Math.abs(me.getZ() - (cz * 16 + 8)) <= 12) { phase = 2; return Skills.Status.BUSY; }
+                if (Math.abs(me.getX() - corner.getX()) > 2 || Math.abs(me.getZ() - corner.getZ()) > 2) {
+                    int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, corner.getX(), corner.getZ());
+                    sub = Skills.travel(c, corner.atY(surf + 1), "de mijn"); return Skills.Status.BUSY;
+                }
+                sub = new Resources.Shaft(y - 1); return Skills.Status.BUSY;
+            }
+            case 2 -> { // één laag van drie hoog hakken
+                int low = floor(c, cx, cz);
+                if (y < low) { // chunk klaar: de volgende
+                    Log.d("MIJN", "chunk " + cx + "," + cz + " klaar"); chunks++;
+                    b.say("Chunk " + cx + ", " + cz + " is uitgemijnd. Ik ga naar de volgende.");
+                    cx += 1; y = TOP; save(); phase = 4; return Skills.Status.BUSY;
+                }
+                int y0 = Math.max(low, y - 2);
+                var targets = new ArrayList<BlockPos>();
+                for (int yy = y; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    var q = new BlockPos(cx * 16 + (yy % 2 == 0 ? x : 15 - x), yy, cz * 16 + z);
+                    var st = c.level.getBlockState(q);
+                    if (!st.isAir() && st.getFluidState().isEmpty() && !st.is(Blocks.BEDROCK)) targets.add(q);
+                }
+                if (Skills.free(c) < 4) { phase = 3; return Skills.Status.BUSY; }
+                Log.d("MIJN", "laag y " + y0 + ".." + y + " in chunk " + cx + "," + cz + ": " + targets.size() + " blokken");
+                y = y0 - 1; save();
+                if (targets.isEmpty()) return Skills.Status.BUSY;
+                var area = new AABB(cx * 16, y0, cz * 16, cx * 16 + 16, y0 + 3, cz * 16 + 16);
+                var m = new Skills.Mine(targets, st -> !st.isAir() && st.getFluidState().isEmpty() && !st.is(Blocks.BEDROCK), "Laag hakken", area);
+                m.layerH = 3; sub = m; return Skills.Status.BUSY;
+            }
+            case 3 -> { // weggooien wat niet hoeft; is het nog vol, dan naar huis
+                // Alleen wat het mijnen oplevert en niet hoeft (timon: "de resources hoeven niet"); de rest van mijn spullen blijft.
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !st.isEmpty() && !KEEP.contains(Workbench.id(st)) && (Resources.Dig.stone(st) || Workbench.id(st).matches("minecraft:(tuff|deepslate|cobblestone|gravel|flint|dirt|calcite|smooth_basalt|dripstone_block|pointed_dripstone|raw_iron|raw_copper|raw_gold|coal|redstone|gold_nugget|iron_nugget|amethyst_shard|glow_lichen|moss_block|clay_ball|granite|diorite|andesite|emerald_ore|bone|rotten_flesh|string|spider_eye|arrow|gunpowder)"));
+                if (Resources.Toss.stacks(c, junk) > 0 && tossed++ < 3) { sub = new Resources.Toss(36, junk); return Skills.Status.BUSY; }
+                tossed = 0;
+                phase = Skills.free(c) < 4 ? 5 : 2; return Skills.Status.BUSY;
+            }
+            case 4 -> { phase = 0; return Skills.Status.BUSY; } // naar de volgende chunk (via kiezen: mag die wel?)
+            case 5 -> { // naar huis: in shulkers, die in dubbele kisten
+                var home = b.homeSpot(); if (home == null) return Skills.Status.fail("Ik ken geen base om de deepslate weg te leggen.");
+                if (c.player.blockPosition().distSqr(home) > 48 * 48) { var t = new ArrayList<Skills.Task>(); if (DigOut.deep(c)) t.add(new Skills.Optional(DigOut.toSurface(), "Naar boven")); t.add(Skills.travel(c, home, "naar huis")); sub = new Skills.Seq(t); return Skills.Status.BUSY; }
+                if (!emptied && !b.hasEmptyShulker(c)) { emptied = true; var e = b.emptyShulkers(c, 3, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } }
+                emptied = false;
+                int n = Skills.count(c, Skills.item("cobbled_deepslate"));
+                phase = 6;
+                if (n > 0) {
+                    var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
+                    var g = b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist)); g.fresh = true;
+                    sub = g; return Skills.Status.BUSY;
+                }
+            }
+            case 6 -> { // diamonds en lapis ook wegleggen, dan terug naar de mijn
+                phase = 1;
+                if (Skills.count(c, st -> Workbench.id(st).equals("minecraft:diamond") || Workbench.id(st).equals("minecraft:lapis_lazuli")) > 0) {
+                    sub = b.storeTask(c, st -> Workbench.id(st).equals("minecraft:diamond") || Workbench.id(st).equals("minecraft:lapis_lazuli")); return Skills.Status.BUSY;
+                }
+            }
+            default -> phase = 0;
+        }
+        return Skills.Status.BUSY;
+    }
+    private int tossed; private boolean emptied;
+
+    private void report() {
+        double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
+        Log.d("MIJN", "weggelegd, totaal " + done + ", " + (int) (done / hours) + " per uur, " + chunks + " chunks klaar");
+        b.say("Mijn: " + done + " van " + total + " cobbled deepslate weggelegd (" + (int) (done / hours) + " per uur).");
+    }
+    private static java.nio.file.Path file() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("mijn.txt"); } catch (Throwable t) { return null; } }
+    private void save() { var f = file(); if (f == null || cx == Integer.MIN_VALUE) return; try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, cx + " " + cz + " " + y); } catch (Exception ignored) {} }
+    private void load() {
+        var f = file();
+        try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]); } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
+    }
+}

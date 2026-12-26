@@ -1199,9 +1199,47 @@ public final class Brain {
         return null;
     }
     /** Een verzamelopdracht die bij een volle inventaris eerst kan wegleggen wat niet voor de opdracht is. */
+    /** Bijna lege shulkers (hooguit maxStacks stapels) in kisten bij de base leegmaken: de inhoud naar de opslag, de lege shulker terug
+     * in zijn kist, zodat een lijst hem kan vullen (timon 26-12: "gebruik oude shulkers die niet vol zitten en maak die leeg"). Nooit:
+     * shulkers op niet aanraken, met wither roses, in een doelkist of verboden kist. Wat waar heen ging: log VERPLAATST en
+     * aispeler/verplaatst.txt. Null als er geen is. */
+    Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
+        var base = home(); if (base == null || memory == null) return null;
+        var picks = new ArrayList<Shulkers.Rec>();
+        for (var r : memory.shulkers().values()) {
+            if (!r.plek().equals("kist") || !r.dim().equals(homeDim(c)) || Shulkers.empty(r.print()) || memory.shulkerOff(r.id()) || r.print().contains("wither_rose") || r.print().contains("shulker_box")) continue;
+            var pos = new BlockPos(r.x(), r.y(), r.z());
+            if (pos.distSqr(base) > 64 * 64) continue;
+            var ch = memory.chestAt(r.dim(), r.x(), r.y(), r.z());
+            if (ch == null || !memory.mayTake(ch) || memory.forbidden(r.dim(), r.x(), r.y(), r.z()) || storeLabel(c, pos).equals("niet aanraken")) continue;
+            String lb = memory.label(r.dim(), r.x(), r.y(), r.z());
+            if (lb != null && !lb.isBlank() && memory.targets().contains(lb.strip().toLowerCase(Locale.ROOT))) continue;
+            int stacks = 0; for (var part : r.print().split("\\|")) { int i = part.indexOf('='); if (i > 0) stacks += (Integer.parseInt(part.substring(i + 1)) + 63) / 64; }
+            if (stacks > maxStacks) continue;
+            picks.add(r);
+        }
+        picks.sort(Comparator.comparingDouble(r -> base.distSqr(new BlockPos(r.x(), r.y(), r.z()))));
+        if (picks.isEmpty()) return null;
+        var tasks = new ArrayList<Skills.Task>(); var moved = new HashSet<String>();
+        for (var r : picks.subList(0, Math.min(want, picks.size()))) {
+            var pos = new BlockPos(r.x(), r.y(), r.z());
+            for (var part : r.print().split("\\|")) {
+                int i = part.indexOf('='); if (i <= 0) continue;
+                String id = "minecraft:" + part.substring(0, i); int n = Integer.parseInt(part.substring(i + 1));
+                moved.add(id); tasks.add(new Skills.Optional(Skills.fromShulker(pos, id, n, true), "Shulker " + r.id() + " leegmaken"));
+            }
+            String line = java.time.LocalDateTime.now().withNano(0) + " shulker " + r.id() + " (" + r.print() + ") in kist " + r.x() + " " + r.y() + " " + r.z() + " leeggemaakt; inhoud naar de opslag";
+            Log.d("VERPLAATST", line);
+            try { var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("verplaatst.txt"); java.nio.file.Files.createDirectories(f.getParent());
+                java.nio.file.Files.writeString(f, line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Exception ignored) {}
+        }
+        tasks.add(new Skills.Later("Inhoud naar de opslag", () -> storeTask(Minecraft.getInstance(), st -> moved.contains(itemId(st)))));
+        say.accept("Ik maak " + Math.min(want, picks.size()) + " bijna lege shulker(s) leeg; de inhoud gaat naar de opslag (lijst in aispeler/verplaatst.txt).");
+        return new Skills.Seq(tasks);
+    }
     /** Rondes van 1728 (een halve dubbele kist) tot het totaal er is; drie mislukte rondes op rij: stoppen. */
     final class FarmLoop implements Skills.Task {
-        final Plan.Farm f; int done, fails, round; Gather cur; final long start = System.currentTimeMillis();
+        final Plan.Farm f; int done, fails, round; Gather cur; Skills.Task prep; boolean emptied; final long start = System.currentTimeMillis();
         FarmLoop(Minecraft c, Plan.Farm f) { this.f = f; }
         public String titel() { return "Farm " + f.item().replace('_', ' ') + " (" + done + "/" + f.total() + ")"; }
         public String doing() { return cur != null ? cur.doing() : ""; }
@@ -1210,9 +1248,13 @@ public final class Brain {
         public Skills.Status tick(Minecraft c, Hands h) {
             if (done >= f.total()) return Skills.Status.done("Klaar: " + done + " " + f.item() + " gefarmd.");
             if (cur == null) {
-                int n = Math.min(1728, f.total() - done); round++;
+                int n = Math.min(1728, f.total() - done); if (prep == null && !emptied) round++;
                 var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:" + f.item(), n);
-                cur = withStore(c, new Gather("farm " + f.kist(), want, memory, homeDim(c), say, false, f.kist(), f.kist()));
+                // In shulkers (timon 26-12), die in dubbele kisten met het label. Geen lege shulker bekend: eerst een bijna lege leegmaken.
+                if (!emptied && !hasEmptyShulker(c)) { emptied = true; var e = emptyShulkers(c, 2, 3); if (e != null) { prep = e; } }
+                if (prep != null) { var ps = prep.tick(c, h); if (ps.state() == Skills.State.BEZIG || ps.state() == Skills.State.OPSLAG_NODIG) return ps; prep = null; }
+                emptied = false;
+                cur = withStore(c, new Gather("farm " + f.kist(), want, memory, homeDim(c), say, true, "", f.kist()));
                 cur.fresh = true;
                 Log.d("FARM", "ronde " + round + ": " + n + "x " + f.item() + " (al " + done + ")");
             }
@@ -1225,6 +1267,13 @@ public final class Brain {
             if (got <= 0) { if (++fails >= 3) return Skills.Status.fail("Ik stop met farmen: drie rondes op rij niets erbij (" + s.info() + ")."); } else fails = 0;
             return Skills.Status.BUSY;
         }
+    }
+    /** Een lege shulker bij me of in een kist die ik ken (bij de base). */
+    boolean hasEmptyShulker(Minecraft c) {
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st) && Skills.shulkerRoom(st) >= 27) return true;
+        var base = home();
+        if (memory != null && base != null) for (var ch : memory.chests()) if (ch.items().getOrDefault("shulker:leeg", 0) > 0 && new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(base) < 64 * 64 && memory.mayTake(ch)) return true;
+        return false;
     }
     Gather withStore(Minecraft c, Gather g) {
         Resources.buckets = n -> { var t = fetchTask(c, "minecraft:bucket", n); return t != null ? t : make(c, new Plan.Maak("bucket", n)); };
@@ -1453,6 +1502,9 @@ public final class Brain {
         return st;
     }
     /** De base in deze wereld: de base die je koos ("dit is mijn nieuwe base"), anders een plek die zo heet. */
+    void say(String s) { say.accept(s); }
+    BlockPos homeSpot() { return home(); }
+    Memory memory() { return memory; }
     BlockPos home() { var p = memory == null ? null : memory.home(dim); return p == null ? null : new BlockPos(p.x(), p.y(), p.z()); }
     String dim() { return dim; }
     /** Enchanted books in timons kisten bij de base (dichtbij eerst), dus niet in mijn eigen opslag. */
@@ -1992,7 +2044,8 @@ public final class Brain {
             case Plan.Farm f -> {
                 memory.target(f.kist());
                 say.accept("Ik farm " + f.total() + " " + f.item().replace('_', ' ') + ", vers uit de wereld, los in kisten \"" + f.kist() + "\" (een dubbele kist per ronde).");
-                yield new FarmLoop(c, f);
+                // Cobbled deepslate: per chunk uitmijnen (timon 26-12), anders rondes van een lijst.
+                yield f.item().equals("cobbled_deepslate") ? new Quarry(this, "minecraft:cobbled_deepslate", f.total(), f.kist()) : new FarmLoop(c, f);
             }
             case Plan.Lijst l -> {
                 memory.target(l.kist());
