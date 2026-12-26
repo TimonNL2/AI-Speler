@@ -97,7 +97,7 @@ final class Quarry implements Skills.Task {
         }
         switch (phase) {
             case 0 -> { // een chunk kiezen
-                if (!cleaned && Skills.free(c) < 20) { cleaned = true; sub = b.storeTask(c, st -> !KEEP.contains(Workbench.id(st))); Log.d("MIJN", "eerst mijn inventaris leeg (vrij " + Skills.free(c) + ")"); return Skills.Status.BUSY; }
+                if (!cleaned && Skills.free(c) < 10) { cleaned = true; sub = b.storeTask(c, st -> !KEEP.contains(Workbench.id(st))); Log.d("MIJN", "eerst mijn inventaris leeg (vrij " + Skills.free(c) + ")"); return Skills.Status.BUSY; }
                 cleaned = true;
                 if (cx == Integer.MIN_VALUE || !okChunk(c, cx, cz)) {
                     var me = c.player.blockPosition(); int sx = (cx == Integer.MIN_VALUE ? me.getX() : cx * 16) >> 4, sz = (cx == Integer.MIN_VALUE ? me.getZ() : cz * 16) >> 4;
