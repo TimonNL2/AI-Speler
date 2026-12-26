@@ -1144,14 +1144,16 @@ public final class Brain {
 
     /** Inventaris vol: alles gesorteerd wegbrengen (elk item naar een kist waar het al in zit, de rest naar "opslag")
      * en terugkeren. */
-    private long lastStorage; private int storageRepeats, homeTrips; private long lastHomeTrip;
+    private long lastStorage; private int storageRepeats, homeTrips, compactTries;
+    /** 9 van het eerste worden 1 van het tweede (vanilla 3x3-recepten). */
+    private static final String[][] COMPACT = { {"minecraft:ice", "minecraft:packed_ice"}, {"minecraft:packed_ice", "minecraft:blue_ice"}, {"minecraft:iron_ingot", "minecraft:iron_block"}, {"minecraft:gold_ingot", "minecraft:gold_block"}, {"minecraft:redstone", "minecraft:redstone_block"}, {"minecraft:lapis_lazuli", "minecraft:lapis_block"}, {"minecraft:diamond", "minecraft:diamond_block"}, {"minecraft:emerald", "minecraft:emerald_block"}, {"minecraft:coal", "minecraft:coal_block"}, {"minecraft:slime_ball", "minecraft:slime_block"}, {"minecraft:copper_ingot", "minecraft:copper_block"}, {"minecraft:wheat", "minecraft:hay_block"}, {"minecraft:bone_meal", "minecraft:bone_block"} }; private long lastHomeTrip;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
         // Kort na elkaar weer vol en niets weg te leggen (gezien 25-12: "Geen kist met ruimte binnen 200 blokken" 10x per seconde,
         // 1016 regels): puin weggooien dat niet voor de opdracht is (netherrack, cobblestone, dirt, gravel...).
         long now = System.currentTimeMillis();
         storageRepeats = now - lastStorage < 15_000 ? storageRepeats + 1 : 0; lastStorage = now;
-        if (storageRepeats == 0 && now - lastHomeTrip > 120_000) homeTrips = 0;
+        if (storageRepeats == 0 && now - lastHomeTrip > 120_000) { homeTrips = 0; compactTries = 0; }
         if (storageRepeats >= 2) {
             java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> {
                 String id = itemId(st);
@@ -1159,6 +1161,17 @@ public final class Brain {
                 return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate|calcite|smooth_basalt|dripstone_block|pointed_dripstone|rotten_flesh|spider_eye|poisonous_potato|cobblestone_slab|oak_fence|rail)");
             };
             if (Resources.Toss.stacks(c, junk) > 1) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
+            // Eerst compacter maken als de lijst dat wil (timon 26-12: "als hij de items alvast kan compacten dan moet hij dat doen"):
+            // 9 stuks worden 1 blok, bv. ice → packed_ice → blue_ice. Alleen als het grotere blok zelf op de lijst staat.
+            for (var pr : COMPACT) {
+                int have = Skills.count(c, Skills.item(pr[0].replace("minecraft:", "")));
+                if (have >= 18 && Gather.listed(pr[1]) && Resources.supply != null && compactTries++ < 6) {
+                    int n = have / 9; Log.d("OPSLAG", "vol: " + have + "x " + pr[0] + " compact maken tot " + n + "x " + pr[1]);
+                    say.accept("Mijn tas is vol. Ik maak eerst " + n + " " + pr[1].replace("minecraft:", "").replace('_', ' ') + " van mijn " + pr[0].replace("minecraft:", "").replace('_', ' ') + ".");
+                    storageRepeats = 0; lastStorage = 0;
+                    extra.push(new Skills.Optional(Resources.supply.apply(pr[1].replace("minecraft:", ""), n), "Compact maken")); return;
+                }
+            }
             // Ver van huis en hier nergens plek (26-12: ice hakken 3000 blokken van base1, lijst gestopt): naar huis, daar
             // wegleggen en terug naar het werk, in plaats van op te geven.
             var hm = home();
@@ -1168,6 +1181,8 @@ public final class Brain {
                 say.accept("Mijn tas is vol en hier is geen kist met plek. Ik vlieg naar huis om weg te leggen en kom terug.");
                 storageRepeats = 0; lastStorage = 0;
                 extra.push(Skills.travel(c, work, "terug naar het werk"));
+                // Lege shulkers meenemen (timon 26-12: "neem shulker boxes mee"), dan vult hij die de volgende keer ter plekke.
+                if (Resources.supply != null && Skills.count(c, Skills::shulker) < 2) extra.push(new Skills.Optional(new Skills.Later("lege shulkers meenemen", () -> Resources.supply.apply("shulker_box", 2)), "Lege shulkers meenemen"));
                 if (DigOut.deep(c)) { extra.push(Skills.travel(c, hm, "naar huis om weg te leggen")); extra.push(new Skills.Optional(DigOut.toSurface(), "Naar boven")); }
                 else extra.push(Skills.travel(c, hm, "naar huis om weg te leggen"));
                 return;
