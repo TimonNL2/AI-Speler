@@ -75,7 +75,7 @@ final class Quarry implements Skills.Task {
             if (s.state() == Skills.State.MISLUKT && was instanceof Descend d && good.contains(((long) d.x << 32) | (d.z & 0xffffffffL))) {
                 // Deze schacht werkte al (26-12: mobs bij het gat, hij vluchtte omhoog, en de goede schacht werd opgegeven): gewoon opnieuw.
                 Log.d("MIJN", "schacht bij " + d.x + "," + d.z + " werkte eerder: opnieuw proberen (" + s.info() + ")");
-            } else if (s.state() == Skills.State.MISLUKT && was instanceof Descend d) {
+            } else if (s.state() == Skills.State.MISLUKT && was instanceof Descend d && d.x == sx && d.z == sz) {
                 // Mijn schacht is niet in te komen (26-12: in ondiep water, geen droge grond ernaast): opgeven en een nieuwe op droog land.
                 bad.add(((long) d.x << 32) | (d.z & 0xffffffffL)); Log.d("MIJN", "schacht bij " + d.x + "," + d.z + " opgegeven: " + s.info());
                 sx = sz = Integer.MIN_VALUE; save();
@@ -338,6 +338,11 @@ final class Quarry implements Skills.Task {
                 h.hold(c, Hands.Key.SNEAK, Skills.Fly.flying(c));
                 if (Math.abs(p.getY() - lastY) < .01) { if (++still > 60) { release(c, h); return Skills.Status.fail("Kom niet verder omlaag in de schacht."); } } else still = 0;
                 lastY = p.getY(); return Skills.Status.BUSY;
+            }
+            // Hoog boven de schacht (26-12: op y 101 "Geen vaste grond naast mijn schacht"): eerst recht omlaag tot vlak boven het maaiveld.
+            if (Skills.Fly.flying(c) && over) {
+                int top = 0; for (var d : Direction.Plane.HORIZONTAL) top = Math.max(top, c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + d.getStepX(), z + d.getStepZ()));
+                if (p.getY() > top + 2.5) { Skills.Walk.stop(c, h); h.hold(c, Hands.Key.SNEAK, true); return Skills.Status.BUSY; }
             }
             h.hold(c, Hands.Key.SNEAK, false);
             if (Skills.Fly.flying(c)) {

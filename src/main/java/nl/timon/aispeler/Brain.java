@@ -1238,7 +1238,14 @@ public final class Brain {
     private final Set<BlockPos> deadChests = new HashSet<>();
     private Skills.Task emptyOne(BlockPos chest, int maxStacks, boolean ownTest) {
         String[] print = new String[1]; BlockPos[] spot = new BlockPos[1]; var got = new LinkedHashMap<String, Integer>();
-        return new Skills.Seq(List.of(
+        // Mislukt er iets nadat hij stond (26-12: inventaris vol, de shulker bleef op de grond staan): weer oppakken.
+        java.util.function.Supplier<Skills.Task> tidy = () -> {
+            var mc = Minecraft.getInstance();
+            if (spot[0] != null && World.id(mc.level.getBlockState(spot[0])).endsWith("shulker_box")) return new Skills.Optional(Skills.pickUpShulker(spot[0], "Shulker weer oppakken"), "Shulker weer oppakken");
+            return new Skills.Wait(0);
+        };
+        return new Skills.OnFail(new Skills.Seq(List.of(
+            new Skills.Later("Eerst ruimte", () -> Skills.free(Minecraft.getInstance()) >= 4 ? new Skills.Wait(0) : java.util.Objects.requireNonNullElse(storeTask(Minecraft.getInstance(), st -> !Skills.tool(st) && !Skills.shulker(st) && !Skills.food(st)), new Skills.Wait(0))),
             new Skills.Later("Shulker uit de kist pakken", () -> {
                 print[0] = null;
                 if (deadChests.contains(chest)) return new Skills.Fail("Kist " + chest.toShortString() + " had geen bijna lege shulker.");
@@ -1276,7 +1283,7 @@ public final class Brain {
                 try { var f = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("verplaatst.txt"); java.nio.file.Files.createDirectories(f.getParent());
                     java.nio.file.Files.writeString(f, line + "\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (Exception ignored) {}
                 return new Skills.Wait(0);
-            })));
+            }))), tidy);
     }
     Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
         var base = home(); if (base == null || memory == null) { Log.d("LEEGMAKEN", "geen base bekend"); return null; }
