@@ -253,24 +253,26 @@ final class Quarry implements Skills.Task {
             case 5 -> { // naar huis: in shulkers, die in dubbele kisten
                 var home = b.homeSpot(); if (home == null) return Skills.Status.fail("Ik ken geen base om de deepslate weg te leggen.");
                 if (c.player.blockPosition().distSqr(home) > 48 * 48) { var t = new ArrayList<Skills.Task>(); if (DigOut.deep(c)) t.add(new Skills.Optional(DigOut.toSurface(), "Naar boven")); t.add(Skills.travel(c, home, "naar huis")); sub = new Skills.Seq(t); return Skills.Status.BUSY; }
-                // Lege shulkers die ik eerder liet staan (26-12: drie bij base1) weer oppakken; die gebruik ik zo voor de deepslate.
-                if (!collected) {
-                    collected = true; var pick = new ArrayList<Skills.Task>();
-                    // Alleen shulkers die ik zelf neerzette (eigen-shulkers.txt), nooit op "leeg en neergezet" in het geheugen.
-                    for (var at : Skills.OwnShulkers.all().keySet()) {
-                        if (at.distSqr(home) > 32 * 32 || b.memory().forbidden("minecraft:overworld", at.getX(), at.getY(), at.getZ())) continue;
-                        if (!World.id(c.level.getBlockState(at)).endsWith("shulker_box")) continue;
-                        if (c.level.getBlockEntity(at) instanceof net.minecraft.world.Container ct && !ct.isEmpty()) continue;
-                        Log.d("MIJN", "mijn lege shulker staat nog op " + at.toShortString() + ": oppakken");
-                        pick.add(new Skills.Optional(Skills.pickUpShulker(at, "Lege shulker oppakken"), "Lege shulker oppakken"));
-                        if (pick.size() >= 3) break;
-                    }
-                    if (!pick.isEmpty()) { sub = new Skills.Seq(pick); return Skills.Status.BUSY; }
-                }
                 int n = Skills.count(c, Skills.item("cobbled_deepslate"));
                 int shulkersNeeded = (n + 1727) / 1728;
                 if (!emptied && n > 0) { emptied = true; var e = b.emptyShulkers(c, shulkersNeeded + 1, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } if (!b.hasEmptyShulker(c)) loose = true; } // geen shulker te krijgen: meteen los (scheelt een plan en een kist per ronde)
-                if (n <= 0) { emptied = false; loose = false; collected = false; phase = 6; return Skills.Status.BUSY; }
+                if (n <= 0) {
+                // Lege shulkers die ik eerder liet staan (26-12: drie bij base1) weer oppakken; die gebruik ik zo voor de deepslate.
+                    if (!collected && Skills.free(c) >= 4) { // pas na het wegleggen: met een volle tas lukt oprapen niet (26-12)
+                        collected = true; var pick = new ArrayList<Skills.Task>();
+                        // Alleen shulkers die ik zelf neerzette (eigen-shulkers.txt), nooit op "leeg en neergezet" in het geheugen.
+                        for (var at : Skills.OwnShulkers.all().keySet()) {
+                            if (at.distSqr(home) > 32 * 32 || b.memory().forbidden("minecraft:overworld", at.getX(), at.getY(), at.getZ())) continue;
+                            if (World.has(c.level, at) && !World.id(c.level.getBlockState(at)).endsWith("shulker_box")) { Skills.OwnShulkers.remove(at); continue; } // echt weg
+                            if (c.level.getBlockEntity(at) instanceof net.minecraft.world.Container ct && !ct.isEmpty()) continue;
+                            Log.d("MIJN", "mijn lege shulker staat nog op " + at.toShortString() + ": oppakken");
+                            pick.add(new Skills.Optional(Skills.pickUpShulker(at, "Lege shulker oppakken"), "Lege shulker oppakken"));
+                            if (pick.size() >= 3) break;
+                        }
+                        if (!pick.isEmpty()) { sub = new Skills.Seq(pick); return Skills.Status.BUSY; }
+                    }
+                    emptied = false; loose = false; collected = false; phase = 6; return Skills.Status.BUSY;
+                }
                 // In shulkers; lukte dat niet (geen lege shulker), dan los in de dubbele kist (nooit met "totaal 0" terug de mijn in).
                 var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
                 var g = loose ? b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, false, kist, kist))

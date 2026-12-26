@@ -3381,7 +3381,7 @@ final class Skills {
      * Het item verschijnt pas een paar tikken na het breken; zonder wachten bleef hij op de grond liggen. */
     static Task pickUpShulker(BlockPos at, String titel) {
         int[] before = { -1 };
-        OwnShulkers.remove(at);
+        // Pas van de lijst als hij echt opgeraapt is of weg is (26-12: de lijst werd leeg terwijl de shulkers bleven staan).
         return new Seq(List.of(
             new Later(titel, () -> { before[0] = count(Minecraft.getInstance(), Skills::shulker); return area(at, at, st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), titel); }),
             new Task() {
@@ -3392,7 +3392,7 @@ final class Skills {
                 @Override public boolean unstick(String why) { other("vast"); return true; }
                 private void other(String why) { mode = mode == 0 && Fly.canFly(Minecraft.getInstance()) ? 1 : mode == 1 ? 2 : 0; move = null; moveT = 0; Log.d("SHULKER", "nog niet opgeraapt bij " + at.toShortString() + " (" + why + "), nu " + (mode == 0 ? "lopend" : mode == 1 ? "vliegend" : "van bovenaf")); }
                 public Status tick(Minecraft c, Hands h) {
-                    if (count(c, Skills::shulker) > before[0]) { Walk.stop(c, h); Fly.stop(c, h); return Status.done(""); }
+                    if (count(c, Skills::shulker) > before[0]) { OwnShulkers.remove(at); Walk.stop(c, h); Fly.stop(c, h); return Status.done(""); }
                     boolean there = !c.level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(10), e -> shulker(e.getItem())).isEmpty();
                     // Zolang hij er ligt geef ik niet op (een item verdwijnt pas na 5 minuten); ligt er niets, dan na 20 s wel.
                     if (++t > 20 * (there ? 240 : 20)) { Walk.stop(c, h); Log.d("SHULKER", "na breken niet opgeraapt bij " + at.toShortString()); return Status.fail("De shulker bij " + at.toShortString() + " kwam niet in mijn inventaris."); }
