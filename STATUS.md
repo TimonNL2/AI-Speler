@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 15:45, 0.15.65.90
+
+- Veranderd: MachineSmelt markSlow alleen bij 0 uitvoer. Gezien op .88: 36/41 smooth stone → losse furnace, daar vast op 8/69. Niet getest: .90.
+
 ## 2026-12-26 15:20, 0.15.65.89
 
 - Veranderd: Verplaats roept memory.target niet meer aan. Getest op .88: blijft bij de smelter als de uitvoerkist niet te bereiken is (werkte meteen). Open: geen mob/End-plan voor ontbrekende ingrediënten, shulkers craften met volle tas, lege shulkers in een kist i.p.v. de tas, grotere smelterporties. Niet getest: .89.
