@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.94
+
+- Volle tas ver van huis zonder kist met plek: hij vliegt naar huis, legt daar weg en vliegt terug naar het werk, in plaats van de opdracht te stoppen.
+
 ## 0.15.65.93
 
 - Meekijken: verandert er 3 minuten niets aan zijn tas, plek of opbrengst, dan kijkt jouw AI toch mee en grijpt in, ook bij ovens, wachten of een open scherm. Bij vechten, vluchten, eten en slapen niet.
