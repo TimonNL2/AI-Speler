@@ -1468,7 +1468,18 @@ public final class Brain {
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> notList = st -> !Gather.wanted(itemId(st));
         boolean any = false;
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && notList.test(st)) { any = true; break; }
-        if (!any) return false;
+        if (!any) {
+            // Alleen lijstspullen: dan de grootste bulk terug (26-12: 832 oak logs in één keer, tas vol, lijst stil). Gather haalt
+            // daarna opnieuw wat nu echt nodig is.
+            var slots = new HashMap<String, Integer>();
+            for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) slots.merge(itemId(st), 1, Integer::sum);
+            var big = slots.entrySet().stream().filter(e -> e.getValue() >= 4).max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+            if (big == null) return false;
+            Log.d("OPSLAG", "tas vol met lijstspullen: " + slots.get(big) + " vakken " + big + " terug in een kist");
+            if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
+            extra.push(storeTask(c, st -> itemId(st).equals(big)));
+            return true;
+        }
         if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
         extra.push(storeTask(c, notList));
         return true;

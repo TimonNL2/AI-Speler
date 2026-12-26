@@ -404,7 +404,7 @@ final class Gather implements Skills.Task {
     /** Kisten waar ik niet bij kom, ook na een herstart onthouden (3 dagen), in aispeler/onbereikbaar.txt (gezien 26-12: na elke
      * herstart rekende hij weer op de 5 paper uit dezelfde kist). */
     private static final Map<String, Long> OFF = new java.util.concurrent.ConcurrentHashMap<>(); private static volatile boolean offLoaded;
-    private static java.nio.file.Path offFile() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("onbereikbaar.txt"); } catch (Throwable t) { return null; } }
+    private static java.nio.file.Path offFile() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("onbereikbaar2.txt"); } catch (Throwable t) { return null; } }
     static boolean farOff(String dim, BlockPos p, boolean add) {
         var f = offFile();
         if (!offLoaded) { offLoaded = true; try { if (f != null && java.nio.file.Files.exists(f)) for (var l : java.nio.file.Files.readAllLines(f)) { int i = l.lastIndexOf(' '); if (i > 0) OFF.put(l.substring(0, i), Long.parseLong(l.substring(i + 1))); } } catch (Exception ignored) {} }
@@ -543,6 +543,8 @@ final class Gather implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
+                    // Een volle tas of een kist die dichtging ligt niet aan de kist (26-12: de uitvoerkist van de smelter en de hoofdopslag 3 dagen overgeslagen).
+                    if (s.info() != null && (s.info().contains("ging dicht") || s.info().toLowerCase(Locale.ROOT).contains("vol"))) continue;
                     boolean named = s.info() != null && s.info().contains(q.toShortString());
                     // Na een herstart alleen onthouden als de fout echt over deze kist ging (gezien 26-12: een gewone opslagkist kwam mee op
                     // de lijst, omdat ik er net uit gepakt had toen een andere kist mislukte).
@@ -1538,7 +1540,7 @@ final class Gather implements Skills.Task {
                 // Ver weg (je tree farm): in één keer genoeg voor de rest van de lijst (gezien 25-12: vier vluchten voor 6, 6, 6 en
                 // 1 logs, zes van de elf minuten).
                 int all = Math.max(need, restRaw(c, id));
-                int fits = Math.max(0, Skills.free(c) - 3) * stackSize(id);
+                int fits = Math.max(0, Skills.free(c) - 10) * stackSize(id); // minstens 10 vakken vrij houden (26-12: 13 vakken logs, tas vol)
                 int more = Math.min(stock, Math.min(all, fits));
                 if (more > take) { Log.d("GATHER", "kist op afstand: " + more + "x " + id + " in één keer (nu " + need + " nodig)"); take = more; }
                 tasks.add(Resources.cruise(at, "je kist op afstand"));
