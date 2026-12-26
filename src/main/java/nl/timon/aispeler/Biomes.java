@@ -70,13 +70,31 @@ final class Biomes {
         return g.thenApplyAsync(r -> {
             synchronized (Biomes.class) {
                 var res = r[nether ? 1 : 0]; long t = System.nanoTime();
-                var s = search((x, y, z) -> id(res, x, y, z), w, px, pz, skip);
+                // Hay bales staan in villages, niet in een biome (26-12: hij vloog naar savannas zonder village): de village-plekken
+                // uit de seed (random spread: spacing 34, separation 8, salt 10387312), in een biome waar villages kunnen staan.
+                var s = block.replace("minecraft:", "").equals("hay_block") && !nether ? village((x, y, z) -> id(res, x, y, z), seed, px, pz, skip)
+                      : search((x, y, z) -> id(res, x, y, z), w, px, pz, skip);
                 Log.d("BIOME", block + ": " + (s == null ? "niets binnen " + RADIUS + " blokken" : s.biome() + " op " + (int) Math.hypot(s.x() - px, s.z() - pz) + " blokken") + " (" + (System.nanoTime() - t) / 1_000_000 + " ms)");
                 return s;
             }
         });
     }
     interface Gen { String at(int x, int y, int z); }
+    private static final Set<String> VILLAGE = Set.of("plains", "meadow", "desert", "savanna", "snowy_plains", "taiga");
+    static Spot village(Gen g, long worldSeed, int px, int pz, List<int[]> skip) {
+        Spot best = null; double bd = Double.MAX_VALUE; int rx0 = Math.floorDiv(px >> 4, 34), rz0 = Math.floorDiv(pz >> 4, 34);
+        for (int r = 0; r <= 6; r++) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+            if (Math.max(Math.abs(i), Math.abs(j)) != r) continue;
+            int rx = rx0 + i, rz = rz0 + j;
+            var rnd = new java.util.Random(rx * 341873128712L + rz * 132897987541L + worldSeed + 10387312L);
+            int cx = rx * 34 + rnd.nextInt(26), cz = rz * 34 + rnd.nextInt(26), x = cx * 16 + 8, z = cz * 16 + 8;
+            double d = Math.hypot(x - px, z - pz);
+            if (d >= bd || skip.stream().anyMatch(q -> Math.hypot(q[0] - x, q[1] - z) < (q.length > 2 ? q[2] : 256))) continue;
+            String b = g.at(x, 64, z);
+            if (VILLAGE.contains(b)) { bd = d; best = new Spot(x, 70, z, b + " (village)"); }
+        }
+        return best;
+    }
     /** In vierkante ringen naar buiten. Een stuk met dezelfde biome eromheen telt als dichterbij, zodat ik niet op een randje uitkom. */
     static Spot search(Gen g, Where w, int px, int pz, List<int[]> skip) {
         Spot best = null; double bs = Double.MAX_VALUE;
