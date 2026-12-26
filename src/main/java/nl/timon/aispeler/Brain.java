@@ -657,7 +657,8 @@ public final class Brain {
             if (memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ())) { Log.d("KIST", "niet in een kist bij een niet-aanraken-plek: " + pos.toShortString()); return false; }
             // Tijdens het mijnen gaat de opbrengst (deepslate, diamonds, lapis) alleen in de doelkist, langs welke route ook
             // (26-12: "Eerst ruimte" legde 1000 deepslate in gewone kisten tussen timons spullen).
-            if (Quarry.active() && itemId(st).equals("minecraft:cobbled_deepslate") && !ll.equals(activeTarget) && !Skills.shulker(st)) { Log.d("KIST", "mijnopbrengst niet in " + (l == null ? "een kist" : "\"" + l + "\"") + " bij " + pos.toShortString()); return false; }
+            boolean shulkerBlock = World.id(Minecraft.getInstance().level.getBlockState(pos)).endsWith("shulker_box"); // mijn eigen pakshulker, net neergezet
+            if (Quarry.active() && !shulkerBlock && itemId(st).equals("minecraft:cobbled_deepslate") && !ll.equals(activeTarget) && !Skills.shulker(st)) { Log.d("KIST", "mijnopbrengst niet in " + (l == null ? "een kist" : "\"" + l + "\"") + " bij " + pos.toShortString()); return false; }
             if (!Memory.role(l).equals("invoer")) return true;
             boolean ok = Owned.plain(st) && Recipes.smeltable(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
             if (!ok) Log.d("SMELTER", "niet in de invoer: " + st.getItem() + " smelt niet");

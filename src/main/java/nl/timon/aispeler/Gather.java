@@ -1104,7 +1104,7 @@ final class Gather implements Skills.Task {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || ch.type().endsWith("shulker_box")) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
-            if (ours.contains(q) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), want)) continue;
+            if (ours.contains(q) || Skills.Chest.seenFull(q) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), want)) continue;
             if (freeSlots(c, q, ch) - planned.getOrDefault(q, 0) <= 1) continue;
             double d = q.distSqr(me);
             if (d < bd) { bd = d; best = q; }
@@ -1121,7 +1121,7 @@ final class Gather implements Skills.Task {
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim)) continue;
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
-            if (ours.contains(q) || ch.type().endsWith("shulker_box") || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
+            if (ours.contains(q) || Skills.Chest.seenFull(q) || ch.type().endsWith("shulker_box") || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
             if (freeSlots(c, q, ch) - planned.getOrDefault(q, 0) <= 0) continue;
             double d = q.distSqr(at);
             if (d < bd) { bd = d; best = q; }

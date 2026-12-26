@@ -1397,6 +1397,9 @@ final class Skills {
         static volatile BlockPos lastFull;
         /** De kist waar ik het laatst echt iets in legde. */
         static volatile BlockPos lastPut;
+        /** Kisten die ik vol zag (met het moment); na 30 min mag het weer. */
+        static final Map<BlockPos, Long> FULL = new java.util.concurrent.ConcurrentHashMap<>();
+        static boolean seenFull(BlockPos p) { Long t = FULL.get(p); return t != null && System.currentTimeMillis() - t < 30 * 60_000; }
         /** Niets verplaatst telt als mislukt (bij een opdracht met een vast aantal; anders meldt hij "Klaar" zonder iets te doen). */
         Chest strict() { strict = true; return this; }
         /** Ook items met enchants pakken: alleen als jij erom vroeg of het om vaste, bekende stukken gaat. */
@@ -1480,6 +1483,8 @@ final class Skills {
                 int real = Math.abs(count(c, what) - base);
                 if (real < moved && real < amount && !direct && !redone && clicks < 90) { redone = direct = true; moved = real; settle = 0; lastSlot = -1; return Status.BUSY; }
                 if (!take) lastFull = menu.slots.stream().noneMatch(q -> q.container != c.player.getInventory() && q.getItem().isEmpty()) ? box : null;
+                // Vol gezien: een poos niet meer proberen (26-12: elke ronde weer "64 klikken maar niets verplaatst" bij dezelfde volle kist).
+                if (!take && lastFull != null) FULL.put(box.immutable(), System.currentTimeMillis()); else if (!take) FULL.remove(box);
                 // Niets gevonden om te pakken: de inhoud kan nog onderweg zijn van de server (gezien: "geklikt 0", en daarna
                 // lag het er gewoon). Eén keer een seconde wachten en opnieuw kijken.
                 if (take && real == 0 && moved == 0 && clicks == 0 && !rescanned) { rescanned = true; opened = Math.max(6, opened - 20); return Status.BUSY; }
