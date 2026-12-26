@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 20:25, 0.15.65.103
+
+- Veranderd: Owned.plain weigert shulkers met CONTAINER-inhoud. Gezien op .99: paarse shulker 117 (1719 iron_block uit de nether-opslag) werd wit geverfd en in "slime farm 2" gelegd. Open: hele iron-block-shulkers terugleggen na gebruik; parser "en N item in shulkers" en "vers" in een kistnaam. Niet getest: .103.
+
 ## 2026-12-26 20:10, 0.15.65.102
 
 - Veranderd: Gather passes < 3 (was 1 laatste ronde); bows-pad verdient emeralds met Stations.Sell iron_ingot. Gezien: slime farm 2 42/46 zelf. Open: volle tas bij wisselen van lijst, eigen spoor terug bij "geen route", "ga naar" over dimensies, losse items in de doelkist tellen, een geëindigde onvolledige lijst zelf hervatten. Niet getest: .102.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.103
+
+- Craften en smelten: een shulker met inhoud gebruikt hij nooit als grondstof (gezien 26-12: een shulker met 1719 iron blocks werd wit geverfd voor een white shulker box).
+
 ## 0.15.65.102
 
 - Lijsten: wat niet lukte probeert hij tot drie rondes opnieuw met verse zoekpogingen, in plaats van na één ronde te stoppen.
