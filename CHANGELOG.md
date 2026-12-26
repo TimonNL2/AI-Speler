@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.57
+
+- Mijnen: hij onthoudt waar zijn schacht staat (mijn.txt) en vindt een open schacht in de chunk terug; hangt of valt hij boven een open kolom, dan vliegt hij gewoon omlaag in plaats van te proberen te landen; hij graaft pas een nieuwe schacht als hij op de grond staat.
+
 ## 0.15.65.56
 
 - Mijnen: eerst de inventaris leeg; bij vol eerst mijnpuin weggooien; thuis eerst bijna lege shulkers leegmaken, en lukt een shulker niet dan los in de dubbele kist.

@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 05:50, 0.15.65.57
+
+- Veranderd: Quarry terugweg door de eigen schacht (op .56 viel hij erin en bleef hangen met "Hier land ik niet"). Niet getest in het spel.
+
 ## 2026-12-26 05:15, 0.15.65.56
 
 - Veranderd: Quarry opslaan, terugweg, puin, laagvolgorde. Getest in het spel op .55: chunk kiezen en schacht werken; opslaan en terugweg niet (nu gefixt). Niet getest: .56.
