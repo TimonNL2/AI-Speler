@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.65
+
+- Mijnen: komt de schacht uit in zijn eigen uitgehakte ruimte, dan zakt hij vliegend door tot de vloer in plaats van te willen landen naast de schacht (na twee lagen lukte terugkomen anders nooit meer).
+
 ## 0.15.65.64
 
 - Mijnen: het totaal blijft bewaard tussen opdrachten (mijn.txt); de snelheid per uur telt alleen deze keer.

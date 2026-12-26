@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 07:35, 0.15.65.65
+
+- Veranderd: Descend zakt onder de schachtmond door tot de vloer. Getest op .63: terugkomen faalde zodra de schacht in de eigen ruimte uitkwam. Niet getest: .65.
+
 ## 2026-12-26 07:25, 0.15.65.64
 
 - Veranderd: Quarry totaal bewaard, goede schachten (g) blijven, schacht zonder voortgang opgegeven, geen terugvlucht na repareren. Getest op .62: terug door de schacht na repareren werkte; mobs bij het gat lieten hem de goede schacht opgeven; nieuwe schacht liep in een grot. Niet getest: .64.
