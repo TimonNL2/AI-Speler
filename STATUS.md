@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 21:35, 0.15.65.107
+
+- Veranderd: Resources shears-check ook voor vine/short_grass/tall_grass; Wide.usableShears vraagt > 8 duurzaamheid. Gezien op .105: vines met de diamond axe, 0/4, shears 232/238. Niet getest: .107.
+
 ## 2026-12-26 21:20, 0.15.65.106
 
 - Veranderd: Biomes.village (random spread 34/8/salt 10387312, biome plains/meadow/desert/savanna/snowy_plains/taiga) voor hay_block. Gezien op .105: bord werkt (1,5 s), 18 melons zelf uit een jungle, hay zocht savannas zonder village. Open: alle wereld-items in één tocht (vines in dezelfde jungle). Niet getest: .106 (niet elke kandidaat is echt een village).

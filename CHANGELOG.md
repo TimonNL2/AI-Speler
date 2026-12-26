@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.107
+
+- Vines en gras: alleen met shears. Zijn zijn shears (bijna) op, dan maakt hij eerst nieuwe, in plaats van met een axe te hakken waar niets uit valt.
+
 ## 0.15.65.106
 
 - Hay bales: hij berekent waar villages liggen uit de seed en vliegt naar het dichtstbijzijnde village, in plaats van naar een willekeurige savanna.
