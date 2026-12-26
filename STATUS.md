@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 09:30, 0.15.65.73
+
+- Veranderd: Descend zakt onder TOP altijd door, Quarry fase 1 in de ruimte, Brain farmRetries na 20 naar huis. Getest op .71/.72: vast op y -13 in de 26 diepe ruimte. Niet getest: .73.
+
 ## 2026-12-26 09:10, 0.15.65.72
 
 - Veranderd: Quarry inRoom, Coach-acties beperkt bij Quarry, cod/salmon boven 128 weg. Getest op .71: 5269 totaal, ~1600/h door onnodig uit de mijn klimmen en vastzitten bij lava/water dichtmaken. Niet getest: .72.

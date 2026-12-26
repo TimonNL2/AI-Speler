@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.73
+
+- Mijnen: in zijn eigen ruimte zakt hij altijd door tot de vloer, hoe diep die ook is (bij 26 diep bleef hij op y -13 hangen); een opdracht terwijl hij in de ruimte hangt gaat meteen omlaag.
+- Na twintig mislukte pogingen vliegt hij naar huis, wacht vijf minuten en probeert het opnieuw, in plaats van zonder plan te blijven hangen.
+
 ## 0.15.65.72
 
 - Mijnen: in zijn eigen uitgehakte ruimte gaat hij niet meer eerst terug door de schacht; de meekijker haalt hem niet meer de mijn uit voor één vast blok.
