@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 08:20, 0.15.65.69
+
+- Veranderd: Brain.emptyOne (per kist, echte inhoud), Chest.lastPut. Getest op .67: 8 kandidaten, maar het pakken per item vond niets en verplaatst.txt kreeg te vroeg regels. Niet getest: .69.
+
 ## 2026-12-26 08:05, 0.15.65.68
 
 - Veranderd: makeDouble zonder verplichte loopstap, Quarry-opruimen bij <10 vrij. Getest op .65/.67: terug na repareren volledig zelf (6 min), opslaan onderweg. Niet getest: .68.

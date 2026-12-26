@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.69
+
+- Bijna lege shulkers leegmaken: per kist op de echte inhoud (hoogstens 3 stacks, geen wither roses, iron blocks of shulkers erin), niet op het geheugen; de lege shulker houdt hij voor de deepslate.
+- verplaatst.txt krijgt pas een regel als de inhoud echt is weggelegd, met de kist waar hij heen ging.
+
 ## 0.15.65.68
 
 - Dubbele kist maken: hij hoeft niet eerst precies twee blokken voor de kist te staan (dat pad faalde elke keer, dus de kist bleef enkel).
