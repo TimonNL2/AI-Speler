@@ -1416,7 +1416,7 @@ public final class Brain {
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
-        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)) && !g.ingredient(itemId(s)));
+        g.clearInv = () -> storeTask(c, s -> !g.wants(itemId(s)) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)"));
         return g;
     }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
@@ -1562,6 +1562,61 @@ public final class Brain {
     }
     /** Mijn eigen neergezette shulkers bij base1 (pakketten die ik vulde) oppakken en in een kist leggen, en daarna de lege die ik
      * bij me heb. Shulkers van jou (geen pakket van mij) laat ik staan en noem ik. Kisten verplaats ik niet. */
+    /** Testkisten opruimen (timon 26-12: "laat hem eerst de test spullen opruimen"): de losse spullen uit mijn testkisten (test..., t<n>,
+     * ai test; niet test9 met timons iron shulker en niet "test spullen" zelf) in shulkers in kist "test spullen". Daarna elke testkist
+     * nog eens openen en leeghalen; alleen als hij dan echt leeg is breek ik hem en vergeet ik hem. */
+    private Skills.Task tidyTests(Minecraft c) {
+        if (memory == null) return Skills.failing("Ik ken deze wereld nog niet.");
+        final String TARGET = "test spullen";
+        if (memory.labelled(dim, TARGET).isEmpty()) return Skills.failing("Ik ken geen kist \"" + TARGET + "\". Open hem een keer.");
+        var center = home() != null ? home() : c.player.blockPosition();
+        var from = new LinkedHashSet<BlockPos>(); var want = new LinkedHashMap<String, Integer>();
+        for (var ch : memory.chests()) {
+            if (!ch.dim().equals(dim) || ch.type().endsWith("shulker_box")) continue;
+            var at = new BlockPos(ch.x(), ch.y(), ch.z());
+            if (at.distSqr(center) > 128 * 128) continue;
+            String lb = memory.label(dim, ch.x(), ch.y(), ch.z()); String ll = lb == null ? "" : lb.strip().toLowerCase(Locale.ROOT);
+            if (!botTest(ll) || ll.equals("test9") || ll.equals(TARGET)) continue;
+            from.add(at);
+            ch.items().forEach((k, n) -> { if (k.startsWith("minecraft:") && !k.contains("@") && !k.contains("#") && n > 0) want.merge(k, n, Integer::sum); });
+        }
+        if (from.isEmpty()) return Skills.failing("Ik ken geen testkisten om op te ruimen.");
+        Log.d("OPRUIMEN", from.size() + " testkisten, " + want.size() + " soorten los: " + from);
+        say.accept("Ik ruim " + from.size() + " testkisten op: " + want.size() + " soorten losse spullen gaan in shulkers in kist \"" + TARGET + "\". Lege testkisten breek ik af.");
+        activeTarget = TARGET;
+        var tasks = new ArrayList<Skills.Task>();
+        if (!want.isEmpty()) {
+            var g = withStore(c, new Gather("test opruimen", want, memory, dim, say, true, "", TARGET));
+            g.onlyFrom = from; g.stockOnly = true; g.noRecount = true;
+            tasks.add(new Skills.Optional(g, "Losse spullen in shulkers"));
+        }
+        for (var at : from) {
+            tasks.add(new Skills.Optional(new Skills.Seq(List.of(
+                new Skills.Later("Testkist " + at.toShortString() + " nakijken", () -> {
+                    var mc = Minecraft.getInstance();
+                    if (Skills.free(mc) < 8) return new Skills.Fail("Te weinig plek in mijn tas om kist " + at.toShortString() + " na te kijken.");
+                    return new Skills.Optional(new Skills.Chest(at, true, st -> !st.isEmpty() && !Skills.shulker(st) || Skills.shulker(st) && Gather.empty(st), Integer.MAX_VALUE - 1, "Restjes uit testkist " + at.toShortString()), "Restjes pakken");
+                }),
+                new Skills.Later("Lege testkist afbreken", () -> {
+                    var ch = memory.chestAt(dim, at.getX(), at.getY(), at.getZ());
+                    if (ch == null || !ch.items().isEmpty()) { Log.d("OPRUIMEN", "kist " + at.toShortString() + " niet leeg: " + (ch == null ? "onbekend" : ch.items().keySet())); return new Skills.Fail("Kist " + at.toShortString() + " is niet leeg, die laat ik staan."); }
+                    Log.d("OPRUIMEN", "lege testkist " + at.toShortString() + " afbreken");
+                    return new Skills.Seq(List.of(Skills.area(at, at, bs -> World.id(bs).endsWith("chest") || World.id(bs).equals("minecraft:barrel"), "Testkist afbreken"),
+                        new Skills.Optional(new Skills.PickUp(at), "Oprapen"),
+                        new Skills.Later("Vergeten", () -> { memory.forgetAt(dim, at.getX(), at.getY(), at.getZ()); return new Skills.Wait(0); })));
+                }))), "Testkist " + at.toShortString()));
+        }
+        // Restjes die ik net uit de kisten haalde ook in shulkers in "test spullen".
+        tasks.add(new Skills.Later("Restjes inpakken", () -> {
+            var mc = Minecraft.getInstance(); var rest = new LinkedHashMap<String, Integer>();
+            for (var st : mc.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) rest.merge(itemId(st), st.getCount(), Integer::sum);
+            if (rest.isEmpty()) return new Skills.Wait(0);
+            var g = withStore(mc, new Gather("test restjes", rest, memory, dim, say, true, "", TARGET));
+            g.onlyFrom = Set.of(); g.stockOnly = true; g.noRecount = true;
+            return new Skills.Optional(g, "Restjes in shulkers");
+        }));
+        return new Skills.Seq(tasks);
+    }
     private Skills.Task tidyBase(Minecraft c, List<String> only) {
         if (memory == null) return Skills.failing("Ik ken deze wereld nog niet.");
         var home = home(); var me = c.player.blockPosition(); var center = home != null ? home : me;
@@ -2315,6 +2370,7 @@ public final class Brain {
             case Plan.BaseOpruimen o when home() != null && c.player.blockPosition().distSqr(home()) > 48 * 48 ->
                 new Skills.Seq(List.of(Skills.travel(c, home(), "je base"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
+            case Plan.TestOpruimen o -> tidyTests(c);
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())

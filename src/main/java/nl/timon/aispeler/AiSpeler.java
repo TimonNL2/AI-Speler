@@ -1203,6 +1203,9 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+|cobweb\\s+)?(?:(?:op|bij)\\s+)?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
+            if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("ruim (?:de |je |mijn |alle )?(?:test ?kisten|test ?spullen|testkisten)(?: op)?|(?:test ?kisten|test ?spullen) opruimen")) {
+                start(c, new Plan(List.of(new Plan.TestOpruimen()), "", null)); return true;
+            }
             var tidy = java.util.regex.Pattern.compile("ruim (?:de |je |mijn )?(?:base1?|basis|spullen|shulkers?|rommel)( [0-9][0-9 ,en]*)?(?: bij de base1?)? op( [0-9][0-9 ,en]*)?|base1? opruimen|opruimen base1?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
             if (tidy.matches()) {
                 var ids = new ArrayList<String>(); for (int gi = 1; gi <= 2; gi++) if (tidy.group(gi) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(gi)); m.find(); ) ids.add(m.group());

@@ -147,6 +147,8 @@ final class Gather implements Skills.Task {
     /** Aan het eind de doelkisten openen en alles natellen. Ligt er minder dan ik dacht, dan haal ik dat alsnog (één keer). */
     /** Niet natellen (mijnen: elke ronde 25 s voor vier kisten, terwijl het wegleggen al "echt" telde). */
     boolean noRecount;
+    /** Alleen uit deze kisten pakken (opruimen), en niets zelf halen of maken als het er niet ligt. */
+    Set<BlockPos> onlyFrom; boolean stockOnly;
     private Skills.Task recount(Minecraft c) {
         if (noRecount) return null;
         if (recounts >= 2 || total() + already.size() <= 0) return null;
@@ -448,6 +450,7 @@ final class Gather implements Skills.Task {
         var m = inventory(c);
         for (var g : GUARDED) if (guarded(g)) m.remove(g); // ook niet de wither roses die ik toevallig bij me heb
         for (var ch : memory.chests()) {
+            if (onlyFrom != null && ch.dim().equals(dim) && onlyFrom.contains(new BlockPos(ch.x(), ch.y(), ch.z()))) { ch.items().forEach((k, n) -> { if (wants(k)) m.merge(k, n, Integer::sum); }); continue; }
             if (!source(ch) || !nether && (netherSource(ch) || far(ch))) continue;
             final boolean farCh = far(ch);
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
@@ -856,6 +859,7 @@ final class Gather implements Skills.Task {
                 // Bamboo nooit zelf halen, behalve als het zelf op de lijst staat: jungles zijn hier 2000+ blokken weg (gezien 25-12:
                 // 374 bamboo voor sticks, terwijl oak logs dichtbij stonden).
                 if (m.getKey().equals("minecraft:bamboo") && items.stream().noneMatch(en0 -> en0.getKey().contains("bamboo"))) continue;
+                if (stockOnly) continue;
                 if (!mayObtain && !Resources.deep(m.getKey())) continue; // diamonds en lapis: ver van de base, dat mag altijd
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
@@ -909,7 +913,7 @@ final class Gather implements Skills.Task {
                 say.accept("Ik heb geen " + nW + " wheat. Die verbouw ik zelf, met seeds en bone meal.");
                 Log.d("GATHER", "wheat verbouwen: " + nW);
                 var l = new ArrayList<Skills.Task>();
-                if (Skills.count(c, st -> Workbench.id(st).endsWith("_hoe")) == 0) l.add(new Skills.Optional(Resources.supply.apply("wooden_hoe", 1), "Hoe maken"));
+                if (Skills.count(c, st -> Workbench.id(st).endsWith("_hoe")) == 0) l.add(new Skills.Optional(Resources.supply.apply("stone_hoe", 2), "Hoe maken"));
                 if (Skills.count(c, Skills.item("minecraft:wheat_seeds")) < 9 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("wheat_seeds", 32), "Wheat seeds halen"));
                 if (Skills.count(c, Skills.item("minecraft:bone_meal")) < 27) l.add(new Skills.Optional(Resources.supply.apply("bone_meal", Math.min(192, nW * 2)), "Bone meal maken"));
                 l.add(new WheatPlot(nW));
@@ -1523,6 +1527,8 @@ final class Gather implements Skills.Task {
         var srcs = new ArrayList<Src>();
         var nether = new ArrayList<Src>();
         for (var ch : memory.chests()) {
+            if (onlyFrom != null && wants(id) && !onlyFrom.contains(new BlockPos(ch.x(), ch.y(), ch.z()))) continue; // opruimen: alleen uit de testkisten
+            if (onlyFrom != null && wants(id) && onlyFrom.contains(new BlockPos(ch.x(), ch.y(), ch.z())) && ch.dim().equals(dim)) { if (ch.items().getOrDefault(id, 0) > 0) srcs.add(new Src(ch, false, me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))); continue; }
             if (!source(ch)) continue;
             if (netherSource(ch)) {
                 if (ch.items().getOrDefault(id, 0) > 0) nether.add(new Src(ch, false, 0));
