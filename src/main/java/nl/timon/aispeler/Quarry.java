@@ -152,6 +152,12 @@ final class Quarry implements Skills.Task {
                 }
                 if (sx == Integer.MIN_VALUE || !inReach(sx, sz)) { var f = findShaft(c); if (f != null) { sx = f[0]; sz = f[1]; save(); Log.d("MIJN", "open schacht gevonden bij " + sx + "," + sz); } }
                 int[] dry = sx != Integer.MIN_VALUE ? null : dryStart(c);
+                // Geen droge plek voor een schacht (26-12: een vijver boven de chunk, "Hier land ik niet" elke 30 s): deze chunk overslaan.
+                if (sx == Integer.MIN_VALUE && dry == null && World.has(c.level, new BlockPos(cx * 16 + 8, 0, cz * 16 + 8))) {
+                    Log.d("MIJN", "chunk " + cx + "," + cz + ": geen droge plek voor een schacht, de volgende");
+                    var nx = nextChunk(c); if (nx == null) { save(); return Skills.Status.fail("Ik vind geen volgende chunk om te mijnen."); }
+                    cx = nx[0]; cz = nx[1]; y = TOP; save(); return Skills.Status.BUSY;
+                }
                 int tx = sx != Integer.MIN_VALUE ? sx : dry != null ? dry[0] : cx * 16 + 1, tz = sx != Integer.MIN_VALUE ? sz : dry != null ? dry[1] : cz * 16 + 1;
                 if (Math.abs(me.getX() - tx) > 1 || Math.abs(me.getZ() - tz) > 1) {
                     // Eerst ruimte maken (26-12: na de xp farm zat de tas vol cod en prismarine, dan bracht een ronde maar 400 mee):
