@@ -57,6 +57,12 @@ final class Quarry implements Skills.Task {
     public Skills.Status tick(Minecraft c, Hands h) {
         if (done >= total) return Skills.Status.done("Klaar: " + done + " " + item.replace("minecraft:", "") + " gemijnd.");
         if (!c.level.dimension().identifier().toString().equals("minecraft:overworld")) return Skills.Status.fail("Mijnen per chunk kan alleen in de overworld.");
+        // Na een onderbreking (repareren, eten, slapen, mobs) sta ik boven de laag: eerst weer door mijn schacht omlaag,
+        // niet een route door een grot zoeken (26-12: "geen vrije weg naar …, eerst uit het gat", op en neer tussen y 64 en 26).
+        if ((phase == 2 || sub instanceof Skills.Mine) && c.player.getY() > y + 4) {
+            if (sub != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); sub = null; }
+            Log.d("MIJN", "boven de laag (y " + (int) c.player.getY() + "): eerst terug door de schacht"); phase = 1; return Skills.Status.BUSY;
+        }
         if (sub != null) {
             var s = sub.tick(c, h);
             if (s.state() == Skills.State.BEZIG) return s;
