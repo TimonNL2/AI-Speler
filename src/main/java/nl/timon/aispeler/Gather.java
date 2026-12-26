@@ -439,7 +439,7 @@ final class Gather implements Skills.Task {
 
     /** Ver van je base (base1/base/basis) maar binnen 1000 blokken: eerst daarheen, dan pas beginnen. Gezien 25-12: een opdracht die
      * in een veld begon zette de shulker daar neer. */
-    private Skills.Task homeTrip; private boolean homed, stopHome; private String stopWhy;
+    private Skills.Task homeTrip; private boolean homed, stopHome, clearedAtStart; private String stopWhy;
     private BlockPos home() {
         for (var n : List.of("base1", "base", "basis", "thuis", "home")) {
             var p = memory.place(n);
@@ -480,9 +480,10 @@ final class Gather implements Skills.Task {
             if (stuck != null) { Skills.Walk.stop(c, h); Hands.closeScreen(c); stuck = null; }
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
             batch = null;
-            if (s.state() == Skills.State.MISLUKT && s.info() != null && s.info().startsWith("Ik stop:")) {
+            // "Ik kom niet door de gang" kost alleen dit item, niet de hele lijst (gezien 26-12: loom mislukte en de andere zes begon hij niet).
+            if (s.state() == Skills.State.MISLUKT && s.info() != null && s.info().startsWith("Ik stop:") && !s.info().contains("gang")) {
                 String why = s.info().substring(8).strip().replaceAll("[.]$", "");
-                if (total() > 0 && !wrapping) { problems.remove(why); return stop(why); }
+                if (!wrapping) { problems.remove(why); return stop(why); } // ook met niets geleverd: via stop(), dan eerst naar huis
                 problems.add(why);
                 if (total() <= 0) { finished = true; return Skills.Status.fail(s.info()); }
                 say.accept(s.info()); return Skills.Status.done(summary());
@@ -568,6 +569,11 @@ final class Gather implements Skills.Task {
         }
         if (!told) {
             told = true; overview(c);
+            // Eerst ruimte: een volle inventaris uit een vorige opdracht (gezien 26-12: 40 stacks grotspullen, cobwebs liepen vast).
+            if (!clearedAtStart && Skills.free(c) < 12 && clearInv != null) {
+                Log.d("GATHER", "begin met " + Skills.free(c) + " vrije vakken: eerst wegleggen"); say.accept("Mijn inventaris is bijna vol. Eerst leg ik weg wat ik niet nodig heb.");
+                told = false; clearedAtStart = true; batch = clearInv.get(); batchItem = null; fetching = false; return Skills.Status.BUSY;
+            }
             // De doelkist meteen neerzetten als die er niet is (timon: "plaats de kist zelf ergens"), nu craften nog lukt en
             // er nog plek is; niet pas aan het eind.
             if (!storeIn.isEmpty() && labelChestWithRoom(c, base) == null) {

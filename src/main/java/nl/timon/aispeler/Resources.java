@@ -839,6 +839,8 @@ final class Resources {
             if (steps != null) {
                 var st = steps.tick(c, h);
                 if (st.state() == Skills.State.BEZIG) return st;
+                // Inventaris vol: dat is geen mislukte stap, eerst wegleggen (gezien 26-12: 21 cobweb-plekken overgeslagen met "Inventaris vol").
+                if (st.state() == Skills.State.OPSLAG_NODIG) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); steps = null; return st; }
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 if (st.state() == Skills.State.KLAAR) return Skills.Status.done("");
                 // Niet opgeven door weg te vliegen (zo stierf hij in het lavameer): stil blijven staan en melden.
@@ -1199,6 +1201,8 @@ final class Resources {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
                 if (st.state() == Skills.State.BEZIG) return st;
+                // Inventaris vol: dat is geen mislukte stap, eerst wegleggen (gezien 26-12: 21 cobweb-plekken overgeslagen met "Inventaris vol").
+                if (st.state() == Skills.State.OPSLAG_NODIG) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); steps = null; return st; }
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 // Vol midden in de gang: puin eruit en verder (24-12: 38 nieuwe gangen in 2 s en toen zonder diamonds naar boven).
                 if (st.state() == Skills.State.OPSLAG_NODIG) return makeRoom(c) ? Skills.Status.BUSY : st;
