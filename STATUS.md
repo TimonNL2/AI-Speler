@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 18:10, 0.15.65.97
+
+- Veranderd: Skills.Sign (PlaceAt + charTyped in AbstractSignEditScreen); Gather zet een bord bij een nieuwe doelkist en eenmaal per opdracht bij een doelkist zonder bord. Niet getest: .97 (bordscherm, of PlaceAt de kist opent).
+
 ## 2026-12-26 17:55, 0.15.65.96
 
 - Veranderd: Gather geeft OPSLAG_NODIG als de tas na het wegleggen bij de start nog vol is. Gezien op .94: lijst ver weg met 0 vrij sloeg items over. Niet getest: .95/.96.

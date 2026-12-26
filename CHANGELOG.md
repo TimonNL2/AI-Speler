@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.97
+
+- Kisten: bij een nieuwe doelkist, en bij een bestaande doelkist zonder bord, zet hij een echt bord met de naam (zonder de mod zie je de labels niet). Hij typt de tekst in het bordscherm.
+
 ## 0.15.65.96
 
 - Een lijst die begint met een volle tas ver van huis: lukt wegleggen in de buurt niet, dan vliegt hij naar huis om weg te leggen in plaats van items over te slaan.
