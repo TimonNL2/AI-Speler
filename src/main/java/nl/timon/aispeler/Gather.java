@@ -203,6 +203,8 @@ final class Gather implements Skills.Task {
         return best;
     }
     /** Staat dit op een lijst die nog loopt? */
+    /** Staat zelf op de lijst (niet: grondstof). Voor puin weggooien: cobblestone voor stone bricks mag dan toch weg. */
+    static boolean listed(String id) { var g = current; return g != null && !g.finished && g.wants(id); }
     static boolean wanted(String id) { var g = current; return g != null && !g.finished && (g.wants(id) || g.ingredient(id)); }
     /** Grondstoffen en tussenproducten die de rest van de lijst nog nodig heeft: niet wegleggen of weggooien (gezien 26-12: 24
      * cobwebs weggelegd bij het opruimen, daarna voor alle 55 opnieuw de grot in). Tien seconden onthouden. */
@@ -380,7 +382,8 @@ final class Gather implements Skills.Task {
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
         // Je kisten in de nether tellen ook mee, als ik een portaal ken (timon 23-12: nether bricks uit zijn kisten daar).
         if (netherSource(ch)) return memory.mayTake(ch) && !Skills.Open.UNREACHABLE.contains(p);
-        if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(p)) return false;
+        if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch)) return false;
+        if (Skills.Open.UNREACHABLE.contains(p)) { if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) farOff(ch.dim(), p, true); return false; }
         // "Kom niet snel bij de losse kist" (2 keer mislukt): niet meer als voorraad tellen (gezien 25-12: elke test rekende hij op
         // 5 paper uit dezelfde onbereikbare kist en maakte hij voor de laatste bookshelf een extra tocht).
         if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) { farOff(ch.dim(), p, true); return false; }
@@ -540,7 +543,7 @@ final class Gather implements Skills.Task {
                 if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
-                    if (dd > 6 * 6 || s.info() != null && s.info().contains(q.toShortString())) { Skills.Open.UNREACHABLE.add(q); Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik deze sessie over: " + s.info()); }
+                    if (dd > 6 * 6 || s.info() != null && s.info().contains(q.toShortString())) { Skills.Open.UNREACHABLE.add(q); Skills.Open.FAILS.merge(q, 2, Math::max); farOff(dim, q, true); Log.d("GATHER", "kist " + q.toShortString() + " sla ik over (ook na een herstart, 3 dagen): " + s.info()); }
                 }
                 fetchFrom.clear();
                 if (fetchFails >= 2) {
@@ -785,7 +788,10 @@ final class Gather implements Skills.Task {
                 clears++;
                 say.accept("Mijn inventaris is bijna vol. Eerst leg ik wat ik hiervoor niet nodig heb in een kist.");
                 Log.d("GATHER", "inventaris bijna vol voor zelf halen bij " + item + " (vrij " + free + "): wegleggen");
-                batch = clearInv.get(); batchItem = null; fetching = false;
+                // De tweede keer ook steen weggooien, ook als de lijst er wat van nodig heeft (gezien 26-12: 105 cobblestone, 79 cobbled
+                // deepslate en 22 tuff bij me, en de jukeboxes overgeslagen met "past niet").
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> stone = st -> !wants(Workbench.id(st)) && Resources.Dig.stone(st);
+                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), new Skills.Optional(new Resources.Toss(Math.max(6, 12 - free), stone), "Steen weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
             // Zelf halen mag (instelling), of alleen binnen je MiniHUD-box als die er is (timon 23-12: "mag in de minihud
@@ -878,7 +884,7 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "inventaris vol bij " + item + " (vrij " + free + "): wegleggen");
                 // Legt dat niets weg (alles lijkt nodig), dan de tweede keer ook puin en rommel weggooien (gezien 25-12: twee keer
                 // "wegleggen" in 0,1 s, daarna dispensers overgeslagen).
-                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !wanted(Workbench.id(st)) && (Resources.Dig.stone(st) || st.is(net.minecraft.world.item.Items.ROTTEN_FLESH) || st.is(net.minecraft.world.item.Items.DIRT) || st.is(net.minecraft.world.item.Items.GRAVEL) || st.is(net.minecraft.world.item.Items.NETHERRACK));
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !wants(Workbench.id(st)) && (Resources.Dig.stone(st) || st.is(net.minecraft.world.item.Items.ROTTEN_FLESH) || st.is(net.minecraft.world.item.Items.DIRT) || st.is(net.minecraft.world.item.Items.GRAVEL) || st.is(net.minecraft.world.item.Items.NETHERRACK));
                 batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), new Skills.Optional(new Resources.Toss(free + 9, junk), "Puin weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }

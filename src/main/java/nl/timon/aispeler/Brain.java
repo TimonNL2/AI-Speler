@@ -1121,7 +1121,7 @@ public final class Brain {
         if (storageRepeats >= 2) {
             java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> {
                 String id = itemId(st);
-                if (Gather.wanted(id)) return false;
+                if (Gather.listed(id)) return false;
                 return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate|calcite|smooth_basalt|dripstone_block|pointed_dripstone|rotten_flesh|spider_eye|poisonous_potato|cobblestone_slab|oak_fence|rail)");
             };
             if (Resources.Toss.stacks(c, junk) > 1) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
