@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.88
+
+- Smelter: kan hij niet bij de uitvoerkist terwijl er nog invoer van hem in zit, dan blijft hij in de buurt en probeert het opnieuw (tot 10 minuten), in plaats van weg te vliegen (dan breken de carpet dupers).
+
 ## 0.15.65.87
 
 - Smelter: komt er 90% of meer uit, dan werkt de smelter en gaat hij door, in plaats van de smelter 2 uur over te slaan voor één item. Slaat hij de smelter over, dan staat de reden in het log.

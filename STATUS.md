@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 15:00, 0.15.65.88
+
+- Veranderd: MachineSmelt faalt niet op "niet zien of bereiken" zolang PENDING invoer heeft (< 10 min). Gezien op .87: smelter goed (307 in 1,5 min), daarna onbereikbare uitvoerkist, bot vloog 300 blokken weg, smelter gaf ongesmolten stone. Niet getest: .88. Open: kisten met een wither ernaast overslaan, ongesmolten uitvoer melden.
+
 ## 2026-12-26 14:40, 0.15.65.87
 
 - Veranderd: MachineSmelt markeert de smelter niet als stil bij >= 90% uitvoer; slow() logt de reden. Gezien: 109/110 smooth stone zette de grote smelter 2 uur uit (smelter-stil.txt, ook na herstart). Niet getest: .87. Open: grotere porties en ander werk tijdens het smelten.
