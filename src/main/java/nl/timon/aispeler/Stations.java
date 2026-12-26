@@ -142,7 +142,20 @@ final class Stations {
         Smelt(Crafting.Step s) { super("minecraft:furnace", "oven"); step = s; in = s.chosen().getFirst(); out = s.recipe().result(); want = s.crafts() * s.recipe().count(); }
         public String titel() { return "Smelten: " + out.replace("minecraft:", "").replace('_', ' ') + " (" + got + "/" + want + ")"; }
         public String doing() { return "oven: " + got + " van " + want + " klaar"; }
+        /** Laatste keer dat een oven iets opleverde of ik iets erin deed; tijdens het smelten. Voor Coach (timon 26-12: "zorg dat mijn AI kan ingrijpen"). */
+        static volatile long progressT, activeT;
+        static boolean stalled() { long now = System.currentTimeMillis(); return now - activeT < 5_000 && now - progressT > 120_000; }
+        private long lastT; private int lastGot = -1;
         public Skills.Status tick(Minecraft c, Hands h) {
+            long now = System.currentTimeMillis(); activeT = now;
+            if (lastT == 0 || got != lastGot) { lastT = now; lastGot = got; progressT = now; }
+            // Een oven die 3 minuten niets oplevert (26-12: twee keer vast op 8/69, 13 min): stoppen, zodat de opdracht verder kan.
+            if (sub == null && now - lastT > 180_000) {
+                Log.d("OVEN", "3 min geen voortgang bij " + titel() + ": ik stop met deze oven");
+                Brain.note("Oven gaf 3 minuten niets (" + titel() + ").");
+                if (c.gui.screen() != null) Hands.closeScreen(c);
+                return Skills.Status.fail("De oven gaf 3 minuten niets (" + got + "/" + want + " " + out.replace("minecraft:", "") + ").");
+            }
             // Geen oven hier en geen bij me: eerst een maken (8 cobblestone).
             if (sub == null && c.gui.screen() == null && !askedOven && Resources.supply != null && Skills.count(c, Skills.item(block)) == 0 && find(c, block, 24) == null) {
                 askedOven = true; Log.d("OVEN", "geen furnace hier: ik maak er een");
