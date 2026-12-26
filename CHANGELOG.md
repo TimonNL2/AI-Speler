@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.78
+
+- Mijnen: een opslagronde telt shulkers van eerdere rondes niet meer mee (die "dekten" de nieuwe lading, die daarna in gewone kisten ging); de bescherming van de deepslate werkt nu ook als de mijnopdracht in een omhulsel loopt.
+- Nieuwe opdracht: "@ai haal 274 cobbled_deepslate uit kist op x y z en leg in kist deepslate" haalt precies dat aantal uit die ene kist en legt het in de kisten met dat label.
+
 ## 0.15.65.77
 
 - Mijnen: cobbled deepslate gaat langs geen enkele route meer in een gewone kist, alleen in de doelkist (ruimte maken voor het leegmaken van een shulker legde ongeveer 1000 in gewone kisten).

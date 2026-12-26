@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 11:45, 0.15.65.78
+
+- Veranderd: Gather.noRecount slaat ook eerdere pakketten en doelkist-inhoud over; Quarry.active(); Plan.Verplaats + quickMove (test erbij). Getest op .77: derde keer deepslate in gewone kisten door shulker 284 van een eerdere ronde. Niet getest: .78.
+
 ## 2026-12-26 11:10, 0.15.65.77
 
 - Veranderd: emptyOne "Eerst ruimte" zonder KEEP-items, putGuard laat cobbled deepslate tijdens Quarry alleen in de doelkist. Getest op .76: terug de mijn in na repareren werkt; .75 legde deepslate in gewone kisten. Niet getest: .77.
