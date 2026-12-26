@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.83
+
+- Mijnen: een chunk zonder droge plek voor een schacht (bijvoorbeeld een vijver erboven) slaat hij over, in plaats van elke 30 s te proberen te landen.
+
 ## 0.15.65.82
 
 - Mijnen: elk blok dat aan water of lava grenst blijft staan als muur, ook binnen de chunk (diep in deepslate zitten aquifers; twee chunks liepen zo onder). Alleen stromend water telt nog als "ondergelopen".

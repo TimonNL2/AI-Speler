@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 13:00, 0.15.65.83
+
+- Veranderd: Quarry slaat een chunk zonder droge schachtplek over. Getest op .81: valse "ondergelopen" door staand water (in .82 aangepast), vijver boven chunk -114,-197. Niet getest: .82/.83.
+
 ## 2026-12-26 12:50, 0.15.65.82
 
 - Veranderd: Quarry muur rond elke vloeistof, wet telt alleen stromend, schacht alleen in eigen chunk, DigOut uit een oude chunk. Getest op .79/.81: tweede chunk liep op y -29 onder; daarna 898x "schacht staat bij" met de oude schacht. Niet getest: .82.
