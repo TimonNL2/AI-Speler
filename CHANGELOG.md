@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.115
+
+- Borden op kisten: hangt er een bord aan een kist (of staat het erop), dan wordt de tekst het label zodra de kist opengaat. Zo kun je zonder mod aangeven waarvoor een kist is. Een label dat je in het menu typte, blijft.
+- De shulkerplek is nu een gebied tot 16 blokken rond de plek, voor veel shulkers.
+
 ## 0.15.65.114
 
 - Shulkerplek: zeg "@ai onthoud shulkerplek" (of "... op x y z"). Binnen 64 blokken daarvan zet hij de shulkers die hij opent en gebruikt daar neer, naast elkaar op een vaste vloer met lucht erboven, en ruimt ze op als hij klaar is.

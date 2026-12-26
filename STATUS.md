@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 23:50, 0.15.65.115
+
+- Veranderd: AiSpeler.signLabel (wandbord aan de kist of bord erbovenop, alleen als het label nog "opslag" is), shulkerArea 33x33. Niet getest: .115.
+
 ## 2026-12-26 23:35, 0.15.65.114
 
 - Veranderd: Skills.shulkerArea (plek "shulkerplek", 13x13x3, dichtst bij het midden) gaat voor in freeSpot; PlaceAt gaat met Go naar een plek > 8 blokken. Wens van timon: shulkers in zijn nieuwe storage op één plek neerzetten, niet in kisten, allemaal open naar boven. Niet getest: .114 (in het spel nakijken dat ze naar boven opengaan).
