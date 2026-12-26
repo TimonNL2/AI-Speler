@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.64
+
+- Mijnen: het totaal blijft bewaard tussen opdrachten (mijn.txt); de snelheid per uur telt alleen deze keer.
+- Een schacht die al eens werkte wordt nooit opgegeven (mobs bij het gat kostten hem zijn goede schacht); een nieuwe schacht die niet verder komt (grot eronder) wel, en de nieuwe plek heeft geen grot, water of lava tot de laag.
+- Na repareren of opslaan tijdens het mijnen geen vlucht "terug naar het werk" meer: hij gaat zelf door zijn schacht terug.
+
 ## 0.15.65.63
 
 - Opslaan: een kist met het doellabel die hij zelf neerzette maar nog nooit opende telt als kist met plek (hij zette na elke ronde een nieuwe kist "deepslate" neer).

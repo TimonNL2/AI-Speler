@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 07:25, 0.15.65.64
+
+- Veranderd: Quarry totaal bewaard, goede schachten (g) blijven, schacht zonder voortgang opgegeven, geen terugvlucht na repareren. Getest op .62: terug door de schacht na repareren werkte; mobs bij het gat lieten hem de goede schacht opgeven; nieuwe schacht liep in een grot. Niet getest: .64.
+
 ## 2026-12-26 07:10, 0.15.65.63
 
 - Veranderd: ongeopende labelkist telt mee, Quarry meteen los, LEEGMAKEN-log. Getest op .61: eerste opslagronde 1032 los in de kist; 3 kisten neergezet; shulkers leegmaken startte niet. Niet getest: .63.
