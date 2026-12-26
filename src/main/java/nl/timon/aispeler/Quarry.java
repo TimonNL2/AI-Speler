@@ -261,7 +261,10 @@ final class Quarry implements Skills.Task {
                     if (!collected && Skills.free(c) >= 4) { // pas na het wegleggen: met een volle tas lukt oprapen niet (26-12)
                         collected = true; var pick = new ArrayList<Skills.Task>();
                         // Alleen shulkers die ik zelf neerzette (eigen-shulkers.txt), nooit op "leeg en neergezet" in het geheugen.
-                        for (var at : Skills.OwnShulkers.all().keySet()) {
+                        for (var en : Skills.OwnShulkers.all().entrySet()) {
+                            var at = en.getKey();
+                            // Een shulker die ik voor een lijst neerzette, heeft inhoud (de client ziet die niet): laten staan (26-12, shulker 287).
+                            if (en.getValue().contains("materialen")) continue;
                             if (at.distSqr(home) > 32 * 32 || b.memory().forbidden("minecraft:overworld", at.getX(), at.getY(), at.getZ())) continue;
                             if (World.has(c.level, at) && !World.id(c.level.getBlockState(at)).endsWith("shulker_box")) { Skills.OwnShulkers.remove(at); continue; } // echt weg
                             if (c.level.getBlockEntity(at) instanceof net.minecraft.world.Container ct && !ct.isEmpty()) continue;
