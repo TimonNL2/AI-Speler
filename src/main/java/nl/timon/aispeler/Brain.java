@@ -1576,7 +1576,7 @@ public final class Brain {
             var at = new BlockPos(ch.x(), ch.y(), ch.z());
             if (at.distSqr(center) > 128 * 128) continue;
             String lb = memory.label(dim, ch.x(), ch.y(), ch.z()); String ll = lb == null ? "" : lb.strip().toLowerCase(Locale.ROOT);
-            if (!botTest(ll) || ll.equals("test9") || ll.equals(TARGET)) continue;
+            if (!botTest(ll) || ll.equals("test9") || ll.startsWith(TARGET)) continue; // ook "test spullen 2"
             from.add(at);
             ch.items().forEach((k, n) -> { if (k.startsWith("minecraft:") && !k.contains("@") && !k.contains("#") && n > 0) want.merge(k, n, Integer::sum); });
         }
