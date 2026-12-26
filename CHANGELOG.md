@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.76
+
+- Mijnen: komt hij hoog aanvliegen een paar blokken naast zijn schacht, dan zakt hij eerst tot vlak boven het maaiveld; lucht boven het maaiveld telt niet meer als schacht.
+
 ## 0.15.65.75
 
 - Shulker leegmaken: eerst ruimte maken als er minder dan 4 vakken vrij zijn; gaat er iets mis nadat de shulker stond, dan pakt hij hem weer op (er bleef er een op de grond staan).

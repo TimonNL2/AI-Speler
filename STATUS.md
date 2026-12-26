@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 10:45, 0.15.65.76
+
+- Veranderd: Descend zakt binnen 4 blokken van de schacht, hover-pad alleen bij een kolom tot onder TOP. Getest op .75: bleef op y 101 naast de schacht hangen. Niet getest: .76.
+
 ## 2026-12-26 10:20, 0.15.65.75
 
 - Veranderd: emptyOne met ruimte en opruimen, Descend zakt eerst tot het maaiveld. Getest op .73/.74: eerste oude shulker leeggemaakt en gevuld met 1112 (VERPLAATST pas daarna); nieuwe chunk ten oosten; totaal 6381. Niet getest: .75.
