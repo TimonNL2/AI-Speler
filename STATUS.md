@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 18:45, 0.15.65.99
+
+- Veranderd: bordcontrole in Gather staat los van het told-blok en logt "heeft al een bord". Gezien op .97/.98: geen bordstap in het log. Slime farm 2: 18 van 46 soorten in 7 min. Niet getest: .99.
+
 ## 2026-12-26 18:30, 0.15.65.98
 
 - Veranderd: Skills.Chest take met 0 gepakt en 0 vrij geeft OPSLAG_NODIG. Gezien op .97: 4 goede kisten 3 dagen overgeslagen, 6 soorten overgeslagen. Open: "niets weg te leggen" met 322 ice/512 oak_log/290 stone bij wisselen van lijst. Niet getest: .98.
