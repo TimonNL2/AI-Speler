@@ -627,7 +627,10 @@ final class Gather implements Skills.Task {
             // Eerst ruimte: een volle inventaris uit een vorige opdracht (gezien 26-12: 40 stacks grotspullen, cobwebs liepen vast).
             // Na het wegleggen nog steeds (bijna) vol (26-12: ver van huis, niets in de buurt): de algemene opslag laten werken,
             // die vliegt naar huis en terug.
-            if (clearedAtStart && Skills.free(c) < 3) { told = false; return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol."); }
+            // Alleen lijstspullen bij me (26-12: de mijn met een tas vol deepslate, 8 min "eerst wegleggen" in een kringetje): niets op te ruimen.
+            boolean junk = false; for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && !orig.containsKey(Workbench.id(st))) { junk = true; break; }
+            if (!junk) clearedAtStart = true;
+            else if (clearedAtStart && Skills.free(c) < 3) { told = false; return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol."); }
             if (!clearedAtStart && Skills.free(c) < 12 && clearInv != null) {
                 Log.d("GATHER", "begin met " + Skills.free(c) + " vrije vakken: eerst wegleggen"); say.accept("Mijn inventaris is bijna vol. Eerst leg ik weg wat ik niet nodig heb.");
                 told = false; clearedAtStart = true; batch = clearInv.get(); batchItem = null; fetching = false; return Skills.Status.BUSY;

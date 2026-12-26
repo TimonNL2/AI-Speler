@@ -2051,13 +2051,20 @@ public final class Brain {
                 var pos0 = l.plek() == null ? null : Plan.coords(l.plek());
                 var box = pos0 != null ? new BlockPos(pos0.x(), pos0.y(), pos0.z()) : l.plek() != null ? chestNear(c, l.plek()) : chestNear(c, "opslag");
                 if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
+                // Jij noemt de kist zelf: dan mag het erin, ook als het de doelkist van een opdracht is (26-12: 72x "beschermde kist deepslate").
+                if (l.plek() != null && pos0 == null) activeTarget = l.plek().strip().toLowerCase(java.util.Locale.ROOT);
                 java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = l.item() == null ? s -> true : Skills.item(l.item());
+                final int[] had = { -1 };
                 var put = new Skills.Chest(box, false, what, l.item() == null ? Integer.MAX_VALUE : l.aantal() > 0 ? l.aantal() : 2304, l.titel());
                 if (l.aantal() > 0) yield put.strict();
+                final var put0 = put;
+                // 0 weggelegd is niet klaar.
+                var check = new Skills.Later("Tellen", () -> { had[0] = Skills.count(Minecraft.getInstance(), s -> what.test(s) && !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s)); return new Skills.Wait(0); });
                 // Kist vol (gezien 24-12: "Niets weggelegd" en klaar): wat er over is in een andere opslagkist met ruimte.
-                yield new Skills.Seq(List.of(put, new Skills.Later("Rest wegleggen", () -> {
+                yield new Skills.Seq(List.of(check, put0, new Skills.Later("Rest wegleggen", () -> {
                     var mc = Minecraft.getInstance();
                     int left = Skills.count(mc, s -> what.test(s) && !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s));
+                    if (left > 0 && left >= had[0] && !box.equals(Skills.Chest.lastFull)) return new Skills.Fail("Ik kreeg niets in de kist bij " + box.toShortString() + ".");
                     if (left == 0 || !box.equals(Skills.Chest.lastFull)) return new Skills.Wait(0);
                     say.accept("De kist bij " + box.toShortString() + " is vol. Ik leg de rest (" + left + ") in een andere kist.");
                     return storeTask(mc, what);
