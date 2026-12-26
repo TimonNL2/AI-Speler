@@ -1228,17 +1228,23 @@ public final class Brain {
         cont.nonEmptyItemCopyStream().forEach(x -> { stacks[0]++; String id = itemId(x); if (id.contains("wither_rose") || id.contains("iron_block") || id.contains("shulker_box")) no[0] = true; });
         return !no[0] && stacks[0] <= maxStacks;
     }
+    private final Set<BlockPos> deadChests = new HashSet<>();
     private Skills.Task emptyOne(BlockPos chest, int maxStacks, boolean ownTest) {
         String[] print = new String[1]; BlockPos[] spot = new BlockPos[1]; var got = new LinkedHashMap<String, Integer>();
         return new Skills.Seq(List.of(
             new Skills.Later("Shulker uit de kist pakken", () -> {
                 print[0] = null;
-                return new Skills.Chest(chest, true, st -> smallShulker(st, maxStacks) && (ownTest || !Memory.packetItem(st)), 1, "Bijna lege shulker uit de kist pakken").strict();
+                if (deadChests.contains(chest)) return new Skills.Fail("Kist " + chest.toShortString() + " had geen bijna lege shulker.");
+                deadChests.add(chest); // weer weg zodra ik er een kreeg; anders de volgende keer meteen de volgende kist
+                // Ook mijn eigen pakketten (restjes van testlijsten, 26-12: 186 en 257 werden daarom steeds overgeslagen); sets van
+                // timon staan in kisten met een label en vallen al eerder af.
+                return new Skills.Chest(chest, true, st -> smallShulker(st, maxStacks), 1, "Bijna lege shulker uit de kist pakken").strict();
             }),
             new Skills.Later("Shulker neerzetten", () -> {
                 var mc = Minecraft.getInstance();
                 for (var st : mc.player.getInventory().getNonEquipmentItems()) if (smallShulker(st, maxStacks)) { print[0] = Skills.shulkerPrint(st); break; }
                 if (print[0] == null) return new Skills.Fail("Geen bijna lege shulker gekregen uit " + chest.toShortString() + ".");
+                deadChests.remove(chest);
                 spot[0] = Skills.freeSpot(mc); if (spot[0] == null) return new Skills.Fail("Geen plek om de shulker neer te zetten.");
                 return new Skills.PlaceAt(spot[0], st -> Skills.shulker(st) && Skills.shulkerPrint(st).equals(print[0]), "shulker");
             }),
