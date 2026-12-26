@@ -192,7 +192,7 @@ final class Quarry implements Skills.Task {
                 var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
                 var g = loose ? b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, false, kist, kist))
                               : b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist));
-                g.fresh = true;
+                g.fresh = true; g.noRecount = true;
                 if (loose) Log.d("MIJN", "geen lege shulker: los in de kist " + kist);
                 loose = true; // lukte het in shulkers niet (of al los), dan de volgende poging los
                 sub = g; return Skills.Status.BUSY;

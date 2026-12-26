@@ -145,7 +145,10 @@ final class Gather implements Skills.Task {
         return out;
     }
     /** Aan het eind de doelkisten openen en alles natellen. Ligt er minder dan ik dacht, dan haal ik dat alsnog (één keer). */
+    /** Niet natellen (mijnen: elke ronde 25 s voor vier kisten, terwijl het wegleggen al "echt" telde). */
+    boolean noRecount;
     private Skills.Task recount(Minecraft c) {
+        if (noRecount) return null;
         if (recounts >= 2 || total() + already.size() <= 0) return null;
         recounts++;
         var spots = new LinkedHashSet<BlockPos>();
