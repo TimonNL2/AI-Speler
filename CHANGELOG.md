@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.66
+
+- Bijna lege shulkers leegmaken: alleen de inhoud telt (elke shulker werd afgewezen omdat "shulker_box" in zijn eigen kleur staat), en alleen shulkers in kisten zonder label; sets als "slime farm" en "materials" blijven heel.
+
 ## 0.15.65.65
 
 - Mijnen: komt de schacht uit in zijn eigen uitgehakte ruimte, dan zakt hij vliegend door tot de vloer in plaats van te willen landen naast de schacht (na twee lagen lukte terugkomen anders nooit meer).
