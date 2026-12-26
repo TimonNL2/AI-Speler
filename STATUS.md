@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 16:15, 0.15.65.91
+
+- Veranderd: PENDING-restje <= 32 is geen stilstand. Getest op .90: 25 van 94 soorten in 10 min, geen vastloper; valse stilstand door 25 restjes. Open: marge-restje in de smelter terwijl hij wegvliegt (dupers). Niet getest: .91.
+
 ## 2026-12-26 15:45, 0.15.65.90
 
 - Veranderd: MachineSmelt markSlow alleen bij 0 uitvoer. Gezien op .88: 36/41 smooth stone → losse furnace, daar vast op 8/69. Niet getest: .90.

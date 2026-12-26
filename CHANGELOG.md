@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.91
+
+- Smelter: een restje van 32 of minder van een eerdere portie telt niet meer als stilstand.
+
 ## 0.15.65.90
 
 - Smelter: hij slaat de grote smelter alleen nog over als er helemaal niets uitkwam (gezien 26-12: 36 van 41 zette hem weer uit en hij ging naar een losse furnace).
