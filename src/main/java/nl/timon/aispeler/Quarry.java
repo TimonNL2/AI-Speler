@@ -132,6 +132,10 @@ final class Quarry implements Skills.Task {
             case 1 -> { // erheen en omlaag door mijn eigen schacht (of een nieuwe)
                 var me = c.player.blockPosition();
                 if (me.getY() <= y + 1 && Math.abs(me.getX() - (cx * 16 + 8)) <= 12 && Math.abs(me.getZ() - (cz * 16 + 8)) <= 12) { phase = 2; return Skills.Status.BUSY; }
+                // Al in mijn eigen ruimte (opdracht gegeven terwijl hij daar hing): recht omlaag naar de vloer.
+                boolean inChunk = me.getX() >= cx * 16 - 1 && me.getX() < cx * 16 + 17 && me.getZ() >= cz * 16 - 1 && me.getZ() < cz * 16 + 17;
+                if (inChunk && me.getY() <= TOP + 1 && !c.player.onGround()) { int b1 = airBottom(c, me.getX(), me.getZ(), me.getY()); if (b1 < me.getY()) { sub = new Descend(me.getX(), me.getZ(), b1); return Skills.Status.BUSY; } }
+                if (inChunk && me.getY() <= TOP + 1 && c.player.onGround()) { phase = 2; return Skills.Status.BUSY; }
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
                 if (!c.player.onGround() && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
@@ -296,7 +300,7 @@ final class Quarry implements Skills.Task {
         /** Onder de schacht (26-12: hij had de lagen eronder al uitgehakt, dus de schacht komt uit in zijn eigen ruimte): boven me zit de schacht. */
         private boolean belowShaft(Minecraft c) {
             int fy = (int) Math.floor(c.player.getY() + .1);
-            for (int up = 2; up <= 12; up++) {
+            for (int up = 2; up <= 90; up++) {
                 int n = 0; for (var d : Direction.Plane.HORIZONTAL) if (solid(c, new BlockPos(x + d.getStepX(), fy + up, z + d.getStepZ()))) n++;
                 if (n >= 3 && !solid(c, new BlockPos(x, fy + up, z))) return true;
             }
@@ -309,7 +313,8 @@ final class Quarry implements Skills.Task {
             if (p.getY() <= bottom + .2 || p.onGround() && p.getY() < bottom + 2) { release(c, h); return Skills.Status.done(""); }
             double dx = x + .5 - p.getX(), dz = z + .5 - p.getZ();
             boolean over = Math.abs(dx) < .8 && Math.abs(dz) < .8;
-            if (over && (enclosed(c) || !p.onGround() && !Skills.Fly.flying(c) || Skills.Fly.flying(c) && belowShaft(c))) {
+            // Onder TOP in de kolom van mijn schacht ben ik altijd in mijn eigen ruimte (26-12: de ruimte werd 26 diep, toen zag hij de wanden niet meer).
+            if (over && (enclosed(c) || !p.onGround() && !Skills.Fly.flying(c) || Skills.Fly.flying(c) && (p.getY() < TOP + 1 || belowShaft(c)))) {
                 // In de schacht of aan het vallen: vliegend met sneak omlaag; vallend vangt de valbeveiliging me op.
                 Skills.Walk.stop(c, h);
                 h.hold(c, Hands.Key.SNEAK, Skills.Fly.flying(c));

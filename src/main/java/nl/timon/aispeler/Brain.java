@@ -930,7 +930,12 @@ public final class Brain {
                     // maar dezelfde opdracht opnieuw, tot 20 keer, met eerst een halve minuut pauze.
                     if (run instanceof Quarry || run instanceof FarmLoop) {
                         if (++farmRetries <= 20) { task = null; partial = true; extra.push(new Skills.Wait(30)); say.accept("Dat lukte niet (" + s.info() + "). Ik probeer dezelfde opdracht over een halve minuut opnieuw (" + farmRetries + "/20)."); return; }
-                        partial = true; task = null; step++; say.accept("Ik stop met farmen: " + s.info()); return;
+                        // Twintig keer niet: naar huis, vijf minuten wachten en dan opnieuw (niet zonder plan in de mijn blijven hangen).
+                        farmRetries = 0; task = null; partial = true;
+                        var hs = homeSpot();
+                        extra.push(new Skills.Wait(300));
+                        if (hs != null) extra.push(Skills.travel(c, hs, "naar huis"));
+                        say.accept("Het mijnen lukt al twintig keer niet (" + s.info() + "). Ik ga naar huis en probeer het over vijf minuten opnieuw."); return;
                     }
                     if (!s.info().startsWith("Ik stop:") && !s.info().startsWith(GAVE_UP) && coachFailed(c, run, s.info(), nether)) { partial = true; return; }
                     if (!nether && stepRetries >= 1 && !s.info().startsWith("Ik stop:") && rethinks < 2 && helper != null && helper.test(run.titel(), s.info())) {
