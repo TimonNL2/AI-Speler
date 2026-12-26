@@ -1216,6 +1216,8 @@ public final class Brain {
      * in zijn kist, zodat een lijst hem kan vullen (timon 26-12: "gebruik oude shulkers die niet vol zitten en maak die leeg"). Nooit:
      * shulkers op niet aanraken, met wither roses, in een doelkist of verboden kist. Wat waar heen ging: log VERPLAATST en
      * aispeler/verplaatst.txt. Null als er geen is. */
+    /** De inhoud van een shulkerafdruk, zonder de kleur ervoor ("gray_shulker_box|dispenser=1" → "dispenser=1"). */
+    static String inside(String print) { int i = print.indexOf('|'); return i < 0 ? print : print.substring(i + 1); }
     Skills.Task emptyShulkers(Minecraft c, int want, int maxStacks) {
         var base = home(); if (base == null || memory == null) { Log.d("LEEGMAKEN", "geen base bekend"); return null; }
         var picks = new ArrayList<Shulkers.Rec>(); var why = new TreeMap<String, Integer>();
@@ -1229,7 +1231,8 @@ public final class Brain {
             else if (!r.dim().equals(homeDim(c))) no = "andere dimensie";
             else if (Shulkers.empty(r.print())) no = "al leeg";
             else if (memory.shulkerOff(r.id())) no = "niet aanraken (shulker)";
-            else if (r.print().contains("wither_rose") || r.print().contains("shulker_box")) no = "wither rose/shulker erin";
+            else if (inside(r.print()).contains("wither_rose") || inside(r.print()).contains("shulker_box")) no = "wither rose/shulker erin";
+            else if (lb != null && !lb.isBlank() && !lb.equalsIgnoreCase("opslag")) no = "kist met label (" + lb + ")"; // alleen oude shulkers in gewone kisten, nooit in sets als "slime farm" of "materials"
             else if (pos.distSqr(base) > 64 * 64) no = "verder dan 64 van de base";
             else if (ch == null) no = "kist onbekend";
             else if (!memory.mayTake(ch)) no = "kist mag niet (label " + lb + ")";
