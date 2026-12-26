@@ -1144,13 +1144,14 @@ public final class Brain {
 
     /** Inventaris vol: alles gesorteerd wegbrengen (elk item naar een kist waar het al in zit, de rest naar "opslag")
      * en terugkeren. */
-    private long lastStorage; private int storageRepeats;
+    private long lastStorage; private int storageRepeats, homeTrips; private long lastHomeTrip;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
         // Kort na elkaar weer vol en niets weg te leggen (gezien 25-12: "Geen kist met ruimte binnen 200 blokken" 10x per seconde,
         // 1016 regels): puin weggooien dat niet voor de opdracht is (netherrack, cobblestone, dirt, gravel...).
         long now = System.currentTimeMillis();
         storageRepeats = now - lastStorage < 15_000 ? storageRepeats + 1 : 0; lastStorage = now;
+        if (storageRepeats == 0 && now - lastHomeTrip > 120_000) homeTrips = 0;
         if (storageRepeats >= 2) {
             java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> {
                 String id = itemId(st);
@@ -1158,6 +1159,19 @@ public final class Brain {
                 return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate|calcite|smooth_basalt|dripstone_block|pointed_dripstone|rotten_flesh|spider_eye|poisonous_potato|cobblestone_slab|oak_fence|rail)");
             };
             if (Resources.Toss.stacks(c, junk) > 1) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
+            // Ver van huis en hier nergens plek (26-12: ice hakken 3000 blokken van base1, lijst gestopt): naar huis, daar
+            // wegleggen en terug naar het werk, in plaats van op te geven.
+            var hm = home();
+            if (storageRepeats >= 3 && hm != null && c.player.blockPosition().distSqr(hm) > 150 * 150 && homeTrips++ < 3) { lastHomeTrip = now;
+                var work = c.player.blockPosition();
+                Log.d("OPSLAG", "vol en ver van huis: naar huis om weg te leggen, dan terug naar " + work.toShortString());
+                say.accept("Mijn tas is vol en hier is geen kist met plek. Ik vlieg naar huis om weg te leggen en kom terug.");
+                storageRepeats = 0; lastStorage = 0;
+                extra.push(Skills.travel(c, work, "terug naar het werk"));
+                if (DigOut.deep(c)) { extra.push(Skills.travel(c, hm, "naar huis om weg te leggen")); extra.push(new Skills.Optional(DigOut.toSurface(), "Naar boven")); }
+                else extra.push(Skills.travel(c, hm, "naar huis om weg te leggen"));
+                return;
+            }
             if (storageRepeats >= 4) { pause("Mijn inventaris is vol en ik vind geen kist met plek binnen 200 blokken. Maak ruimte of geef me een shulker."); return; }
         }
         var back = c.player.blockPosition();
