@@ -65,7 +65,7 @@ final class WheatPlot implements Skills.Task {
                     else out.add(q.immutable());
                 }
                 // Niet tussen kisten of gebouwen (26-12: het eerste veldje kwam naast de slime farm-kisten).
-                if (ok) for (var q : BlockPos.betweenClosed(mid.offset(-6, -2, -6), mid.offset(6, 3, 6))) if (c.level.getBlockEntity(q) != null || World.usable(c.level.getBlockState(q))) { ok = false; break; }
+                if (ok) for (var q : BlockPos.betweenClosed(mid.offset(-6, -2, -6), mid.offset(6, 3, 6))) if (c.level.getBlockEntity(q) != null || World.usable(c.level.getBlockState(q)) || c.level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) || World.id(c.level.getBlockState(q)).contains("fire")) { ok = false; break; }
                 if (ok) return out;
             }
         }
@@ -100,7 +100,7 @@ final class WheatPlot implements Skills.Task {
         // Verandert er 30 s niets aan het veldje, of is elk vak overgeslagen: een nieuw veldje (26-12: 2 minuten stil bij een dirt-vak).
         int sig = 0; for (var q : plot) { sig = sig * 31 + c.level.getBlockState(q).hashCode(); sig = sig * 31 + c.level.getBlockState(q.above()).hashCode(); }
         if (sig != lastSig) { lastSig = sig; sigT = t; }
-        if (t - sigT > 20 * 30 || skipTile.size() >= 18) { Log.d("WHEAT", "veldje " + mid.toShortString() + " komt niet verder: nieuw veldje"); plot = null; last = null; stand = null; skipTile.clear(); sigT = t; return Skills.Status.BUSY; }
+        if (t - sigT > 20 * 12 || skipTile.size() >= 18) { Log.d("WHEAT", "veldje " + mid.toShortString() + " komt niet verder: nieuw veldje"); plot = null; last = null; stand = null; skipTile.clear(); sigT = t; return Skills.Status.BUSY; }
         for (var q : plot) {
             if (skipTile.contains(q)) continue;
             String g = World.id(c.level.getBlockState(q)); var up = q.above(); var crop = c.level.getBlockState(up);
