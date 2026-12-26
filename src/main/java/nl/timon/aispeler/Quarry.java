@@ -195,7 +195,8 @@ final class Quarry implements Skills.Task {
             }
             case 3 -> { // weggooien wat niet hoeft; is het nog vol, dan naar huis
                 // Alleen wat het mijnen oplevert en niet hoeft (timon: "de resources hoeven niet"); de rest van mijn spullen blijft.
-                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !st.isEmpty() && !KEEP.contains(Workbench.id(st)) && (Resources.Dig.stone(st) || Workbench.id(st).matches("minecraft:(tuff|deepslate|cobblestone|gravel|flint|dirt|calcite|smooth_basalt|dripstone_block|pointed_dripstone|raw_iron|raw_copper|raw_gold|coal|redstone|gold_nugget|iron_nugget|amethyst_shard|glow_lichen|moss_block|clay_ball|granite|diorite|andesite|emerald_ore|bone|rotten_flesh|string|spider_eye|arrow|gunpowder)"));
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !st.isEmpty() && !KEEP.contains(Workbench.id(st)) && (Resources.Dig.stone(st) || Workbench.id(st).matches("minecraft:(tuff|deepslate|cobblestone|gravel|flint|dirt|calcite|smooth_basalt|dripstone_block|pointed_dripstone|raw_iron|raw_copper|raw_gold|coal|redstone|gold_nugget|iron_nugget|amethyst_shard|glow_lichen|moss_block|clay_ball|granite|diorite|andesite|emerald_ore|bone|rotten_flesh|string|spider_eye|arrow|gunpowder|prismarine_shard|prismarine_crystals|tropical_fish|pufferfish)")
+                    || Workbench.id(st).matches("minecraft:(cod|salmon)") && Skills.count(c, x -> Workbench.id(x).equals(Workbench.id(st))) > 128);
                 if (Resources.Toss.stacks(c, junk) > 0 && tossed++ < 3) { sub = new Resources.Toss(36, junk); return Skills.Status.BUSY; }
                 tossed = 0;
                 phase = Skills.free(c) < 4 ? 5 : 2; return Skills.Status.BUSY;
