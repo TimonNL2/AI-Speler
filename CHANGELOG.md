@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.63
+
+- Opslaan: een kist met het doellabel die hij zelf neerzette maar nog nooit opende telt als kist met plek (hij zette na elke ronde een nieuwe kist "deepslate" neer).
+- Mijnen: geen lege shulker te krijgen, dan meteen los in de kist (geen plan en geen extra kist per ronde).
+- Bijna lege shulkers leegmaken logt per shulker waarom die niet mag (LEEGMAKEN).
+
 ## 0.15.65.62
 
 - Mijnen: na een onderbreking (repareren, eten, mobs) gaat hij eerst door zijn eigen schacht terug naar de laag in plaats van een route door een grot te zoeken.

@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 07:10, 0.15.65.63
+
+- Veranderd: ongeopende labelkist telt mee, Quarry meteen los, LEEGMAKEN-log. Getest op .61: eerste opslagronde 1032 los in de kist; 3 kisten neergezet; shulkers leegmaken startte niet. Niet getest: .63.
+
 ## 2026-12-26 06:55, 0.15.65.62
 
 - Veranderd: Quarry terug door de schacht na een onderbreking. Getest op .60: minen werkt (ongeveer 4100 per uur tijdens het hakken), schacht in via de valbeveiliging zonder schade, zelf gerepareerd; terug na repareren zocht hij een grotroute. Niet getest: .62.
