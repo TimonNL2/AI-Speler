@@ -145,7 +145,7 @@ final class Quarry implements Skills.Task {
                 // oude schacht de nieuwe was, 898 keer "schacht staat bij").
                 if (!inChunk && me.getY() < 40 && DigOut.deep(c)) { Log.d("MIJN", "nog onder de grond buiten de chunk: eerst naar boven"); sub = DigOut.toSurface(); return Skills.Status.BUSY; }
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
-                if (!c.player.onGround() && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
+                if (!c.player.onGround() && me.getX() >> 4 == cx && me.getZ() >> 4 == cz && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
                     // Alleen een echte schacht (open tot in de mijn), niet gewoon lucht boven het maaiveld (26-12: op y 101 naast de schacht).
                     if (b0 < me.getY() - 4 && b0 <= TOP) { sx = me.getX(); sz = me.getZ(); sub = new Descend(me.getX(), me.getZ(), b0); return Skills.Status.BUSY; }
@@ -200,10 +200,25 @@ final class Quarry implements Skills.Task {
                 // en de volgende in het vierkant nemen.
                 int wet = 0;
                 for (int yy = y + 6; yy >= y0; yy--) for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { var fs = c.level.getFluidState(new BlockPos(cx * 16 + x, yy, cz * 16 + z)); if (!fs.isEmpty() && !fs.isSource()) wet++; } // alleen stromend: water dat de ruimte in loopt
+                // Eerst dichtmaken: een bron (water of lava) die aan lucht in of naast mijn ruimte grenst, krijgt cobbled deepslate
+                // (26-12: drie van drie chunks liepen onder). Tot 12 per keer, alleen als ik deepslate bij me heb.
+                if (plugs < 40 && Skills.count(c, Skills.item("cobbled_deepslate")) > 0) {
+                    var plug = new ArrayList<Skills.Task>();
+                    outer2:
+                    for (int yy = y + 8; yy >= y0; yy--) for (int x = -1; x <= 16; x++) for (int z = -1; z <= 16; z++) {
+                        var q = new BlockPos(cx * 16 + x, yy, cz * 16 + z); var fs = c.level.getFluidState(q);
+                        if (fs.isEmpty() || !fs.isSource() || !fs.is(net.minecraft.tags.FluidTags.WATER)) continue; // alleen water: bij lava blijf ik weg (die blijft achter een muur)
+                        boolean open = false; for (var d : Direction.values()) if (c.level.getBlockState(q.relative(d)).isAir()) open = true;
+                        if (!open) continue;
+                        plug.add(new Skills.Optional(new Skills.PlaceAt(q, Skills.item("cobbled_deepslate"), "water dichtmaken"), "water dichtmaken"));
+                        plugs++; if (plug.size() >= 12) break outer2;
+                    }
+                    if (!plug.isEmpty()) { Log.d("MIJN", "chunk " + cx + "," + cz + ": " + plug.size() + " bronnen dichtmaken"); sub = new Skills.Seq(plug); return Skills.Status.BUSY; }
+                }
                 if (wet > 20 || pushed >= 3) {
                     Log.d("MIJN", "chunk " + cx + "," + cz + " is ondergelopen (" + wet + " blokken water/lava, " + pushed + "x weggeduwd): de volgende");
                     b.say("Chunk " + cx + ", " + cz + " loopt onder water. Ik ga naar de volgende chunk.");
-                    pushed = 0; wetBase = -1; var nx = nextChunk(c); if (nx == null) { save(); return Skills.Status.fail("Ik vind geen volgende chunk om te mijnen."); }
+                    pushed = 0; wetBase = -1; plugs = 0; var nx = nextChunk(c); if (nx == null) { save(); return Skills.Status.fail("Ik vind geen volgende chunk om te mijnen."); }
                     cx = nx[0]; cz = nx[1]; y = TOP; sx = sz = Integer.MIN_VALUE; save(); phase = 1; return Skills.Status.BUSY;
                 }
                 var targets = new ArrayList<BlockPos>();
@@ -275,7 +290,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting, roomMade, collected; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom, pushed, wetBase = -1;
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting, roomMade, collected; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom, pushed, wetBase = -1, plugs;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
