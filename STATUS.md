@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 07:55, 0.15.65.67
+
+- Veranderd: emptyShulkers ook in eigen testkisten (Brain.botTest), iron blocks uitgesloten. Niet getest in het spel.
+
 ## 2026-12-26 07:45, 0.15.65.66
 
 - Veranderd: emptyShulkers kijkt naar de inhoud, alleen kisten zonder label. Getest op .65: volledige ronde zonder hulp (1157 weggelegd, kist zelf dubbel gemaakt, terug door de eigen ruimte), 0 kandidaten om leeg te maken. Niet getest: .66.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.67
+
+- Bijna lege shulkers leegmaken: ook in de eigen testkisten van de bot (test..., t8-t13, ai test); een shulker met iron blocks blijft altijd heel.
+
 ## 0.15.65.66
 
 - Bijna lege shulkers leegmaken: alleen de inhoud telt (elke shulker werd afgewezen omdat "shulker_box" in zijn eigen kleur staat), en alleen shulkers in kisten zonder label; sets als "slime farm" en "materials" blijven heel.
