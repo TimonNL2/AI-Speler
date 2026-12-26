@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.108
+
+- Wheat: heeft hij wheat nodig (bijvoorbeeld voor hay bales en targets) en ligt het nergens, dan verbouwt hij het zelf. Op een eigen stukje gras van 3x3 ploegt hij met een hoe, zaait hij seeds, laat hij het groeien met bone meal en oogst hij, net zo vaak als nodig.
+
 ## 0.15.65.107
 
 - Vines en gras: alleen met shears. Zijn zijn shears (bijna) op, dan maakt hij eerst nieuwe, in plaats van met een axe te hakken waar niets uit valt.

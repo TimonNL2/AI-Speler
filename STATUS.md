@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 22:00, 0.15.65.108
+
+- Veranderd: nieuw WheatPlot (3x3 gras/dirt, hoe, seeds, bone meal, oogsten met Mine); Gather start het als wheat ontbreekt. Gezien op .107: slime farm 2 45/46, vines zelf met nieuwe shears; villages uit de seed: 13 kandidaten, geen enkel village (formule of server-instelling klopt niet). Niet getest: .108.
+
 ## 2026-12-26 21:35, 0.15.65.107
 
 - Veranderd: Resources shears-check ook voor vine/short_grass/tall_grass; Wide.usableShears vraagt > 8 duurzaamheid. Gezien op .105: vines met de diamond axe, 0/4, shears 232/238. Niet getest: .107.
