@@ -1502,6 +1502,8 @@ final class Skills {
                         if (k.startsWith("shulker:") || k.startsWith("shulker#")) return what.test(new ItemStack(net.minecraft.world.item.Items.SHULKER_BOX));
                         try { return what.test(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(k)))); } catch (RuntimeException e) { return false; } });
                 }
+                // Niets gepakt met een volle tas: dat ligt aan mijn tas, niet aan de kist (26-12: 4 goede kisten 3 dagen overgeslagen).
+                if (real == 0 && take && free(c) == 0) { Hands.closeScreen(c); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
                 if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
