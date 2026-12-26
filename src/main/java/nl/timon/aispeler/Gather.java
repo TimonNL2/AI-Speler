@@ -1156,7 +1156,13 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "kist \"" + storeIn + "\" op " + p.toShortString() + " dubbel maken: nieuwe kist op " + q.toShortString());
                 say.accept("Ik maak de kist \"" + storeIn + "\" dubbel.");
                 // Voor de kist staan (aan de voorkant), dan kijkt de nieuwe kist dezelfde kant op en groeien ze samen.
-                get.add(new Skills.Walk(q.relative(facing, 2), 0.6, "voor de kist"));
+                // Mag ook een blok ernaast of zwevend (26-12: "geen pad naar voor de kist" terwijl hij er een blok vandaan stond; dan werd hij nooit dubbel).
+                final var front = q.relative(facing, 2); final var qq = q; final var fc = facing;
+                get.add(new Skills.Later("voor de kist", () -> {
+                    var me0 = Minecraft.getInstance().player.blockPosition();
+                    boolean inFront = me0.distSqr(front) <= 2 * 2 && Integer.signum(me0.get(fc.getAxis()) - qq.get(fc.getAxis())) == fc.getAxisDirection().getStep();
+                    return inFront ? new Skills.Wait(0) : new Skills.Optional(new Skills.Walk(front, 1.6, "voor de kist"), "voor de kist");
+                }));
                 get.add(new Skills.PlaceAt(q, Skills.item("chest"), "tweede helft van \"" + storeIn + "\""));
                 final var pq = q; final var pp = p;
                 get.add(new Skills.Later("", () -> {
