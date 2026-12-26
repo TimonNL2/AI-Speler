@@ -112,7 +112,7 @@ final class Quarry implements Skills.Task {
                 var me = c.player.blockPosition();
                 if (me.getY() <= y + 1 && Math.abs(me.getX() - (cx * 16 + 8)) <= 12 && Math.abs(me.getZ() - (cz * 16 + 8)) <= 12) { phase = 2; return Skills.Status.BUSY; }
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
-                if (!c.player.onGround()) {
+                if (!c.player.onGround() && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
                     if (b0 < me.getY() - 4) { sx = me.getX(); sz = me.getZ(); sub = new Descend(me.getX(), me.getZ(), b0); return Skills.Status.BUSY; }
                 }
