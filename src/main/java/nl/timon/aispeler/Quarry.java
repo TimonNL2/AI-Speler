@@ -77,7 +77,7 @@ final class Quarry implements Skills.Task {
                 Log.d("MIJN", "stap mislukt (" + was.titel() + "): " + s.info());
                 if (++fails >= 6) { save(); return Skills.Status.fail("Ik stop met mijnen: " + s.info()); }
             } else if (phase != 2) fails = 0;
-            if (was instanceof Gather g) { done += g.total(); stored += g.total(); report(); }
+            if (was instanceof Gather g) { done += g.total(); stored += g.total(); save(); report(); }
             if (was instanceof Resources.Shaft && shafting) { shafting = false; var mp = c.player.blockPosition(); if (mp.getY() < 40) { sx = mp.getX(); sz = mp.getZ(); save(); Log.d("MIJN", "schacht staat bij " + sx + "," + sz); } }
             // Een laag helemaal af (niets meer te hakken): pas dan de volgende laag.
             if (was instanceof Skills.Mine m0 && s.state() == Skills.State.KLAAR && bandLow != Integer.MIN_VALUE) { y = bandLow - 1; bandLow = Integer.MIN_VALUE; save(); }
@@ -300,8 +300,8 @@ final class Quarry implements Skills.Task {
     }
     private void report() {
         double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
-        Log.d("MIJN", "weggelegd, totaal " + done + ", " + (int) (done / hours) + " per uur, " + chunks + " chunks klaar");
-        b.say("Mijn: " + done + " van " + total + " cobbled deepslate weggelegd (" + (int) (done / hours) + " per uur).");
+        Log.d("MIJN", "weggelegd, totaal " + done + ", deze keer " + stored + " (" + (int) (stored / hours) + " per uur), " + chunks + " chunks klaar");
+        b.say("Mijn: " + done + " van " + total + " cobbled deepslate weggelegd (" + (int) (stored / hours) + " per uur).");
     }
     private static java.nio.file.Path file() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("mijn.txt"); } catch (Throwable t) { return null; } }
     private void save() {
@@ -310,12 +310,13 @@ final class Quarry implements Skills.Task {
         var sb = new StringBuilder(cx + " " + cz + " " + y + " " + ox + " " + oz);
         for (long k : finished) sb.append(' ').append(k);
         if (sx != Integer.MIN_VALUE) sb.append(" s").append(sx).append(',').append(sz);
+        sb.append(" t").append(done);
         for (long k : bad) sb.append(" b").append((int) (k >> 32)).append(',').append((int) k);
         try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb.toString()); } catch (Exception ignored) {}
     }
     private void load() {
         var f = file();
         try { if (f != null && java.nio.file.Files.exists(f)) { var p = java.nio.file.Files.readString(f).trim().split(" "); cx = Integer.parseInt(p[0]); cz = Integer.parseInt(p[1]); y = Integer.parseInt(p[2]);
-            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("b")) { var q = p[i].substring(1).split(","); bad.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
+            if (p.length >= 5) { ox = Integer.parseInt(p[3]); oz = Integer.parseInt(p[4]); for (int i = 5; i < p.length; i++) { if (p[i].startsWith("t")) done = Integer.parseInt(p[i].substring(1)); else if (p[i].startsWith("b")) { var q = p[i].substring(1).split(","); bad.add(((long) Integer.parseInt(q[0]) << 32) | (Integer.parseInt(q[1]) & 0xffffffffL)); } else if (p[i].startsWith("s")) { var q = p[i].substring(1).split(","); sx = Integer.parseInt(q[0]); sz = Integer.parseInt(q[1]); } else finished.add(Long.parseLong(p[i])); } } } } catch (Exception ignored) { cx = Integer.MIN_VALUE; }
     }
 }
