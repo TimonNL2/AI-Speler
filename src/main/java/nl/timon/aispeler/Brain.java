@@ -2132,7 +2132,7 @@ public final class Brain {
             }
             case Plan.GebruikBlok gb -> new Skills.UseBlock(new BlockPos(gb.pos().x(), gb.pos().y(), gb.pos().z()));
             case Plan.Verplaats v -> {
-                memory.target(v.kist()); activeTarget = v.kist().strip().toLowerCase(java.util.Locale.ROOT);
+                activeTarget = v.kist().strip().toLowerCase(java.util.Locale.ROOT);
                 String id = "minecraft:" + v.item(); var from = new BlockPos(v.van().x(), v.van().y(), v.van().z());
                 say.accept("Ik haal " + v.aantal() + " " + v.item().replace('_', ' ') + " uit de kist op " + from.toShortString() + " en leg ze in kist \"" + v.kist() + "\".");
                 yield new Skills.Seq(List.of(
