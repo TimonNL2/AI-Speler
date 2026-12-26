@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 08:45, 0.15.65.71
+
+- Veranderd: emptyOne zonder packetItem-uitsluiting, deadChests. Getest op .69: pakken klikte 0 keer bij shulkers die er wel lagen (vermoedelijk eigen pakketten). Niet getest: .71.
+
 ## 2026-12-26 08:35, 0.15.65.70
 
 - Veranderd: Gather.noRecount voor Quarry, ruimte maken voor de mijn, travel-doel op hoogte bij ongeladen chunk. Getest op .68: dubbele kist gelukt aan de westkant (oostkant groeide niet samen); 3938 totaal. Niet getest: .69/.70.
