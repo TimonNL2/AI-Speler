@@ -12,13 +12,28 @@ import java.util.function.Predicate;
  * slaan), zoals jij het doet. Nooit op farmland of gewassen die er al waren (die zijn van iemand). */
 final class WheatPlot implements Skills.Task {
     final int want; private int start = -1, t, rounds, stuck; private List<BlockPos> plot; private Skills.Task sub; private Skills.ToHotbar fetch;
-    private final Set<BlockPos> mine = new HashSet<>();
+    /** Mijn eigen veldjes (ook na een nieuwe poging: dan is het farmland en anders zou ik het weigeren). */
+    private static final Set<BlockPos> mine = java.util.concurrent.ConcurrentHashMap.newKeySet();
     WheatPlot(int want) { this.want = want; }
     public String titel() { return "Wheat verbouwen (" + got() + "/" + want + ")"; }
     public String doing() { return "wheat: " + got() + " van " + want; }
     private int got() { var c = Minecraft.getInstance(); return start < 0 || c.player == null ? 0 : Math.max(0, Skills.count(c, Skills.item("minecraft:wheat")) - start); }
     @Override public int gained(Minecraft c) { return got(); }
     public void reset() { sub = null; fetch = null; }
+    /** Rechtsklik op een blok met wat ik nu vasthoud (UseBlock wisselt seeds en bone meal weg als "riskant"). */
+    static final class Click implements Skills.Task {
+        final BlockPos at; private int t; private boolean used;
+        Click(BlockPos at) { this.at = at; }
+        public String titel() { return "Klik op " + at.toShortString(); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var aim = World.aimUse(c, at, 4.5);
+            if (aim == null) return ++t > 40 ? Skills.Status.fail("Ik kan " + at.toShortString() + " niet raken.") : Skills.Status.BUSY;
+            Skills.lookAt(c, at, aim, 2);
+            if (++t > 60) return Skills.Status.fail("Klik op " + at.toShortString() + " lukte niet.");
+            if (!used && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getBlockPos().equals(at)) { h.tap(c, Hands.Key.GEBRUIK); used = true; t = 50; }
+            return used && t >= 56 ? Skills.Status.done("") : Skills.Status.BUSY;
+        }
+    }
 
     private static boolean hoe(ItemStack s) { return Workbench.id(s).endsWith("_hoe"); }
     private static boolean seeds(ItemStack s) { return Workbench.id(s).equals("minecraft:wheat_seeds"); }
@@ -27,15 +42,18 @@ final class WheatPlot implements Skills.Task {
     /** Een 3x3 stuk gras/dirt met lucht erboven, rond een blok bij mij, niet bij gebouwen. */
     private List<BlockPos> findPlot(Minecraft c) {
         var me = c.player.blockPosition();
-        for (int r = 2; r <= 8; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
+        for (int r = 2; r <= 40; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) {
             if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
             for (int dy = -2; dy <= 1; dy++) {
                 var mid = me.offset(dx, dy, dz); var out = new ArrayList<BlockPos>(); boolean ok = true;
                 for (int i = -1; i <= 1 && ok; i++) for (int j = -1; j <= 1 && ok; j++) {
                     var q = mid.offset(i, 0, j); String id = World.id(c.level.getBlockState(q));
-                    if (!(id.equals("minecraft:grass_block") || id.equals("minecraft:dirt")) || !c.level.getBlockState(q.above()).isAir() || !c.level.getBlockState(q.above(2)).isAir() || World.hot(c.level, q)) ok = false;
+                    boolean own = mine.contains(q.immutable()) && id.equals("minecraft:farmland");
+                    if (!(own || id.equals("minecraft:grass_block") || id.equals("minecraft:dirt")) || !(c.level.getBlockState(q.above()).isAir() || own) || !c.level.getBlockState(q.above(2)).isAir() || World.hot(c.level, q)) ok = false;
                     else out.add(q.immutable());
                 }
+                // Niet tussen kisten of gebouwen (26-12: het eerste veldje kwam naast de slime farm-kisten).
+                if (ok) for (var q : BlockPos.betweenClosed(mid.offset(-6, -2, -6), mid.offset(6, 3, 6))) if (c.level.getBlockEntity(q) != null || World.usable(c.level.getBlockState(q))) { ok = false; break; }
                 if (ok) return out;
             }
         }
@@ -61,27 +79,28 @@ final class WheatPlot implements Skills.Task {
         if (++t > 20 * 60 * 15) return Skills.Status.fail("Wheat verbouwen duurde te lang (" + got() + "/" + want + ").");
         // Midden op het veldje staan, dan raap ik de oogst vanzelf op.
         var mid = plot.get(4);
-        if (c.player.blockPosition().distSqr(mid.above()) > 2) { sub = new Skills.Go(mid.above(), "het wheatveldje"); return Skills.Status.BUSY; }
+        var stand = mid.offset(2, 1, 0);
+        if (c.player.blockPosition().distSqr(stand) > 2) { sub = new Skills.Go(stand, "naast het wheatveldje"); return Skills.Status.BUSY; }
         for (var q : plot) {
             String g = World.id(c.level.getBlockState(q)); var up = q.above(); var crop = c.level.getBlockState(up);
             if ((g.equals("minecraft:grass_block") || g.equals("minecraft:dirt")) && crop.isAir()) {
                 var r = hold(c, h, WheatPlot::hoe); if (r == null) return Skills.Status.fail("Ik heb geen hoe."); if (!r) return Skills.Status.BUSY;
-                sub = new Skills.UseBlock(q); return Skills.Status.BUSY;
+                sub = new Click(q); return Skills.Status.BUSY;
             }
             if (g.equals("minecraft:farmland") && crop.isAir()) {
                 var r = hold(c, h, WheatPlot::seeds); if (r == null) return Skills.Status.fail("Mijn wheat seeds zijn op."); if (!r) return Skills.Status.BUSY;
-                sub = new Skills.UseBlock(q); return Skills.Status.BUSY;
+                sub = new Click(q); return Skills.Status.BUSY;
             }
             if (crop.getBlock() instanceof CropBlock cb && !cb.isMaxAge(crop)) {
                 var r = hold(c, h, WheatPlot::meal); if (r == null) return Skills.Status.BUSY; // geen bone meal: gewoon wachten tot het groeit
                 if (!r) return Skills.Status.BUSY;
-                sub = new Skills.UseBlock(up); return Skills.Status.BUSY;
+                sub = new Click(up); return Skills.Status.BUSY;
             }
         }
         // Alles rijp: oogsten (slaan), dan opnieuw zaaien.
         var ripe = new ArrayList<BlockPos>();
         for (var q : plot) { var crop = c.level.getBlockState(q.above()); if (crop.getBlock() instanceof CropBlock cb && cb.isMaxAge(crop)) ripe.add(q.above()); }
-        if (!ripe.isEmpty()) { rounds++; Log.d("WHEAT", "ronde " + rounds + ": " + ripe.size() + " rijp, oogsten"); sub = new Skills.Mine(ripe, st -> st.getBlock() instanceof CropBlock, "Wheat oogsten", new net.minecraft.world.phys.AABB(mid.above()).inflate(2)); return Skills.Status.BUSY; }
+        if (!ripe.isEmpty()) { rounds++; Log.d("WHEAT", "ronde " + rounds + ": " + ripe.size() + " rijp, oogsten"); sub = new Skills.Mine(ripe, st -> st.getBlock() instanceof CropBlock, "Wheat oogsten", new net.minecraft.world.phys.AABB(mid.above()).inflate(3)); return Skills.Status.BUSY; }
         return Skills.Status.BUSY;
     }
 }
