@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.95
+
+- Volle tas: staat het grotere blok op de lijst, dan maakt hij eerst ter plekke compacter (9 ice tot packed ice tot blue ice, ingots tot blocks, enzovoort).
+- Na een tocht naar huis neemt hij 2 lege shulkers mee terug, zodat hij de volgende keer ter plekke in een shulker kan wegleggen.
+
 ## 0.15.65.94
 
 - Volle tas ver van huis zonder kist met plek: hij vliegt naar huis, legt daar weg en vliegt terug naar het werk, in plaats van de opdracht te stoppen.

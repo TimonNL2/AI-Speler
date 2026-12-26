@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 17:45, 0.15.65.95
+
+- Veranderd: Brain.storage compact maken (COMPACT-paren, alleen als het doel op de lijst staat) voor de tocht naar huis; lege shulkers mee terug. Niet getest: .95.
+
 ## 2026-12-26 17:30, 0.15.65.94
 
 - Veranderd: Brain.storage gaat bij herhaald "vol" en > 150 blokken van huis naar huis en terug (max 3 keer kort na elkaar). Gezien op .92: lijst stopte bij ice hakken ver weg met volle tas. Niet getest: .93/.94.
