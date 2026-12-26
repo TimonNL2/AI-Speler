@@ -14,6 +14,16 @@ final class WheatPlot implements Skills.Task {
     final int want; private int start = -1, t, rounds, stuck; private List<BlockPos> plot; private Skills.Task sub; private Skills.ToHotbar fetch;
     /** Mijn eigen veldjes (ook na een nieuwe poging: dan is het farmland en anders zou ik het weigeren). */
     private static volatile List<BlockPos> last;
+    private BlockPos stand; private int lastSig, sigT;
+    /** Een staplek direct naast het veldje: vaste vloer, twee lucht erboven. */
+    private static BlockPos side(Minecraft c, BlockPos mid) {
+        for (var d : List.of(net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH)) {
+            var f = mid.relative(d, 2);
+            for (int dy = 0; dy >= -1; dy--) { var fl = f.above(dy); var st = c.level.getBlockState(fl);
+                if (!st.isAir() && st.isCollisionShapeFullBlock(c.level, fl) && !World.id(st).equals("minecraft:farmland") && c.level.getBlockState(fl.above()).isAir() && c.level.getBlockState(fl.above(2)).isAir() && !World.hot(c.level, fl)) return fl.above().immutable(); }
+        }
+        return null;
+    }
     private final Set<BlockPos> skipTile = new HashSet<>();
     private static final Set<BlockPos> mine = java.util.concurrent.ConcurrentHashMap.newKeySet();
     WheatPlot(int want) { this.want = want; }
@@ -79,15 +89,18 @@ final class WheatPlot implements Skills.Task {
             if (s.state() == Skills.State.MISLUKT && ++stuck > 12) return Skills.Status.fail("Wheat verbouwen lukt niet: " + s.info()); return Skills.Status.BUSY; }
         if (Skills.count(c, WheatPlot::hoe) == 0) return Skills.Status.fail("Ik heb geen hoe.");
         if (Skills.count(c, WheatPlot::seeds) == 0) return Skills.Status.fail("Ik heb geen wheat seeds.");
-        if (plot == null && last != null && World.id(c.level.getBlockState(last.get(4))).equals("minecraft:farmland")) { plot = last; Log.d("WHEAT", "mijn veldje van eerder op " + plot.get(4).toShortString()); }
-        if (plot == null) { plot = findPlot(c); if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); last = plot; }
+        if (plot == null && last != null && World.id(c.level.getBlockState(last.get(4))).equals("minecraft:farmland")) { plot = last; Log.d("WHEAT", "mijn veldje van eerder op " + plot.get(4).toShortString()); stand = null; }
+        if (plot == null) { plot = findPlot(c); if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); last = plot; stand = null; }
         if (++t > 20 * 60 * 15) return Skills.Status.fail("Wheat verbouwen duurde te lang (" + got() + "/" + want + ").");
-        // Midden op het veldje staan, dan raap ik de oogst vanzelf op.
         var mid = plot.get(4);
-        // Midden op het veldje staan: alle negen vakken binnen bereik, de oogst raap ik vanzelf op.
-        var stand = mid.above();
-        if (c.player.blockPosition().distSqr(stand) > 1) { sub = new Skills.Go(stand, "het wheatveldje"); return Skills.Status.BUSY; }
-        if (skipTile.size() >= 12) { skipTile.clear(); sub = new Skills.Go(mid.above(), "het wheatveldje"); return Skills.Status.BUSY; }
+        // Naast het veldje staan, nooit erop: erop springen maakt farmland weer dirt (26-12) en het vak onder mij raak ik slecht.
+        if (stand == null) stand = side(c, mid);
+        if (stand == null) { Log.d("WHEAT", "geen plek naast " + mid.toShortString() + ": nieuw veldje"); plot = null; last = null; return Skills.Status.BUSY; }
+        if (c.player.blockPosition().distSqr(stand) > 1) { sub = new Skills.Go(stand, "naast het wheatveldje"); return Skills.Status.BUSY; }
+        // Verandert er 30 s niets aan het veldje, of is elk vak overgeslagen: een nieuw veldje (26-12: 2 minuten stil bij een dirt-vak).
+        int sig = 0; for (var q : plot) { sig = sig * 31 + c.level.getBlockState(q).hashCode(); sig = sig * 31 + c.level.getBlockState(q.above()).hashCode(); }
+        if (sig != lastSig) { lastSig = sig; sigT = t; }
+        if (t - sigT > 20 * 30 || skipTile.size() >= 18) { Log.d("WHEAT", "veldje " + mid.toShortString() + " komt niet verder: nieuw veldje"); plot = null; last = null; stand = null; skipTile.clear(); sigT = t; return Skills.Status.BUSY; }
         for (var q : plot) {
             if (skipTile.contains(q)) continue;
             String g = World.id(c.level.getBlockState(q)); var up = q.above(); var crop = c.level.getBlockState(up);
