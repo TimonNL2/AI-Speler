@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.79
+
+- Mijnen: deepslate mag weer in de shulker die hij net voor deze ronde neerzette (de bescherming weigerde die, en de lege shulker bleef staan).
+- Een kist die hij vol zag, slaat hij een half uur over (elke ronde weer 10 s "64 klikken maar niets verplaatst").
+
 ## 0.15.65.78
 
 - Mijnen: een opslagronde telt shulkers van eerdere rondes niet meer mee (die "dekten" de nieuwe lading, die daarna in gewone kisten ging); de bescherming van de deepslate werkt nu ook als de mijnopdracht in een omhulsel loopt.

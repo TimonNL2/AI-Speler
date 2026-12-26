@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 12:05, 0.15.65.79
+
+- Veranderd: putGuard staat een neergezette shulker toe, Chest.FULL/seenFull in Gather. Getest op .78: opslaan alleen in deepslate-kisten; 2974 teruggebracht met de nieuwe haal-opdracht (9691 in de kisten); eigen pakshulker geweigerd. Niet getest: .79.
+
 ## 2026-12-26 11:45, 0.15.65.78
 
 - Veranderd: Gather.noRecount slaat ook eerdere pakketten en doelkist-inhoud over; Quarry.active(); Plan.Verplaats + quickMove (test erbij). Getest op .77: derde keer deepslate in gewone kisten door shulker 284 van een eerdere ronde. Niet getest: .78.
