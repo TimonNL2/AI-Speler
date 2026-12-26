@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.80
+
+- Mijnen: bij een opslagronde pakt hij lege shulkers op die hij eerder bij de base liet staan (tot 3 per ronde) en gebruikt ze voor de deepslate.
+
 ## 0.15.65.79
 
 - Mijnen: deepslate mag weer in de shulker die hij net voor deze ronde neerzette (de bescherming weigerde die, en de lege shulker bleef staan).

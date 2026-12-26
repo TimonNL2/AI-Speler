@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 12:20, 0.15.65.80
+
+- Veranderd: Quarry fase 5 pakt neergezette lege shulkers binnen 32 blokken van de base op. Getest op .79: schone opslagronde in 31 s, 1160 in shulker 285, dubbele kist gelukt, totaal 10851. Niet getest: .80.
+
 ## 2026-12-26 12:05, 0.15.65.79
 
 - Veranderd: putGuard staat een neergezette shulker toe, Chest.FULL/seenFull in Gather. Getest op .78: opslaan alleen in deepslate-kisten; 2974 teruggebracht met de nieuwe haal-opdracht (9691 in de kisten); eigen pakshulker geweigerd. Niet getest: .79.
