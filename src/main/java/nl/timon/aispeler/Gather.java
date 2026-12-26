@@ -189,7 +189,7 @@ final class Gather implements Skills.Task {
     private boolean infra;
     private boolean freshSkip(String id) { return fresh && !infra && (wants(id) || Resources.blockFor(id) != null); }
     private int silkFetches;
-    private boolean lastPass;
+    private boolean lastPass; private int passes;
     /** Kist waar ik een Silk Touch tool uit leende: aan het eind van de opdracht leg ik hem daar terug. */
     private BlockPos silkFrom;
     private boolean silkReturned;
@@ -643,10 +643,12 @@ final class Gather implements Skills.Task {
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
         // Aan het eind nog één ronde over wat overgeslagen is, met verse zoekpogingen (gezien: dirt en blue_ice na één
         // mislukte zoektocht meteen overgeslagen, terwijl ze elders wel te halen waren).
-        if (idx >= items.size() && revisit.isEmpty() && !lastPass && !missing.isEmpty()) {
-            lastPass = true; obtainTries.clear(); obtainTrips = 0;
+        // timon 26-12: "zorg dat mijn ai alles fixt, ik wil jou niet meer nodig hebben": niet na één ronde opgeven, maar tot drie
+        // rondes, met telkens verse zoekpogingen (andere plekken, verder weg), zoals Claude ze anders met de hand opnieuw gaf.
+        if (idx >= items.size() && revisit.isEmpty() && passes < 3 && !missing.isEmpty()) {
+            lastPass = true; passes++; obtainTries.clear(); obtainTrips = 0;
             for (var k : new ArrayList<>(missing.keySet())) if (!skip.contains(k) && indexOf(k) >= 0) { revisit.add(k); missing.remove(k); problems.removeIf(x -> x.startsWith(k.replace("minecraft:", "") + ":")); }
-            if (!revisit.isEmpty()) { Log.d("GATHER", "laatste ronde voor overgeslagen items: " + revisit); say.accept("Nog één ronde voor wat niet lukte: " + String.join(", ", revisit.stream().map(x -> x.replace("minecraft:", "")).toList()) + "."); }
+            if (!revisit.isEmpty()) { Log.d("GATHER", "ronde " + passes + " voor overgeslagen items: " + revisit); say.accept("Nog een ronde (" + passes + " van 3) voor wat niet lukte: " + String.join(", ", revisit.stream().map(x -> x.replace("minecraft:", "")).toList()) + "."); }
         }
         if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
         if (idx < items.size() && smelting.containsKey(items.get(idx).getKey())) {
@@ -906,7 +908,23 @@ final class Gather implements Skills.Task {
                     var trade = Stations.Trade.item("minecraft:bow", bows, hall);
                     // Geen emeralds bij me (gezien 25-12: op aan Mending, en toen de dispensers stil overgeslagen): eerst uit een kist.
                     var fetchEm = em < bows * 2 && Stations.Strip.fetchN != null ? Stations.Strip.fetchN.apply("emerald", bows * 2 - em + 2) : null;
-                    batch = fetchEm != null ? new Skills.Seq(List.of(new Skills.Optional(fetchEm, "Emeralds voor bows"), trade)) : trade; batchItem = null; fetching = false;
+                    // Nog te weinig emeralds (26-12: geen kist met emeralds): zelf verdienen met iron bij de villagers (timon 25-12:
+                    // "pak iron voor traden"), zoals MendTools dat doet.
+                    final var hall0 = hall; final int needEm = bows * 2;
+                    var earn = new Skills.Later("emeralds verdienen", () -> {
+                        var mc = Minecraft.getInstance(); int shortEm = needEm - Skills.count(mc, Skills.item("minecraft:emerald"));
+                        if (shortEm <= 0) return new Skills.Wait(0);
+                        Log.d("GATHER", "nog " + shortEm + " emeralds tekort voor bows: ik verkoop iron aan de villagers");
+                        say.accept("Ik mis " + shortEm + " emeralds. Die verdien ik met iron bij de villagers.");
+                        var l = new ArrayList<Skills.Task>();
+                        int iron = shortEm * 4 + 8 - Skills.count(mc, Skills.item("minecraft:iron_ingot"));
+                        if (iron > 0 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("iron_ingot", iron), "Iron voor emeralds"));
+                        l.add(new Skills.Optional(new Stations.Sell("minecraft:iron_ingot", shortEm, hall0), "Iron verkopen"));
+                        return new Skills.Seq(l); });
+                    var pre = new ArrayList<Skills.Task>();
+                    if (fetchEm != null) pre.add(new Skills.Optional(fetchEm, "Emeralds voor bows"));
+                    pre.add(new Skills.Optional(earn, "Emeralds verdienen")); pre.add(trade);
+                    batch = new Skills.Seq(pre); batchItem = null; fetching = false;
                     return Skills.Status.BUSY;
                 }
                 Log.d("GATHER", "bows nodig maar ik ken geen villagers (zeg \"onthoud villagers\" bij de hall)");
