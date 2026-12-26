@@ -3081,6 +3081,23 @@ final class Skills {
             + ", mik " + hit + ", entiteiten op de plek " + c.level.getEntities(p, new AABB(at)).stream().map(e -> e.getType().toShortString()).toList() + ", menu " + (c.gui.screen() == null ? "-" : c.gui.screen().getClass().getSimpleName());
     }
     /** Zet een blok uit je inventaris (kist, shulker) op een plek, zoals jij: selecteren, op de vloer mikken, rechtsklikken. */
+    /** Shulkers die ik zelf neerzette en nog niet oppakte (aispeler/eigen-shulkers.txt: "x y z waarvoor"). Alleen die ruim ik zelf op;
+     * "leeg en neergezet" in het geheugen is geen bewijs (26-12: dat waren ook shulkers van timon). */
+    static final class OwnShulkers {
+        private static java.nio.file.Path file() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("eigen-shulkers.txt"); } catch (Throwable t) { return null; } }
+        static synchronized Map<BlockPos, String> all() {
+            var out = new LinkedHashMap<BlockPos, String>(); var f = file();
+            try { if (f != null && java.nio.file.Files.exists(f)) for (var line : java.nio.file.Files.readAllLines(f)) { var p = line.trim().split(" ", 4); if (p.length >= 3) out.put(new BlockPos(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])), p.length > 3 ? p[3] : ""); } } catch (Exception ignored) {}
+            return out;
+        }
+        private static synchronized void write(Map<BlockPos, String> m) {
+            var f = file(); if (f == null) return; var sb = new StringBuilder();
+            m.forEach((k, v) -> sb.append(k.getX()).append(' ').append(k.getY()).append(' ').append(k.getZ()).append(' ').append(v).append('\n'));
+            try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb.toString()); } catch (Exception ignored) {}
+        }
+        static void add(BlockPos p, String why) { var m = all(); m.put(p.immutable(), java.time.LocalDateTime.now().withNano(0) + " " + why); write(m); }
+        static void remove(BlockPos p) { var m = all(); if (m.remove(p) != null) write(m); }
+    }
     static final class PlaceAt implements Task {
         private int farSteps, offSteps, cuts; private Set<BlockPos> before; BlockPos elsewhere;
         /** Bedoelde plek → waar het echt kwam (voor de opdracht die er daarna iets in wil leggen). */
@@ -3093,6 +3110,11 @@ final class Skills {
         public String titel() { return name + " neerzetten"; }
         public void reset() { t = 0; fetch = null; move = null; }
         public Status tick(Minecraft c, Hands h) {
+            var s0 = tick0(c, h);
+            if (s0.state() == State.KLAAR) { var q = elsewhere != null ? elsewhere : at; if (BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(q).getBlock()).getPath().endsWith("shulker_box")) OwnShulkers.add(q, name); }
+            return s0;
+        }
+        private Status tick0(Minecraft c, Hands h) {
             var st = c.level.getBlockState(at);
             // Staat er nu het blok van het item dat ik vasthield (een shulker met inhoud past niet meer op "what", die kijkt ook naar de inhoud): gelukt.
             if (!st.canBeReplaced()) return what.test(new ItemStack(st.getBlock().asItem())) || held != null && st.getBlock().asItem() == held ? Status.done("") : Status.fail("De plek voor de " + name + " is bezet.");
@@ -3359,6 +3381,7 @@ final class Skills {
      * Het item verschijnt pas een paar tikken na het breken; zonder wachten bleef hij op de grond liggen. */
     static Task pickUpShulker(BlockPos at, String titel) {
         int[] before = { -1 };
+        OwnShulkers.remove(at);
         return new Seq(List.of(
             new Later(titel, () -> { before[0] = count(Minecraft.getInstance(), Skills::shulker); return area(at, at, st -> BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath().endsWith("shulker_box"), titel); }),
             new Task() {

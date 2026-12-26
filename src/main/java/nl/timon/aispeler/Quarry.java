@@ -230,13 +230,12 @@ final class Quarry implements Skills.Task {
                 // Lege shulkers die ik eerder liet staan (26-12: drie bij base1) weer oppakken; die gebruik ik zo voor de deepslate.
                 if (!collected) {
                     collected = true; var pick = new ArrayList<Skills.Task>();
-                    for (var r : b.memory().shulkers().values()) {
-                        if (!r.plek().equals("neergezet") || !Shulkers.empty(r.print()) || !r.dim().equals("minecraft:overworld")) continue;
-                        var at = new BlockPos(r.x(), r.y(), r.z());
-                        if (at.distSqr(home) > 32 * 32 || b.memory().forbidden(r.dim(), r.x(), r.y(), r.z())) continue;
+                    // Alleen shulkers die ik zelf neerzette (eigen-shulkers.txt), nooit op "leeg en neergezet" in het geheugen.
+                    for (var at : Skills.OwnShulkers.all().keySet()) {
+                        if (at.distSqr(home) > 32 * 32 || b.memory().forbidden("minecraft:overworld", at.getX(), at.getY(), at.getZ())) continue;
                         if (!World.id(c.level.getBlockState(at)).endsWith("shulker_box")) continue;
                         if (c.level.getBlockEntity(at) instanceof net.minecraft.world.Container ct && !ct.isEmpty()) continue;
-                        Log.d("MIJN", "lege shulker " + r.id() + " staat nog op " + at.toShortString() + ": oppakken");
+                        Log.d("MIJN", "mijn lege shulker staat nog op " + at.toShortString() + ": oppakken");
                         pick.add(new Skills.Optional(Skills.pickUpShulker(at, "Lege shulker oppakken"), "Lege shulker oppakken"));
                         if (pick.size() >= 3) break;
                     }
