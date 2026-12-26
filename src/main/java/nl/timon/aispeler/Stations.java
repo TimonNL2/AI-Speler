@@ -536,6 +536,9 @@ final class Stations {
                 }
                 if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) {
                     Log.d("SMELTER", "stap mislukt: " + s.info());
+                    // Zit er nog iets van mij in, dan blijf ik hier (timon: anders breken de dupers; 26-12 vloog hij 300 blokken weg).
+                    boolean inside = PENDING.get(m.out()) != null && System.currentTimeMillis() - PENDING.get(m.out())[1] < 10 * 60_000L;
+                    if (inside) { Log.d("SMELTER", "uitvoerkist niet bereikt, maar er zit nog invoer in: ik blijf in de buurt en probeer opnieuw"); sub = new Skills.Wait(3); return Skills.Status.BUSY; }
                     if (s.info() != null && s.info().contains("niet zien of bereiken") && ++outFails >= 3)
                         return Skills.Status.fail("Ik kan niet bij de uitvoerkist van de smelter (" + m.out().toShortString() + "). Wat ik erin deed, zit er nog in.");
                     if (++idle > 6) return Skills.Status.fail("De smelter lukte niet: " + s.info());
