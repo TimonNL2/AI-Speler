@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.121
+
+- Kistgeheugen: een kist die leeg is als hij hem opent, onthoudt hij na een halve seconde als leeg (was 2 seconden). Daardoor bleven oude regels als "shulker#244" staan na het leeghalen, en brak "ruim de testkisten op" 15 lege kisten niet af.
+
 ## 0.15.65.120
 
 - Testkisten opruimen: kisten waarvan het label begint met "test spullen" (zoals "test spullen 2") ruimt hij nooit op.
