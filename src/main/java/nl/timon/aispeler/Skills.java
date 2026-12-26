@@ -2991,10 +2991,30 @@ final class Skills {
         var cont = s.get(DataComponents.CONTAINER);
         return cont == null ? 27 : 27 - (int) cont.nonEmptyItemCopyStream().count();
     }
+    /** Een vrije plek op de plek "shulkerplek" (binnen 64 blokken, deze dimensie): vaste vloer, lucht erboven, naast elkaar mag. */
+    static BlockPos shulkerArea(Minecraft c, Set<BlockPos> skip) {
+        var m = Memory.current; if (m == null) return null;
+        var pl = m.place("shulkerplek"); if (pl == null || !pl.dim().equals(c.level.dimension().identifier().toString())) return null;
+        var mid = new BlockPos(pl.x(), pl.y(), pl.z());
+        if (c.player.blockPosition().distSqr(mid) > 64 * 64 || !World.has(c.level, mid)) return null;
+        var lvl = c.level; BlockPos best = null; double bd = 1e9;
+        for (var q : BlockPos.betweenClosed(mid.offset(-6, -1, -6), mid.offset(6, 1, 6))) {
+            var p = q.immutable(); if (skip.contains(p)) continue;
+            var st = lvl.getBlockState(p);
+            if (!st.canBeReplaced() || !st.getFluidState().isEmpty() || !lvl.getBlockState(p.above()).isAir()) continue;
+            if (lvl.getBlockState(p.below()).getCollisionShape(lvl, p.below()).isEmpty() || lvl.getBlockEntity(p.below()) != null || World.usable(lvl.getBlockState(p.below()))) continue;
+            if (!lvl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new AABB(p)).isEmpty()) continue;
+            double d = p.distSqr(mid); if (d < bd) { bd = d; best = p; }
+        }
+        if (best != null) Log.d("PLAATS", "shulkerplek: " + best.toShortString());
+        return best;
+    }
     /** Een vrije plek naast je om iets neer te zetten: lucht met lucht erboven (om open te kunnen) en een vaste vloer. */
     static BlockPos freeSpot(Minecraft c) { return freeSpot(c, Set.of()); }
     static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) {
         var lvl = c.level; var f = c.player.blockPosition();
+        // Jouw shulkerplek (timon 26-12: "een plek in de storage waar hij alle shulkers neerzet", naast elkaar, open naar boven).
+        var sp = shulkerArea(c, skip); if (sp != null) return sp;
         // Vliegend of zwevend: zoeken vanaf de grond onder je (anders "geen vrije plek" boven je kisten).
         if (!c.player.onGround()) for (int d = 1; d <= 6; d++) { var q = f.below(d); if (!lvl.getBlockState(q).getCollisionShape(lvl, q).isEmpty()) { f = q.above(); break; } }
         int[][] near = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
@@ -3191,6 +3211,7 @@ final class Skills {
             if (aim == null) {
                 if (!World.reachable(c, at.below(), REACH)) {
                     // Niet meteen opgeven: eerst één keer dichterbij (gezien: na "lopen" stond hij nog net te ver).
+                    if (farSteps < 3 && c.player.blockPosition().distSqr(at) > 8 * 8) { farSteps++; move = new Go(at.offset(1, 0, 0), "de plek voor de " + name); return Status.BUSY; }
                     if (farSteps++ < 1) { Log.d("PLAATS", "plek " + at.toShortString() + " niet te raken vanaf " + c.player.blockPosition().toShortString() + String.format(java.util.Locale.ROOT, " (%.1f blok), dichterbij: ", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(at))) + clipInfo(c, at)); move = new Walk(at, 1.8, null); return Status.BUSY; }
                     Log.d("PLAATS", "te ver: " + why(c, at) + " | " + clipInfo(c, at));
                     return Status.fail("De plek voor de " + name + " is te ver.");
