@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.49
+
+- Wat de rest van de lijst nog nodig heeft (ook grondstoffen zoals cobwebs) legt hij niet weg en gooit hij niet weg.
+
 ## 0.15.65.48
 
 - Begint een lijst met een bijna volle inventaris (minder dan 12 vrij), dan eerst wegleggen.

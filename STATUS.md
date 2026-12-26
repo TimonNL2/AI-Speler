@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 02:30, 0.15.65.49
+
+- Veranderd: grondstoffen van de lijst blijven bij hem bij opruimen.
+- Getest in het spel op .48 (test20, afgebroken voor timon): opruimen bij begin werkt, maar legde ook 24 cobwebs weg (nu gefixt). Cobwebs in grotten kosten veel pickaxe. Niet getest: .49.
+
 ## 2026-12-26 01:10, 0.15.65.48
 
 - Veranderd: zie CHANGELOG (ruimte bij begin, vol in gang, gang-fout per item, naar huis bij stoppen, label kist ernaast, brand zonder lava).
