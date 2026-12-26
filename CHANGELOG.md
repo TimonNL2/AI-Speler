@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.117
+
+- Deepslate farm: met een tas vol deepslate bleef hij in een kringetje "eerst wegleggen" doen. Heeft hij alleen spullen voor de opdracht bij zich, dan slaat hij die stap over.
+- "leg ... in kist <naam>" mag nu ook in een doelkist die je zelf noemt, en "0 weggelegd" meldt hij als mislukt in plaats van klaar.
+
 ## 0.15.65.116
 
 - Borden op kisten worden toch geen label: labels zet je met de tags in het kistmenu.

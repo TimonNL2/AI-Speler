@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 00:10, 0.15.65.117
+
+- Veranderd: Gather begin (geen junk = geen wegleggen vooraf), Plan.Leg zet activeTarget op de genoemde kist en faalt als er niets af ging. Gezien op .110: 8 min kringetje bij de deepslate-kisten met 1 vrij vak; "leg alle cobbled_deepslate in kist deepslate" 72x geweigerd en toch "Klaar". Niet getest: .117.
+
 ## 2026-12-26 23:58, 0.15.65.116
 
 - Veranderd: signLabel wordt niet meer aangeroepen (timon: "daarvoor hebben we de tags"). Wens timon: in de nieuwe storage alleen shulkers in de kisten, nooit losse items, en elke shulker na gebruik terug op zijn plek. Nog te bouwen. Niet getest: .116.
