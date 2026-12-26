@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.85
+
+- Mijnen: zijn eigen lege shulkers bij de base raapt hij pas op nadat de deepslate weggelegd is (met een volle tas lukte dat niet), en hij vergeet ze pas als hij ze echt heeft of als ze weg zijn.
+
 ## 0.15.65.84
 
 - Mijnen: een waterbron die aan zijn ruimte grenst (in de chunk of er net naast) maakt hij dicht met cobbled deepslate voor hij verder hakt. Bij lava blijft hij weg; die blijft achter een muur.

@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 13:40, 0.15.65.85
+
+- Veranderd: Quarry raapt eigen shulkers op na het wegleggen (vrije plekken >= 4); OwnShulkers.remove pas na oprapen of als het blok weg is. Getest op .83: opslagronde 1218 in shulker 286; oprapen faalde op volle tas en de lijst werd leeg. Niet getest: .84 dichtmaken, .85.
+
 ## 2026-12-26 13:20, 0.15.65.84
 
 - Veranderd: Quarry plugt open waterbronnen (PlaceAt cobbled deepslate, max 40 per chunk), hover-pad alleen in eigen chunk. Getest op .82/.83: vijverregel werkt; derde chunk liep onder op y -6; lus "eerst naar boven" boven de oude schacht. Eindstand 12:00: 11868. Niet getest: .84.
