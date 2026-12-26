@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.75
+
+- Shulker leegmaken: eerst ruimte maken als er minder dan 4 vakken vrij zijn; gaat er iets mis nadat de shulker stond, dan pakt hij hem weer op (er bleef er een op de grond staan).
+- Mijnen: hoog boven de schacht zakt hij eerst tot vlak boven het maaiveld voor hij een landingsplek zoekt; alleen de echte schacht kan worden opgegeven.
+
 ## 0.15.65.74
 
 - Mijnen: een blok aan de rand van de chunk met water of lava erachter (of erboven) blijft staan als muur.

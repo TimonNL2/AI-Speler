@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 10:20, 0.15.65.75
+
+- Veranderd: emptyOne met ruimte en opruimen, Descend zakt eerst tot het maaiveld. Getest op .73/.74: eerste oude shulker leeggemaakt en gevuld met 1112 (VERPLAATST pas daarna); nieuwe chunk ten oosten; totaal 6381. Niet getest: .75.
+
 ## 2026-12-26 09:55, 0.15.65.74
 
 - Veranderd: Quarry randmuur tegen water, chunk "ondergelopen" overslaan (Walk.wetStuck), Skills.stayDownUntil tegen "Naar boven" in Go. Getest op .73: omlaag tot y -27 werkte; daarna liep de ruimte onder water. Niet getest: .74.
