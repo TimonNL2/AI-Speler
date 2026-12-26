@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 21:20, 0.15.65.106
+
+- Veranderd: Biomes.village (random spread 34/8/salt 10387312, biome plains/meadow/desert/savanna/snowy_plains/taiga) voor hay_block. Gezien op .105: bord werkt (1,5 s), 18 melons zelf uit een jungle, hay zocht savannas zonder village. Open: alle wereld-items in één tocht (vines in dezelfde jungle). Niet getest: .106 (niet elke kandidaat is echt een village).
+
 ## 2026-12-26 21:00, 0.15.65.105
 
 - Veranderd: Brain typt Skills.Sign.pending in een AbstractSignEditScreen (taken tikken niet bij een vreemd scherm). Gezien op .103: bord geplaatst, scherm open, na een minuut dicht, leeg bord bij slime farm 2; emeralds verkopen werkt (1 per 4 ingots). Niet getest: .104/.105.

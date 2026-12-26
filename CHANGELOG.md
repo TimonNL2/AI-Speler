@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.106
+
+- Hay bales: hij berekent waar villages liggen uit de seed en vliegt naar het dichtstbijzijnde village, in plaats van naar een willekeurige savanna.
+
 ## 0.15.65.105
 
 - Borden: de tekst komt er nu echt op. Het bordscherm hield zijn taak stil, waardoor het bord leeg bleef; nu typt hij de naam zodra het scherm opengaat.
