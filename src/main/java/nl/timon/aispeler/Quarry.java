@@ -15,7 +15,7 @@ final class Quarry implements Skills.Task {
     static final Set<String> KEEP = Set.of("minecraft:cobbled_deepslate", "minecraft:diamond", "minecraft:lapis_lazuli");
     private final Brain b; private final String item, kist; private final int total;
     private int cx = Integer.MIN_VALUE, cz, y, done, fails, phase, chunks, moves; private Skills.Task sub; private final long start = System.currentTimeMillis();
-    private static final int TOP = 0;
+    private static final int TOP = -4; // onder y 0 is het echt deepslate (op y -2..0 nog half stone)
 
     Quarry(Brain b, String item, int total, String kist) { this.b = b; this.item = item; this.total = total; this.kist = kist; load(); }
 
@@ -60,15 +60,19 @@ final class Quarry implements Skills.Task {
             var s = sub.tick(c, h);
             if (s.state() == Skills.State.BEZIG) return s;
             var was = sub; sub = null;
-            if (s.state() == Skills.State.OPSLAG_NODIG) { phase = 5; return Skills.Status.BUSY; }
+            if (s.state() == Skills.State.OPSLAG_NODIG) { phase = 3; return Skills.Status.BUSY; }
             if (s.state() == Skills.State.MISLUKT) {
                 Log.d("MIJN", "stap mislukt (" + was.titel() + "): " + s.info());
                 if (++fails >= 6) { save(); return Skills.Status.fail("Ik stop met mijnen: " + s.info()); }
             } else if (phase != 2) fails = 0;
-            if (was instanceof Gather g) { done += g.total(); report(); }
+            if (was instanceof Gather g) { done += g.total(); stored += g.total(); report(); }
+            // Een laag helemaal af (niets meer te hakken): pas dan de volgende laag.
+            if (was instanceof Skills.Mine m0 && s.state() == Skills.State.KLAAR && bandLow != Integer.MIN_VALUE) { y = bandLow - 1; bandLow = Integer.MIN_VALUE; save(); }
         }
         switch (phase) {
             case 0 -> { // een chunk kiezen
+                if (!cleaned && Skills.free(c) < 20) { cleaned = true; sub = b.storeTask(c, st -> !KEEP.contains(Workbench.id(st))); Log.d("MIJN", "eerst mijn inventaris leeg (vrij " + Skills.free(c) + ")"); return Skills.Status.BUSY; }
+                cleaned = true;
                 if (cx == Integer.MIN_VALUE || !okChunk(c, cx, cz)) {
                     var me = c.player.blockPosition(); int sx = (cx == Integer.MIN_VALUE ? me.getX() : cx * 16) >> 4, sz = (cx == Integer.MIN_VALUE ? me.getZ() : cz * 16) >> 4;
                     boolean found = false;
@@ -105,6 +109,10 @@ final class Quarry implements Skills.Task {
                     int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, corner.getX(), corner.getZ());
                     sub = Skills.travel(c, corner.atY(surf + 1), "de mijn"); return Skills.Status.BUSY;
                 }
+                // Mijn eigen schacht staat al open: daar omlaag vliegen (gezien 26-12: "schacht van y 64 naar y 64", 20x per seconde).
+                int bottom = me.getY();
+                while (bottom > c.level.getMinY() + 1 && c.level.getBlockState(new BlockPos(corner.getX(), bottom - 1, corner.getZ())).isAir()) bottom--;
+                if (bottom < me.getY() - 4) { sub = new Descend(corner.getX(), corner.getZ(), bottom); return Skills.Status.BUSY; }
                 sub = new Resources.Shaft(y - 1); return Skills.Status.BUSY;
             }
             case 2 -> { // één laag van drie hoog hakken
@@ -125,8 +133,8 @@ final class Quarry implements Skills.Task {
                 }
                 if (Skills.free(c) < 4) { phase = 3; return Skills.Status.BUSY; }
                 Log.d("MIJN", "laag y " + y0 + ".." + y + " in chunk " + cx + "," + cz + ": " + targets.size() + " blokken");
-                y = y0 - 1; save();
-                if (targets.isEmpty()) return Skills.Status.BUSY;
+                if (targets.isEmpty()) { y = y0 - 1; save(); return Skills.Status.BUSY; }
+                bandLow = y0;
                 var area = new AABB(cx * 16, y0, cz * 16, cx * 16 + 16, y0 + 3, cz * 16 + 16);
                 var m = new Skills.Mine(targets, st -> !st.isAir() && st.getFluidState().isEmpty() && !st.is(Blocks.BEDROCK), "Laag hakken", area);
                 m.layerH = 3; sub = m; return Skills.Status.BUSY;
@@ -142,15 +150,18 @@ final class Quarry implements Skills.Task {
             case 5 -> { // naar huis: in shulkers, die in dubbele kisten
                 var home = b.homeSpot(); if (home == null) return Skills.Status.fail("Ik ken geen base om de deepslate weg te leggen.");
                 if (c.player.blockPosition().distSqr(home) > 48 * 48) { var t = new ArrayList<Skills.Task>(); if (DigOut.deep(c)) t.add(new Skills.Optional(DigOut.toSurface(), "Naar boven")); t.add(Skills.travel(c, home, "naar huis")); sub = new Skills.Seq(t); return Skills.Status.BUSY; }
-                if (!emptied && !b.hasEmptyShulker(c)) { emptied = true; var e = b.emptyShulkers(c, 3, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } }
-                emptied = false;
                 int n = Skills.count(c, Skills.item("cobbled_deepslate"));
-                phase = 6;
-                if (n > 0) {
-                    var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
-                    var g = b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist)); g.fresh = true;
-                    sub = g; return Skills.Status.BUSY;
-                }
+                int shulkersNeeded = (n + 1727) / 1728;
+                if (!emptied && n > 0) { emptied = true; var e = b.emptyShulkers(c, shulkersNeeded + 1, 3); if (e != null) { sub = e; return Skills.Status.BUSY; } }
+                if (n <= 0) { emptied = false; loose = false; phase = 6; return Skills.Status.BUSY; }
+                // In shulkers; lukte dat niet (geen lege shulker), dan los in de dubbele kist (nooit met "totaal 0" terug de mijn in).
+                var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:cobbled_deepslate", n);
+                var g = loose ? b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, false, kist, kist))
+                              : b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist));
+                g.fresh = true;
+                if (loose) Log.d("MIJN", "geen lege shulker: los in de kist " + kist);
+                int before = n; loose = !loose && true; // de volgende poging (als er nog over is) los
+                sub = g; return Skills.Status.BUSY;
             }
             case 6 -> { // diamonds en lapis ook wegleggen, dan terug naar de mijn
                 phase = 1;
@@ -162,7 +173,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged; private boolean emptied;
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
@@ -178,6 +189,30 @@ final class Quarry implements Skills.Task {
         return null;
     }
 
+    /** Recht omlaag vliegen door mijn eigen open schacht (sneak houdt de vlucht omlaag), dan landen. */
+    static final class Descend implements Skills.Task {
+        final int x, z, bottom; int t, still; double lastY = 1e9; Skills.Walk walk;
+        Descend(int x, int z, int bottom) { this.x = x; this.z = z; this.bottom = bottom; }
+        public String titel() { return "Door de schacht omlaag naar y " + bottom; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var p = c.player; t++;
+            double dx = x + .5 - p.getX(), dz = z + .5 - p.getZ();
+            if (Math.abs(dx) > .35 || Math.abs(dz) > .35) {
+                if (t > 200) { h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.fail("Kwam niet boven mijn schacht."); }
+                h.hold(c, Hands.Key.SNEAK, false);
+                if (walk == null) walk = new Skills.Walk(new BlockPos(x, (int) Math.floor(p.getY()), z), 0.1, "boven de schacht");
+                var ws = walk.tick(c, h); if (ws.state() != Skills.State.BEZIG) walk = null;
+                return Skills.Status.BUSY;
+            }
+            Skills.Walk.stop(c, h);
+            if (p.getY() <= bottom + .2 || p.onGround() && p.getY() < bottom + 2) { h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.done(""); }
+            if (!Skills.Fly.flying(c)) { h.hold(c, Hands.Key.SNEAK, false); return p.onGround() ? Skills.Status.done("") : Skills.Status.BUSY; } // vallen kan ook: de schacht is smal
+            h.hold(c, Hands.Key.SNEAK, true);
+            if (Math.abs(p.getY() - lastY) < .01) { if (++still > 40) { h.hold(c, Hands.Key.SNEAK, false); return Skills.Status.fail("Kom niet verder omlaag in de schacht."); } } else still = 0;
+            lastY = p.getY();
+            return Skills.Status.BUSY;
+        }
+    }
     private void report() {
         double hours = Math.max(1e-3, (System.currentTimeMillis() - start) / 3_600_000.0);
         Log.d("MIJN", "weggelegd, totaal " + done + ", " + (int) (done / hours) + " per uur, " + chunks + " chunks klaar");
