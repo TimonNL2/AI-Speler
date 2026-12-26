@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-26 06:35, 0.15.65.60
+
+- Veranderd: putGuard beschermt doelkisten van andere opdrachten, blijf-af-kisten en niet-aanraken-plekken; geen taalmodelplan bij Quarry/FarmLoop; Quarry geeft een natte schacht op. Getest op .59: landen naast de schacht faalde (water). Niet getest: .60.
+
 ## 2026-12-26 06:20, 0.15.65.59
 
 - Veranderd: Quarry Descend landt naast het gat en loopt erin. Getest op .58: centreren vliegend schoot heen en weer. Niet getest: .59.

@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.60
+
+- Beschermde kisten: een doelkist van een andere opdracht, een kist met "blijf af" of bij een "niet aanraken"-plek krijgt nooit iets, welke stap het ook vraagt (een zelfbedacht plan legde cod in "materials").
+- Een farmopdracht bedenkt na een fout nooit een eigen plan, maar probeert dezelfde opdracht na 30 s opnieuw (tot 20 keer).
+- Mijnen: een schacht waar hij niet in komt (in water, geen droge grond ernaast) wordt opgegeven; een nieuwe schacht begint op droog land.
+
 ## 0.15.65.59
 
 - Mijnen: terug de schacht in zoals een speler: naast het gat landen, erin lopen en vallen (de valbeveiliging zet vliegen aan), en in de schacht vliegend met sneak omlaag. Vliegend centreren boven een gat van 1 blok lukte niet (hij schoot heen en weer).
