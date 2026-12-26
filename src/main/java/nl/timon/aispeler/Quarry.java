@@ -139,9 +139,21 @@ final class Quarry implements Skills.Task {
                 int[] dry = sx != Integer.MIN_VALUE ? null : dryStart(c);
                 int tx = sx != Integer.MIN_VALUE ? sx : dry != null ? dry[0] : cx * 16 + 1, tz = sx != Integer.MIN_VALUE ? sz : dry != null ? dry[1] : cz * 16 + 1;
                 if (Math.abs(me.getX() - tx) > 1 || Math.abs(me.getZ() - tz) > 1) {
+                    // Eerst ruimte maken (26-12: na de xp farm zat de tas vol cod en prismarine, dan bracht een ronde maar 400 mee):
+                    // wegleggen wat niet van de mijn is; geen kist met plek, dan de buit van de farm en mijnpuin weggooien.
+                    if (!roomMade && Skills.free(c) < 20 && me.getY() > 40) {
+                        roomMade = true;
+                        java.util.function.Predicate<net.minecraft.world.item.ItemStack> extra = st -> !st.isEmpty() && !KEEP.contains(Workbench.id(st)) && !Skills.tool(st) && !Skills.shulker(st) && !(Skills.food(st) && Skills.count(c, x -> Workbench.id(x).equals(Workbench.id(st))) <= 64) && !Workbench.id(st).matches("minecraft:(bow|crossbow|arrow|flint_and_steel|shears|.*_helmet|.*_chestplate|.*_leggings|.*_boots|elytra|totem_of_undying|ender_pearl|chest)");
+                        java.util.function.Predicate<net.minecraft.world.item.ItemStack> loot = st -> !st.isEmpty() && Workbench.id(st).matches("minecraft:(prismarine_shard|prismarine_crystals|rotten_flesh|string|spider_eye|bone|arrow|gunpowder|tuff|cobblestone|andesite|diorite|granite|gravel|dirt|tropical_fish|pufferfish|raw_gold|raw_iron|raw_copper|coal|redstone|ink_sac|kelp|nautilus_shell)");
+                        var st0 = b.storeTask(c, extra);
+                        if (st0 != null) { Log.d("MIJN", "eerst ruimte maken (vrij " + Skills.free(c) + "): wegleggen"); sub = new Skills.OnFail(st0, () -> new Resources.Toss(30, loot)); return Skills.Status.BUSY; }
+                        if (Resources.Toss.stacks(c, loot) > 0) { Log.d("MIJN", "eerst ruimte maken (vrij " + Skills.free(c) + "): geen kist met plek, farmbuit weggooien"); sub = new Resources.Toss(30, loot); return Skills.Status.BUSY; }
+                    }
                     int surf = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
                     // Boven een open schacht geeft de heightmap de bodem: dan boven het maaiveld van de buren mikken.
                     for (var d : new int[][]{{2, 0}, {-2, 0}, {0, 2}, {0, -2}}) surf = Math.max(surf, c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx + d[0], tz + d[1]));
+                    // Van ver weg is de chunk niet geladen en geeft de heightmap de bodem van de wereld (26-12: "geen vrije weg naar …, -63, …").
+                    if (!World.has(c.level, new BlockPos(tx, 0, tz)) || surf < 40) surf = Math.max(surf, 100);
                     sub = Skills.travel(c, new BlockPos(tx, surf + 1, tz), "de mijn"); return Skills.Status.BUSY;
                 }
                 int bottom = airBottom(c, tx, tz, me.getY());
@@ -150,6 +162,7 @@ final class Quarry implements Skills.Task {
                 shafting = true; shaftFrom = me.getY(); sub = new Resources.Shaft(y - 1); return Skills.Status.BUSY;
             }
             case 2 -> { // één laag van drie hoog hakken
+                roomMade = false;
                 int low = floor(c, cx, cz);
                 if (y < low) { // chunk klaar: de volgende
                     Log.d("MIJN", "chunk " + cx + "," + cz + " klaar"); chunks++;
@@ -207,7 +220,7 @@ final class Quarry implements Skills.Task {
         }
         return Skills.Status.BUSY;
     }
-    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom;
+    private int tossed, logged, stored, bandLow = Integer.MIN_VALUE; private boolean emptied, cleaned, loose, shafting, roomMade; private int sx = Integer.MIN_VALUE, sz = Integer.MIN_VALUE; private final Set<Long> bad = new HashSet<>(), good = new HashSet<>(); private int shaftFrom;
     /** De startchunk (hoek van het vierkant) staat als eerste in mijn.txt; klaar = chunks die al uitgemijnd zijn. */
     private int ox = Integer.MIN_VALUE, oz; private final Set<Long> finished = new HashSet<>();
     private int[] nextChunk(Minecraft c) {
