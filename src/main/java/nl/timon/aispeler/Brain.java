@@ -985,10 +985,19 @@ public final class Brain {
         return out;
     }
     /** Elke tick tijdens een taak. Geeft "" als alles goed gaat, null als ik net ingreep, of een reden om deze stap op te geven. */
+    private long lifeT; private int lifeInv, lifeGot; private net.minecraft.world.phys.Vec3 lifePos; private boolean lifeLogged;
     private String coachTick(Minecraft c, Skills.Task run) {
         long now = System.currentTimeMillis(); collectAdvice();
         boolean skip = !extra.isEmpty() || unsafe(c) || Stations.MachineSmelt.active() || Skills.Wait.active() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat
             || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || (run.doing().contains("wacht") || stationary(run)) && !Stations.Smelt.stalled(); // een vastgelopen oven: wel meekijken
+        // Algemene waakhond (timon 26-12: "hij staat weer lang stil zorg ervoor dat mijn ai dat oplost"): verandert er 3 minuten
+        // niets aan tas, plek of opbrengst, dan kijk ik toch mee, ook bij ovens, wachten of een open scherm. Veiligheid gaat voor.
+        { var pp = c.player; int iv = items(c), gn = run.gained(c);
+          if (lifeT == 0 || iv != lifeInv || gn != lifeGot || lifePos == null || pp.position().distanceToSqr(lifePos) > 4) { lifeT = now; lifeInv = iv; lifeGot = gn; lifePos = pp.position(); }
+          if (skip && extra.isEmpty() && !unsafe(c) && !(run instanceof Skills.Defend) && !(run instanceof Skills.Flee) && !(run instanceof Skills.Eat) && !(run instanceof Skills.Sleep) && now - lifeT > 180_000) {
+              if (!lifeLogged) { lifeLogged = true; Log.d("MEEKIJKEN", "3 min niets veranderd bij " + run.titel() + " (" + run.doing() + "): ik kijk toch mee"); }
+              skip = false;
+          } else if (now - lifeT < 180_000) lifeLogged = false; }
         if (skip) { watch.pause(now); coachFrom = null; return ""; }
         var p = c.player; int inv = items(c), got = run.gained(c);
         // Weer resultaat? Telt pas vanaf het moment dat de gekozen actie klaar is en de taak zelf weer loopt.
