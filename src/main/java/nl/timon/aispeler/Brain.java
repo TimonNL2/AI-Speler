@@ -1209,13 +1209,16 @@ public final class Brain {
         long now = System.currentTimeMillis();
         storageRepeats = now - lastStorage < 15_000 ? storageRepeats + 1 : 0; lastStorage = now;
         if (storageRepeats == 0 && now - lastHomeTrip > 120_000) { homeTrips = 0; compactTries = 0; }
-        if (storageRepeats >= 2) {
+        // Ver van huis: niet in vreemde kisten daar (27-12: 7 keer weggelegd in kisten tot 1500 blokken van huis, vlak bij een wither),
+        // maar meteen naar huis (zie storeLabel).
+        var hm0 = home(); boolean far = hm0 != null && c.player.blockPosition().distSqr(hm0) > 150 * 150 && homeTrips < 3;
+        if (storageRepeats >= 2 || far) {
             java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> {
                 String id = itemId(st);
                 if (Gather.listed(id)) return false;
                 return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate|calcite|smooth_basalt|dripstone_block|pointed_dripstone|rotten_flesh|spider_eye|poisonous_potato|cobblestone_slab|oak_fence|rail)");
             };
-            if (Resources.Toss.stacks(c, junk) > 1) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
+            if (Resources.Toss.stacks(c, junk) > 1 && storageRepeats >= 2) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
             // Eerst compacter maken als de lijst dat wil (timon 26-12: "als hij de items alvast kan compacten dan moet hij dat doen"):
             // 9 stuks worden 1 blok, bv. ice → packed_ice → blue_ice. Alleen als het grotere blok zelf op de lijst staat.
             for (var pr : COMPACT) {
@@ -1230,7 +1233,7 @@ public final class Brain {
             // Ver van huis en hier nergens plek (26-12: ice hakken 3000 blokken van base1, lijst gestopt): naar huis, daar
             // wegleggen en terug naar het werk, in plaats van op te geven.
             var hm = home();
-            if (storageRepeats >= 3 && hm != null && c.player.blockPosition().distSqr(hm) > 150 * 150 && homeTrips++ < 3) { lastHomeTrip = now;
+            if ((storageRepeats >= 3 || far) && hm != null && c.player.blockPosition().distSqr(hm) > 150 * 150 && homeTrips++ < 3) { lastHomeTrip = now;
                 var work = c.player.blockPosition();
                 Log.d("OPSLAG", "vol en ver van huis: naar huis om weg te leggen, dan terug naar " + work.toShortString());
                 say.accept("Mijn tas is vol en hier is geen kist met plek. Ik vlieg naar huis om weg te leggen en kom terug.");
@@ -1726,6 +1729,8 @@ public final class Brain {
     private String storeLabel(Minecraft c, BlockPos pos) {
         String l = label(c, pos), k = l.strip().toLowerCase(java.util.Locale.ROOT);
         if (!k.isEmpty() && (memory.targets().contains(k) || memory.forbidden(dim, pos.getX(), pos.getY(), pos.getZ()))) return "niet aanraken";
+        // Alleen kisten bij huis: verder weg zijn ze van anderen of van een farm (27-12: weggelegd vlak bij een wither).
+        var hm = home(); if (hm != null && pos.distSqr(hm) > 64 * 64) return "niet aanraken";
         return l;
     }
     /** Waar opgeruimde shulkers in mogen: niet in de doelkist van een opdracht, niet bij de smelter (gezien 25-12: shulker 263 in een
