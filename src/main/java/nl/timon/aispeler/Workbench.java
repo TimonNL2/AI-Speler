@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int zeroes, left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private boolean some; private int zeroes, left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
         private net.minecraft.core.BlockPos toTable, spotWas; private int misses;
         private static final Map<BlockPos, Long> NOSPOT = new java.util.concurrent.ConcurrentHashMap<>();
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
@@ -191,7 +191,7 @@ final class Workbench {
                 int got = now - check, per = Math.max(1, r.count());
                 Log.d("CRAFT", r.result().replace("minecraft:", "") + ": " + got + " erbij (" + (got + per - 1) / per + " crafts), nog " + Math.max(0, left - (got + per - 1) / per) + " te gaan");
                 if (got > 0 && Owned.active() && Gear.PIECES.contains(r.result())) Owned.add(Owned.sig(r.result(), Map.of(), ""), got);
-                if (got > 0) { left -= (got + per - 1) / per; zeroes = 0; }
+                if (got > 0) { left -= (got + per - 1) / per; zeroes = 0; some = true; }
                 else {
                     Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw");
                     // Drie keer niets: mijn tas is vol (27-12: 21 keer 25 s stil bij oak planks). Met wat ik heb verder; de volgende stap maakt er iets van.
@@ -216,6 +216,8 @@ final class Workbench {
                     var why = new StringBuilder();
                     for (var e : uses.entrySet()) why.append(' ').append(e.getKey().replace("minecraft:", "")).append(' ').append(Skills.count(c, Skills.item(e.getKey()))).append('/').append(e.getValue());
                     Log.d("CRAFT", "niet genoeg ingrediënten voor " + r.result() + ", nog " + left + " crafts; per craft (heb/nodig):" + why + " | raster " + gw + " breed, recept " + chosen + " | in raster " + grid.stream().map(g -> g.getItem().isEmpty() ? "-" : id(g.getItem()).replace("minecraft:", "") + "x" + g.getItem().getCount()).toList());
+                    // Al een deel gemaakt (de vorige stap stopte vroeg met een volle tas): dat is geen mislukking, de lijst rekent opnieuw.
+                    if (some) { Log.d("CRAFT", r.result() + ": deel gemaakt, rest later (nog " + left + ")"); Hands.closeScreen(c); return Skills.Status.done(""); }
                     return Skills.Status.fail("Niet genoeg ingrediënten voor " + r.result().replace("minecraft:", "") + " (nog " + left + "x).");
                 }
                 batch = b;
