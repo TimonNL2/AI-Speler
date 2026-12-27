@@ -669,12 +669,13 @@ final class Gather implements Skills.Task {
             }
             // De doelkist meteen neerzetten als die er niet is (timon: "plaats de kist zelf ergens"), nu craften nog lukt en
             // er nog plek is; niet pas aan het eind.
+            // Eerst enkele doelkisten dubbel maken, pas dan een nieuwe kist.
+            // timon 23-12: "maak de materials kist een dubbel kist". Een enkele doelkist: er een kist naast zetten.
+            if (!storeIn.isEmpty()) { var t = makeDouble(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
             if (!storeIn.isEmpty() && labelChestWithRoom(c, base) == null) {
                 var t = newChest(c, new ArrayList<>());
                 if (t != null) { batch = new Skills.Seq(t); batchItem = null; fetching = false; return Skills.Status.BUSY; }
             }
-            // timon 23-12: "maak de materials kist een dubbel kist". Een enkele doelkist: er een kist naast zetten.
-            if (!storeIn.isEmpty()) { var t = makeDouble(c); if (t != null) { batch = t; batchItem = null; fetching = false; return Skills.Status.BUSY; } }
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
@@ -1255,7 +1256,7 @@ final class Gather implements Skills.Task {
             if (!ch.dim().equals(dim) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
             var p = new BlockPos(ch.x(), ch.y(), ch.z()); var st = c.level.getBlockState(p);
             if (!c.level.isLoaded(p) || !st.hasProperty(net.minecraft.world.level.block.ChestBlock.TYPE)) continue;
-            if (st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) return null; // al dubbel
+            if (st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) continue; // al dubbel: de volgende (27-12: na één dubbele kist werd de enkele ernaast nooit dubbel)
             var facing = st.getValue(net.minecraft.world.level.block.ChestBlock.FACING);
             for (var side : new net.minecraft.core.Direction[] { facing.getClockWise(), facing.getCounterClockWise() }) {
                 var q = p.relative(side);
@@ -1266,7 +1267,14 @@ final class Gather implements Skills.Task {
                 if (c.level.getBlockEntity(beyond) != null) continue;
                 var get = new ArrayList<Skills.Task>();
                 if (Skills.count(c, Skills.item("chest")) == 0) fetch(c, "minecraft:chest", 1, get);
-                if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) { Log.d("GATHER", "geen kist om \"" + storeIn + "\" dubbel te maken"); return null; }
+                if (Skills.count(c, Skills.item("chest")) == 0 && get.isEmpty()) {
+                    // Geen kist te halen: er zelf een maken (27-12: hij wachtte tot er een in zijn tas zat).
+                    var cp = Crafting.plan(Map.of("minecraft:chest", 1), available(c, false), recipes);
+                    if (!cp.missing().isEmpty() || cp.steps().isEmpty()) { Log.d("GATHER", "geen kist om \"" + storeIn + "\" dubbel te maken"); return null; }
+                    var inv = inventory(c);
+                    for (var r : cp.raw().entrySet()) { int nd = r.getValue() - inv.getOrDefault(r.getKey(), 0); if (nd > 0) fetch(c, r.getKey(), nd, get); }
+                    for (var st0 : cp.steps()) get.add(Stations.step(st0));
+                }
                 Log.d("GATHER", "kist \"" + storeIn + "\" op " + p.toShortString() + " dubbel maken: nieuwe kist op " + q.toShortString());
                 say.accept("Ik maak de kist \"" + storeIn + "\" dubbel.");
                 // Voor de kist staan (aan de voorkant), dan kijkt de nieuwe kist dezelfde kant op en groeien ze samen.
@@ -1294,7 +1302,7 @@ final class Gather implements Skills.Task {
     /** Stappen om zelf een kist met het doellabel neer te zetten (in get), of null als dat niet kan. */
     private boolean signed; private int signLooks;
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
-        if (newChests >= 4) return null;
+        if (newChests >= 8) return null;
         infra = true;
         try { return newChest0(c, get); } finally { infra = false; }
     }
