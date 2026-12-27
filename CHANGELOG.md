@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.125
+
+- Deepslate farm: staat zijn schacht net buiten de chunk, dan stuurt hij zichzelf onderin niet meer omhoog. Op .124 ging hij daardoor 77 minuten op en neer zonder te hakken.
+
 ## 0.15.65.124
 
 - Deepslate farm: de halfvolle shulker die hij meeneemt om aan te vullen, telt niet meer als "al klaar". In .123 bleef de lading daardoor in zijn tas liggen.

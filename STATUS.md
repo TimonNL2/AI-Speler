@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 08:30, 0.15.65.125
+
+- Veranderd: Quarry fase 1, regel "onder de grond buiten de chunk" niet binnen 2 blokken van de eigen schacht. Gezien op .124: halfvolle shulkers aanvullen werkt (285 van 1160 naar 1728, 333 naar 1073); daarna 214 keer schacht op/neer (schacht x -1678 in de buurchunk). Open: teller telde 586 niet mee; MEEKIJKEN ziet een op-en-neer-lus niet. Niet getest: .125.
+
 ## 2026-12-27 06:30, 0.15.65.124
 
 - Veranderd: Gather start telt bij noRecount de inhoud van shulkers in de tas niet als binnen, en een halfvolle lijstshulker komt niet in mineAtStart. Gezien op .123: "Al klaar: 424", 72 rondes niets weggelegd, terug naar .122. Niet getest: .124.
