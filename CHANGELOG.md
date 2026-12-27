@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.126
+
+- Volle tas tijdens een lijst: spullen van soorten die al helemaal klaar zijn (zoals cactus) mogen nu ook weg, zodat de porties niet steeds kleiner worden.
+- Craften: komt het resultaat drie keer niet in zijn tas (tas vol), dan gaat hij verder met wat hij heeft in plaats van 25 seconden te blijven proberen.
+
 ## 0.15.65.125
 
 - Deepslate farm: staat zijn schacht net buiten de chunk, dan stuurt hij zichzelf onderin niet meer omhoog. Op .124 ging hij daardoor 77 minuten op en neer zonder te hakken.

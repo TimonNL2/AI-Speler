@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 09:40, 0.15.65.126
+
+- Veranderd: Gather.doneItem, clearInv legt ook klaar afgeleverde lijstitems weg; Workbench.Craft stopt na 3x "0 erbij". Gezien op .124 (stone farm b vanaf de base, eerste uur): 2 soorten klaar, chest ~1500/uur, 21x 25 s stil bij oak planks (tas vol), houtvluchten van ~97 logs naar een kist 750 blokken weg. Open: shulkers vullen bij verre kisten. Niet getest: .126.
+
 ## 2026-12-27 08:30, 0.15.65.125
 
 - Veranderd: Quarry fase 1, regel "onder de grond buiten de chunk" niet binnen 2 blokken van de eigen schacht. Gezien op .124: halfvolle shulkers aanvullen werkt (285 van 1160 naar 1728, 333 naar 1073); daarna 214 keer schacht op/neer (schacht x -1678 in de buurchunk). Open: teller telde 586 niet mee; MEEKIJKEN ziet een op-en-neer-lus niet. Niet getest: .125.
