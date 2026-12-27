@@ -629,8 +629,37 @@ public final class Brain {
         return true;
     }
     void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || guardTask != null || moving()) { safeMove(c); lavaFloor(c); } }
+    /** Dood: zelf op Respawn klikken (met de muis in het scherm) en daarna eerst mijn spullen ophalen (27-12: verdronken, daarna
+     * "de speler is er niet meer" en niemand die op Respawn klikte). */
+    private long deadT; private BlockPos deadAt; private String deadDim;
+    private boolean respawn(Minecraft c) {
+        var p = c.player;
+        if (!mag) return false; // alleen op toegestane servers
+        if (!(c.gui.screen() instanceof net.minecraft.client.gui.screens.DeathScreen ds)) {
+            if (deadAt != null && p != null && p.isAlive() && deadT > 0 && System.currentTimeMillis() - deadT > 1500) {
+                var at = deadAt; var d = deadDim; deadAt = null; deadT = 0;
+                if (d.equals(dim)) {
+                    Log.d("DOOD", "terug naar mijn spullen bij " + at.toShortString());
+                    say.accept("Ik ben weer terug. Eerst haal ik mijn spullen op bij " + at.toShortString() + ".");
+                    start(new Plan(List.of(new Plan.Terughalen(new Plan.Pos(at.getX(), at.getY(), at.getZ()))), "", null), memory);
+                }
+            }
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (deadT == 0) { deadT = now; if (p != null) { deadAt = p.blockPosition().immutable(); deadDim = dim; } Log.d("DOOD", "dood bij " + (deadAt == null ? "?" : deadAt.toShortString())); hands.releaseAll(c); return true; }
+        if (now - deadT < 3000) return true;
+        for (var w : net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(ds)) {
+            if (w instanceof net.minecraft.client.gui.components.Button b && b.active && b.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc && tc.getKey().equals("deathScreen.respawn")) {
+                if ((now / 1000) % 3 == 0 && now - lastRespawnClick > 2500) { lastRespawnClick = now; Log.d("DOOD", "Respawn klikken"); Hands.clickScreen(c, b.getX() + b.getWidth() / 2.0, b.getY() + b.getHeight() / 2.0); }
+            }
+        }
+        return true;
+    }
+    private long lastRespawnClick;
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
+        if (respawn(c)) return;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
             if (memory == null) return null;
             var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ());
@@ -2371,6 +2400,8 @@ public final class Brain {
                 new Skills.Seq(List.of(Skills.travel(c, home(), "je base"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.TestOpruimen o -> tidyTests(c);
+            case Plan.Terughalen t -> { var at = new BlockPos(t.plek().x(), t.plek().y(), t.plek().z());
+                yield new Skills.Seq(List.of(Skills.travel(c, at.above(2), "naar mijn spullen"), new Skills.Optional(new Skills.PickUp(at), "Spullen oprapen"), new Skills.Optional(new Skills.PickUp(at.above()), "Spullen oprapen"))); }
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())

@@ -248,6 +248,13 @@ public final class Hands {
         screen.mouseReleased(e);
         return true;
     }
+    /** Klik met de muis op een plek in elk scherm (Respawn op het doodsscherm). */
+    static void clickScreen(Minecraft c, double x, double y) {
+        var screen = c.gui.screen(); if (screen == null) return;
+        var e = new MouseButtonEvent(x, y, new MouseButtonInfo(com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT, 0));
+        screen.mouseClicked(e, false);
+        screen.mouseReleased(e);
+    }
     /** Scrollen met het muiswiel boven het menu (negatief = omlaag). */
     static void scroll(Minecraft c, double x, double y, double amount) {
         if (c.gui.screen() != null) c.gui.screen().mouseScrolled(x, y, 0, amount);
