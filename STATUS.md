@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 09:50, 0.15.65.127
+
+- Veranderd: Workbench.Craft "some" = al iets gemaakt, dan b<=0 is klaar in plaats van mislukt. Gezien op .126: chest ~2800/uur (was ~1500), geen 25 s-stilstand meer; chest uitgesteld bij 1846/3752 door "niet genoeg ingrediënten". Niet getest: .127.
+
 ## 2026-12-27 09:40, 0.15.65.126
 
 - Veranderd: Gather.doneItem, clearInv legt ook klaar afgeleverde lijstitems weg; Workbench.Craft stopt na 3x "0 erbij". Gezien op .124 (stone farm b vanaf de base, eerste uur): 2 soorten klaar, chest ~1500/uur, 21x 25 s stil bij oak planks (tas vol), houtvluchten van ~97 logs naar een kist 750 blokken weg. Open: shulkers vullen bij verre kisten. Niet getest: .126.

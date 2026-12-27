@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.127
+
+- Craften: maakte hij al een deel en zijn de ingrediënten dan op (omdat de vorige stap vroeg stopte met een volle tas), dan telt dat niet meer als mislukt. Zo schuift hij een soort als chest niet meer naar het einde.
+
 ## 0.15.65.126
 
 - Volle tas tijdens een lijst: spullen van soorten die al helemaal klaar zijn (zoals cactus) mogen nu ook weg, zodat de porties niet steeds kleiner worden.
