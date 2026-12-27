@@ -593,6 +593,8 @@ final class Gather implements Skills.Task {
             if (s.state() == Skills.State.MISLUKT) {
                 Hands.closeScreen(c);
                 // Lukte het neerzetten van de nieuwe shulker of kist niet: die plek vergeten en de volgende keer een andere kiezen.
+                // Losse shulkers: de kist was vol, de volgende keer een andere.
+                if (batchItem != null && batchItem.endsWith("shulker_box") && outChest.get(batchItem) != null) { Skills.Chest.FULL.put(outChest.get(batchItem).immutable(), System.currentTimeMillis()); outChest.remove(batchItem); }
                 String k2 = fill() ? "*" : batchItem; var spotNow = outChest.get(k2);
                 // Alleen als ik die plek echt kan zien: van ver weg (niet geladen) lijkt elke shulker weg (gezien 25-12: shulker 270
                 // vergeten terwijl hij bij bamboo in een jungle was, en vier shulkers voor één lijst).
@@ -806,6 +808,11 @@ final class Gather implements Skills.Task {
         }
         String key = fill() ? "*" : item;
         // Een shulker als materiaal past niet in een shulker (dat staat Minecraft niet toe): los in de kist met jouw label.
+        // De kist voor losse shulkers is vol (27-12: 22 van 48 white_shulker_box, daarna 3 keer geen voortgang bij een volle kist): een andere kiezen.
+        if (fill() && item.endsWith("shulker_box") && outChest.containsKey(item)) {
+            var q = outChest.get(item); var ch = memory.chestAt(dim, q.getX(), q.getY(), q.getZ());
+            if (Skills.Chest.seenFull(q) || ch != null && freeSlots(c, q, ch) <= 0) { outChest.remove(item); Log.d("GATHER", item + ": kist " + q.toShortString() + " is vol, ik kies een andere"); }
+        }
         if (fill() && item.endsWith("shulker_box") && !outChest.containsKey(item)) {
             var loose = looseChest(c);
             if (loose != null) { outChest.put(item, loose); Log.d("GATHER", item + " past niet in een shulker: los in de kist op " + loose.toShortString()); }
