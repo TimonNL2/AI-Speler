@@ -1173,7 +1173,11 @@ final class Resources {
             if (craft == null && c.gui.screen() == null && System.currentTimeMillis() > craftWait && !DEEP.contains(block) && noPick(c, block)) {
                 if (pickTries++ >= 3) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert; maken lukte 3 keer niet.");
                 Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null;
-                craft = Kit.here(c, List.of("minecraft:iron_pickaxe", "minecraft:stone_pickaxe"));
+                // Genoeg voor wat er nog moet, in één keer (27-12: steeds na 131 blokken 5 minuten pickaxe maken, wachten op een oven voor iron).
+                // Stone pickaxes: geen oven nodig. Zo'n 120 blokken per stuk, hooguit 6.
+                int rest = goal * per(item) - (start < 0 ? 0 : have(c) - start), n = Math.max(1, Math.min(6, rest / 120 + 1));
+                if (supply != null) craft = supply.apply("stone_pickaxe", n);
+                if (craft == null) craft = Kit.here(c, List.of("minecraft:stone_pickaxe", "minecraft:iron_pickaxe"));
                 if (craft == null && supply != null) craft = supply.apply("iron_pickaxe", 1);
                 if (craft == null) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert en ik kan er geen maken.");
                 Log.d("GEREEDSCHAP", "geen goede pickaxe voor " + block.replace("minecraft:", "") + ": eerst een nieuwe maken");
