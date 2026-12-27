@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 13:00, 0.15.65.134
+
+- Veranderd: Plan.Leg shulker#<n> zet activeTarget op de genoemde kist. Gezien op .133: "zet shulker 286 in kist stone farm" geweigerd door de bescherming. Niet getest: .134.
+
 ## 2026-12-27 12:45, 0.15.65.133
 
 - Veranderd: Plan.Aantrekken (Gear.Wear) via chat, Terughalen eindigt met Wear. Gezien op .132: geen crash, Terughalen startte zelf, 6 stapels zelf opgedoken, rest met de hand; helmet, pickaxe, shovel, axe, shears, bows en 2 shulkers kwijt. Open: sneller naar lucht onder water, Terughalen de tunnel in, zonder opdracht naar land in plaats van op en neer dobberen, niet hakken onder water. Niet getest: .133.

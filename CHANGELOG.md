@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.134
+
+- "zet shulker <n> in kist <naam>" mag nu ook in een doelkist die je zelf noemt, zoals "stone farm".
+
 ## 0.15.65.133
 
 - Nieuw: "@ai trek je armor aan" trekt echt de armor aan die hij bij zich heeft (eerst maakte het taalmodel er "druk op 1, 2, 3, 4" van). Na het ophalen van zijn spullen doet hij dat ook vanzelf.
