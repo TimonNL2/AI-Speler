@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.144
+
+- Squids: alleen gewone squids in open water (boven de squid alleen water tot de lucht), geen glow squids. Kan hij er niet heen, dan laat hij die squid.
+- "Sla X over" stopt ook de stap die een grondstof voor X haalt.
+- Wegleggen: spullen voor overgeslagen items legt hij weg in plaats van ze in de tas te houden.
+
 ## 0.15.65.143
 
 - Water: in open water zwemt hij recht omhoog, zonder omweg of hakken. Na bovenkomen blijft hij met zijn hoofd boven water tot zijn lucht bijna vol is. Bij squids gaat hij al omhoog bij 150 lucht.

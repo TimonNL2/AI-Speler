@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 19:00, 0.15.65.144
+
+- Veranderd: Squids.Hunt kiest alleen squids met open water erboven (Brain.openWaterAbove), geen glow_squid voor ink_sac, giveUp na mislukte Go; Gather.setSkip stopt ook als het lopende lijstitem het overgeslagen item is; listed/wanted/clearInv laten overgeslagen items los. Getest op .143: bovenblijven werkt, 14 ink in 55 s, daarna naar squids onder de rivierbodem (lucht 50, met de hand eruit). Niet getest: .144.
+
 ## 2026-12-27 18:45, 0.15.65.143
 
 - Veranderd: Brain.openWaterAbove (geen DigOut in open water, ook niet bij de noodstop onder 60 lucht); na bovenkomen bij squids/spullen blijven tot max-20 lucht; squids omhoog bij 150. Gather.unskipSaved en geen aantal bij overslaan. Getest op .142: geen op en neer meer, 26 ink sacs in 2 min, maar lucht tot -5 (20 naar 13 levens) doordat hij zonder adem te halen weer dook en een omweg naar boven nam. Niet getest: .143.
