@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.122
+
+- Een lijst plant hij altijd vanaf je base, ook als je de opdracht ver weg geeft. Hij telt dan de kisten en de smelter daar mee.
+- Blue ice (meer dan 32) en packed ice (meer dan 288) komen achteraan de lijst, zodat de andere soorten niet uren wachten.
+
 ## 0.15.65.121
 
 - Kistgeheugen: een kist die leeg is als hij hem opent, onthoudt hij na een halve seconde als leeg (was 2 seconden). Daardoor bleven oude regels als "shulker#244" staan na het leeghalen, en brak "ruim de testkisten op" 15 lege kisten niet af.

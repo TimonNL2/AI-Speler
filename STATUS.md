@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 02:20, 0.15.65.122
+
+- Veranderd: Gather.base = memory.home(dim) als die er is; laterFirst zet huge() (blue ice >32, packed ice >288) achteraan. Gezien op .120: stone farm b 3 uur op blue ice (48k ice), 5 soorten erbij, 56 open; opnieuw gestart ver weg telde 0 kisten. Niet getest: .122.
+
 ## 2026-12-27 01:10, 0.15.65.121
 
 - Veranderd: AiSpeler leeg-na-volle-kennis 10 ticks i.p.v. 40. Gezien op .120: "ruim de testkisten op" zonder hulp in 508 s, shulkers 320/321 in "test spullen", 12 van 29 kisten afgebroken (allemaal leeg), 15 lege kisten geweigerd door spookregels (shulker#...), 2 met echte spullen. Open: item na "lag er niet" meteen overslaan (1,5 min herhaald). Niet getest: .121.
