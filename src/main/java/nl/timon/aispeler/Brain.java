@@ -644,6 +644,17 @@ public final class Brain {
                     start(new Plan(List.of(new Plan.Terughalen(new Plan.Pos(at.getX(), at.getY(), at.getZ()))), "", null), memory);
                 }
             }
+            // Ingelogd met een lege tas vlak bij mijn doodsplek (27-12: spel dicht en weer open, de spullen liggen er nog): meteen ophalen.
+            if (!lootChecked && p != null && p.isAlive() && plan == null && p.tickCount > 40) {
+                lootChecked = true;
+                boolean bare = true; for (var st : p.getInventory().getNonEquipmentItems()) if (!st.isEmpty()) { bare = false; break; }
+                for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR && !p.getItemBySlot(sl).isEmpty()) bare = false;
+                var gp = p.getLastDeathLocation();
+                if (bare && gp.isPresent() && gp.get().dimension().equals(c.level.dimension()) && gp.get().pos().distSqr(p.blockPosition()) < 96 * 96) {
+                    var q = gp.get().pos(); Log.d("DOOD", "lege tas vlak bij mijn doodsplek " + q.toShortString() + ": spullen ophalen");
+                    start(new Plan(List.of(new Plan.Terughalen(new Plan.Pos(q.getX(), q.getY(), q.getZ()))), "", null), memory);
+                }
+            }
             return false;
         }
         long now = System.currentTimeMillis();
@@ -656,7 +667,7 @@ public final class Brain {
         }
         return true;
     }
-    private long lastRespawnClick;
+    private long lastRespawnClick; private boolean lootChecked;
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
         if (respawn(c)) return;
@@ -717,7 +728,7 @@ public final class Brain {
             Log.d("UITGANG", "geen lucht boven mij, ik hak naar boven"); rescuing = false; hands.releaseAll(c); extra.push(DigOut.toSurface()); surfacing = true;
         }
         // Spullen ophalen na verdrinken: pas boven bij weinig lucht (27-12: 85 keer omhoog met 245 van 300 lucht, nooit bij de spullen).
-        boolean fetchLoot = current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("spullen");
+        boolean fetchLoot = plan != null && !paused && current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("spullen");
         if (fetchLoot && !surfacing && c.player != null && c.player.isUnderWater() && plan != null && !paused && !waitingHelp) {
             if (c.player.getAirSupply() < 100 || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
         } else
@@ -1952,6 +1963,7 @@ public final class Brain {
     }
     private Skills.Task current(Minecraft c) {
         while (task == null) {
+            if (plan == null) return null;
             if (step >= plan.steps().size()) {
                 if (goHome(c)) return task;
                 String u = plan.uitleg();
