@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 18:45, 0.15.65.143
+
+- Veranderd: Brain.openWaterAbove (geen DigOut in open water, ook niet bij de noodstop onder 60 lucht); na bovenkomen bij squids/spullen blijven tot max-20 lucht; squids omhoog bij 150. Gather.unskipSaved en geen aantal bij overslaan. Getest op .142: geen op en neer meer, 26 ink sacs in 2 min, maar lucht tot -5 (20 naar 13 levens) doordat hij zonder adem te halen weer dook en een omweg naar boven nam. Niet getest: .143.
+
 ## 2026-12-27 18:15, 0.15.65.142
 
 - Veranderd: Brain fetchLoot-regel geldt ook voor titels met "squid"; Brain telt onderwater-starts (10 per minuut = unstick); Squids.Hunt laat een squid na 30 s. Gezien op .141: gray concrete, squids jagen, 607x "onder water tijdens een taak" in 16 min met 234-256 lucht, 0 ink sacs (timon: "hij loopt steeds vast in het water"). Niet getest: .142.

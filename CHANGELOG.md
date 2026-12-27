@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.143
+
+- Water: in open water zwemt hij recht omhoog, zonder omweg of hakken. Na bovenkomen blijft hij met zijn hoofd boven water tot zijn lucht bijna vol is. Bij squids gaat hij al omhoog bij 150 lucht.
+- "Zet X weer aan" werkt ook als er geen lijst loopt (de bewaarde overslaan-lijst), en verandert het aantal niet meer.
+
 ## 0.15.65.142
 
 - Water: tijdens squids jagen zwemt hij pas omhoog bij weinig lucht (onder 100), in plaats van meteen weer naar boven te gaan.
