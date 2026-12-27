@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.138
+
+- Shulkers als materiaal (los in de doelkist): is die kist vol, dan kiest hij een andere kist met hetzelfde label.
+
 ## 0.15.65.137
 
 - Inventaris vol ver van huis (meer dan 150 blokken): hij legt niets meer in vreemde kisten daar, maar vliegt meteen naar huis om weg te leggen. Gewoon wegleggen gebeurt alleen nog in kisten binnen 64 blokken van huis.
