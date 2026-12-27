@@ -217,6 +217,8 @@ final class Gather implements Skills.Task {
     /** Grondstoffen en tussenproducten die de rest van de lijst nog nodig heeft: niet wegleggen of weggooien (gezien 26-12: 24
      * cobwebs weggelegd bij het opruimen, daarna voor alle 55 opnieuw de grot in). Tien seconden onthouden. */
     private Set<String> ingredients = Set.of(); private long ingredientsT;
+    /** Al helemaal afgeleverd (27-12: cactus en white carpet bleven als lijstspullen in de tas en de porties chests krompen). */
+    boolean doneItem(String id) { for (var en : items) if (en.getKey().equals(id)) return en.getValue() - delivered.getOrDefault(id, 0) <= 0 && !revisit.contains(id); return false; }
     boolean ingredient(String id) {
         if (recipes == null) return false;
         if (System.currentTimeMillis() - ingredientsT > 10_000) {

@@ -46,7 +46,7 @@ final class Workbench {
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
     static final class Craft implements Skills.Task {
-        final Crafting.Recipe r; final List<String> chosen; private int left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
+        final Crafting.Recipe r; final List<String> chosen; private int zeroes, left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
         private net.minecraft.core.BlockPos toTable, spotWas; private int misses;
         private static final Map<BlockPos, Long> NOSPOT = new java.util.concurrent.ConcurrentHashMap<>();
         Craft(Crafting.Step s) { r = s.recipe(); chosen = s.chosen(); left = s.crafts(); }
@@ -191,8 +191,12 @@ final class Workbench {
                 int got = now - check, per = Math.max(1, r.count());
                 Log.d("CRAFT", r.result().replace("minecraft:", "") + ": " + got + " erbij (" + (got + per - 1) / per + " crafts), nog " + Math.max(0, left - (got + per - 1) / per) + " te gaan");
                 if (got > 0 && Owned.active() && Gear.PIECES.contains(r.result())) Owned.add(Owned.sig(r.result(), Map.of(), ""), got);
-                if (got > 0) left -= (got + per - 1) / per;
-                else Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw");
+                if (got > 0) { left -= (got + per - 1) / per; zeroes = 0; }
+                else {
+                    Log.d("CRAFT", "resultaat " + r.result() + " kwam niet in mijn inventaris; opnieuw");
+                    // Drie keer niets: mijn tas is vol (27-12: 21 keer 25 s stil bij oak planks). Met wat ik heb verder; de volgende stap maakt er iets van.
+                    if (++zeroes >= 3) { Log.d("CRAFT", r.result() + ": geen plek meer, verder met wat ik heb (nog " + left + ")"); Hands.closeScreen(c); return Skills.Status.done(""); }
+                }
                 check = -1; batch = 0; idle = 0;
                 if (left <= 0) { Hands.closeScreen(c); return Skills.Status.done(""); }
             }
