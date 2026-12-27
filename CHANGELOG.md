@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.129
+
+- Een gevulde shulker in zijn tas telt niet meer als grondstof (white shulker box faalde met "niet genoeg ingrediënten").
+- Grote hoeveelheden cobbled deepslate (meer dan 2048) en cobblestone (meer dan 4096) komen achteraan de lijst, net als blue ice.
+
 ## 0.15.65.128
 
 - Veiligheid: onder 10 levens stopt hij met vechten, en onder 8 levens vlucht en eet hij ook als hij niet omhoog kan vliegen, zoals in de xp farm. Daar zakte hij tussen de guardians naar 2,7 levens zonder te eten.

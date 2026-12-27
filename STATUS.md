@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 10:45, 0.15.65.129
+
+- Veranderd: Gather.inventory slaat niet-lege shulkers over; huge() ook cobbled_deepslate >2048 en cobblestone >4096. Gezien op .128: chest klaar (3752), ~2300/uur, geen vastlopers; 44/97 soorten. Open: volle tas met bulkspullen gaat los in een gewone kist. Niet getest: .129.
+
 ## 2026-12-27 10:05, 0.15.65.128
 
 - Veranderd: Skills.Defend faalt onder 10 hp; Brain zet geen nieuwe Defend onder 10 hp; Flee ook zonder openUp onder 8 hp (taak- en guardpad). Gezien op .126: repareren in de xp farm, 16 naar 2,7 hp in 100 s tussen 4 guardians, niet gegeten. Nog in het spel testen: een reparatie bij lage levens. Niet getest: .128.
