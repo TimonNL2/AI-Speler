@@ -1111,7 +1111,14 @@ final class Resources {
             int n = Skills.count(c, Skills.item(item));
             return block.endsWith("_ore") && !oreItem(item, block) ? n + Skills.count(c, Skills.item(block)) + Skills.count(c, Skills.item(block.replace("minecraft:", "minecraft:deepslate_"))) : n;
         }
-        private Skills.Task shears; private int shearsTries;
+        /** Heeft dit blok een pickaxe nodig en heb ik er geen die het oplevert (Silk Touch op stone telt niet, zie Skills.bestTool)? */
+        static boolean noPick(Minecraft c, String block) {
+            var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(block));
+            var st = b.defaultBlockState();
+            if (!st.requiresCorrectToolForDrops() || !st.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) return false;
+            return Skills.bestTool(c, st) < 0;
+        }
+        private Skills.Task shears; private int shearsTries, pickTries;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
@@ -1161,6 +1168,15 @@ final class Resources {
                     if (shearsTries++ >= 4) return Skills.Status.fail("Mijn shears zijn op en ik kan geen nieuwe maken.");
                     Log.d("GRAVEN", "shears op: ik haal of craft nieuwe"); shears = Wide.needShears("leaves"); return Skills.Status.BUSY;
                 }
+            }
+            // Geen pickaxe waarmee dit blok iets oplevert (27-12: alleen nog een Silk Touch pickaxe, 3 rondes 0/768 stone): eerst een nieuwe.
+            if (craft == null && c.gui.screen() == null && System.currentTimeMillis() > craftWait && !DEEP.contains(block) && noPick(c, block)) {
+                if (pickTries++ >= 3) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert; maken lukte 3 keer niet.");
+                Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null;
+                craft = Kit.here(c, List.of("minecraft:iron_pickaxe", "minecraft:stone_pickaxe"));
+                if (craft == null && supply != null) craft = supply.apply("iron_pickaxe", 1);
+                if (craft == null) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert en ik kan er geen maken.");
+                Log.d("GEREEDSCHAP", "geen goede pickaxe voor " + block.replace("minecraft:", "") + ": eerst een nieuwe maken");
             }
             if (start < 0) { start = have(c); spent0 = Kit.spent; }
             int got = have(c) - start + (deepDiamond() ? Kit.spent - spent0 : 0);

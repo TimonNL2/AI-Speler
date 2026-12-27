@@ -56,7 +56,26 @@ final class Gather implements Skills.Task {
         var real = new LinkedHashMap<String, Integer>(want); real.keySet().removeIf(Gather::notMaterial); want = real;
         this.shulkers = shulkers; this.name = name; this.items = new ArrayList<>(want.entrySet()); laterFirst(this.items); this.memory = memory; this.dim = dim; this.say = say;
         this.orig.putAll(want);
+        skip.addAll(skipsFor(skipKey()));
+        if (!skip.isEmpty()) Log.d("GATHER", "overslaan (eerder door jou): " + skip);
         current = this;
+    }
+    /** Wat jij liet overslaan blijft overgeslagen, ook als de lijst opnieuw begint of het spel herstart (27-12: "sla stone over" was na
+     * een herstart van de lijst weer weg). Per lijst: naam + doelkist. Regels "sleutel<TAB>item" in aispeler/overslaan.txt. */
+    private String skipKey() { return (name + "|" + storeIn).toLowerCase(java.util.Locale.ROOT).replace('\t', ' '); }
+    private static java.nio.file.Path skipFile() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("overslaan.txt"); } catch (Throwable t) { return null; } }
+    private static Set<String> skipsFor(String key) {
+        var out = new HashSet<String>(); var f = skipFile();
+        try { if (f != null && java.nio.file.Files.exists(f)) for (var l : java.nio.file.Files.readAllLines(f)) { int i = l.indexOf('\t'); if (i > 0 && l.substring(0, i).equals(key)) out.add(l.substring(i + 1)); } } catch (Exception e) { Log.d("GATHER", "overslaan.txt lezen lukte niet: " + e); }
+        return out;
+    }
+    private static void saveSkip(String key, String item, boolean on) {
+        var f = skipFile(); if (f == null) return;
+        try {
+            var lines = java.nio.file.Files.exists(f) ? new ArrayList<>(java.nio.file.Files.readAllLines(f)) : new ArrayList<String>();
+            String line = key + "\t" + item; lines.remove(line); if (on) lines.add(line);
+            java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, lines);
+        } catch (Exception e) { Log.d("GATHER", "overslaan.txt schrijven lukte niet: " + e); }
     }
     /** De materialenlijst die nu loopt (of het laatst liep), voor de webinterface. */
     static volatile Gather current;
@@ -326,6 +345,9 @@ final class Gather implements Skills.Task {
     /** Overslaan aan/uit: hij haalt dit item niet (meer). */
     void setSkip(String item, boolean on) {
         if (on) skip.add(item); else { skip.remove(item); missing.remove(item); int i = indexOf(item); if (i >= 0 && i < idx && !revisit.contains(item)) revisit.add(item); }
+        saveSkip(skipKey(), item, on);
+        // Is dit het item waar ik nu mee bezig ben: daar meteen mee stoppen (27-12: na "sla stone over" ging het lopende stone gewoon door).
+        if (on && item.equals(batchItem) && batch != null) stuck = "overgeslagen door jou";
         Log.d("GATHER", "jij zette " + item + (on ? " op overslaan" : " weer aan"));
     }
     private int indexOf(String item) { for (int i = 0; i < items.size(); i++) if (items.get(i).getKey().equals(item)) return i; return -1; }

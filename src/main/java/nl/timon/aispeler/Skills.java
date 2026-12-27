@@ -2523,7 +2523,9 @@ final class Skills {
         private Status noWay(Minecraft c, Hands h) {
             Fly.stop(c, h); var me = c.player.blockPosition(); long now = System.currentTimeMillis();
             lost = lostCount(lost, lostAt == null ? 1e9 : Math.sqrt(lostAt.distSqr(me)), now - lostT); lostAt = me; lostT = now;
-            if (lost == 3 || lost == 6) {
+            // Onder de grond meteen naar boven (27-12: twee keer "geen vrije weg naar base1" uit de mijn; zelf 50 omhoog werkte wel).
+            boolean under = c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && !c.level.canSeeSky(me.above()) && DigOut.deep(c);
+            if (lost == 3 || lost == 6 || under && lost == 1) {
                 Log.d("UITGANG", lost + " keer geen vrije weg vanaf " + me.toShortString() + ": nu eerst uit het gat");
                 DigOut.retry(); out = c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && !c.level.canSeeSky(me.above()) ? DigOut.toSurface() : new DigOut();
                 legs = null; fly = null; next = null; planning = null; bumps = 0; replans = 0; noRoute = 0; return Status.BUSY;

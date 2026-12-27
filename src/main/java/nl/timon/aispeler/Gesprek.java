@@ -40,6 +40,7 @@ final class Gesprek {
         {"op":"andere_aanpak","wat":"andere plek"|"kom eruit"|"sla dit item over"}  (als hij zegt dat je vastzit of het anders moet doen)
 
         Regels:
+        - Richtingen: noord is -z, zuid is +z, oost is +x, west is -x. Noem bij een plek liever coördinaten dan een richting.
         - Zegt hij iets NIET te doen of iets over te slaan, doe het dan ook niet. "Laat X maar zitten" = haal_weg als X een opdracht is (ook in de wachtrij), of lijst met overslaan als X een item op de lopende lijst is.
         - "stop de materials in shulkers" of "stop ze in een kist" betekent ERIN DOEN, niet ophouden. Loopt er geen lijst, dan bedoelt hij: verzamel_materialen van de schematic waar het net over ging (de laatst ontvangen), met "shulkers":true en een "kist". Zelf lege shulkers uit een kist halen hoort daar nooit bij.
         - {"op":"stop"} nooit samen met een opdracht. "Stop de X lijst en doe Y" = opdracht Y met "in_plaats_van" als X nu loopt.
