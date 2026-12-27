@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.123
+
+- Deepslate farm: hij pakt eerst een halfvolle deepslate-shulker uit de kist en vult die aan, in plaats van voor elke lading een nieuwe shulker te gebruiken die maar een derde vol raakt.
+
 ## 0.15.65.122
 
 - Een lijst plant hij altijd vanaf je base, ook als je de opdracht ver weg geeft. Hij telt dan de kisten en de smelter daar mee.

@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 05:40, 0.15.65.123
+
+- Veranderd: Gather.partial + usable (bij noRecount ook een shulker met alleen lijstitems en 4+ vrije vakken), Quarry haalt vóór het wegleggen een halfvolle deepslate-shulker uit de doelkist. Gezien op .122: 3 uur zelfstandig, 6859 deepslate (~2300/uur), shulkers 336-338 elk 393-580. Open: shulkers mee de mijn in en daar vullen (grotere ladingen). Niet getest: .123.
+
 ## 2026-12-27 02:20, 0.15.65.122
 
 - Veranderd: Gather.base = memory.home(dim) als die er is; laterFirst zet huge() (blue ice >32, packed ice >288) achteraan. Gezien op .120: stone farm b 3 uur op blue ice (48k ice), 5 soorten erbij, 56 open; opnieuw gestart ver weg telde 0 kisten. Niet getest: .122.
