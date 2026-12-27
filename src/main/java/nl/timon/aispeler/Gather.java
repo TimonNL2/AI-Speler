@@ -1695,8 +1695,9 @@ final class Gather implements Skills.Task {
         Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
-        for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
-        for (var st : c.player.getInventory().getNonEquipmentItems()) {
+        // Farmen (noRecount): een halfvolle shulker die ik meenam om aan te vullen telt niet als klaar (27-12: 424 "al klaar", lading bleef liggen).
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st) && !(noRecount && partial(st, orig.keySet()))) mineAtStart.add(Skills.shulkerPrint(st));
+        if (!noRecount) for (var st : c.player.getInventory().getNonEquipmentItems()) {
             var cont = Skills.shulker(st) ? st.get(net.minecraft.core.component.DataComponents.CONTAINER) : null;
             if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> have.merge(Workbench.id(x), x.getCount(), Integer::sum));
         }
