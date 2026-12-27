@@ -725,14 +725,22 @@ public final class Brain {
         boolean surfacing = extra.peek() instanceof DigOut o && o.surfacing();
         if (dives == null) dives = new java.util.ArrayDeque<>();
         if (rescuing && !surfacing && plan != null && !paused && !waitingHelp && c.player != null && c.player.isUnderWater() && System.currentTimeMillis() - rescueT > 4000
-            && !DigOut.hopeless(c.player.blockPosition()) && Skills.Unstuck.headroom(c, c.player.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            && !DigOut.hopeless(c.player.blockPosition()) && Skills.Unstuck.headroom(c, c.player.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+            && !openWaterAbove(c, c.player.blockPosition())) {
             Log.d("UITGANG", "geen lucht boven mij, ik hak naar boven"); rescuing = false; hands.releaseAll(c); extra.push(DigOut.toSurface()); surfacing = true;
         }
         // Spullen ophalen na verdrinken: pas boven bij weinig lucht (27-12: 85 keer omhoog met 245 van 300 lucht, nooit bij de spullen).
         // Ook squids jagen gebeurt onder water (27-12: 607 keer omhoog met 234-256 van 300 lucht, 16 minuten, 0 ink sacs).
-        boolean fetchLoot = plan != null && !paused && current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).matches(".*(spullen|squid).*");
+        String curT = plan != null && !paused && current(c) != null ? current(c).titel().toLowerCase(java.util.Locale.ROOT) : "";
+        boolean squidHunt = curT.contains("squid"), fetchLoot = squidHunt || curT.contains("spullen");
         if (fetchLoot && !surfacing && c.player != null && c.player.isUnderWater() && plan != null && !paused && !waitingHelp) {
-            if (c.player.getAirSupply() < 100 || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
+            // Squids: eerder omhoog (150), want de weg naar boven kost ook lucht (27-12: tot -5 lucht, van 20 naar 13 levens).
+            if (c.player.getAirSupply() < (squidHunt ? 150 : 100) || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
+        } else
+        // Net boven: met mijn hoofd in de lucht blijven tot de lucht weer bijna vol is, pas dan weer naar beneden
+        // (27-12: na "buiten" binnen een seconde weer onder water, zonder adem te halen).
+        if (fetchLoot && rescuing && !surfacing && c.player != null && c.player.isInWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 20 && plan != null && !paused && !waitingHelp) {
+            hands.hold(c, Hands.Key.SPRING, true); return;
         } else
         if (!surfacing && plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
             && c.player != null && !c.player.isInLava() && (Skills.diver(c)
@@ -804,7 +812,7 @@ public final class Brain {
         } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
         // Bijna geen lucht: niet stoppen (dan hangt hij stil en verdrinkt, 27-12), maar zwemmen of naar boven hakken.
         if (p.isUnderWater() && p.getAirSupply() < 60) {
-            if (!(extra.peek() instanceof DigOut o && o.surfacing()) && Skills.Unstuck.headroom(c, p.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) { Log.d("VEILIG", "bijna geen lucht: naar boven hakken"); hands.releaseAll(c); extra.push(DigOut.toSurface()); }
+            if (!(extra.peek() instanceof DigOut o && o.surfacing()) && !openWaterAbove(c, p.blockPosition()) && Skills.Unstuck.headroom(c, p.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) { Log.d("VEILIG", "bijna geen lucht: naar boven hakken"); hands.releaseAll(c); extra.push(DigOut.toSurface()); }
             else if (!(extra.peek() instanceof DigOut)) hands.hold(c, Hands.Key.SPRING, true);
         }
         var screen = c.gui.screen();
@@ -1207,6 +1215,15 @@ public final class Brain {
     private long lastStorage; private int storageRepeats, homeTrips, compactTries;
     /** 9 van het eerste worden 1 van het tweede (vanilla 3x3-recepten). */
     private static final String[][] COMPACT = { {"minecraft:ice", "minecraft:packed_ice"}, {"minecraft:packed_ice", "minecraft:blue_ice"}, {"minecraft:iron_ingot", "minecraft:iron_block"}, {"minecraft:gold_ingot", "minecraft:gold_block"}, {"minecraft:redstone", "minecraft:redstone_block"}, {"minecraft:lapis_lazuli", "minecraft:lapis_block"}, {"minecraft:diamond", "minecraft:diamond_block"}, {"minecraft:emerald", "minecraft:emerald_block"}, {"minecraft:coal", "minecraft:coal_block"}, {"minecraft:slime_ball", "minecraft:slime_block"}, {"minecraft:copper_ingot", "minecraft:copper_block"}, {"minecraft:wheat", "minecraft:hay_block"}, {"minecraft:bone_meal", "minecraft:bone_block"} }; private long lastHomeTrip;
+    /** Boven mij alleen water tot aan de lucht (open water): dan gewoon recht omhoog zwemmen, niet hakken of langs een omweg. */
+    static boolean openWaterAbove(Minecraft c, net.minecraft.core.BlockPos p) {
+        for (int d = 1; d <= 24; d++) {
+            var q = p.above(d); var st = c.level.getBlockState(q);
+            if (st.isAir()) return true;
+            if (!st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) || !st.getCollisionShape(c.level, q).isEmpty()) return false;
+        }
+        return false;
+    }
     private java.util.ArrayDeque<Long> dives;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
