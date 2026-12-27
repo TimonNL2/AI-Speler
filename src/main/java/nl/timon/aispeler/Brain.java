@@ -1220,10 +1220,13 @@ public final class Brain {
         for (int d = 1; d <= 24; d++) {
             var q = p.above(d); var st = c.level.getBlockState(q);
             if (st.isAir()) return true;
-            if (!st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) || !st.getCollisionShape(c.level, q).isEmpty()) return false;
+            if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) && st.getCollisionShape(c.level, q).isEmpty()) continue;
+            // Iets dat geen heel blok is (lily pad, kelp-top): daar kom ik doorheen of langs (27-12: "geen lucht boven mij" terwijl recht omhoog vrij was).
+            return !st.isCollisionShapeFullBlock(c.level, q);
         }
         return false;
     }
+    private int tossN; private long tossT;
     private java.util.ArrayDeque<Long> dives;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
@@ -1241,7 +1244,9 @@ public final class Brain {
                 if (Gather.listed(id)) return false;
                 return Resources.Toss.rubble(st) || id.matches("minecraft:(cobblestone|cobbled_deepslate|dirt|gravel|netherrack|andesite|diorite|granite|tuff|stone|deepslate|calcite|smooth_basalt|dripstone_block|pointed_dripstone|rotten_flesh|spider_eye|poisonous_potato|cobblestone_slab|oak_fence|rail)");
             };
-            if (Resources.Toss.stacks(c, junk) > 1 && storageRepeats >= 2) { Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
+            // Hooguit 3 keer per 2 minuten (27-12: 5263 keer "geen ruimte om iets weg te gooien" in 9 minuten); daarna naar huis.
+            if (now - tossT > 120_000) tossN = 0;
+            if (Resources.Toss.stacks(c, junk) > 1 && storageRepeats >= 2 && tossN < 3) { tossN++; tossT = now; Log.d("OPSLAG", "geen plek en steeds vol: puin weggooien"); say.accept("Ik vind geen kist met plek. Ik gooi puin weg dat ik niet nodig heb."); extra.push(new Resources.Toss(6, junk)); return; }
             // Eerst compacter maken als de lijst dat wil (timon 26-12: "als hij de items alvast kan compacten dan moet hij dat doen"):
             // 9 stuks worden 1 blok, bv. ice → packed_ice → blue_ice. Alleen als het grotere blok zelf op de lijst staat.
             for (var pr : COMPACT) {
