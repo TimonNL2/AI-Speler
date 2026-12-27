@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.145
+
+- Puin weggooien als er geen kist met plek is: hooguit 3 keer per 2 minuten. Daarna vliegt hij naar huis.
+- Open water: een lily pad, kelp of iets anders dat geen heel blok is, telt niet als dak. Dan zwemt hij recht omhoog.
+- Niet-stapelbare items (lava buckets): een kleine portie legt hij toch eerst weg, zodat zijn tas niet vol blijft.
+
 ## 0.15.65.144
 
 - Squids: alleen gewone squids in open water (boven de squid alleen water tot de lucht), geen glow squids. Kan hij er niet heen, dan laat hij die squid.
