@@ -143,7 +143,9 @@ final class Quarry implements Skills.Task {
                 if (inChunk && me.getY() <= TOP + 1 && c.player.onGround()) { phase = 2; return Skills.Status.BUSY; }
                 // Nog onder de grond in een andere (oude) chunk: eerst naar boven (26-12: na een ondergelopen chunk dacht hij dat de
                 // oude schacht de nieuwe was, 898 keer "schacht staat bij").
-                if (!inChunk && me.getY() < 40 && DigOut.deep(c)) { Log.d("MIJN", "nog onder de grond buiten de chunk: eerst naar boven"); sub = DigOut.toSurface(); return Skills.Status.BUSY; }
+                // Maar niet in mijn eigen schacht (27-12: schacht net buiten de chunk, 214 keer omhoog en weer omlaag in 77 minuten).
+                boolean atShaft = sx != Integer.MIN_VALUE && Math.abs(me.getX() - sx) <= 2 && Math.abs(me.getZ() - sz) <= 2;
+                if (!inChunk && !atShaft && me.getY() < 40 && DigOut.deep(c)) { Log.d("MIJN", "nog onder de grond buiten de chunk: eerst naar boven"); sub = DigOut.toSurface(); return Skills.Status.BUSY; }
                 // Hang of val ik al boven een open kolom (gezien 26-12: in de eigen schacht gevallen, dan "Hier land ik niet" 2x per seconde)? Dan gewoon omlaag.
                 if (!c.player.onGround() && me.getX() >> 4 == cx && me.getZ() >> 4 == cz && !bad.contains(((long) me.getX() << 32) | (me.getZ() & 0xffffffffL)) && (sx == Integer.MIN_VALUE || Math.abs(me.getX() - sx) <= 1 && Math.abs(me.getZ() - sz) <= 1 || !Skills.Fly.flying(c))) {
                     int b0 = airBottom(c, me.getX(), me.getZ(), me.getY());
