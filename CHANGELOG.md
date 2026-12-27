@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.135
+
+- Vluchten onder de grond: in een grot vlucht hij langs de weg naar boven naar buiten. Kan hij niet vliegen, dan loopt hij weg van de mobs, in plaats van stil te blijven hangen terwijl een skeleton op hem schiet.
+
 ## 0.15.65.134
 
 - "zet shulker <n> in kist <naam>" mag nu ook in een doelkist die je zelf noemt, zoals "stone farm".

@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 13:30, 0.15.65.135
+
+- Veranderd: Skills.Flee: onder de grond eerst DigOut.toSurface, zonder vliegruimte tot 3 keer lopend weg (Walk). Gezien op .134: creeper en skeleton in een grot, naar 2-3,6 hp, bleef hangen; spel gesloten. Ook gezien: stone afgraven gaf 0 (3 rondes van 0/768), oorzaak onbekend. Open: stone uit een eigen groeve in plaats van grotten. Niet getest: .135.
+
 ## 2026-12-27 13:00, 0.15.65.134
 
 - Veranderd: Plan.Leg shulker#<n> zet activeTarget op de genoemde kist. Gezien op .133: "zet shulker 286 in kist stone farm" geweigerd door de bescherming. Niet getest: .134.
