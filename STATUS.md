@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 15:10, 0.15.65.139
+
+- Veranderd: Gather.halfFull voor labelChestWithRoom en looseChest. Gezien op .138: alle "stone farm"-kisten vol; na de ene helft koos hij de andere helft van dezelfde kist. Open: al weggelegde lege white_shulker_box telt hij niet mee (plan zegt nog 48); bij alle doelkisten vol niet 101 klikken per ronde maar melden en een kist bijzetten. Niet getest: .139.
+
 ## 2026-12-27 15:00, 0.15.65.138
 
 - Veranderd: Gather kiest voor losse shulker_box-items een nieuwe kist als de vorige vol is (seenFull of geen vrije plek), ook na een mislukte ronde. Gezien op .137: white_shulker_box 22/48, daarna 3x geen voortgang bij een volle "stone farm"-kist. Getest op .137: overslaan blijft na herstart. Open: ophalen vliegt 300 blokken voor 2 ores (bij een kist met een wither). Niet getest: .138.

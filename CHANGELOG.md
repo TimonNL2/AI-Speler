@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.139
+
+- Doelkist kiezen: is de ene helft van een dubbele kist vol, dan slaat hij de andere helft ook over.
+
 ## 0.15.65.138
 
 - Shulkers als materiaal (los in de doelkist): is die kist vol, dan kiest hij een andere kist met hetzelfde label.
