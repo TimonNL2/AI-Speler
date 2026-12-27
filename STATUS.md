@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 06:30, 0.15.65.124
+
+- Veranderd: Gather start telt bij noRecount de inhoud van shulkers in de tas niet als binnen, en een halfvolle lijstshulker komt niet in mineAtStart. Gezien op .123: "Al klaar: 424", 72 rondes niets weggelegd, terug naar .122. Niet getest: .124.
+
 ## 2026-12-27 05:40, 0.15.65.123
 
 - Veranderd: Gather.partial + usable (bij noRecount ook een shulker met alleen lijstitems en 4+ vrije vakken), Quarry haalt vóór het wegleggen een halfvolle deepslate-shulker uit de doelkist. Gezien op .122: 3 uur zelfstandig, 6859 deepslate (~2300/uur), shulkers 336-338 elk 393-580. Open: shulkers mee de mijn in en daar vullen (grotere ladingen). Niet getest: .123.

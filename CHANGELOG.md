@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.124
+
+- Deepslate farm: de halfvolle shulker die hij meeneemt om aan te vullen, telt niet meer als "al klaar". In .123 bleef de lading daardoor in zijn tas liggen.
+
 ## 0.15.65.123
 
 - Deepslate farm: hij pakt eerst een halfvolle deepslate-shulker uit de kist en vult die aan, in plaats van voor elke lading een nieuwe shulker te gebruiken die maar een derde vol raakt.
