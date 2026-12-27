@@ -78,7 +78,10 @@ final class Gather implements Skills.Task {
         list.sort(Comparator.comparingInt(e -> now - FAILED.getOrDefault(e.getKey(), 0L) < 30 * 60_000 ? 1 : 0)); // stabiel: verder dezelfde volgorde
         // Wat (meestal) uit de nether komt pas na de overworld-items: dan één netherreis voor alles samen.
         list.sort(Comparator.comparingInt(e -> netherish(e.getKey()) ? 1 : 0));
+        // Wat enorm veel hakken kost (blue ice = 81 ice per stuk) helemaal achteraan, zodat de rest niet wacht (27-12: 3 uur blue ice, alles stond stil).
+        list.sort(Comparator.comparingInt(e -> huge(e.getKey(), e.getValue()) ? 1 : 0));
     }
+    static boolean huge(String id, int n) { return id.equals("minecraft:blue_ice") && n > 32 || id.equals("minecraft:packed_ice") && n > 288; }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
@@ -1686,7 +1689,10 @@ final class Gather implements Skills.Task {
             + " kisten die ik ken: " + chests + ". Nog te craften, smelten of zagen (of niet gevonden): " + todo + ".");
     }
     private void start(Minecraft c) {
-        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:bow"))) recipes = noBow(recipes); base = c.player.blockPosition(); Skills.Open.forget();
+        recipes = Recipes.all(c); if (items.stream().noneMatch(e -> e.getKey().equals("minecraft:bow"))) recipes = noBow(recipes); base = c.player.blockPosition();
+        // Altijd vanaf huis plannen, waar je de opdracht ook geeft (27-12: opnieuw gestart 3000 blokken weg, toen telde hij geen enkele kist van de base mee).
+        { var hm = memory.home(dim); if (hm != null) base = new BlockPos(hm.x(), hm.y(), hm.z()); }
+        Skills.Open.forget();
         // Wat al in shulkers in je inventaris zit (bv. wither roses), telt als binnen: die shulkers laat hij met rust.
         var have = new HashMap<String, Integer>();
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st)) mineAtStart.add(Skills.shulkerPrint(st));
