@@ -35,7 +35,9 @@ final class Squids {
 
     /** Squids in de buurt slaan tot ik genoeg ink sacs heb. */
     static final class Hunt implements Skills.Task {
-        final String item; final int want; private int start = -1, ticks, idle, kills; private Entity target; private Skills.Task sub; private BlockPos lastAt;
+        final String item; final int want; private int start = -1, ticks, idle, kills, chase; private Entity target; private Skills.Task sub; private BlockPos lastAt;
+        /** Squids die ik 30 s achterna zat zonder ze te raken: laten (27-12: minutenlang op en neer achter dezelfde squid). */
+        private final java.util.Set<Integer> giveUp = new java.util.HashSet<>();
         Hunt(String item, int want) { this.item = item; this.want = want; }
         public String titel() { return "Squids zoeken voor ink sacs (" + got() + "/" + want + ")"; }
         private int got() { return start < 0 ? 0 : Math.max(0, Skills.count(Minecraft.getInstance(), Skills.item(item)) - start); }
@@ -66,14 +68,15 @@ final class Squids {
                 }
                 target = null; double bd = 1e9;
                 for (var e : c.level.entitiesForRendering()) {
-                    if (!squid(e) || Resources.nearBases(e.blockPosition(), 150)) continue;
+                    if (!squid(e) || giveUp.contains(e.getId()) || Resources.nearBases(e.blockPosition(), 150)) continue;
                     double d = e.distanceToSqr(p);
                     if (d < 48 * 48 && d < bd) { bd = d; target = e; }
                 }
                 if (target == null) { if (++idle > 60) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen squids hier."); return Skills.Status.BUSY; }
-                idle = 0;
+                idle = 0; chase = 0;
                 Log.d("SQUID", "squid bij " + target.blockPosition().toShortString() + " (" + (int) Math.sqrt(bd) + " blokken)");
             }
+            if (++chase > 20 * 30) { Log.d("SQUID", "squid na 30 s niet geraakt, ik laat hem"); giveUp.add(target.getId()); target = null; sub = null; Skills.Walk.stop(c, h); Skills.Fly.stop(c, h); return Skills.Status.BUSY; }
             double d = target.distanceTo(p);
             if (d > 3.2) {
                 if (ticks % 40 == 0 || sub == null) { var at = target.blockPosition(); sub = new Skills.Go(at, "naar de squid"); }

@@ -723,12 +723,14 @@ public final class Brain {
         // Al 4 s omhoog zwemmen zonder lucht: er zit een plafond boven mij (gezien 24-12: 2 minuten tegen het dak van een grot geduwd).
         // Dan hakken: de redder laat de weg naar boven zijn gang gaan.
         boolean surfacing = extra.peek() instanceof DigOut o && o.surfacing();
+        if (dives == null) dives = new java.util.ArrayDeque<>();
         if (rescuing && !surfacing && plan != null && !paused && !waitingHelp && c.player != null && c.player.isUnderWater() && System.currentTimeMillis() - rescueT > 4000
             && !DigOut.hopeless(c.player.blockPosition()) && Skills.Unstuck.headroom(c, c.player.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
             Log.d("UITGANG", "geen lucht boven mij, ik hak naar boven"); rescuing = false; hands.releaseAll(c); extra.push(DigOut.toSurface()); surfacing = true;
         }
         // Spullen ophalen na verdrinken: pas boven bij weinig lucht (27-12: 85 keer omhoog met 245 van 300 lucht, nooit bij de spullen).
-        boolean fetchLoot = plan != null && !paused && current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("spullen");
+        // Ook squids jagen gebeurt onder water (27-12: 607 keer omhoog met 234-256 van 300 lucht, 16 minuten, 0 ink sacs).
+        boolean fetchLoot = plan != null && !paused && current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).matches(".*(spullen|squid).*");
         if (fetchLoot && !surfacing && c.player != null && c.player.isUnderWater() && plan != null && !paused && !waitingHelp) {
             if (c.player.getAirSupply() < 100 || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
         } else
@@ -737,6 +739,9 @@ public final class Brain {
                 ? (c.player.isUnderWater() || rescuing) && needAir(c.player.getAirSupply(), c.player.getMaxAirSupply(), c.player.getHealth(), rescuing, true)
                 : c.player.isUnderWater() && c.player.getAirSupply() < c.player.getMaxAirSupply() - 40)) {
             boolean was = rescuing; rescuing = true; if (!was) rescueT = System.currentTimeMillis();
+            // Steeds weer onder water (op en neer): deze stap opgeven in plaats van eindeloos door te gaan (27-12: 607 keer in 16 minuten).
+            if (!was) { long nw = System.currentTimeMillis(); dives.addLast(nw); while (!dives.isEmpty() && nw - dives.peekFirst() > 60_000) dives.pollFirst();
+                if (dives.size() >= 10) { dives.clear(); var cur = current(c); Log.d("VEILIG", "10 keer onder water in een minuut: deze stap laat ik" + (cur == null ? "" : " (" + cur.titel() + ")")); if (cur != null) cur.unstick("steeds onder water"); } }
             if (!was) hands.releaseAll(c);
             // Met mijn hoofd boven water en vliegend: daar blijven hangen tot de lucht vol is.
             if (!c.player.isUnderWater() && Skills.Fly.flying(c)) { hands.hold(c, Hands.Key.SPRING, false); return; } if (!was) Log.d("VEILIG", "onder water tijdens een taak: ik zwem omhoog");
@@ -1202,6 +1207,7 @@ public final class Brain {
     private long lastStorage; private int storageRepeats, homeTrips, compactTries;
     /** 9 van het eerste worden 1 van het tweede (vanilla 3x3-recepten). */
     private static final String[][] COMPACT = { {"minecraft:ice", "minecraft:packed_ice"}, {"minecraft:packed_ice", "minecraft:blue_ice"}, {"minecraft:iron_ingot", "minecraft:iron_block"}, {"minecraft:gold_ingot", "minecraft:gold_block"}, {"minecraft:redstone", "minecraft:redstone_block"}, {"minecraft:lapis_lazuli", "minecraft:lapis_block"}, {"minecraft:diamond", "minecraft:diamond_block"}, {"minecraft:emerald", "minecraft:emerald_block"}, {"minecraft:coal", "minecraft:coal_block"}, {"minecraft:slime_ball", "minecraft:slime_block"}, {"minecraft:copper_ingot", "minecraft:copper_block"}, {"minecraft:wheat", "minecraft:hay_block"}, {"minecraft:bone_meal", "minecraft:bone_block"} }; private long lastHomeTrip;
+    private java.util.ArrayDeque<Long> dives;
     private void storage(Minecraft c) {
         hands.releaseAll(c);
         // Kort na elkaar weer vol en niets weg te leggen (gezien 25-12: "Geen kist met ruimte binnen 200 blokken" 10x per seconde,
