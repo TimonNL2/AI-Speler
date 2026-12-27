@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 11:45, 0.15.65.130
+
+- Veranderd: Brain.respawn (DeathScreen: na 3 s de Respawn-knop klikken via Hands.clickScreen; daarna Plan.Terughalen = reizen naar de doodsplek en oprapen). Gezien op .129: verdronken bij stone hakken onder water (lucht op, 9 hp, geen eten; noodstops van buitenaf onderbraken het omhoog hakken). Open: onder water niet hakken zonder weg naar lucht, eerder bovenkomen, niet werken onder 14 hp zonder eten, schade bij repareren in de xp farm. Niet getest: .130.
+
 ## 2026-12-27 10:45, 0.15.65.129
 
 - Veranderd: Gather.inventory slaat niet-lege shulkers over; huge() ook cobbled_deepslate >2048 en cobblestone >4096. Gezien op .128: chest klaar (3752), ~2300/uur, geen vastlopers; 44/97 soorten. Open: volle tas met bulkspullen gaat los in een gewone kist. Niet getest: .129.

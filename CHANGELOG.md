@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.130
+
+- Na doodgaan klikt hij na 3 seconden zelf op Respawn (met de muis in het scherm) en gaat hij eerst zijn spullen ophalen waar hij stierf.
+
 ## 0.15.65.129
 
 - Een gevulde shulker in zijn tas telt niet meer als grondstof (white shulker box faalde met "niet genoeg ingrediënten").
