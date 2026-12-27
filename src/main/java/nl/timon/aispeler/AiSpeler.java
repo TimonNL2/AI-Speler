@@ -1203,6 +1203,9 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+|cobweb\\s+)?(?:(?:op|bij)\\s+)?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
+            if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("trek (?:je |jouw |de )?(?:armor|gear|harnas|uitrusting)(?: weer)? aan")) {
+                start(c, new Plan(List.of(new Plan.Aantrekken()), "", null)); return true;
+            }
             // "haal je spullen op": naar de plek waar ik het laatst doodging (die onthoudt het spel zelf).
             if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("haal (?:je|jouw) spullen (?:weer )?op|(?:je|jouw) spullen ophalen")) {
                 var gp = c.player.getLastDeathLocation();

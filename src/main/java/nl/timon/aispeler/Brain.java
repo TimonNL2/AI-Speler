@@ -2426,7 +2426,9 @@ public final class Brain {
                 // In water drijven ze weg: rondom en op een paar hoogtes oprapen.
                 for (var q : List.of(at, at.above(), at.below(), at.above(3), at.offset(4, 0, 0), at.offset(-4, 0, 0), at.offset(0, 0, 4), at.offset(0, 0, -4), at.above(6)))
                     steps.add(new Skills.Optional(new Skills.PickUp(q), "Spullen oprapen"));
+                steps.add(new Skills.Optional(new Gear.Wear(), "Armor aantrekken")); // daarna meteen weer aan (27-12: het model maakte "druk op 1, 2, 3, 4")
                 yield new Skills.Seq(steps); }
+            case Plan.Aantrekken a -> new Gear.Wear();
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())

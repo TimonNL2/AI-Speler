@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, TestOpruimen, Terughalen, Farm, Verplaats {
+    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, TestOpruimen, Terughalen, Aantrekken, Farm, Verplaats {
         String titel();
         default boolean risico() { return false; }
     }
@@ -416,6 +416,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** "ruim de testkisten op": losse spullen uit mijn testkisten in shulkers in kist "test spullen", lege testkisten weg (timon 26-12). */
     /** Na doodgaan: mijn spullen ophalen waar ik stierf. */
     record Terughalen(Pos plek) implements Step { public String titel() { return "Mijn spullen ophalen bij " + plek; } }
+    record Aantrekken() implements Step { public String titel() { return "Armor aantrekken"; } }
     record TestOpruimen() implements Step { public String titel() { return "Testkisten opruimen in kist test spullen"; } }
     record BaseOpruimen(List<String> ids) implements Step {
         public String titel() { return "Mijn shulkers bij de base opruimen"; }
