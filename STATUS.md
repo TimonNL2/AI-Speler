@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 14:45, 0.15.65.137
+
+- Veranderd: Brain.storage gaat ver van huis meteen naar huis; storeLabel weigert kisten verder dan 64 van huis. Gezien op .136: 7 keer weggelegd in vreemde kisten tot vlak bij een wither, crafter 0/352 in 40 min (tas vol oak_log, porties 88, 44, 1). Getest op .136: pickaxe maken werkt. Open: porties plannen op vrije plekken, ophalen opnieuw proberen bij huis. Niet getest: .137.
+
 ## 2026-12-27 14:00, 0.15.65.136
 
 - Veranderd: Resources.Dig.noPick + pickaxe maken; Gather skip bewaard in overslaan.txt en stopt batchItem; FlyRoute.noWay onder de grond meteen DigOut.toSurface; richtingen in Gesprek- en Coach-prompt. Getest op .135: vluchten lopend weg werkte; oorzaak 0/768 stone was alleen een Silk Touch pickaxe. Niet getest: .136. Open: creepers op afstand houden tijdens reizen, "farm N cobblestone" telt de inventaris mee.
