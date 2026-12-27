@@ -81,7 +81,7 @@ final class Gather implements Skills.Task {
         // Wat enorm veel hakken kost (blue ice = 81 ice per stuk) helemaal achteraan, zodat de rest niet wacht (27-12: 3 uur blue ice, alles stond stil).
         list.sort(Comparator.comparingInt(e -> huge(e.getKey(), e.getValue()) ? 1 : 0));
     }
-    static boolean huge(String id, int n) { return id.equals("minecraft:blue_ice") && n > 32 || id.equals("minecraft:packed_ice") && n > 288; }
+    static boolean huge(String id, int n) { return id.equals("minecraft:blue_ice") && n > 32 || id.equals("minecraft:packed_ice") && n > 288 || id.equals("minecraft:cobbled_deepslate") && n > 2048 || id.equals("minecraft:cobblestone") && n > 4096; }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
     java.util.function.Supplier<Skills.Task> clearInv;
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
@@ -382,7 +382,7 @@ final class Gather implements Skills.Task {
     }
     private Map<String, Integer> inventory(Minecraft c) {
         var m = new HashMap<String, Integer>();
-        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && !Owned.enchanted(s)) m.merge(Workbench.id(s), s.getCount(), Integer::sum); // nooit iets met enchants opmaken
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && !Owned.enchanted(s) && !(Skills.shulker(s) && !empty(s))) m.merge(Workbench.id(s), s.getCount(), Integer::sum); // nooit iets met enchants opmaken; een gevulde shulker is geen grondstof (27-12: white shulker boxes "niet genoeg ingrediënten")
         return m;
     }
     private int invTotal(Minecraft c) { int n = 0; for (var s : c.player.getInventory().getNonEquipmentItems()) n += s.getCount(); return n; }
