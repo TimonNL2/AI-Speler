@@ -859,7 +859,8 @@ final class Gather implements Skills.Task {
         // Past alleen een klein deel omdat er iets ontbreekt dat ik zelf kan halen (hout voor sticks): eerst dat halen, dan de
         // rest in één keer (gezien 25-12: item frames per stuk, met voor elke frame een netherreis voor 1 leather).
         int fitN = n; var fitPlan = plan;
-        if (n > 0 && n < rest && n <= Math.max(1, rest / 2)) {
+        // Niet stapelbaar (lava buckets): dan toch eerst wegleggen wat er is, anders blijft de tas vol (27-12: 17 buckets bij me, 2 vrij).
+        if (n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
             var full = planFor(c, item, rest, needChest, have);
             if (!full.missing().isEmpty() && toObtain(full, obtainTries.keySet()).keySet().stream().anyMatch(k -> obtainTries.getOrDefault(k, 0) == 0)) {
                 Log.d("GATHER", "item " + item + ": portie " + n + " van " + rest + " is te klein, eerst zelf halen: " + Log.items(full.missing()));
