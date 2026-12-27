@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.146
+
+- Netherite gear: hij maakt 1 netherite upgrade template meer dan hij nodig heeft, zodat er altijd 1 overblijft om de volgende keer weer bij te maken.
+
 ## 0.15.65.145
 
 - Puin weggooien als er geen kist met plek is: hooguit 3 keer per 2 minuten. Daarna vliegt hij naar huis.

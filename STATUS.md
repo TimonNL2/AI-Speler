@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 21:05, 0.15.65.146
+
+- Veranderd: GearSet dupliceert templates tot todo+1. timon (20:59): de bot mag zijn diamonds voor zijn eigen gear gebruiken, zolang hij minstens 1 template overhoudt. De gear-opdracht pakte 41 diamonds en 1 template uit base-kisten. Niet getest: .146.
+
 ## 2026-12-27 20:30, 0.15.65.145
 
 - Veranderd: Brain tossN-limiet; openWaterAbove laat niet-volle blokken door; Gather "portie te klein" niet voor niet-stapelbare items. Gezien op .144: 5263x Toss mislukt in 9 min; squids: lucht 55 doordat DigOut een omweg koos terwijl recht omhoog vrij was; 17 lava buckets in de tas met 2 vrije vakken. Getest op .144: overslaan stopt de grondstof-stap, zand van overgeslagen concrete weggelegd. Open: obsidian zoekt lava aan de oppervlakte terwijl hij een lavameer kent; geen kist met plek: zelf een kist in de rij zetten; schep op. Niet getest: .145.
