@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.131
+
+- Nieuw: "@ai haal je spullen op" gaat naar de plek waar hij het laatst doodging en raapt rondom op, ook op een paar hoogtes (in water drijven ze weg).
+- Bij het ophalen van zijn spullen onder water zwemt hij pas omhoog onder 100 lucht (eerder ging hij al bij 245 van 300 omhoog en kwam hij er nooit bij).
+- Bijna geen lucht meer: geen noodstop meer (dan verdronk hij stilstaand), maar omhoog zwemmen of naar boven hakken. Hij gaat ook eerder boven als hij weinig levens heeft.
+
 ## 0.15.65.130
 
 - Na doodgaan klikt hij na 3 seconden zelf op Respawn (met de muis in het scherm) en gaat hij eerst zijn spullen ophalen waar hij stierf.

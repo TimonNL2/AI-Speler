@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 12:00, 0.15.65.131
+
+- Veranderd: chat "haal je spullen op" (getLastDeathLocation), Terughalen raapt op 9 plekken op, lucht-grens bij taak met "spullen" = 100, noodstop bij lucht < 60 wordt DigOut/zwemmen, needAir duiker 1/2 of 14 hp. Gezien op .130: Respawn zelf geklikt (werkt), daarna 85 keer omhoog gezwommen met 245/300 lucht, spullen niet bereikt. Niet getest: .131.
+
 ## 2026-12-27 11:45, 0.15.65.130
 
 - Veranderd: Brain.respawn (DeathScreen: na 3 s de Respawn-knop klikken via Hands.clickScreen; daarna Plan.Terughalen = reizen naar de doodsplek en oprapen). Gezien op .129: verdronken bij stone hakken onder water (lucht op, 9 hp, geen eten; noodstops van buitenaf onderbraken het omhoog hakken). Open: onder water niet hakken zonder weg naar lucht, eerder bovenkomen, niet werken onder 14 hp zonder eten, schade bij repareren in de xp farm. Niet getest: .130.
