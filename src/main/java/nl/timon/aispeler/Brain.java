@@ -2125,6 +2125,8 @@ public final class Brain {
                 // Eén shulker op ID terug in een kist: de kist met coördinaten, anders de kist waar hij het laatst lag, anders opslag.
                 String sid = l.item().substring(8);
                 var pos = l.plek() == null ? null : Plan.coords(l.plek());
+                // Jij noemt de kist: die mag dan, ook als het een doelkist is (27-12: "niet in beschermde kist stone farm").
+                if (l.plek() != null && pos == null) activeTarget = l.plek().strip().toLowerCase(java.util.Locale.ROOT);
                 BlockPos box = pos != null ? new BlockPos(pos.x(), pos.y(), pos.z()) : l.plek() != null ? chestNear(c, l.plek()) : null; // ook een kist op naam (test11)
                 var recNow = memory.shulkers().get(sid);
                 // Ligt hij in een andere kist en heb ik hem niet bij me: eerst daar uit halen (gezien 25-12: 9 keer met lege handen proberen).
