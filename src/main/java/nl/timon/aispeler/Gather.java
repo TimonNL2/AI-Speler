@@ -361,7 +361,8 @@ final class Gather implements Skills.Task {
         if (on) skip.add(item); else { skip.remove(item); missing.remove(item); int i = indexOf(item); if (i >= 0 && i < idx && !revisit.contains(item)) revisit.add(item); }
         saveSkip(skipKey(), item, on);
         // Is dit het item waar ik nu mee bezig ben: daar meteen mee stoppen (27-12: na "sla stone over" ging het lopende stone gewoon door).
-        if (on && item.equals(batchItem) && batch != null) stuck = "overgeslagen door jou";
+        // Ook als de stap een grondstof voor dit item haalt (27-12: na "sla gray_concrete over" ging hij gewoon door met ink sacs).
+        if (on && batch != null && (item.equals(batchItem) || idx < items.size() && items.get(idx).getKey().equals(item))) stuck = "overgeslagen door jou";
         Log.d("GATHER", "jij zette " + item + (on ? " op overslaan" : " weer aan"));
     }
     private int indexOf(String item) { for (int i = 0; i < items.size(); i++) if (items.get(i).getKey().equals(item)) return i; return -1; }

@@ -56,7 +56,11 @@ final class Squids {
                     // Onderweg: is de squid al dichtbij, dan meteen slaan.
                     if (target != null && target.isAlive() && target.distanceTo(p) < 3.5) { sub = null; Skills.Walk.stop(c, h); Skills.Fly.stop(c, h); }
                     else return s;
-                } else sub = null;
+                } else {
+                    // Er niet heen gekomen: deze squid laten, niet steeds opnieuw proberen.
+                    if (s.state() == Skills.State.MISLUKT && target != null) { Log.d("SQUID", "geen weg naar de squid: die laat ik"); giveUp.add(target.getId()); target = null; }
+                    sub = null;
+                }
             }
             if (target == null || !target.isAlive() || target.distanceTo(p) > 64) {
                 if (target != null && !target.isAlive()) {
@@ -68,7 +72,11 @@ final class Squids {
                 }
                 target = null; double bd = 1e9;
                 for (var e : c.level.entitiesForRendering()) {
+                    // Alleen gewone squids (glow squids geven geen ink sac) in open water: boven hem alleen water tot de lucht
+                    // (27-12: 2,5 min naar squids in een grot onder de rivierbodem gedoken, 19x geen vrije weg, lucht tot 50).
                     if (!squid(e) || giveUp.contains(e.getId()) || Resources.nearBases(e.blockPosition(), 150)) continue;
+                    if (item.equals("minecraft:ink_sac") && BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals("glow_squid")) continue;
+                    if (!Brain.openWaterAbove(c, e.blockPosition())) continue;
                     double d = e.distanceToSqr(p);
                     if (d < 48 * 48 && d < bd) { bd = d; target = e; }
                 }
