@@ -3669,7 +3669,9 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++t > 20 * 120) return end(c, h, true);
-            if (t == 1) { h.releaseAll(c); fromY = p.getY(); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs"); }
+            if (t == 1) { h.releaseAll(c); fromY = p.getY(); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs");
+                // In een grot (27-12: creeper, daarna stil hangen terwijl een skeleton schoot): langs de weg naar boven naar buiten.
+                else if (DigOut.deep(c)) { up = DigOut.toSurface(); Log.d("VEILIG", "vluchten uit de grot: naar boven"); } }
             if (up != null) {
                 if (up.tick(c, h).state() == State.BEZIG && ++upT < 20 * 15) return Status.BUSY;
                 up = null; upT = 0; Fly.stop(c, h); high = high || p.getY() - fromY > 8;
@@ -3678,6 +3680,8 @@ final class Skills {
             var near = threats(c, high ? 6 : 10);
             if (!near.isEmpty()) {
                 if (Fly.canFly(c) && moves++ < 3 && Unstuck.headroom(c, p.blockPosition()) >= 3) { h.hold(c, Hands.Key.GEBRUIK, false); eat = null; var q = away(c, near); up = FlyRoute.of(c, q, "Weg van de mobs"); Log.d("VEILIG", "nog " + near.size() + " mobs dichtbij, verder weg naar " + q.toShortString()); return Status.BUSY; }
+                // Geen ruimte om te vliegen: lopend weg van de mobs, hooguit drie keer.
+                if (moves++ < 3) { h.hold(c, Hands.Key.GEBRUIK, false); eat = null; var q = away(c, near); var w = new Walk(new BlockPos(q.getX(), p.getBlockY(), q.getZ()), 2.0, null); w.quick = true; up = w; Log.d("VEILIG", "geen ruimte om te vliegen: lopend weg naar " + q.toShortString()); return Status.BUSY; }
                 if (!threats(c, high ? 3 : 6).isEmpty()) return end(c, h, false);
             }
             if (eat != null) { if (eat.tick(c, h).state() == State.BEZIG) return Status.BUSY; eat = null; }
