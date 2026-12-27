@@ -360,7 +360,7 @@ public final class Brain {
      * lucht of 5 hartjes (timon 24-12: voor clay mag hij het water in). Eenmaal onderweg: tot de lucht weer vol is. */
     static boolean needAir(int air, int max, float health, boolean rescuing, boolean diver) {
         if (rescuing) return air < max - 10;
-        return diver ? air < max * 2 / 5 || health <= 10 && air < max - 40 : air < max * 3 / 4;
+        return diver ? air < max / 2 || health <= 14 && air < max - 40 : air < max * 3 / 4; // 27-12: verdronken met 2/5 als grens en 9 levens
     }
     private boolean lifeguard(Minecraft c) {
         var p = c.player;
@@ -716,6 +716,11 @@ public final class Brain {
             && !DigOut.hopeless(c.player.blockPosition()) && Skills.Unstuck.headroom(c, c.player.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
             Log.d("UITGANG", "geen lucht boven mij, ik hak naar boven"); rescuing = false; hands.releaseAll(c); extra.push(DigOut.toSurface()); surfacing = true;
         }
+        // Spullen ophalen na verdrinken: pas boven bij weinig lucht (27-12: 85 keer omhoog met 245 van 300 lucht, nooit bij de spullen).
+        boolean fetchLoot = current(c) != null && current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("spullen");
+        if (fetchLoot && !surfacing && c.player != null && c.player.isUnderWater() && plan != null && !paused && !waitingHelp) {
+            if (c.player.getAirSupply() < 100 || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
+        } else
         if (!surfacing && plan != null && !paused && !waitingHelp && current(c) != null && !current(c).titel().toLowerCase(java.util.Locale.ROOT).contains("water")
             && c.player != null && !c.player.isInLava() && (Skills.diver(c)
                 ? (c.player.isUnderWater() || rescuing) && needAir(c.player.getAirSupply(), c.player.getMaxAirSupply(), c.player.getHealth(), rescuing, true)
@@ -781,7 +786,11 @@ public final class Brain {
             } else if (onlyBurning(c) && now - burnSince < 30_000) burnHealth = p.getHealth(); // geen reden om te stoppen; bij weinig levens vlucht ik al
             else if (now - burnSince > 10_000 || p.getHealth() < burnHealth - 4) { burnSince = 0; stop("Noodstop: ik blijf branden" + hazard(c) + "."); return; }
         } else if (burnSince != 0 && System.currentTimeMillis() - burnSince > 1500) { Log.d("VEILIG", "brand is uit, ik ga door"); burnSince = 0; }
-        if (p.isUnderWater() && p.getAirSupply() < 60) { stop("Noodstop: bijna geen lucht meer."); return; }
+        // Bijna geen lucht: niet stoppen (dan hangt hij stil en verdrinkt, 27-12), maar zwemmen of naar boven hakken.
+        if (p.isUnderWater() && p.getAirSupply() < 60) {
+            if (!(extra.peek() instanceof DigOut o && o.surfacing()) && Skills.Unstuck.headroom(c, p.blockPosition()) < 6 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) { Log.d("VEILIG", "bijna geen lucht: naar boven hakken"); hands.releaseAll(c); extra.push(DigOut.toSurface()); }
+            else if (!(extra.peek() instanceof DigOut)) hands.hold(c, Hands.Key.SPRING, true);
+        }
         var screen = c.gui.screen();
         // Alleen zonder open menu: anders telt typen in de chat als overnemen.
         if (screen != null) hands.settle();
@@ -2401,7 +2410,11 @@ public final class Brain {
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.TestOpruimen o -> tidyTests(c);
             case Plan.Terughalen t -> { var at = new BlockPos(t.plek().x(), t.plek().y(), t.plek().z());
-                yield new Skills.Seq(List.of(Skills.travel(c, at.above(2), "naar mijn spullen"), new Skills.Optional(new Skills.PickUp(at), "Spullen oprapen"), new Skills.Optional(new Skills.PickUp(at.above()), "Spullen oprapen"))); }
+                var steps = new ArrayList<Skills.Task>(); steps.add(Skills.travel(c, at.above(2), "naar mijn spullen"));
+                // In water drijven ze weg: rondom en op een paar hoogtes oprapen.
+                for (var q : List.of(at, at.above(), at.below(), at.above(3), at.offset(4, 0, 0), at.offset(-4, 0, 0), at.offset(0, 0, 4), at.offset(0, 0, -4), at.above(6)))
+                    steps.add(new Skills.Optional(new Skills.PickUp(q), "Spullen oprapen"));
+                yield new Skills.Seq(steps); }
             case Plan.Wacht w -> new Skills.Wait(w.seconden());
             case Plan.Toets t -> new Skills.Press(t.toets());
             case Plan.Beweeg m -> m.vliegen() ? new Skills.Fly(m.oost(), dry(c, m.oost(), m.omhoog(), m.zuid()), m.zuid(), m.titel())

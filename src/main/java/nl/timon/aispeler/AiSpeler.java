@@ -1203,6 +1203,13 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+|cobweb\\s+)?(?:(?:op|bij)\\s+)?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
+            // "haal je spullen op": naar de plek waar ik het laatst doodging (die onthoudt het spel zelf).
+            if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("haal (?:je|jouw) spullen (?:weer )?op|(?:je|jouw) spullen ophalen")) {
+                var gp = c.player.getLastDeathLocation();
+                if (gp.isEmpty() || !gp.get().dimension().equals(c.level.dimension())) { tell("Ik weet niet waar ik doodging (of het is in een andere dimensie)."); return true; }
+                var q = gp.get().pos();
+                start(c, new Plan(List.of(new Plan.Terughalen(new Plan.Pos(q.getX(), q.getY(), q.getZ()))), "", null)); return true;
+            }
             if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("ruim (?:de |je |mijn |alle )?(?:test ?kisten|test ?spullen|testkisten)(?: op)?|(?:test ?kisten|test ?spullen) opruimen")) {
                 start(c, new Plan(List.of(new Plan.TestOpruimen()), "", null)); return true;
             }
