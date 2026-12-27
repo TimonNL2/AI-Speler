@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 14:00, 0.15.65.136
+
+- Veranderd: Resources.Dig.noPick + pickaxe maken; Gather skip bewaard in overslaan.txt en stopt batchItem; FlyRoute.noWay onder de grond meteen DigOut.toSurface; richtingen in Gesprek- en Coach-prompt. Getest op .135: vluchten lopend weg werkte; oorzaak 0/768 stone was alleen een Silk Touch pickaxe. Niet getest: .136. Open: creepers op afstand houden tijdens reizen, "farm N cobblestone" telt de inventaris mee.
+
 ## 2026-12-27 13:30, 0.15.65.135
 
 - Veranderd: Skills.Flee: onder de grond eerst DigOut.toSurface, zonder vliegruimte tot 3 keer lopend weg (Walk). Gezien op .134: creeper en skeleton in een grot, naar 2-3,6 hp, bleef hangen; spel gesloten. Ook gezien: stone afgraven gaf 0 (3 rondes van 0/768), oorzaak onbekend. Open: stone uit een eigen groeve in plaats van grotten. Niet getest: .135.

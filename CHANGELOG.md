@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.136
+
+- Afgraven: heeft hij geen pickaxe die het blok oplevert (bijvoorbeeld alleen Silk Touch voor stone), dan maakt hij eerst een iron of stone pickaxe.
+- "sla X over" stopt het item waar hij nu mee bezig is en blijft bewaard per lijst (aispeler/overslaan.txt), ook na een herstart.
+- Geen vrije weg terwijl hij onder de grond zit: meteen eerst naar boven.
+- Het eigen model kent de richtingen (noord is -z, oost is +x).
+
 ## 0.15.65.135
 
 - Vluchten onder de grond: in een grot vlucht hij langs de weg naar boven naar buiten. Kan hij niet vliegen, dan loopt hij weg van de mobs, in plaats van stil te blijven hangen terwijl een skeleton op hem schiet.
