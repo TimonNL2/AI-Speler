@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 12:15, 0.15.65.132
+
+- Veranderd: fetchLoot alleen met een plan, Brain.current geeft null zonder plan (NPE in .131 bij inloggen onder water), automatisch Terughalen na inloggen met lege tas binnen 96 blokken van de doodsplek. Niet getest: .132.
+
 ## 2026-12-27 12:00, 0.15.65.131
 
 - Veranderd: chat "haal je spullen op" (getLastDeathLocation), Terughalen raapt op 9 plekken op, lucht-grens bij taak met "spullen" = 100, noodstop bij lucht < 60 wordt DigOut/zwemmen, needAir duiker 1/2 of 14 hp. Gezien op .130: Respawn zelf geklikt (werkt), daarna 85 keer omhoog gezwommen met 245/300 lucht, spullen niet bereikt. Niet getest: .131.

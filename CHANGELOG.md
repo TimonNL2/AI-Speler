@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.132
+
+- Crash opgelost: inloggen onder water zonder opdracht liet het spel na 4 seconden vastlopen (0.15.65.131).
+- Logt hij in met een lege tas en zonder armor vlak bij de plek waar hij doodging, dan gaat hij meteen zelf zijn spullen ophalen.
+
 ## 0.15.65.131
 
 - Nieuw: "@ai haal je spullen op" gaat naar de plek waar hij het laatst doodging en raapt rondom op, ook op een paar hoogtes (in water drijven ze weg).
