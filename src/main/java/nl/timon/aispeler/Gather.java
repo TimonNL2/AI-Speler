@@ -69,6 +69,18 @@ final class Gather implements Skills.Task {
         try { if (f != null && java.nio.file.Files.exists(f)) for (var l : java.nio.file.Files.readAllLines(f)) { int i = l.indexOf('\t'); if (i > 0 && l.substring(0, i).equals(key)) out.add(l.substring(i + 1)); } } catch (Exception e) { Log.d("GATHER", "overslaan.txt lezen lukte niet: " + e); }
         return out;
     }
+    /** "Zet X weer aan" zonder lopende lijst: X uit alle bewaarde overslaan-regels halen (een * past op alles). Geeft het aantal regels. */
+    static int unskipSaved(String item) {
+        var f = skipFile(); if (f == null || item == null) return 0;
+        try {
+            if (!java.nio.file.Files.exists(f)) return 0;
+            String re = item.replace("minecraft:", "").replace("*", ".*");
+            var lines = new ArrayList<>(java.nio.file.Files.readAllLines(f)); int before = lines.size();
+            lines.removeIf(l -> { int i = l.indexOf('\t'); return i > 0 && l.substring(i + 1).replace("minecraft:", "").matches(re); });
+            java.nio.file.Files.write(f, lines); Log.d("GATHER", "overslaan uit voor " + item + ": " + (before - lines.size()) + " regels"); return before - lines.size();
+        } catch (Exception e) { Log.d("GATHER", "overslaan.txt aanpassen lukte niet: " + e); return 0; }
+    }
+    boolean isFinished() { return finished; }
     private static void saveSkip(String key, String item, boolean on) {
         var f = skipFile(); if (f == null) return;
         try {

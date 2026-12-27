@@ -1403,7 +1403,14 @@ public final class AiSpeler implements ClientModInitializer {
                 rijOpslaan(); note("Uit de wachtrij: " + n + ".");
             }
             case "lijst" -> {
-                var g = Gather.current; if (g == null) throw new IllegalArgumentException("Er is nu geen materialenlijst.");
+                var g = Gather.current;
+                // Geen lijst bezig maar wel "zet X weer aan": dan uit de bewaarde overslaan-lijst halen (27-12: kon niet voor de start).
+                if ((g == null || g.isFinished()) && h.o().has("overslaan") && !h.ja("overslaan")) {
+                    String id0 = h.s("item").contains("*") ? null : Gather.itemId(h.s("item"));
+                    int n0 = Gather.unskipSaved(id0 == null ? h.s("item").toLowerCase(Locale.ROOT).replace(' ', '_') : id0);
+                    note(n0 > 0 ? h.s("item") + " staat weer aan voor de volgende keer dat de lijst loopt." : h.s("item") + " stond niet op overslaan."); lastLists = Map.of(); return;
+                }
+                if (g == null) throw new IllegalArgumentException("Er is nu geen materialenlijst.");
                 if (h.s("item").contains("*")) {
                     String wat = h.s("item").toLowerCase(Locale.ROOT).replace(' ', '_');
                     if (!wat.matches("[a-z0-9_:*]+")) throw new IllegalArgumentException("Het item " + wat + " ken ik niet.");
@@ -1414,7 +1421,8 @@ public final class AiSpeler implements ClientModInitializer {
                     lastLists = Map.of(); return;
                 }
                 String id = Gather.itemId(h.s("item")); if (id == null) throw new IllegalArgumentException("Het item " + h.s("item") + " ken ik niet.");
-                if (h.o().has("aantal")) g.setWant(id, Math.max(0, h.n("aantal", 0)));
+                // Bij overslaan aan/uit nooit het aantal veranderen (27-12: "zet gray_concrete weer aan" maakte van 1170 er 64).
+                if (h.o().has("aantal") && !h.o().has("overslaan")) g.setWant(id, Math.max(0, h.n("aantal", 0)));
                 if (h.o().has("vervang") && !h.s("vervang").isBlank()) { String to = Gather.itemId(h.s("vervang")); if (to == null || !g.substitute(id, to)) tell(id.replace("minecraft:", "") + " staat niet (meer) open op de lijst."); }
                 if (h.o().has("overslaan")) g.setSkip(id, h.ja("overslaan"));
                 lastLists = Map.of();

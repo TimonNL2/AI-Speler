@@ -29,7 +29,7 @@ final class Gesprek {
         {"op":"stop"}  (alles stoppen, ook de wachtrij: alleen als hij echt alles wil stoppen)
         {"op":"pauze"}   {"op":"verder"}   {"op":"sla_stap_over"}
         {"op":"haal_weg","wat":"nu"|"<naam of nummer uit de wachtrij>"}  (één opdracht of lijst hoeft niet meer, de rest gaat door; "nu" = wat nu loopt)
-        {"op":"lijst","item":"<item-id>","overslaan":true|false,"aantal":<totaal nodig>,"vervang":"<ander item-id>"}  (de materialenlijst die NU loopt aanpassen; alleen de velden die veranderen)
+        {"op":"lijst","item":"<item-id>","overslaan":true|false,"aantal":<totaal nodig>,"vervang":"<ander item-id>"}  (de materialenlijst die NU loopt aanpassen; alleen de velden die veranderen; "overslaan":false werkt ook als er geen lijst loopt; noem "aantal" alleen als hij zelf een getal zegt)
            Een * past op alles: {"op":"lijst","item":"*quartz*","vervang":"smooth_stone"} = elke soort quartz.
         {"op":"onthoud","tekst":"<regel of uitleg kort in zijn woorden>"}  (blijvende voorkeuren en weetjes, geen opdrachten)
         {"op":"vergeet_uitleg","nummer":<n>}
