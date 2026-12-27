@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 18:15, 0.15.65.142
+
+- Veranderd: Brain fetchLoot-regel geldt ook voor titels met "squid"; Brain telt onderwater-starts (10 per minuut = unstick); Squids.Hunt laat een squid na 30 s. Gezien op .141: gray concrete, squids jagen, 607x "onder water tijdens een taak" in 16 min met 234-256 lucht, 0 ink sacs (timon: "hij loopt steeds vast in het water"). Niet getest: .142.
+
 ## 2026-12-27 16:40, 0.15.65.141
 
 - Veranderd: Resources.Dig maakt bij noPick n stone pickaxes (rest/120+1, max 6) via supply, iron alleen als terugval. Gezien op .140: na elke 131 blokken 5 min verloren (3 iron ingots smelten). Getest op .140: bows kopen met zelf verdiende emeralds werkt; in kistenrij een extra dubbele "stone farm". Open: makeDouble kijkt niet of de kant vrij is (kist met sign op de noordkant). Niet getest: .141.

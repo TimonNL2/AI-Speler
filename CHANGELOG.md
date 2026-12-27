@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.142
+
+- Water: tijdens squids jagen zwemt hij pas omhoog bij weinig lucht (onder 100), in plaats van meteen weer naar boven te gaan.
+- Een squid die hij 30 seconden niet raakt, laat hij gaan.
+- Gaat hij 10 keer in een minuut onder water tijdens een taak, dan geeft hij die stap op en gaat hij verder met iets anders.
+
 ## 0.15.65.141
 
 - Afgraven zonder goede pickaxe: hij maakt meteen genoeg stone pickaxes voor wat er nog moet (ongeveer 1 per 120 blokken, hooguit 6), zonder op een oven te wachten.
