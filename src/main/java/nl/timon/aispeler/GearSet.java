@@ -142,7 +142,7 @@ final class GearSet implements Skills.Task {
         int dia = 0; for (var p : pcs) dia += left * diamonds(p);
         if (st.diamond) n = 0; // geen netherite: geen templates, scrap of gold nodig
         int scrap = scrapAll(c), tmpl = stock(c, TEMPLATE);
-        int dup = tmpl > 0 ? Math.max(0, n - tmpl) : 0;
+        int dup = tmpl > 0 && n > 0 ? Math.max(0, n + 1 - tmpl) : 0;
         Log.d("GEARSET", "nodig: " + (dia + 7 * dup) + " diamonds (" + stock(c, DIAMOND) + "), " + n + " templates (" + tmpl + "), " + 4 * n + " scrap (" + scrap + "), " + 4 * n + " gold (" + stock(c, GOLD) + ")");
         var miss = new ArrayList<String>();
         if (stock(c, DIAMOND) < dia + 7 * dup) miss.add((dia + 7 * dup - stock(c, DIAMOND)) + " diamonds");
@@ -266,7 +266,8 @@ final class GearSet implements Skills.Task {
                 if (same <= mains) spare += diamonds(p);
             }
         }
-        int diaMiss = diaNeed + spare + (tmpl > 0 ? 7 * Math.max(0, todo - tmpl) : 0) - stock(c, DIAMOND);
+        // Altijd 1 template overhouden om de volgende keer weer bij te maken (timon 27-12).
+        int diaMiss = diaNeed + spare + (tmpl > 0 && !st.diamond ? 7 * Math.max(0, todo + 1 - tmpl) : 0) - stock(c, DIAMOND);
         if (!st.thuis && !gearDone && diaMiss > 0 && f("diamonds") < 2) {
             // Niet met een volle inventory gaan minen (gezien: na 9 diamonds vol): prismarine in een kist, het puin gaat weg.
             // Eten boven één stapel en alles wat de opdracht niet gebruikt gaat in mijn eigen opslag (24-12: 8 stapels porkchop mee).
@@ -282,7 +283,7 @@ final class GearSet implements Skills.Task {
             fails.merge("diamonds", 1, Integer::sum);
             if (t != null) { b.sayGear("Ik mis " + diaMiss + " diamonds; die ga ik zelf minen, ver van je base."); start("diamonds minen", new Skills.Optional(t, "Diamonds minen")); return Skills.Status.BUSY; }
         }
-        if (tmpl > 0 && tmpl < todo && stock(c, DIAMOND) >= diaNeed + 7 && f("template bijmaken") < 3) { start("template bijmaken", new DupTemplate(b)); return Skills.Status.BUSY; }
+        if (tmpl > 0 && tmpl < todo + 1 && !st.diamond && todo > 0 && stock(c, DIAMOND) >= diaNeed + 7 && f("template bijmaken") < 3) { start("template bijmaken", new DupTemplate(b)); return Skills.Status.BUSY; }
         // 2. Diamond stukken maken en enchanten.
         if (!gearDone && f("enchanten") < 2) { var g = new Gear(b, pcs, only(), !st.extra, Long.MAX_VALUE); g.picks = picks(); start("enchanten", g); return Skills.Status.BUSY; }
         if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet" + (st.diamond ? ". " : ", dus ik maak er geen netherite van. ") + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
