@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 12:45, 0.15.65.133
+
+- Veranderd: Plan.Aantrekken (Gear.Wear) via chat, Terughalen eindigt met Wear. Gezien op .132: geen crash, Terughalen startte zelf, 6 stapels zelf opgedoken, rest met de hand; helmet, pickaxe, shovel, axe, shears, bows en 2 shulkers kwijt. Open: sneller naar lucht onder water, Terughalen de tunnel in, zonder opdracht naar land in plaats van op en neer dobberen, niet hakken onder water. Niet getest: .133.
+
 ## 2026-12-27 12:15, 0.15.65.132
 
 - Veranderd: fetchLoot alleen met een plan, Brain.current geeft null zonder plan (NPE in .131 bij inloggen onder water), automatisch Terughalen na inloggen met lege tas binnen 96 blokken van de doodsplek. Niet getest: .132.
