@@ -243,8 +243,9 @@ final class Gather implements Skills.Task {
     }
     /** Staat dit op een lijst die nog loopt? */
     /** Staat zelf op de lijst (niet: grondstof). Voor puin weggooien: cobblestone voor stone bricks mag dan toch weg. */
-    static boolean listed(String id) { var g = current; return g != null && !g.finished && g.wants(id); }
-    static boolean wanted(String id) { var g = current; return g != null && !g.finished && (g.wants(id) || g.ingredient(id)); }
+    // Overgeslagen items tellen niet: die mogen weg (27-12: 448 gravel en 394 cobblestone voor overgeslagen items bleven in de tas, geen plek voor lava buckets).
+    static boolean listed(String id) { var g = current; return g != null && !g.finished && g.wants(id) && !g.skip.contains(id); }
+    static boolean wanted(String id) { var g = current; return g != null && !g.finished && (g.wants(id) && !g.skip.contains(id) || g.ingredient(id)); }
     /** Grondstoffen en tussenproducten die de rest van de lijst nog nodig heeft: niet wegleggen of weggooien (gezien 26-12: 24
      * cobwebs weggelegd bij het opruimen, daarna voor alle 55 opnieuw de grot in). Tien seconden onthouden. */
     private Set<String> ingredients = Set.of(); private long ingredientsT;
@@ -269,6 +270,7 @@ final class Gather implements Skills.Task {
         }
         return ingredients.contains(id);
     }
+    boolean skipped(String id) { return skip.contains(id); }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
     private final Set<BlockPos> placed = new HashSet<>();
