@@ -282,7 +282,22 @@ final class Quarry implements Skills.Task {
                               : b.withStore(c, new Gather("mijn " + kist, want, b.memory(), "minecraft:overworld", b::say, true, "", kist));
                 g.fresh = true; g.noRecount = true;
                 if (loose) Log.d("MIJN", "geen lege shulker: los in de kist " + kist);
+                boolean wasLoose = loose;
                 loose = true; // lukte het in shulkers niet (of al los), dan de volgende poging los
+                // Eerst een halfvolle deepslate-shulker uit de kist halen om aan te vullen.
+                var dsl = java.util.Set.of("minecraft:cobbled_deepslate");
+                if (!wasLoose && Skills.count(c, st -> Gather.partial(st, dsl)) == 0) {
+                    var box = b.memory().labelled("minecraft:overworld", kist).stream()
+                        .filter(ch -> ch.items().getOrDefault("minecraft:cobbled_deepslate@shulker", 0) > 0 || b.memory().shulkers().values().stream().anyMatch(r -> r.dim().equals(ch.dim()) && r.x() == ch.x() && r.y() == ch.y() && r.z() == ch.z()
+                            && Memory.contents(r.print()).keySet().equals(dsl) && Memory.contents(r.print()).values().stream().mapToInt(Integer::intValue).sum() <= 1728 - 4 * 64))
+                        .min(java.util.Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
+                    if (box != null) {
+                        var at = new BlockPos(box.x(), box.y(), box.z());
+                        Log.d("MIJN", "halfvolle shulker uit kist " + at.toShortString() + " aanvullen");
+                        sub = new Skills.Seq(java.util.List.of(new Skills.Optional(new Skills.Chest(at, true, st -> Gather.partial(st, dsl), 1, "Halfvolle shulker pakken"), "Halfvolle shulker"), g));
+                        return Skills.Status.BUSY;
+                    }
+                }
                 sub = g; return Skills.Status.BUSY;
             }
             case 6 -> { // diamonds en lapis ook wegleggen, dan terug naar de mijn

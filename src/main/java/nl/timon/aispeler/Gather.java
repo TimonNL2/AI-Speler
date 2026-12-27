@@ -1894,8 +1894,14 @@ final class Gather implements Skills.Task {
         if (!Skills.shulker(s)) return false;
         String sl = Skills.shulkerLabel(s, memory);
         if (!sl.isBlank() && memory.shulkerOff(sl)) return false;
-        if (label.isEmpty()) return empty(s);
+        if (label.isEmpty()) return empty(s) || noRecount && partial(s, orig.keySet());
         return Skills.shulkerRoom(s) > 0 && Memory.labelIn(Skills.shulkerLabel(s, memory), label);
+    }
+    /** Een shulker met alleen deze items en nog ruimte (farmen: eerst de halfvolle aanvullen, 27-12: 336-338 elk een derde vol). */
+    static boolean partial(ItemStack s, Set<String> ids) {
+        if (!Skills.shulker(s) || Skills.shulkerRoom(s) < 4) return false;
+        var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
+        return cont != null && cont.nonEmptyItemCopyStream().findAny().isPresent() && cont.nonEmptyItemCopyStream().allMatch(x -> ids.contains(Workbench.id(x)));
     }
     static boolean empty(ItemStack s) {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
