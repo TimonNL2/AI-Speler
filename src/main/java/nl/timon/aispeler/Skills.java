@@ -3713,6 +3713,8 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            // Weinig levens: niet doorvechten, dan kan vluchten en eten weer (27-12: van 16 naar 2,7 tussen vier guardians).
+            if (p.getHealth() < 10) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
             LivingEntity best = null; double bd = 1e9;
             for (var e : threats(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
             if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
