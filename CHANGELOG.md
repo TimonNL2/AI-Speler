@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.128
+
+- Veiligheid: onder 10 levens stopt hij met vechten, en onder 8 levens vlucht en eet hij ook als hij niet omhoog kan vliegen, zoals in de xp farm. Daar zakte hij tussen de guardians naar 2,7 levens zonder te eten.
+
 ## 0.15.65.127
 
 - Craften: maakte hij al een deel en zijn de ingrediënten dan op (omdat de vorige stap vroeg stopte met een volle tas), dan telt dat niet meer als mislukt. Zo schuift hij een soort als chest niet meer naar het einde.

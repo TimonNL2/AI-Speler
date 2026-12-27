@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 10:05, 0.15.65.128
+
+- Veranderd: Skills.Defend faalt onder 10 hp; Brain zet geen nieuwe Defend onder 10 hp; Flee ook zonder openUp onder 8 hp (taak- en guardpad). Gezien op .126: repareren in de xp farm, 16 naar 2,7 hp in 100 s tussen 4 guardians, niet gegeten. Nog in het spel testen: een reparatie bij lage levens. Niet getest: .128.
+
 ## 2026-12-27 09:50, 0.15.65.127
 
 - Veranderd: Workbench.Craft "some" = al iets gemaakt, dan b<=0 is klaar in plaats van mislukt. Gezien op .126: chest ~2800/uur (was ~1500), geen 25 s-stilstand meer; chest uitgesteld bij 1846/3752 door "niet genoeg ingrediënten". Niet getest: .127.
