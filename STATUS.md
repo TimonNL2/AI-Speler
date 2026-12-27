@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 16:40, 0.15.65.141
+
+- Veranderd: Resources.Dig maakt bij noPick n stone pickaxes (rest/120+1, max 6) via supply, iron alleen als terugval. Gezien op .140: na elke 131 blokken 5 min verloren (3 iron ingots smelten). Getest op .140: bows kopen met zelf verdiende emeralds werkt; in kistenrij een extra dubbele "stone farm". Open: makeDouble kijkt niet of de kant vrij is (kist met sign op de noordkant). Niet getest: .141.
+
 ## 2026-12-27 15:30, 0.15.65.140
 
 - Veranderd: Gather.makeDouble slaat dubbele kisten over in plaats van te stoppen en craft zelf een kist; makeDouble gaat voor newChest; newChests-limiet 8. Gezien op .139: "stone farm" -1742 bleef enkel, "geen kist om dubbel te maken". Open: lege white_shulker_box in doelkisten tellen niet mee (staat op overslaan). Niet getest: .140.

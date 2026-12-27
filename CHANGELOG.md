@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.141
+
+- Afgraven zonder goede pickaxe: hij maakt meteen genoeg stone pickaxes voor wat er nog moet (ongeveer 1 per 120 blokken, hooguit 6), zonder op een oven te wachten.
+
 ## 0.15.65.140
 
 - Doelkisten: bij het begin van een lijst maakt hij eerst elke enkele kist met het doellabel dubbel (niet alleen de eerste), en pas daarna zet hij een nieuwe kist neer. Heeft hij geen kist, dan craft hij er zelf een. Hooguit 8 nieuwe kisten per lijst (was 4).
