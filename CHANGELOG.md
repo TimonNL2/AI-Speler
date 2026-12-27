@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.140
+
+- Doelkisten: bij het begin van een lijst maakt hij eerst elke enkele kist met het doellabel dubbel (niet alleen de eerste), en pas daarna zet hij een nieuwe kist neer. Heeft hij geen kist, dan craft hij er zelf een. Hooguit 8 nieuwe kisten per lijst (was 4).
+
 ## 0.15.65.139
 
 - Doelkist kiezen: is de ene helft van een dubbele kist vol, dan slaat hij de andere helft ook over.

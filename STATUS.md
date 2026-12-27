@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-27 15:30, 0.15.65.140
+
+- Veranderd: Gather.makeDouble slaat dubbele kisten over in plaats van te stoppen en craft zelf een kist; makeDouble gaat voor newChest; newChests-limiet 8. Gezien op .139: "stone farm" -1742 bleef enkel, "geen kist om dubbel te maken". Open: lege white_shulker_box in doelkisten tellen niet mee (staat op overslaan). Niet getest: .140.
+
 ## 2026-12-27 15:10, 0.15.65.139
 
 - Veranderd: Gather.halfFull voor labelChestWithRoom en looseChest. Gezien op .138: alle "stone farm"-kisten vol; na de ene helft koos hij de andere helft van dezelfde kist. Open: al weggelegde lege white_shulker_box telt hij niet mee (plan zegt nog 48); bij alle doelkisten vol niet 101 klikken per ronde maar melden en een kist bijzetten. Niet getest: .139.
