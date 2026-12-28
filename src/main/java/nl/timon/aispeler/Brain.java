@@ -782,7 +782,11 @@ public final class Brain {
         boolean squidHunt = curT.contains("squid"), fetchLoot = squidHunt || curT.contains("spullen");
         if (fetchLoot && !surfacing && c.player != null && c.player.isUnderWater() && plan != null && !paused && !waitingHelp) {
             // Squids: eerder omhoog (150), want de weg naar boven kost ook lucht (27-12: tot -5 lucht, van 20 naar 13 levens).
-            if (c.player.getAirSupply() < (squidHunt ? 150 : 100) || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) { rescuing = true; hands.hold(c, Hands.Key.SPRING, true); return; }
+            // Hoe dieper, hoe eerder; en eerst alle toetsen los, anders houdt sneak of vooruit van de vorige stap mij onder water (28-12: lucht tot 50-55).
+            if (c.player.getAirSupply() < Squids.airNeeded(Squids.depth(c, c.player.blockPosition()), squidHunt) || rescuing && c.player.getAirSupply() < c.player.getMaxAirSupply() - 10) {
+                if (!rescuing) { rescuing = true; hands.releaseAll(c); Log.d("VEILIG", "naar boven voor lucht (" + c.player.getAirSupply() + ")"); }
+                hands.hold(c, Hands.Key.SPRING, true); return;
+            }
         } else
         // Net boven: met mijn hoofd in de lucht blijven tot de lucht weer bijna vol is, pas dan weer naar beneden
         // (27-12: na "buiten" binnen een seconde weer onder water, zonder adem te halen).

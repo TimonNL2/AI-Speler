@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## In de maak (nog geen versie)
+
+- Veranderd: Squids (depth, airNeeded: hoe dieper hoe eerder omhoog; doel hooguit 12 diep; onder een rand meteen terug naar open water), Brain (toetsen los voor het omhoog zwemmen). Aanleiding: lucht tot 50-55 op .144/.145. Dat een vastgehouden toets hem onder hield is afgeleid uit de code, niet gezien.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-28, 0.15.65.162
 
 - Veranderd: Owned.ownTool en gearAll, Skills.mine (eigen netherite is niet van timon) en netheriteTool, Skills.Chest.room, Gear.LeaveHome (volle kisten overslaan). Gezien op .160: "geen goede pickaxe voor ancient_debris" met een netherite pickaxe in de hand, en 3 volle kisten met elk 101 klikken.

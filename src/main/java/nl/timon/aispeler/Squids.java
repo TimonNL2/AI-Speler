@@ -33,9 +33,17 @@ final class Squids {
         return true;
     }
 
+    /** Zoveel water zit er boven deze plek (hooguit 30). */
+    static int depth(Minecraft c, BlockPos p) {
+        int d = 0; while (d < 30 && !c.level.getFluidState(p.above(d + 1)).isEmpty()) d++;
+        return d;
+    }
+    /** Bij zoveel lucht moet ik omhoog: omhoog zwemmen kost ongeveer 9 ticks per blok, plus een reserve. */
+    static int airNeeded(int depth, boolean squids) { return Math.min(260, Math.max(squids ? 150 : 100, 90 + depth * 9)); }
+
     /** Squids in de buurt slaan tot ik genoeg ink sacs heb. */
     static final class Hunt implements Skills.Task {
-        final String item; final int want; private int start = -1, ticks, idle, kills, chase; private Entity target; private Skills.Task sub; private BlockPos lastAt;
+        final String item; final int want; private int start = -1, ticks, idle, kills, chase; private Entity target; private Skills.Task sub; private BlockPos lastAt, lastOpen;
         /** Squids die ik 30 s achterna zat zonder ze te raken: laten (27-12: minutenlang op en neer achter dezelfde squid). */
         private final java.util.Set<Integer> giveUp = new java.util.HashSet<>();
         Hunt(String item, int want) { this.item = item; this.want = want; }
@@ -50,6 +58,14 @@ final class Squids {
             if (++ticks > 20 * 60 * 6) return got() > 0 ? Skills.Status.done("") : Skills.Status.fail("Geen squid te pakken gekregen.");
             // Weinig levens: stoppen; lucht regelt Brain (bovenkomen).
             if (p.getHealth() < 8) return Skills.Status.fail("Te weinig levens om squids te jagen.");
+            // Onder een rand of in een grot gezwommen achter de squid aan: die laten en terug naar open water, zolang ik nog lucht heb.
+            if (!p.isUnderWater() || Brain.openWaterAbove(c, p.blockPosition())) lastOpen = p.blockPosition();
+            else if (target != null && lastOpen != null) {
+                Log.d("SQUID", "geen open water boven mij: deze squid laat ik, terug naar " + lastOpen.toShortString());
+                giveUp.add(target.getId()); target = null; Skills.Walk.stop(c, h); Skills.Fly.stop(c, h); h.hold(c, Hands.Key.AANVAL, false);
+                sub = new Skills.Go(lastOpen, "terug naar open water");
+                return Skills.Status.BUSY;
+            }
             if (sub != null) {
                 var s = sub.tick(c, h);
                 if (s.state() == Skills.State.BEZIG) {
@@ -76,7 +92,7 @@ final class Squids {
                     // (27-12: 2,5 min naar squids in een grot onder de rivierbodem gedoken, 19x geen vrije weg, lucht tot 50).
                     if (!squid(e) || giveUp.contains(e.getId()) || Resources.nearBases(e.blockPosition(), 150)) continue;
                     if (item.equals("minecraft:ink_sac") && BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals("glow_squid")) continue;
-                    if (!Brain.openWaterAbove(c, e.blockPosition())) continue;
+                    if (depth(c, e.blockPosition()) > 12 || !Brain.openWaterAbove(c, e.blockPosition())) continue;
                     double d = e.distanceToSqr(p);
                     if (d < 48 * 48 && d < bd) { bd = d; target = e; }
                 }
