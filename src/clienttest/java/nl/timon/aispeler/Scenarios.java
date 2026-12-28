@@ -20,6 +20,7 @@ final class Scenarios {
         if (only.contains("verbinding")) reconnect(ctx, sp);
         if (only.contains("basis")) base(ctx, sp);
         if (only.contains("muur")) walls(ctx, sp);
+        if (only.contains("draai")) turnAround(ctx, sp);
     }
 
     /** Eén reis naar x y z; meet hoe lang hij ergens binnen 1,5 blok bleef hangen. */
@@ -46,6 +47,32 @@ final class Scenarios {
             Muur.reis(c.player.getX() + 50, c.player.getY(), c.player.getZ(), System.currentTimeMillis()); Muur.kant(50, 0, 0);
             Skills.turn(c, -90, 0, 5); h.hold(c, Hands.Key.VOORUIT, true); h.hold(c, Hands.Key.SPRING, true); return Skills.Status.BUSY;
         }
+    }
+    /** Een halve draai (28-12: van oost naar west vloog hij 3 minuten achteruit, de blik bleef binnen één stap van oost). */
+    static void turnAround(ClientGameTestContext ctx, TestServerContext sp) {
+        cmd(sp, "gamemode creative " + player(ctx));
+        area(ctx, sp, 600, 0, 60); clear(sp, 540, -10, 660, 10);
+        boolean[] vast = { false };
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(c -> { if (vast[0] && c.player != null) c.player.setYRot(-90); });
+        for (int k = 0; k < 4; k++) {
+            float yaw0 = new float[] { -90, 270, 0, -90 }[k]; boolean lock = k >= 2; vast[0] = false;
+            tp(ctx, sp, 640.5, -50, .5); ctx.waitTicks(5);
+            ctx.runOnClient(c -> { c.player.setYRot(yaw0); c.player.setXRot(8); c.player.getAbilities().flying = true; c.player.onUpdateAbilities(); });
+            vast[0] = lock;
+            say(ctx, "@ai ga naar 560 -50 0");
+            var log = new StringBuilder(); int back = 0, t = 0;
+            double x = 641, yaw = 0;
+            for (; t < 80; t += 2) {
+                ctx.waitTicks(2);
+                x = ctx.computeOnClient(c -> c.player.getX()); yaw = ctx.computeOnClient(c -> (double) c.player.getYRot());
+                boolean moving = x < 637 && x > 566; if (moving && Math.abs(Skills.wrap(yaw - 90)) > 90) back += 2;
+                if (t < 60) log.append(Math.round(x)).append('/').append(Math.round(yaw)).append(' ');
+            }
+            check(x < 636 && Math.abs(Skills.wrap(yaw - 90)) < 20 && back == 0, "draai vanaf yaw " + yaw0 + (lock ? " met vergrendelde yaw" : "") + ": " + t / 20.0 + " s, " + back / 20.0 + " s achteruit; " + log);
+            say(ctx, "@ai stop"); ctx.waitTicks(20);
+        }
+        vast[0] = false;
+        cmd(sp, "gamemode survival " + player(ctx));
     }
     static void walls(ClientGameTestContext ctx, TestServerContext sp) {
         cmd(sp, "give " + player(ctx) + " diamond_pickaxe"); cmd(sp, "give " + player(ctx) + " bread 32");

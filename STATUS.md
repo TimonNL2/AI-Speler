@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 13:20, 0.15.65.155
+
+- Veranderd: Blik.java en BlikMixin. Gezien op .153 vanaf 11:48 (Flight ging net aan): de yaw stond bij elke tik weer op dezelfde waarde, dus hij kwam nooit verder dan één stap van 38 graden en vloog alle vluchten naar het westen achteruit (5,9 in plaats van 24 blokken per seconde). Drie tikken achter elkaar teruggezet: dan zet Blik vóór het vizier en vóór het bewegen de eigen blik terug. Dit is de enige plek die de yaw rechtstreeks zet, en alleen naar waar de AI al keek.
+- Getest: Build.java en clienttest `TESTS=draai,muur` (draai met een nagemaakte vergrendeling).
+- Open: wie de blik terugzet is nog onbekend; de regel BLIK in het log noemt de code. Niet getest in het spel met Vesper.
+
 ## 2026-12-28 13:05, 0.15.65.154
 
 - Veranderd: GearSet.partial (eigen set: complete stukken alvast naar netherite, daarna weer enchanten), Gear.tooPoor (alleen wachten op villagers bij te weinig emeralds), Stations.BLOCKED (grindstone waar hij niet bij kan: andere of zelf neerzetten). Gezien op .153: 8 van 9 stukken compleet als diamond, vast op de boots (feather falling 4, mending); 41 van 100 min wachten op een book dat niemand verkoopt, 24x "geen weg" naar de grindstone. Open: kijkrichting blijft vast op een hoek sinds 11:50 (eigen thread). Niet getest in het spel: .154.

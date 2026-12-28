@@ -25,4 +25,6 @@ abstract class MouseMixin {
         accumulatedDX += ai[0];
         accumulatedDY += ai[1];
     }
+    @Inject(method = "handleAccumulatedMovement", at = @At("RETURN"))
+    private void aispeler$na(CallbackInfo ci) { nl.timon.aispeler.Blik.frame(net.minecraft.client.Minecraft.getInstance().player); }
 }

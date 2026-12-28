@@ -336,6 +336,15 @@ public class Tests {
         public boolean water(int x, int y, int z) { return water.contains(k(x, y, z)); }
     }
     static void muur() {
+        // Blik: iets zet de yaw elke tik terug naar -90. Eén losse sprong (server) blijft staan, vanaf de derde tik wint de AI.
+        {
+            var b = new Blik.Wacht(); double yaw = -90; b.tik(yaw); int achter = 0;
+            for (int i = 0; i < 30; i++) { long t = 1_000_000 + i * 50L; yaw = -90; double y = b.terug(yaw, t); if (!Double.isNaN(y)) yaw = y; double d = Skills.wrap(90 - yaw); if (Math.abs(d) > 90) achter++; yaw += Math.signum(d) * Math.min(38, Math.abs(d) * .4); b.tik(yaw); }
+            ok(achter <= 8 && Math.abs(Skills.wrap(yaw - 90)) < 3, "Blik: draait om terwijl iets de yaw terugzet (" + achter + " tikken achterstevoren, eind " + yaw + ")");
+            var c = new Blik.Wacht(); c.tik(0); boolean los = Double.isNaN(c.terug(120, 1000)) && Double.isNaN(c.terug(120, 1000)); c.tik(120);
+            ok(los && Double.isNaN(c.terug(120, 1050)), "Blik: één verplaatsing door de server blijft staan");
+            var e = new Blik.Wacht(); ok(Double.isNaN(e.terug(50, 1)), "Blik: zonder AI niets doen");
+        }
         // Springen tegen een muur, het doel 2 blokken verder: binnen 5 seconden vast.
         java.util.function.IntFunction<Integer> spring = soort -> {
             var w = new Muur.Wacht();

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.155
+
+- Hij vloog achteruit en daardoor drie keer zo traag, en miste kisten achter zich. Iets in het spel zette zijn kijkrichting elke tik terug, dus omdraaien lukte niet. Hij merkt dat nu binnen een paar tikken en houdt zijn eigen blik vast.
+- In het log staat dan een regel BLIK met welke code zijn blik terugzette.
+
 ## 0.15.65.154
 
 - Eigen netherite gear: stukken met alle enchants gaan alvast naar netherite, ook als één ander stuk nog iets mist. Dat stuk komt daarna weer aan de beurt.

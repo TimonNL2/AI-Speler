@@ -19,6 +19,7 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Log` | Uitgebreid logboek `aispeler/logboek.log` (stappen, kisten met aantallen voor en na, plannen per item, bewegingen 2x per seconde). Hooguit 2x 16 MB. |
 | `Gather` | Materialen van een schematic verzamelen: onbekende kisten bekijken, ophalen uit kisten en shulkers in kisten, maken wat ontbreekt, wegleggen in gelabelde kisten/shulkers of nieuwe kisten. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
+| `Blik`, `BlikMixin` | Merkt dat iets buiten de mod de yaw van de AI elke tik terugzet, houdt de eigen blik vast en logt (`BLIK`) wie het deed. |
 | `Muur`, `Skills.Terug` | Merkt binnen 3 tot 5 seconden dat de AI vasthangt, haalt hem los en laat nieuwe routes die plek mijden. |
 | `Blokken` | Soorten blokken per chunk, voor zoeken buiten de render distance. |
 | `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |

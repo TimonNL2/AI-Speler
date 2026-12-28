@@ -11,7 +11,10 @@
     "InputMixin$Buttons",
     "ChatMixin",
     "LabelBoxMixin",
-    "BlockChangeMixin"
+    "BlockChangeMixin",
+    "BlikMixin$Vizier",
+    "BlikMixin$Lopen",
+    "BlikMixin$Wie"
   ],
   "injectors": {
     "defaultRequire": 1
