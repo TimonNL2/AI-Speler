@@ -3599,6 +3599,22 @@ final class Skills {
         static Repair levels(int lv, Memory.Spot spot) { var r = new Repair((Item) null, spot); r.levels = lv; return r; }
         public String titel() { return levels > 0 ? "Levels halen in de xp-farm (" + Minecraft.getInstance().player.experienceLevel + "/" + levels + ")" : "Repareren in de xp-farm (" + (armor == net.minecraft.world.entity.EquipmentSlot.OFFHAND ? "tool in de offhand" : armor != null ? "armor" : BuiltInRegistries.ITEM.getKey(item).getPath()) + ")"; }
         public void reset() { fetch = null; idle = 0; }
+        /** Zo lang mag de slijtage gelijk blijven. */
+        static final long NO_GAIN = 3 * 60_000;
+        private int least = Integer.MAX_VALUE; private long leastT;
+        /** Al 3 minuten niets minder versleten? Dan gaat de xp ergens anders heen of komt er geen: verder met het werk (28-12: negen
+         * minuten vechten, level 8 naar 44, en de pickaxe bleef even versleten). */
+        private Status noGain(Minecraft c, Hands h, int damage) {
+            long now = System.currentTimeMillis();
+            if (damage < least) { least = damage; leastT = now; return null; }
+            if (!stale(now, leastT)) return null;
+            h.hold(c, Hands.Key.AANVAL, false); dryUntil = now + 10 * 60_000; dryTries = 0;
+            return Status.fail("Drie minuten in de xp-farm en er is niets gerepareerd; ik ga verder en probeer het later weer.");
+        }
+        static boolean stale(long now, long since) { return now - since > NO_GAIN; }
+        /** Tijdens het repareren zijn de mobs in de farm het werk: Repair slaat ze zelf, met het gereedschap dat de xp moet krijgen. Pas bij
+         * te weinig levens gaat verdedigen voor. */
+        static boolean work(boolean repairing, float hp) { return repairing && hp >= 12; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
@@ -3627,6 +3643,7 @@ final class Skills {
                 if (a.isEmpty()) return Status.fail("De armor is weg.");
                 if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
                 if (repaired(a.getMaxDamage(), a.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Armor gerepareerd in de xp-farm."); }
+                var stuck = noGain(c, h, a.getDamageValue()); if (stuck != null) return stuck;
                 int w = weapon(c);
                 if (w < 0 || !BuiltInRegistries.ITEM.getKey(inv.getItem(w).getItem()).getPath().endsWith("_sword")) for (int k = 9; k < 36; k++) if (!mine(inv.getItem(k)) && BuiltInRegistries.ITEM.getKey(inv.getItem(k).getItem()).getPath().endsWith("_sword")) { fetch = new ToHotbar(k); return Status.BUSY; }
                 if (w >= 0 && inv.getSelectedSlot() != w) { h.hotbar(c, w); return Status.BUSY; }
@@ -3636,6 +3653,8 @@ final class Skills {
             if (slot < 0) return Status.fail("Het gereedschap is weg.");
             var stack = inv.getItem(slot);
             if (repaired(stack.getMaxDamage(), stack.getDamageValue())) { h.hold(c, Hands.Key.AANVAL, false); return Status.done("Gereedschap gerepareerd in de xp-farm."); }
+            if (p.getHealth() <= 8) { h.hold(c, Hands.Key.AANVAL, false); return Status.fail("Te weinig levens in de xp-farm (" + (int) p.getHealth() + ")."); }
+            var stuck = noGain(c, h, stack.getDamageValue()); if (stuck != null) return stuck;
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
             return hit(c, h);
@@ -3776,11 +3795,14 @@ final class Skills {
         static volatile long ended;
         /** Net gestopt omdat ik er niet bij kon (een skeleton op afstand): even gewoon doorwerken. */
         static volatile long quiet;
+        /** Anderhalve minuut gevochten en er komen er steeds meer (een farm): een halve minuut gewoon doorgaan met waar ik mee bezig was,
+         * bijvoorbeeld weggaan (28-12: hij bleef vechten terwijl hij naar de base moest). */
+        static volatile long tired;
         public String titel() { return "Mobs verjagen die mij aanvallen"; }
         public void reset() { ticks = 0; calm = 0; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
-            if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); return Status.done(""); }
+            if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); tired = System.currentTimeMillis() + 30_000; Log.d("VEILIG", "na 90 s vechten komen er nog steeds mobs: ik ga door met mijn werk"); return Status.done(""); }
             // Weinig levens: niet doorvechten, dan kan vluchten en eten weer (27-12: van 16 naar 2,7 tussen vier guardians).
             if (p.getHealth() < 10) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
             LivingEntity best = null; double bd = 1e9;

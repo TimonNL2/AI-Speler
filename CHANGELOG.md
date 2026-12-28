@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.159
+
+- Repareren in de xp farm: hij zag de guardians daar als aanvallers, pakte zijn axe en vocht door, zodat zijn pickaxe geen xp kreeg. Hij slaat ze nu met het gereedschap dat gerepareerd moet worden. Alleen met weinig levens verdedigt hij zich nog.
+- Wordt er drie minuten niets gerepareerd, dan gaat hij verder met zijn werk.
+- Blijven er na anderhalve minuut vechten mobs komen, dan gaat hij eerst door met waar hij heen moest.
+
 ## 0.15.65.158
 
 - Ancient debris: hij liep drie kwartier heen en weer door dezelfde gangen. Hij onthoudt nu waar hij al was en graaft alleen nog naar nieuwe stukken, als het moet met een omweg om lava heen.

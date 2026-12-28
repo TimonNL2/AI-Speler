@@ -898,7 +898,8 @@ public final class Brain {
             var doing = extra.peek() != null ? extra.peek() : task;
             boolean farm = (doing instanceof Skills.UseSpot || doing instanceof Skills.Repair || doing != null && doing.titel().contains("farm")
                 || memory != null && memory.places().entrySet().stream().anyMatch(e -> e.getValue().dim().equals(dim) && e.getKey().toLowerCase(Locale.ROOT).contains("farm") && p.blockPosition().distSqr(new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z())) < 32 * 32));
-            var a = fight(c, farm, edge ? 8 : 5);
+            boolean farmwerk = Skills.Repair.work(doing instanceof Skills.Repair || doing instanceof MendTools.RepairAll, p.getHealth()) || System.currentTimeMillis() < Skills.Defend.tired && p.getHealth() >= 12;
+            var a = farmwerk ? List.<net.minecraft.world.entity.LivingEntity>of() : fight(c, farm, edge ? 8 : 5);
             if (!a.isEmpty()) { Log.d("VEILIG", "aangevallen door " + a.get(0).getType().getDescription().getString() + ", ik verdedig me"); hands.releaseAll(c); shut(c); extra.push(new Skills.Defend());
                 if (edge) { var away = Wide.arrive(c, p.blockPosition()); if (away != null) { Log.d("VEILIG", "eerst van de lava af"); var w = new Skills.Walk(away, .8, "een plek zonder lava"); w.quick = true; extra.push(new Skills.Optional(w, "Van de lava af")); } } }
         }

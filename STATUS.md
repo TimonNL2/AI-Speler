@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28, 0.15.65.159
+
+- Veranderd: Skills.Repair (work, noGain, levensgrens ook bij gereedschap), Skills.Defend.tired, Brain (niet verdedigen tijdens repareren met 12 levens of meer). Gezien op .158: 9 minuten in de xp farm, level 8 naar 44, slijtage van de pickaxe bleef 1306.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-28, 0.15.65.158
 
 - Veranderd: Resources.Dig (WALKED, fresh, probe, again, noRoute, debrisRoute), Gear.Netherite (eerst terug uit de nether, een reis met opbrengst telt niet als mislukt), GearSet (eigen set met diamond stukken is niet klaar). Gezien op .157: 8 debris in 87 minuten; na 14:16 steeds dezelfde gangen (4078 gangstappen, 328 keer hakken), 81 debris gezien en 0 over, 158 keer "geen veilige route" na 40.000 stappen, en daarna "geen template meer" omdat hij nog in de nether stond.
