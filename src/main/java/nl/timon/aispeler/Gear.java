@@ -559,7 +559,7 @@ final class Gear implements Skills.Task {
         private int f(String key) { return fails.getOrDefault(key, 0); }
         private static int have(Minecraft c, String id) { return Skills.count(c, Skills.item(id)); }
         static boolean precious(ItemStack st) {
-            return st.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || st.is(Items.GOLD_INGOT) || st.is(Items.NETHERITE_SCRAP) || st.is(Items.NETHERITE_INGOT) || st.is(Items.EMERALD) || st.is(Items.DIAMOND);
+            return st.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || st.is(Items.GOLD_INGOT) || st.is(Items.NETHERITE_SCRAP) || st.is(Items.ANCIENT_DEBRIS) || st.is(Items.NETHERITE_INGOT) || st.is(Items.EMERALD) || st.is(Items.DIAMOND);
         }
         /** Alles wat kostbaar is in een kist leggen. Lukt het bij de ene kist niet, dan de volgende (28-12: hij kwam niet bij een losse
          * kist en ging toen met alles op zak naar de nether). Lukt het nergens, dan ga ik niet. */
@@ -634,11 +634,13 @@ final class Gear implements Skills.Task {
             var work = todo.getFirst(); final String piece = id(work); now = piece;
             final String INGOT = GearSet.INGOT, SCRAP = GearSet.SCRAP, DEBRIS = GearSet.DEBRIS, TEMPLATE = GearSet.TEMPLATE;
             int scrapAll = have(c, SCRAP) + have(c, DEBRIS) + b.known(SCRAP) + b.known(DEBRIS) + 4 * (have(c, INGOT) + b.known(INGOT));
-            // Eerst alle ancient debris.
-            if (wear && scrapAll < 4 * todo.size() && f("debris graven") < 5) {
-                if (scrapAll == lastScrap) fails.merge("debris graven", 1, Integer::sum); // de vorige reis leverde niets op
-                else if (scrapAll > lastScrap) fails.remove("debris graven"); // wel iets: gewoon door tot het genoeg is
-                lastScrap = scrapAll;
+            // Pas naar de nether als ik met wat ik heb niets meer kan maken: eerst smelten en upgraden, dan hoeft de debris niet mee
+            // (28-12: hij nam de 8 die hij had mee de nether in en telde ze mee voor de 16 van de reis).
+            int total = scrapAll + 4 * done; // met wat er al in stukken zit, anders lijkt een goede reis na het upgraden op niets
+            if (wear && scrapAll < 4 && f("debris graven") < 5) {
+                if (total == lastScrap) fails.merge("debris graven", 1, Integer::sum); // de vorige reis leverde niets op
+                else if (total > lastScrap) fails.remove("debris graven"); // wel iets: gewoon door tot het genoeg is
+                lastScrap = total;
                 start("debris graven", debrisTrip(b, c, 4 * todo.size() - scrapAll, true)); return Skills.Status.BUSY;
             }
             if (scrapAll < 4) { stop = "geen ancient debris meer"; return Skills.Status.BUSY; }
