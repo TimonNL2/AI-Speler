@@ -1227,13 +1227,13 @@ final class Resources {
                 if (Toss.free(c) < 4) { tossWait = System.currentTimeMillis() + 30_000; Log.d("GRAVEN", "puin weggooien lukte nu niet" + (ts.info().isBlank() ? "" : " (" + ts.info() + ")") + ", later nog eens"); }
                 toss = null;
             }
-            if (debris() && System.currentTimeMillis() > tossWait && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: puin weggooien"); return Skills.Status.BUSY; }
+            if ((debris() || deep(item)) && System.currentTimeMillis() > tossWait && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: puin weggooien"); return Skills.Status.BUSY; }
             if (steps != null) {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
                 if (st.state() == Skills.State.BEZIG) return st;
                 // Inventaris vol: dat is geen mislukte stap, eerst wegleggen (gezien 26-12: 21 cobweb-plekken overgeslagen met "Inventaris vol").
-                if (st.state() == Skills.State.OPSLAG_NODIG) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); steps = null; return st; }
+                if (st.state() == Skills.State.OPSLAG_NODIG) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); steps = null; return deep(item) && makeRoom(c) ? Skills.Status.BUSY : st; }
                 steps = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                 // Vol midden in de gang: puin eruit en verder (24-12: 38 nieuwe gangen in 2 s en toen zonder diamonds naar boven).
                 if (st.state() == Skills.State.OPSLAG_NODIG) return makeRoom(c) ? Skills.Status.BUSY : st;
@@ -1349,7 +1349,7 @@ final class Resources {
                 }
             }
             var s = mine.tick(c, h);
-            if (s.state() == Skills.State.OPSLAG_NODIG) return debris() && makeRoom(c) ? Skills.Status.BUSY : s;
+            if (s.state() == Skills.State.OPSLAG_NODIG) return (debris() || deep(item)) && makeRoom(c) ? Skills.Status.BUSY : s;
             if ((s.state() == Skills.State.MISLUKT || s.state() != Skills.State.BEZIG && mine.blocked) && escape(c, h, s.info())) return Skills.Status.BUSY;
             if (s.state() == Skills.State.MISLUKT) { tried.addAll(mine.targets()); Log.d("GRAVEN", "lukte niet (" + s.info() + "): die plek sla ik over"); }
             if (s.state() != Skills.State.BEZIG && mine.blocked && !debris()) { gone.add(mine.blockedAt); Log.d("GRAVEN", "geen pad naar deze blokken: dit stuk (12 blokken) laat ik voorgoed"); }

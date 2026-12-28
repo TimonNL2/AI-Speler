@@ -69,7 +69,7 @@ final class GearSet implements Skills.Task {
 
     private final Brain b; private final Plan.GearSet order; private State st;
     private Skills.Task sub; private String key = ""; private long phaseStart; private final Map<String, Integer> fails = new HashMap<>();
-    private boolean gearDone, netheriteDone; private int noGain, bestScore = -1; private boolean redo;
+    private boolean gearDone, netheriteDone; private int noGain, restocks, bestScore = -1; private boolean redo;
     private final List<String> problems = new ArrayList<>();
     GearSet(Brain b, Plan.GearSet order) { this.b = b; this.order = order; }
     public String titel() { return (st == null ? order.titel() : "Set " + (st.klaar + 1) + "/" + st.aantal + " (" + minutes(System.currentTimeMillis() - st.setBegin) + ")") + (sub != null ? ": " + sub.titel() : ""); }
@@ -200,8 +200,10 @@ final class GearSet implements Skills.Task {
                 var miss = missing(c); int now = score(c);
                 if (!miss.isEmpty()) {
                     if (now > bestScore) { bestScore = now; noGain = 0; } else noGain++;
+                    // De villagers waren uitverkocht maar ik heb nog iron: op het bijvullen wachten en dan verder kopen, niet opgeven.
+                    if (noGain >= 2 && restocks < 8 && b.canEarn(c)) { restocks++; noGain = 0; redo = true; Log.d("GEARSET", "geen winst meer, wel iron over: 10 min wachten tot de villagers weer inkopen (" + restocks + "/8)"); save(); start("wachten op de villagers", new Skills.Wait(600)); return Skills.Status.BUSY; }
                     if (noGain >= 4) { save(); return Skills.Status.fail("Set " + (st.klaar + 1) + " heeft nog niet alle enchants, dus " + (st.diamond ? "hij is nog niet af" : "ik maak er nog geen netherite van") + ". Er mist: " + String.join("; ", miss) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
-                    redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen");
+                    redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen"); fails.remove("tas legen voor minen");
                     Log.d("GEARSET", "nog niet alle enchants (" + String.join("; ", miss) + "): nog een ronde" + (noGain > 0 ? ", " + noGain + "x zonder winst" : ""));
                     save(); return Skills.Status.BUSY;
                 }
@@ -280,7 +282,11 @@ final class GearSet implements Skills.Task {
                 seq.add(new Skills.Optional(new Resources.Toss(24, Resources.Dig::stone), "Puin weggooien"));
                 start("ruimte voor minen", new Skills.Seq(seq)); return Skills.Status.BUSY;
             }
-            var t = b.mineTask(DIAMOND, diaMiss);
+            // Nog steeds te vol: gewoon in de opslag (daar komt zo nodig een kist bij). Zonder plek heeft minen geen zin (28-12: 10 reizen, allemaal
+            // "mijn inventaris is vol; 0x diamond").
+            if (Resources.Toss.free(c) < 12 && f("tas legen voor minen") < 2) { fails.merge("tas legen voor minen", 1, Integer::sum); start("tas legen voor minen", new Skills.Optional(b.storeTask(c, GearSet::needless), "Tas legen voor het minen")); return Skills.Status.BUSY; }
+            var t = Resources.Toss.free(c) < 4 ? null : b.mineTask(DIAMOND, diaMiss);
+            if (t == null) Log.d("GEARSET", "niet gaan minen: " + Resources.Toss.free(c) + " vrije vakken");
             fails.merge("diamonds", 1, Integer::sum);
             if (t != null) { b.sayGear("Ik mis " + diaMiss + " diamonds; die ga ik zelf minen, ver van je base."); start("diamonds minen", new Skills.Optional(t, "Diamonds minen")); return Skills.Status.BUSY; }
         }

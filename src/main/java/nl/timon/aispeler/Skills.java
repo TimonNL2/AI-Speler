@@ -1407,6 +1407,12 @@ final class Skills {
         Chest enchantedToo() { enchantedToo = true; return this; }
         private boolean enchantedToo;
         public String titel() { return titel; }
+        /** Past er nog iets van dit soort in mijn tas: een leeg vak, of een niet-volle stapel ervan. */
+        private static boolean fits(Minecraft c, Predicate<ItemStack> what) {
+            if (free(c) > 0) return true;
+            for (int i = 0; i < 36; i++) { var s = c.player.getInventory().getItem(i); if (what.test(s) && s.getCount() < s.getMaxStackSize()) return true; }
+            return false;
+        }
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
@@ -1423,6 +1429,8 @@ final class Skills {
                 Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
                 return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
             }
+            // Pakken met een volle tas: niet eerst heen, openen en klikken (28-12: 8x 28 klikken op shulker shells, "echt 0"), maar meteen ruimte maken.
+            if (take && opened < 0 && screen == null && !fits(c, what)) { open = null; return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
             // Een menu dat nog open stond van iets anders (gezien 25-12: "t8 leeghalen" haalde de nog open kist test1 leeg, 9 blokken
             // verderop): eerst dicht, dan pas zelf openen.
             if (screen instanceof AbstractContainerScreen<?> s0 && !(s0.getMenu() instanceof InventoryMenu) && opened < 0 && open == null) {
@@ -1504,7 +1512,7 @@ final class Skills {
                         try { return what.test(new ItemStack(BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(k)))); } catch (RuntimeException e) { return false; } });
                 }
                 // Niets gepakt met een volle tas: dat ligt aan mijn tas, niet aan de kist (26-12: 4 goede kisten 3 dagen overgeslagen).
-                if (real == 0 && take && free(c) == 0) { Hands.closeScreen(c); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
+                if (real == 0 && take && free(c) == 0) { Hands.closeScreen(c); reset(); clicks = 0; settle = 0; direct = redone = false; return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
                 if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }

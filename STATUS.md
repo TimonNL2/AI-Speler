@@ -2,10 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-28 05:40, nog geen nieuwe versie (code na .146)
+## 2026-12-28 07:40, 0.15.65.147
 
-- Veranderd: Brain.fullBag (volle tas pauzeert nooit meer: kist bijzetten, dan steeds langer wachten en opnieuw); stashTask maakt eerst vakken vrij en haalt bekende kisten; vanaf 48 blokken van huis eerst naar huis. emeraldsTask ziet iron in shulkers en in oude testkisten (Brain.tradeIron), oorzaak van "maar 1 emerald". Resources.Deep.MINED: lege mijnplekken niet opnieuw, 6 plekken per ronde. GearSet: na een ronde zonder alle enchants eerst books kopen in plaats van minen. AiSpeler.tell schrijft ook naar het logboek (ZEGT). tools/bewaker/bewaker.ps1: bewaakt het log zonder AI.
-- Getest: Build.java (752 controles), bewaker met nagemaakte logs. Niet getest in het spel: alles hierboven. Eerst met het log van 27/28-12 nakijken of de oorzaken kloppen, dan pas een versie.
+- Veranderd: Brain.fullBag (volle tas pauzeert nooit meer: kist bijzetten, dan steeds langer wachten en opnieuw); stashTask maakt eerst vakken vrij en haalt bekende kisten; vanaf 48 blokken van huis eerst naar huis. emeraldsTask ziet iron in shulkers en in oude testkisten (Brain.tradeIron), oorzaak van "maar 1 emerald". Resources.Deep.MINED: lege mijnplekken niet opnieuw, 6 plekken per ronde. GearSet: na een ronde zonder alle enchants eerst books kopen in plaats van minen. Skills.Chest: volle tas meteen melden en daarna de kist opnieuw openen. Resources.Dig gooit ook bij diamonds puin weg; GearSet mint alleen met plek en wacht op uitverkochte villagers. tools/bewaker/bewaker.ps1: bewaakt het log zonder AI.
+- Getest: Build.java (752 controles), bewaker met nagemaakte logs. Niet getest in het spel: alles hierboven. Oorzaken nagekeken in het log van 27/28-12: 10 mijnreizen stopten allemaal met "inventaris is vol; 0x diamond", 1727 iron blocks zaten in een shulker in een doelkist, 745 emeralds nodig.
 
 ## 2026-12-27 21:05, 0.15.65.146
 

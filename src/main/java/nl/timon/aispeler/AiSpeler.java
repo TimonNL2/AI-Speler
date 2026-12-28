@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.146";
+    static final String VERSION = "0.15.65.147";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -410,7 +410,7 @@ public final class AiSpeler implements ClientModInitializer {
     /** Alleen in de webinterface (en het logboek), niet in de chat van het spel. */
     void note(String s) { addLog("ai", s); LOG.info("{}", s); }
     void tell(String s) {
-        addLog("ai", s); Log.d("ZEGT", s); // ook in het logboek: de bewaker leest daar wat er misging
+        addLog("ai", s);
         if (agent != null) agent.note(s);
         var p = Minecraft.getInstance().player;
         if (p != null) p.sendSystemMessage(Component.literal("§b[AI]§r " + s));

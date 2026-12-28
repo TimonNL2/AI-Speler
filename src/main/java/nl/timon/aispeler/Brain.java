@@ -1310,7 +1310,7 @@ public final class Brain {
     /** Eén vak vrijmaken om een kist te kunnen halen of craften: de kleinste stapel puin weg. Null als dat niet hoeft of niet kan. */
     private Skills.Task oneSlot(Minecraft c, int want) {
         if (Skills.free(c) >= want) return null;
-        java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !Gather.listed(itemId(st)) && Resources.Toss.rubble(st);
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !Gather.listed(itemId(st)) && (Resources.Toss.rubble(st) || Resources.Dig.waste(st));
         return Resources.Toss.stacks(c, junk) == 0 ? null : new Skills.Optional(new Resources.Toss(want, junk), "Plek maken voor een kist");
     }
     /** Geen kist in de buurt: een shulker met ruimte neerzetten, vullen en weer oppakken, of een kist uit je inventaris
@@ -1348,7 +1348,7 @@ public final class Brain {
                     // Met een volle tas lukt halen of craften niet: eerst vakken vrij. Liggen er kisten klaar, dan die halen in plaats van hout zoeken.
                     var room = oneSlot(c, 3); if (room != null) tasks.add(room);
                     int miss = 2 - chests; var get = known("minecraft:chest") >= miss ? fetchTask(c, "minecraft:chest", miss, 200) : null;
-                    if (get != null) tasks.add(new Skills.Optional(get, "Kisten halen"));
+                    if (get != null) tasks.add(new Skills.Later("Kisten halen", () -> Skills.free(Minecraft.getInstance()) == 0 ? new Skills.Wait(0) : new Skills.Optional(get, "Kisten halen")));
                     tasks.add(new Skills.Later("Kisten maken", () -> { var mc = Minecraft.getInstance(); int n = 2 - Skills.count(mc, Skills.item("minecraft:chest")); return n <= 0 ? new Skills.Wait(0) : make(mc, new Plan.Maak("chest", n)); }));
                 }
                 var isChest = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> itemId(st).equals("minecraft:chest");

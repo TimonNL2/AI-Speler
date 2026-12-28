@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.147
+
+- Volle tas: hij pauzeert niet meer. Hij maakt vakken vrij, zet zelf een kist bij en probeert het daarna steeds opnieuw. Vanaf 48 blokken van huis gaat hij eerst naar huis.
+- Pakken uit een kist met een volle tas: eerst ruimte maken, en daarna de kist weer openen in plaats van opgeven.
+- Emeralds verdienen: hij gebruikt ook iron blocks uit een shulker, ook in een oude testkist. Zijn de villagers uitverkocht, dan wacht hij tot ze weer inkopen.
+- Diamonds minen: alleen met genoeg plek in de tas, puin gooit hij onderweg weg, en hij gaat niet terug naar lege plekken.
+- Netherite gear: ontbreken er enchants, dan koopt hij eerst books voordat hij weer gaat minen.
+- Nieuw script tools/bewaker/bewaker.ps1 bewaakt het logboek zonder AI.
+
 ## 0.15.65.146
 
 - Netherite gear: hij maakt 1 netherite upgrade template meer dan hij nodig heeft, zodat er altijd 1 overblijft om de volgende keer weer bij te maken.

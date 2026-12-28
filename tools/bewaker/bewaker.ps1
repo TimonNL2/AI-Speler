@@ -40,7 +40,7 @@ while ($true) {
                 if (((Get-Date) - $foutT).TotalMinutes -gt 20) { $fouten.Clear(); $foutT = Get-Date }
                 $k = ($r -replace '^\S+ \S+\s+', '') -replace '-?\d+', '#'
                 $fouten[$k] = 1 + [int]$fouten[$k]
-                if ($fouten[$k] -ge 8) { Klaar 'HERHAALT' $r }
+                if ($fouten[$k] -ge 15) { Klaar 'HERHAALT' $r }
             }
         }
     }
