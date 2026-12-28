@@ -232,6 +232,14 @@ final class GearSet implements Skills.Task {
         }
         if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
         var pcs = pcs();
+        // Begin ik (opnieuw) in de nether, dan eerst naar huis: kisten, furnace en smithing table zijn daar (28-12: 6 minuten "tas legen" bij kisten op
+        // het netherdak). Met mijn eigen gear nog thuis regelt ownBack dit.
+        if (!st.thuis && b.dim().endsWith("the_nether")) {
+            var bk = f("uit de nether") < 4 ? Resources.Nether.back(c) : null;
+            if (bk == null) return Skills.Status.fail("Ik kom niet terug uit de nether, dus ik kan niet verder met mijn set. Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
+            fails.merge("uit de nether", 1, Integer::sum); start("terug naar de overworld", bk); return Skills.Status.BUSY;
+        }
+        fails.remove("uit de nether");
         boolean late = System.currentTimeMillis() - st.setBegin > MAX_MS;
         // Tussen twee stappen nooit onder de grond blijven: craften en enchanten doe ik boven (24-12: reservestuk op y -55 zonder werkbank).
         if (DigOut.deep(c) && f("naar boven") < 3) { fails.merge("naar boven", 1, Integer::sum); start("naar boven", new Skills.Optional(DigOut.toSurface(), "Eerst naar boven")); return Skills.Status.BUSY; }

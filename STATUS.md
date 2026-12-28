@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28, 0.15.65.160
+
+- Veranderd: Gear.Netherite (reis pas als er niets meer te maken is, opbrengst over reizen heen geteld, debris is kostbaar), GearSet (in de nether eerst terug), Resources.Dig (tries, lavaBelow). Gezien op .159: 0 debris in 8 minuten, drie keer hetzelfde stuk, hangen boven lava, daarna 6 minuten tas legen bij kisten op het netherdak.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-28, 0.15.65.159
 
 - Veranderd: Skills.Repair (work, noGain, levensgrens ook bij gereedschap), Skills.Defend.tired, Brain (niet verdedigen tijdens repareren met 12 levens of meer). Gezien op .158: 9 minuten in de xp farm, level 8 naar 44, slijtage van de pickaxe bleef 1306.

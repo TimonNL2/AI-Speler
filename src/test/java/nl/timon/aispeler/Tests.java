@@ -1286,6 +1286,7 @@ public class Tests {
           ok(Resources.Dig.freshAt(gang, List.of()) == 25 && Resources.Dig.freshAt(gang, gang) == 0 && Resources.Dig.freshAt(opzij, gang) == 18, "een gang waar ik al liep telt niet als nieuw, een zijgang wel"); }
         ok(Skills.Repair.work(true, 20) && !Skills.Repair.work(true, 9) && !Skills.Repair.work(false, 20), "tijdens repareren in de xp farm niet verdedigen, behalve met weinig levens");
         ok(!Skills.Repair.stale(100_000, 0) && Skills.Repair.stale(200_000, 0), "na 3 minuten zonder minder slijtage stopt het repareren");
+        ok(Resources.Dig.tries("minecraft:ancient_debris") == 2 && Resources.Dig.tries("minecraft:diamond_ore") == 4, "ancient debris: na 2 mislukte gangen het volgende stuk");
         ok(Resources.Dig.startCost(60, 35) < Resources.Dig.startCost(20, 66), "een lagere beginplek is meer waard dan een dichtbije");
         ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");
         ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");

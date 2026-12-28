@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.160
+
+- Netherite gear: hij smelt en upgradet eerst wat kan met de ancient debris die hij heeft, en gaat dan pas weer naar de nether. Lukt het graven niet, dan begint hij niet meer in de nether met zijn tas legen, maar gaat hij eerst naar huis.
+- Ancient debris: na twee mislukte gangen neemt hij een ander stuk. Hangt hij boven lava, dan vliegt hij naar een nieuwe beginplek.
+
 ## 0.15.65.159
 
 - Repareren in de xp farm: hij zag de guardians daar als aanvallers, pakte zijn axe en vocht door, zodat zijn pickaxe geen xp kreeg. Hij slaat ze nu met het gereedschap dat gerepareerd moet worden. Alleen met weinig levens verdedigt hij zich nog.

@@ -1284,6 +1284,15 @@ final class Resources {
             }
             // Tussen twee plekken in de lucht zonder grond onder mij (bv. na een mislukte ader boven lava): eerst naar vaste grond.
             if (steps == null && (mine == null || mine.empty())) {
+                // Boven lava hangen (28-12: "4 blokken boven lava: niet lager", tot de taak na 25 s stopte): niet hier landen maar naar een nieuwe beginplek.
+                if (ground == null && block.endsWith("ancient_debris") && moves < 8 && Skills.Fly.flying(c) && !c.player.onGround() && lavaBelow(c)) {
+                    var to = begin(c);
+                    if (to != null) {
+                        moves++; badStarts.add(to); entry = to; route = null; probe = null;
+                        Log.d("GRAVEN", "ik hang boven lava bij " + c.player.blockPosition().toShortString() + ": naar een nieuwe beginplek " + to.toShortString());
+                        Skills.Mine.release(c, h); Skills.Walk.stop(c, h); move = cruise(to, "een beginplek voor de gang"); return Skills.Status.BUSY;
+                    }
+                }
                 if (ground == null && grounds < 3) { ground = Skills.toGround(c); if (ground != null) { grounds++; Skills.Mine.release(c, h); } }
                 if (ground != null) {
                     if (ground.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY;
@@ -1799,7 +1808,15 @@ final class Resources {
         private Direction lastStrip, lastDir;
         /** Een gang naar deze debris mislukte voor de n-de keer. Eerst nog eens proberen, pas na 3 keer overslaan (28-12: na één
          * mislukte stap vielen de debris en de rest van de ader meteen af, en van 81 stuks bleef er geen over). */
-        private void again(int n) { if (n > 3) tried.add(stepsGoal); else if (block.endsWith("ancient_debris") && seam.contains(stepsGoal)) tried.removeAll(seam); }
+        private void again(int n) { if (n >= tries(block)) tried.add(stepsGoal); else if (block.endsWith("ancient_debris") && seam.contains(stepsGoal)) tried.removeAll(seam); }
+        /** Zo vaak mag een gang naar hetzelfde stuk mislukken. Ancient debris 2 keer: er liggen er genoeg (28-12: drie keer dezelfde, de andere 6 niet geprobeerd). */
+        static int tries(String block) { return block.endsWith("ancient_debris") ? 2 : 4; }
+        /** Ligt er lava onder mij, voordat er vaste grond komt? */
+        private static boolean lavaBelow(Minecraft c) {
+            var q = c.player.blockPosition();
+            for (int k = 0; k < 24; k++, q = q.below()) { var st = c.level.getBlockState(q); if (World.lava(st)) return true; if (!st.getCollisionShape(c.level, q).isEmpty()) return false; }
+            return false;
+        }
         /** Waar ik in deze sessie onder de grond al liep voor ancient debris: daar nog eens langs lopen laat niets nieuws zien
          * (28-12: drie kwartier heen en weer door dezelfde twee gangen). */
         static final List<BlockPos> WALKED = new ArrayList<>();
