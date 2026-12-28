@@ -1208,6 +1208,8 @@ public class Tests {
             ok(Plan.gearOrder(no) == null, "geen gear-opdracht: " + no);
         ok(new Plan.Mijn("diamond", 20).equals(Plan.mineOrder("mine 20 diamonds")) && new Plan.Mijn("lapis_lazuli", 64).equals(Plan.mineOrder("ga lapis minen")) && Plan.mineOrder("mine dit gebied") == null
             && Plan.mineOrder("maak 2 diamond blocks") == null, "mijnopdracht voor diamonds en lapis: " + Plan.mineOrder("mine 20 diamonds") + " " + Plan.mineOrder("ga lapis minen"));
+        ok(!Resources.Deep.fresh(50, 50, List.of(new int[] { 0, 0 })) && Resources.Deep.fresh(130, 0, List.of(new int[] { 0, 0 })), "een lege mijnplek sla ik over, 130 blokken verder niet");
+        ok(Brain.waitFull(0) == 10 && Brain.waitFull(3) == 80 && Brain.waitFull(50) == 300, "volle tas: steeds langer wachten, hooguit 5 minuten");
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
         ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");

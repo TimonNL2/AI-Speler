@@ -871,11 +871,14 @@ final class Resources {
     /** Een mijnreis in de overworld (diamonds, lapis): ver van alle kisten en labels een plek met natuurlijke grond zoeken, een
      * trap omlaag graven, de ores halen, en door de gang weer omhoog. Lukt het daar niet, dan de volgende plek (3 keer). */
     static final class Deep implements Skills.Task {
-        static final int AWAY = 150; // de gangen zelf blijven op 110
+        static final int MAX_SPOTS = 6, AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
         private int phase, start = -1, spots, spent0 = -1, climbs; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
+        /** Waar ik deze sessie al gemined heb: daar niet weer heen (28-12: 10 rondes op dezelfde lege plekken, elke keer 30 diamonds te weinig). */
+        private static final Deque<BlockPos> MINED = new ArrayDeque<>();
+        static boolean fresh(int x, int z, Collection<int[]> mined) { return mined.stream().allMatch(m -> Math.hypot(m[0] - x, m[1] - z) >= 100); }
         private final int level;
         Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); level = new Dig(item, block, goal, base).level() + 4; }
         private String name() { return item.replace("minecraft:", "").replace('_', ' '); }
@@ -887,7 +890,7 @@ final class Resources {
         /** Plekken rondom mij, dichtbij eerst, die ver genoeg van je kisten en labels liggen. */
         static List<int[]> spots(int mx, int mz, Collection<int[]> base) {
             var out = new ArrayList<int[]>();
-            for (int d : new int[] { 0, 130, 200, 300, 420, 560 }) for (int a = 0; a < (d == 0 ? 1 : 8); a++) {
+            for (int d : new int[] { 0, 130, 200, 300, 420, 560, 700, 850 }) for (int a = 0; a < (d == 0 ? 1 : 8); a++) {
                 int x = mx + (int) Math.round(d * Math.cos(a * Math.PI / 4)), z = mz + (int) Math.round(d * Math.sin(a * Math.PI / 4));
                 if (base.stream().allMatch(b -> Math.hypot(b[0] - x, b[1] - z) >= AWAY)) out.add(new int[] { x, z });
             }
@@ -916,7 +919,7 @@ final class Resources {
             return null;
         }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (start < 0) { start = Skills.count(c, Skills.item(item)); { var me = c.player.blockPosition(); for (var q : spots(me.getX(), me.getZ(), base.stream().map(b -> new int[] { b.getX(), b.getZ() }).toList())) todo.add(new BlockPos(q[0], me.getY(), q[1])); } if (last != null && base.stream().allMatch(b -> Math.hypot(b.getX() - last.getX(), b.getZ() - last.getZ()) >= AWAY)) todo.addFirst(last); }
+            if (start < 0) { start = Skills.count(c, Skills.item(item)); { var me = c.player.blockPosition(); for (var q : spots(me.getX(), me.getZ(), base.stream().map(b -> new int[] { b.getX(), b.getZ() }).toList())) if (fresh(q[0], q[1], MINED.stream().map(b -> new int[] { b.getX(), b.getZ() }).toList())) todo.add(new BlockPos(q[0], me.getY(), q[1])); } if (last != null && base.stream().allMatch(b -> Math.hypot(b.getX() - last.getX(), b.getZ() - last.getZ()) >= AWAY)) todo.addFirst(last); }
             if (spent0 < 0) spent0 = Kit.spent;
             int got = Skills.count(c, Skills.item(item)) - start + (item.equals("minecraft:diamond") ? Kit.spent - spent0 : 0);
             switch (phase) {
@@ -932,7 +935,7 @@ final class Resources {
                         if (climbs++ >= 2) return Skills.Status.fail("Ik zit nog onder de grond bij " + c.player.blockPosition().toShortString() + " en kom niet boven.");
                         kit = new Skills.Optional(DigOut.toSurface(), "Eerst naar boven"); return Skills.Status.BUSY;
                     }
-                    if (todo.isEmpty() || spots >= 3) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
+                    if (todo.isEmpty() || spots >= MAX_SPOTS) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
                     Log.d("GRAVEN", "mijnplek proberen bij " + entry.getX() + " " + entry.getZ());
                     if (Math.hypot(entry.getX() - c.player.getX(), entry.getZ() - c.player.getZ()) > 12) sub = Skills.travel(c, new BlockPos(entry.getX(), Math.max(120, c.player.blockPosition().getY()), entry.getZ()), "een plek om te minen"); else phase = 1;
@@ -959,10 +962,11 @@ final class Resources {
                 case 2 -> { // graven
                     var s = sub.tick(c, h);
                     if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG && Skills.attackers(c, 8).isEmpty()) s = Skills.Status.fail("weinig levens, ik ga omhoog");
-                    if (s.state() == Skills.State.OPSLAG_NODIG) { s = Skills.Status.done("mijn inventaris is vol"); spots = 3; } // vol is vol: niet nog een plek proberen
+                    if (s.state() == Skills.State.OPSLAG_NODIG) { s = Skills.Status.done("mijn inventaris is vol"); spots = MAX_SPOTS; } // vol is vol: niet nog een plek proberen
                     if (s.state() == Skills.State.BEZIG) return s;
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
-                    if (got > 0) last = entry;
+                    // Alleen terug naar een plek waar het hele aantal lag; elke andere plek is leeg of arm.
+                    if (got >= goal * per(item)) last = entry; else { if (entry.equals(last)) last = null; MINED.addLast(entry); if (MINED.size() > 60) MINED.removeFirst(); }
                     Log.d("GRAVEN", "klaar met minen: " + result + "; " + got + "x " + name() + ", terug omhoog");
                     phase = 3; final var top = entry;
                     // Terugvliegen door mijn eigen schacht of gang; lukt dat niet, dan lopend (24-12: 132 s aan de weg terug).
@@ -974,7 +978,7 @@ final class Resources {
                     var s = sub.tick(c, h);
                     if (s.state() == Skills.State.BEZIG) return s;
                     if (s.state() == Skills.State.MISLUKT) return s;
-                    if (got < goal * per(item) && spots < 3 && c.player.getHealth() >= 12) { phase = 0; sub = null; kitted = false; return Skills.Status.BUSY; }
+                    if (got < goal * per(item) && spots < MAX_SPOTS && c.player.getHealth() >= 12) { phase = 0; sub = null; kitted = false; return Skills.Status.BUSY; }
                     return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Geen " + name() + " gevonden. " + result);
                 }
             }

@@ -410,7 +410,7 @@ public final class AiSpeler implements ClientModInitializer {
     /** Alleen in de webinterface (en het logboek), niet in de chat van het spel. */
     void note(String s) { addLog("ai", s); LOG.info("{}", s); }
     void tell(String s) {
-        addLog("ai", s);
+        addLog("ai", s); Log.d("ZEGT", s); // ook in het logboek: de bewaker leest daar wat er misging
         if (agent != null) agent.note(s);
         var p = Minecraft.getInstance().player;
         if (p != null) p.sendSystemMessage(Component.literal("§b[AI]§r " + s));

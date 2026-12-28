@@ -520,6 +520,17 @@ public final class Brain {
         if (ch.dim().equals(dim) && lvl != null && World.has(lvl, at)) memory.hot(ch, World.hot(lvl, at));
         return !memory.hot(ch);
     }
+    /** Iron om te ruilen voor emeralds: ook uit shulkers, en uit een oude testkist die nog als doelkist staat (timon 25-12: die shulker met
+     * iron blocks mag ik gebruiken en blijft waar hij is). Alleen als er nu geen lijst loopt die daar inlegt. */
+    private boolean tradeIron(Memory.Chest ch) {
+        String lb = memory.label(ch.dim(), ch.x(), ch.y(), ch.z());
+        if (!botTest(lb) || Gather.current != null && !(plan != null && task instanceof GearSet)) return false;
+        return !memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z()) && !memory.hot(ch);
+    }
+    /** Kan ik emeralds verdienen: iron voor minstens 40 emeralds en een villagerplek. */
+    boolean canEarn(Minecraft c) { return placeLike("villager", "librarian", "trading", "handel") != null && knownIron(c, "minecraft:iron_ingot") + 9 * knownIron(c, "minecraft:iron_block") >= 160; }
+    private List<Source> ironSources(Minecraft c, String id) { return sources(c, id, 3000, ch -> takeOk(ch, id) || tradeIron(ch)); }
+    private int knownIron(Minecraft c, String id) { int n = 0; for (var s : ironSources(c, id)) n += s.getValue(); return n; }
     private long burnSince; private float burnHealth;
     /** Het dichtstbijzijnde vuur-, lava- of magmablok binnen 3 blokken, of null. */
     static BlockPos hazardAt(Minecraft c) {
@@ -1261,7 +1272,7 @@ public final class Brain {
             // Ver van huis en hier nergens plek (26-12: ice hakken 3000 blokken van base1, lijst gestopt): naar huis, daar
             // wegleggen en terug naar het werk, in plaats van op te geven.
             var hm = home();
-            if ((storageRepeats >= 3 || far) && hm != null && c.player.blockPosition().distSqr(hm) > 150 * 150 && homeTrips++ < 3) { lastHomeTrip = now;
+            if ((storageRepeats >= 3 || far) && hm != null && c.player.blockPosition().distSqr(hm) > 48 * 48 && homeTrips++ < 3) { lastHomeTrip = now;
                 var work = c.player.blockPosition();
                 Log.d("OPSLAG", "vol en ver van huis: naar huis om weg te leggen, dan terug naar " + work.toShortString());
                 say.accept("Mijn tas is vol en hier is geen kist met plek. Ik vlieg naar huis om weg te leggen en kom terug.");
@@ -1273,12 +1284,34 @@ public final class Brain {
                 else extra.push(Skills.travel(c, hm, "naar huis om weg te leggen"));
                 return;
             }
-            if (storageRepeats >= 4) { pause("Mijn inventaris is vol en ik vind geen kist met plek binnen 200 blokken. Maak ruimte of geef me een shulker."); return; }
+            if (storageRepeats >= 4) { fullBag(c, "ik vind geen kist met plek"); return; }
         }
         var back = c.player.blockPosition();
         // Kisten binnen 200 blokken: eerst waar het al in zit, dan lege of onbekende, dan met ruimte. Anders shulker of nieuwe kist.
-        if (!sortAway(c, back, true)) { pause("Mijn inventaris is vol, maar er is niets dat ik weg kan leggen (alleen gereedschap en eten)."); return; }
+        if (!sortAway(c, back, true)) { fullBag(c, "er is niets dat ik zomaar weg kan leggen"); return; }
         say.accept("Inventaris vol. Ik leg alles weg in kisten in de buurt (binnen 200 blokken) en kom terug.");
+    }
+    private int fullWaits; private long fullT;
+    /** Vol en nergens plek: nooit stil blijven staan tot iemand helpt (28-12: 6 uur gepauzeerd). Zelf een kist bijzetten, en lukt dat
+     * niet, na een korte wachttijd (steeds langer, hooguit 5 minuten) alles opnieuw proberen. */
+    private void fullBag(Minecraft c, String why) {
+        long now = System.currentTimeMillis();
+        if (now - fullT > 30 * 60_000) fullWaits = 0;
+        fullT = now; storageRepeats = 0; lastStorage = 0; homeTrips = 0; tossN = 0; compactTries = 0;
+        int sec = waitFull(fullWaits++);
+        Log.d("OPSLAG", "vol, " + why + ": zelf een kist bijzetten, poging " + fullWaits + ", daarna " + sec + " s wachten");
+        if (fullWaits == 1) say.accept("Mijn tas is vol en " + why + ". Ik zet zelf een kist bij.");
+        extra.push(new Skills.Wait(sec));
+        extra.push(new Skills.Optional(new Skills.Later("Zelf een kist bijzetten", () -> { var t = stashTask(Minecraft.getInstance()); return t == null ? Skills.failing("Hier kan ik geen kist neerzetten.") : t; }), "Kist bijzetten"));
+        var hm = home();
+        if (hm != null && c.player.blockPosition().distSqr(hm) > 48 * 48) extra.push(new Skills.Optional(Skills.travel(c, hm, "naar huis om een kist bij te zetten"), "Naar huis"));
+    }
+    static int waitFull(int n) { return Math.min(300, 10 << Math.min(n, 5)); }
+    /** Eén vak vrijmaken om een kist te kunnen halen of craften: de kleinste stapel puin weg. Null als dat niet hoeft of niet kan. */
+    private Skills.Task oneSlot(Minecraft c, int want) {
+        if (Skills.free(c) >= want) return null;
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !Gather.listed(itemId(st)) && Resources.Toss.rubble(st);
+        return Resources.Toss.stacks(c, junk) == 0 ? null : new Skills.Optional(new Resources.Toss(want, junk), "Plek maken voor een kist");
     }
     /** Geen kist in de buurt: een shulker met ruimte neerzetten, vullen en weer oppakken, of een kist uit je inventaris
      * neerzetten en vullen (die onthoudt hij dan). */
@@ -1311,7 +1344,13 @@ public final class Brain {
                 int chests = 0;
                 for (int i = 0; i < 36; i++) if (itemId(inv.getItem(i)).equals("minecraft:chest")) chests += inv.getItem(i).getCount();
                 var tasks = new ArrayList<Skills.Task>();
-                if (chests < 2) tasks.add(make(c, new Plan.Maak("chest", 2 - chests)));
+                if (chests < 2) {
+                    // Met een volle tas lukt halen of craften niet: eerst vakken vrij. Liggen er kisten klaar, dan die halen in plaats van hout zoeken.
+                    var room = oneSlot(c, 3); if (room != null) tasks.add(room);
+                    int miss = 2 - chests; var get = known("minecraft:chest") >= miss ? fetchTask(c, "minecraft:chest", miss, 200) : null;
+                    if (get != null) tasks.add(new Skills.Optional(get, "Kisten halen"));
+                    tasks.add(new Skills.Later("Kisten maken", () -> { var mc = Minecraft.getInstance(); int n = 2 - Skills.count(mc, Skills.item("minecraft:chest")); return n <= 0 ? new Skills.Wait(0) : make(mc, new Plan.Maak("chest", n)); }));
+                }
                 var isChest = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> itemId(st).equals("minecraft:chest");
                 tasks.add(new Skills.PlaceAt(spot, isChest, "kist"));
                 tasks.add(new Skills.PlaceAt(side, isChest, "tweede kist (dubbelkist)"));
@@ -1607,14 +1646,16 @@ public final class Brain {
         var hall = placeLike("villager", "librarian", "trading", "handel");
         if (miss > 0 && hall != null) {
             // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots.
-            var fe = fetchTask(c, iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
+            var fe = fetchFrom(ironSources(c, iron), iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
             if (fe != null) tasks.add(new Skills.Optional(fe, "Iron halen om te verkopen"));
             // Te weinig ingots, wel iron blocks: die uit elkaar halen. Pas tellen na het halen: een kist kan intussen leeg zijn
             // (24-12: hij ging met te weinig iron naar de villager en moest daarna nog blocks halen).
-            boolean blocks = known("minecraft:iron_block") > 0;
+            boolean blocks = Skills.count(c, Skills.item("minecraft:iron_block")) + knownIron(c, "minecraft:iron_block") > 0;
+            Log.d("EMERALDS", "nog " + miss + " emeralds te verdienen; ik ken " + knownIron(c, iron) + " iron_ingot en " + knownIron(c, "minecraft:iron_block") + " iron_block");
             if (blocks) tasks.add(new Skills.Later("Iron blocks", () -> {
                 var mc = Minecraft.getInstance(); int short9 = ((n - Skills.count(mc, Skills.item(em))) * 4 - Skills.count(mc, Skills.item(iron)) + 8) / 9;
-                var fb = short9 > 0 ? fetchTask(mc, "minecraft:iron_block", Math.min(short9, 40)) : null; if (fb == null) return new Skills.Wait(0);
+                var fb = short9 > 0 ? fetchFrom(ironSources(mc, "minecraft:iron_block"), "minecraft:iron_block", Math.min(short9, 64)) : null;
+                if (fb == null) { if (short9 <= 0 || Skills.count(mc, Skills.item("minecraft:iron_block")) == 0) return new Skills.Wait(0); fb = new Skills.Wait(0); }
                 return new Skills.Optional(new Skills.Seq(List.of(fb, new Skills.Later("Iron blocks uit elkaar", () -> {
                     int nb = Skills.count(Minecraft.getInstance(), Skills.item("minecraft:iron_block"));
                     return nb == 0 ? new Skills.Wait(0) : Skills.craft(Minecraft.getInstance(), iron, nb * 9);
@@ -1803,9 +1844,10 @@ public final class Brain {
     Skills.Task makeTask(Minecraft c, Plan.Step st) { return make(c, st); }
     /** Haalt n van dit item uit de dichtstbijzijnde kist(en) die ik ken; null als ik geen kist ken. */
     Skills.Task fetchTask(Minecraft c, String id, int n) { return fetchTask(c, id, n, 3000); }
-    Skills.Task fetchTask(Minecraft c, String id, int n, int within) {
+    Skills.Task fetchTask(Minecraft c, String id, int n, int within) { return fetchFrom(sources(c, id, within), id, n); }
+    private Skills.Task fetchFrom(List<Source> from, String id, int n) {
         var tasks = new ArrayList<Skills.Task>(); int left = n;
-        for (var src : sources(c, id, within)) {
+        for (var src : from) {
             if (left <= 0) break;
             int take = Math.min(left, src.getValue());
             tasks.add(src.shulker() ? Skills.fromShulker(src.getKey(), id, take) : new Skills.Chest(src.getKey(), true, Skills.item(id), take, "Haal " + take + "x " + id.replace("minecraft:", "") + " uit een kist"));
@@ -1921,12 +1963,13 @@ public final class Brain {
     }
     record Source(BlockPos getKey, int getValue, boolean shulker) {}
     /** Kisten (en shulkers in kisten) met dit item, dichtstbijzijnde eerst. Losse items vóór die in een shulker. */
-    private List<Source> sources(Minecraft c, String item, int within) {
+    private List<Source> sources(Minecraft c, String item, int within) { return sources(c, item, within, this::takeOk); }
+    private List<Source> sources(Minecraft c, String item, int within, java.util.function.Predicate<Memory.Chest> may) {
         var me = c.player.blockPosition(); var out = new ArrayList<Source>();
         for (boolean sh : new boolean[]{false, true}) {
             var here = new ArrayList<Source>();
             for (var ch : memory.chests()) {
-                if (!ch.dim().equals(dim) || !takeOk(ch)) continue;
+                if (!ch.dim().equals(dim) || !may.test(ch)) continue;
                 int n = (sh ? memory.shulkerStock(ch, item) : ch.items().getOrDefault(item, 0)) - memory.enchantedIn(ch, item, sh); // jouw items met enchants zijn geen voorraad
                 var at = new BlockPos(ch.x(), ch.y(), ch.z());
                 if (n > 0 && at.distSqr(me) <= (double) within * within) here.add(new Source(at, n, sh));

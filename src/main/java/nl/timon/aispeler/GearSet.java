@@ -259,7 +259,8 @@ final class GearSet implements Skills.Task {
             if (!busy) for (var p : pcs) if (Skills.count(c, s -> Gear.id(s).equals(p) && only().test(s)) < 2) spare += diamonds(p);
         }
         // Een volgende enchant-ronde: voor wat nog niet af is een nieuw reservestuk om mee te rerollen en te combineren.
-        if (redo && !picks() && f("diamonds") == 0) {
+        // Kan ik books kopen, dan eerst zo'n ronde zonder te minen (28-12: 10 mijnrondes voor reservestukken in plaats van books).
+        if (redo && !picks() && f("diamonds") == 0 && !(noGain == 0 && b.canEarn(c))) {
             spare = 0;
             for (var s : Gear.assign(c, pcs, only())) if (s != null && s.isEnchanted() && Gear.id(s).startsWith("minecraft:diamond_") && !Gear.lacks(s).isEmpty()) {
                 String p = Gear.id(s); long same = Gear.mine(c, only()).stream().filter(x -> Gear.id(x).equals(p)).count(), mains = pcs.stream().filter(p::equals).count();
