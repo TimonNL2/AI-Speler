@@ -19,6 +19,8 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 | `Log` | Uitgebreid logboek `aispeler/logboek.log` (stappen, kisten met aantallen voor en na, plannen per item, bewegingen 2x per seconde). Hooguit 2x 16 MB. |
 | `Gather` | Materialen van een schematic verzamelen: onbekende kisten bekijken, ophalen uit kisten en shulkers in kisten, maken wat ontbreekt, wegleggen in gelabelde kisten/shulkers of nieuwe kisten. |
 | `Pathfinder`, `World` | A* over blokken waar je kunt staan, en wat de AI van de wereld ziet. |
+| `Muur`, `Skills.Terug` | Merkt binnen 3 tot 5 seconden dat de AI vasthangt, haalt hem los en laat nieuwe routes die plek mijden. |
+| `Blokken` | Soorten blokken per chunk, voor zoeken buiten de render distance. |
 | `Bridge` | Lokale HTTP-koppeling op 127.0.0.1 voor een extern programma, en de webinterface (`assets/aispeler/web`, `/api/toestand`, `/api/actie`). |
 | `Style` | Leert jouw stijl uit de opnames (draaisnelheid per resterende hoek, spreiding, zijwaartse afwijking, sprinten) en bepaalt daarmee elke muisstap van de AI. Opgeslagen in `aispeler/stijl.json`. |
 | `ClientMods` | Informatie over andere mods: Meteor-modules (reflectie) en bij welke mod een scherm, knop, toets of configbestand hoort. |
@@ -40,6 +42,3 @@ De mod is de ogen en de handen. Het denken gebeurt in het taalmodel (wat er moet
 - **Fase 4 Litematica en MiniHUD**: een apart, klein onderdeel dat via reflectie de actieve plaatsing en vormen leest, zodat de mod zonder die mods blijft starten. Nieuwe bouwsteen `bouw_schematic`.
 - **Fase 5 stijl**: een klein model dat per tick muis- en toetsinvoer voorspelt, getraind op de opnames (alleen ticks zonder `ai`-vlag). Het vervangt de vaste versnellingscurve in `Skills.turn` en de toetsbeslissingen in `Skills.Walk`. Draait via de koppeling of in de mod.
 - **Fase 6 spraak**: push-to-talk naar Whisper op de MS-S1 Max, daarna dezelfde weg als `@ai`.
-
-- `Muur`: merkt binnen 3 tot 5 seconden dat ik vasthang en houdt bij welke plekken een nieuwe route moet mijden. `Skills.Terug` haalt mij los.
-- `Blokken`: soorten blokken per chunk, voor zoeken buiten de render distance.
