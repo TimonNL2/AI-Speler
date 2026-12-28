@@ -431,6 +431,37 @@ public final class Brain {
             return "";
         }
     }
+    private final Muur.Wacht wacht = new Muur.Wacht();
+    /** Vastgelopen tegen een muur (timon 28-12: binnen 5 seconden eromheen). Let niet op de titel van de taak: die verandert bij elke
+     * nieuwe route, en daardoor begon het tellen steeds opnieuw. Geeft null als ik er al iets aan doe. */
+    private Skills.Status muur(Minecraft c, Skills.Task run, Skills.Status s) {
+        var p = c.player; long now = System.currentTimeMillis();
+        boolean bezig = run instanceof Skills.Terug || run.titel().equals("Weg van de muur") || run.titel().equals("Landen") || run instanceof Skills.Unstuck || run instanceof DigOut || DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair
+            || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run)
+            || c.gameMode != null && c.gameMode.isDestroying();
+        int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
+        var r = Muur.reis(now);
+        String why = wacht.kijk(now, p.getX(), p.getY(), p.getZ(), inv, hands.moving(), p.horizontalCollision || p.verticalCollision && !p.onGround(), bezig, r);
+        if (why.isEmpty()) return s;
+        wacht.opnieuw();
+        // Zonder reis weet ik alleen welke kant ik op kijk.
+        double yr = Math.toRadians(p.getYRot()); var kant = r != null ? Muur.kant() : new double[] { -Math.sin(yr), 0, Math.cos(yr) };
+        int fout = WorldMap.natrekken(c, 8), keer = Muur.vast(c.level.dimension().identifier().toString(), p.getX(), p.getY(), p.getZ(), kant, now);
+        var raak = new java.util.TreeSet<String>();
+        var box = p.getBoundingBox().inflate(.1);
+        for (var q : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ), BlockPos.containing(box.maxX, box.maxY, box.maxZ)))
+            if (!c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty()) raak.add(World.id(c.level.getBlockState(q)).replace("minecraft:", ""));
+        Log.d("MUUR", why + " bij " + p.blockPosition().toShortString() + (r == null ? "" : String.format(java.util.Locale.ROOT, ", op weg naar %.0f %.0f %.0f", r.x(), r.y(), r.z())) + ", tegen " + raak + ", keer " + keer + ", " + fout + " blokken klopten niet op de kaart: " + run.titel() + " (" + run.doing() + ")");
+        hands.releaseAll(c); anchor = null;
+        if (keer > 3) {
+            String info = "Ik kom hier niet langs (" + why + ")";
+            return run.unstick(info + ".") ? null : Skills.Status.fail(info + ".");
+        }
+        var weg = Skills.Terug.of(c, keer);
+        // Pas uitgraven als de taak zelf geen andere plek of route weet.
+        if (weg instanceof DigOut && run.unstick(why + ".")) return null;
+        run.reset(); extra.push(weg); return null;
+    }
     private boolean boxed(Minecraft c, Skills.Task run) {
         var p = c.player; int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
         String t = run.titel() + "|" + run.doing();
@@ -924,6 +955,7 @@ public final class Brain {
         // Voortgang bijhouden: stilstand van een seconde of langer gaat in het pauzelogboek, en na 25 seconden zonder
         // voortgang zegt hij dat hij vastzit en probeert hij iets anders (in plaats van eindeloos te blijven staan).
         orderTicks++;
+        if (s.state() == Skills.State.BEZIG) { s = muur(c, run, s); if (s == null) return; }
         if (s.state() == Skills.State.BEZIG && progress(c, run)) {
             orderStill++;
             boolean exempt = run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || stationary(run);

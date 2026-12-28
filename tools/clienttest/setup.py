@@ -1,5 +1,9 @@
 import json, os, sys, urllib.request, concurrent.futures as cf, hashlib
-R='/tmp/mc'; v=json.load(open(R+'/26.3.json'))
+R='/tmp/mc'
+if not os.path.exists(R+'/26.3.json'):
+    os.makedirs(R, exist_ok=True); m=json.load(urllib.request.urlopen('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json'))
+    open(R+'/26.3.json','wb').write(urllib.request.urlopen([x for x in m['versions'] if x['id']=='26.3'][0]['url']).read())
+v=json.load(open(R+'/26.3.json'))
 def get(url, path):
     if os.path.exists(path) and os.path.getsize(path)>0: return path
     os.makedirs(os.path.dirname(path), exist_ok=True)

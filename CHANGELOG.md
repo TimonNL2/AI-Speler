@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.151
+
+- Vastlopen tegen een muur: na ongeveer 3 seconden (heen en weer: 5 seconden) laat de AI los, gaat een stukje terug en neemt een andere route. De plek waar het misging mijdt hij 2 minuten. Lukt het 3 keer niet, dan kiest de taak een andere plek.
+- Oorzaak van 28-12 (vier minuten in een mijngang): springen op dezelfde plek telde als vooruitgang, en een pad dat midden in een sprong begon had een stap van 2 blokken hoog. Beide opgelost; een gang wordt pas berekend als hij stevig staat.
+- Kaart: boven fences en walls is een half blok dicht, dus daar vliegt hij niet meer tegenaan. Bij vastlopen vergelijkt hij alle blokken om zich heen met het spel. Het logboek zegt bij MUUR waartegen hij vastzat.
+- Nieuw: van elke chunk die ooit geladen was onthoudt hij welke soorten blokken erin zitten, hoeveel, en waar de hoogste ligt, ook na een herstart. Bij het zoeken vliegt hij eerst naar een bekende plek.
+
 ## 0.15.65.150
 
 - Diamonds of lapis minen met een volle tas: hij leegt nu eerst zijn tas. Bovengronds gooit hij puin weg, en helpt dat niet, dan legt hij spullen thuis weg.

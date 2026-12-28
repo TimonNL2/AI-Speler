@@ -20,6 +20,7 @@ final class World implements Pathfinder.Grid {
     private final BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
     World(ClientLevel level) { this.level = level; }
 
+    @Override public double extra(int x, int y, int z) { return Muur.extra(level.dimension().identifier().toString(), x, y, z); }
     private BlockState at(int x, int y, int z) { return level.getBlockState(mp.set(x, y, z)); }
     @Override public boolean loaded(int x, int y, int z) { return y >= level.getMinY() && y < level.getMaxY() && World.has(level, mp.set(x, y, z)); }
     @Override public boolean passable(int x, int y, int z) {
@@ -210,6 +211,7 @@ final class World implements Pathfinder.Grid {
     /** Voeten van de speler als knoop; staat hij op een half blok, dan telt het blok erboven. */
     static Pathfinder.Node feet(Minecraft c) {
         var p = c.player;
-        return new Pathfinder.Node((int) Math.floor(p.getX()), (int) Math.floor(p.getY() + .2), (int) Math.floor(p.getZ()));
+        var n = new Pathfinder.Node((int) Math.floor(p.getX()), (int) Math.floor(p.getY() + .2), (int) Math.floor(p.getZ()));
+        return p.onGround() || p.isInWater() || Skills.Fly.flying(c) ? n : Pathfinder.grond(new World(c.level), n);
     }
 }

@@ -103,7 +103,7 @@ final class Wide {
             // De taak zelf weet niets meer: deze plek laten en verder zoeken.
             Log.d("ZOEKEN", "vast (" + why + "): deze plek voor " + name + " laat ik"); leave(); return true;
         }
-        private boolean hinted, travelled, saved; private BlockPos from, outAt;
+        private final Set<Long> gezocht = new HashSet<>(); private boolean hinted, travelled, saved; private BlockPos from, outAt;
         private String spotName() { return ids.iterator().next().replace("minecraft:", "") + " vindplaats"; }
         private static boolean near(Memory.Place p, BlockPos me, int r) { return Math.hypot(p.x() - me.getX(), p.z() - me.getZ()) < r; }
         private void remember(Minecraft c) {
@@ -147,6 +147,17 @@ final class Wide {
                 if (pl != null && pl.dim().equals(here) && !near(pl, me, 48) && near(pl, me, 3000) && Skills.Fly.canFly(c)) {
                     Log.d("ZOEKEN", name + ": naar de vorige vindplaats"); moving = true; travelled = true;
                     cur = Skills.travel(c, new BlockPos(pl.x(), Math.max(pl.y() + 20, 100), pl.z()), "vindplaats van " + name); return Skills.Status.BUSY;
+                }
+            }
+            // Dan naar een chunk waarvan ik weet dat het erin zit, ook als die nu niet geladen is.
+            if (hops > 0 && gezocht.size() < 6 && Skills.Fly.canFly(c)) {
+                var me = c.player.blockPosition();
+                var v = Blokken.zoek(here, ids, me.getX(), me.getZ(), minY, maxY, 3000, q -> gezocht.contains((long) (q.x() >> 4) << 32 | (q.z() >> 4) & 0xFFFFFFFFL)
+                    || World.has(c.level, new BlockPos(q.x(), q.y(), q.z())) || been.stream().anyMatch(b -> Math.hypot(b.getX() - q.x(), b.getZ() - q.z()) < apart));
+                if (v != null && here.equals("minecraft:overworld")) {
+                    gezocht.add((long) (v.x() >> 4) << 32 | (v.z() >> 4) & 0xFFFFFFFFL);
+                    Log.d("ZOEKEN", name + ": volgens mijn kaart " + v.aantal() + "x " + v.soort().replace("minecraft:", "") + " bij " + v.x() + " " + v.y() + " " + v.z()); moving = true; travelled = true;
+                    cur = Skills.travel(c, new BlockPos(v.x(), Math.max(v.y() + 20, 100), v.z()), "bekende plek met " + name); return Skills.Status.BUSY;
                 }
             }
             if (hop >= hops || !Skills.Fly.canFly(c) || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return last;

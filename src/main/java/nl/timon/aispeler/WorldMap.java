@@ -50,7 +50,7 @@ public final class WorldMap {
     }
     static int sections(String dim) { return map(dim).size(); }
 
-    /** Bits: 1 = dicht, 2 = gevaarlijk, 4 = water. */
+    /** Bits: 1 = dicht, 2 = gevaarlijk, 4 = water, 8 = anderhalf blok hoog (fence, wall): het vak erboven is dan ook dicht. */
     private static byte kind(BlockState st) { // alleen op de client-thread
         {
             Byte k = KIND.get(st);
@@ -61,14 +61,31 @@ public final class WorldMap {
             if (id.endsWith("nether_portal") || id.endsWith("end_portal")) solid = true;
             boolean danger = st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || id.endsWith(":fire") || id.endsWith("soul_fire")
                 || id.endsWith("magma_block") || id.endsWith("cactus") || id.endsWith("powder_snow") || id.endsWith("sweet_berry_bush") || id.endsWith("wither_rose");
-            byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0) | (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? 4 : 0));
+            byte b = (byte) ((solid ? 1 : 0) | (danger ? 2 : 0) | (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER) ? 4 : 0)
+                | (solid && !st.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty() && World.tall(st.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).max(net.minecraft.core.Direction.Axis.Y)) ? 8 : 0));
             KIND.put(st, b);
             return b;
         }
     }
 
     /** Eén blok veranderde (de server stuurt dat meteen, ook elke stap van stromende lava en water): direct op de kaart. */
-    public static void changed(String dim, int x, int y, int z, BlockState st) { set(dim, x, y, z, kind(st)); }
+    public static void changed(net.minecraft.world.level.Level l, BlockPos p, BlockState old, BlockState now) {
+        String dim = l.dimension().identifier().toString(); int x = p.getX(), y = p.getY(), z = p.getZ();
+        set(dim, x, y, z, cell(l, p, now));
+        if (((kind(old) | kind(now)) & 8) != 0) set(dim, x, y + 1, z, cell(l, p.above(), l.getBlockState(p.above())));
+    }
+    private static int cell(net.minecraft.world.level.Level l, BlockPos p, BlockState st) { return kind(st) | ((kind(l.getBlockState(p.below())) & 8) != 0 ? 1 : 0); }
+    /** Vastgelopen: alles vlak om mij heen blok voor blok vergelijken met het spel en rechtzetten. Geeft hoeveel er niet klopte. */
+    static int natrekken(Minecraft c, int r) {
+        var l = c.level; var me = c.player.blockPosition(); String dim = l.dimension().identifier().toString(); int fout = 0;
+        for (var q : BlockPos.betweenClosed(me.offset(-r, -r, -r), me.offset(r, r, r))) {
+            if (!World.has(l, q) || l.isOutsideBuildHeight(q)) continue;
+            int k = cell(l, q, l.getBlockState(q)), x = q.getX(), y = q.getY(), z = q.getZ(); var so = solid(dim, x, y, z);
+            if (so == null || so == ((k & 1) != 0) && danger(dim, x, y, z) == ((k & 2) != 0)) continue;
+            fout++; set(dim, x, y, z, k);
+        }
+        return fout;
+    }
     /** Bits zoals bij kind. Een stuk dat nog niet op de kaart staat blijft onbekend: dat komt bij het scannen. */
     static void set(String dim, int x, int y, int z, int kind) {
         var m = map(dim); long k = key(x >> 4, y >> 4, z >> 4); var old = m.get(k);
@@ -146,17 +163,22 @@ public final class WorldMap {
         int from = 0, to = secs.length - 1; // de hele hoogte, ook onder de grond
         if (dim.endsWith("the_nether")) to = Math.min(to, 8); // 128 + het dak
         int cx = pick.getPos().x(), cz = pick.getPos().z();
+        Blokken.chunk(dim, pick, minSy);
+        var hoog = new BitSet(256); // fences en walls in de bovenste laag van het stuk hieronder
         for (int i = from; i <= to; i++) {
             var sec = secs[i]; int sy = i + minSy;
-            if (sec == null || sec.hasOnlyAir()) { m.put(key(cx, sy, cz), Section.AIR); continue; }
+            if ((sec == null || sec.hasOnlyAir()) && hoog.isEmpty()) { m.put(key(cx, sy, cz), Section.AIR); continue; }
             long[] so = new long[64], da = new long[64], wa = new long[64];
-            for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            for (int b = hoog.nextSetBit(0); b >= 0; b = hoog.nextSetBit(b + 1)) so[b >> 6] |= 1L << (b & 63);
+            hoog.clear();
+            if (sec != null && !sec.hasOnlyAir()) for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 byte k = kind(sec.getBlockState(x, y, z));
                 if (k == 0) continue;
                 int idx = (y << 8) | (z << 4) | x;
                 if ((k & 1) != 0) so[idx >> 6] |= 1L << (idx & 63);
                 if ((k & 2) != 0) da[idx >> 6] |= 1L << (idx & 63);
                 if ((k & 4) != 0) wa[idx >> 6] |= 1L << (idx & 63);
+                if ((k & 8) != 0) { if (y == 15) hoog.set(idx & 255); else so[idx + 256 >> 6] |= 1L << (idx & 63); }
             }
             m.put(key(cx, sy, cz), new Section(so, da, wa));
         }
@@ -167,6 +189,7 @@ public final class WorldMap {
     static void use(Path geheugenDir, String srv) {
         save();
         MAPS.clear(); fresh = true; dir = geheugenDir; server = srv == null ? "" : srv;
+        Blokken.use(geheugenDir, srv); Muur.vergeet();
         if (dir == null || server.isEmpty()) return;
         try (var files = Files.list(dir)) {
             for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-kaart-")).toList()) {
@@ -196,6 +219,7 @@ public final class WorldMap {
     static String dimOf(String file) { return file.replace(".bin.gz", "").replaceFirst("_", ":"); }
     private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) { lastSave = System.currentTimeMillis(); Thread.ofVirtual().start(WorldMap::save); } } // niet op de speltik: dat haperde bij een grote kaart
     static synchronized void save() {
+        Blokken.save();
         if (!dirty || dir == null || server.isEmpty()) return;
         dirty = false; lastSave = System.currentTimeMillis();
         for (var e : MAPS.entrySet()) {
@@ -240,14 +264,14 @@ public final class WorldMap {
     }
     /** Zuiver Java (te testen zonder Minecraft): punten als {x, y, z}. */
     /** Zo lang mag het plannen van een route hooguit duren (timon 24-12: binnen 1 seconde). */
-    static final int PLAN_MS = 700;
+    static final int PLAN_MS = 700, PLAN_LANG_MS = 2000;
     static List<int[]> plan(String dim, int[] from, int[] to, int maxNodes, int minY, int maxY) {
         record N(int x, int y, int z) {}
         record E(N n, double f) {}
-        final int S = 2; final long end = System.nanoTime() + PLAN_MS * 1_000_000L;
+        final int S = 2; final long end = System.nanoTime() + (Muur.lastig() ? PLAN_LANG_MS : PLAN_MS) * 1_000_000L;
         // Elke cel maar één keer nakijken: dat kostte de meeste tijd.
         var cost = new HashMap<N, Double>();
-        java.util.function.ToDoubleFunction<N> cc = q -> { Double v = cost.get(q); if (v == null) { v = cellCost(dim, q.x * S, q.y * S, q.z * S, S); cost.put(q, v); } return v; };
+        java.util.function.ToDoubleFunction<N> cc = q -> { Double v = cost.get(q); if (v == null) { v = cellCost(dim, q.x * S, q.y * S, q.z * S, S); if (v > 0) v += Muur.extra(dim, q.x * S + .5, q.y * S + .5, q.z * S + .5); cost.put(q, v); } return v; };
         var start = new N(Math.floorDiv(from[0], S), Math.floorDiv(from[1], S), Math.floorDiv(from[2], S));
         var goal = new N(Math.floorDiv(to[0], S), Math.floorDiv(to[1], S), Math.floorDiv(to[2], S));
         var open = new PriorityQueue<E>(Comparator.comparingDouble(E::f));
@@ -300,11 +324,12 @@ public final class WorldMap {
         var out = new ArrayList<int[]>(); int i = 0;
         while (i < pts.size() - 1) {
             int j = pts.size() - 1;
-            while (j > i + 1 && !clear(dim, pts.get(i), pts.get(j))) j--;
+            while (j > i + 1 && (!clear(dim, pts.get(i), pts.get(j)) || Muur.kruist(dim, punt(pts.get(i)), punt(pts.get(j))))) j--;
             out.add(pts.get(j)); i = j;
         }
         return out;
     }
+    private static double[] punt(int[] p) { return new double[] { p[0], p[1], p[2] }; }
     private static double sq(double d) { return d * d; }
     /** Zoveel blocks lucht houdt hij minstens boven lava (timon 24-12: minimaal 5, 5 tot 10 is goed, hoger mag altijd). */
     static final int ABOVE_LAVA = 5;
@@ -347,7 +372,8 @@ public final class WorldMap {
         return lavaGap(dim, x, y, z, ABOVE_LAVA) < ABOVE_LAVA;
     }
     /** Dichtbij: een route die op elk blok klopt. free = kan ik hier staan of zweven (2 hoog). Null als er geen weg is. Puur Java. */
-    static List<int[]> near(int[] from, int[] to, java.util.function.Predicate<int[]> free, java.util.function.Predicate<int[]> wet, int maxNodes) {
+    static List<int[]> near(int[] from, int[] to, java.util.function.Predicate<int[]> free, java.util.function.Predicate<int[]> wet, int maxNodes) { return near(from, to, free, p -> wet.test(p) ? 4 : 0, maxNodes, true); }
+    static List<int[]> near(int[] from, int[] to, java.util.function.Predicate<int[]> free, java.util.function.ToDoubleFunction<int[]> extra, int maxNodes, boolean kosten) {
         record E(long n, double f) {}
         var open = new PriorityQueue<E>(Comparator.comparingDouble(E::f)); var g = new HashMap<Long, Double>(); var prev = new HashMap<Long, Long>(); var ok = new HashMap<Long, Boolean>();
         java.util.function.ToLongFunction<int[]> id = p -> ((long) (p[0] - from[0] + 512) << 40) | ((long) (p[1] - from[1] + 512) << 20) | (p[2] - from[2] + 512);
@@ -374,7 +400,7 @@ public final class WorldMap {
                 var q = new int[] { p[0] + dx, p[1] + dy, p[2] + dz };
                 if (Math.abs(q[0] - from[0]) > 40 || Math.abs(q[1] - from[1]) > 40 || Math.abs(q[2] - from[2]) > 40 || !fr.test(q)) continue;
                 if (dx != 0 && dz != 0 && !(fr.test(new int[] { p[0] + dx, p[1], p[2] }) && fr.test(new int[] { p[0], p[1], p[2] + dz }))) continue;
-                double ng = gn + Math.sqrt(dx * dx + dy * dy + dz * dz) + (wet.test(q) ? 4 : 0);
+                double ng = gn + Math.sqrt(dx * dx + dy * dy + dz * dz) + extra.applyAsDouble(q);
                 // Liever niet strak langs een muur of onder een rand door.
                 for (int[] o : new int[][] { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 } }) if (!fr.test(new int[] { q[0] + o[0], q[1] + o[1], q[2] + o[2] })) { ng += .4; break; }
                 long k = id.applyAsLong(q);

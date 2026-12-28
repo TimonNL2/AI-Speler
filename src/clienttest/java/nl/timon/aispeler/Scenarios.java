@@ -19,8 +19,56 @@ final class Scenarios {
         if (only.contains("mix")) mixed(ctx, sp);
         if (only.contains("verbinding")) reconnect(ctx, sp);
         if (only.contains("basis")) base(ctx, sp);
+        if (only.contains("muur")) walls(ctx, sp);
     }
 
+    /** Eén reis naar x y z; meet hoe lang hij ergens binnen 1,5 blok bleef hangen. */
+    static void trip(ClientGameTestContext ctx, String name, int x, int y, int z, int maxTicks, Skills.Task first) {
+        say(ctx, "@ai ga naar " + x + " " + y + " " + z);
+        if (first != null) ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(first); } catch (Exception e) { throw new RuntimeException(e); } });
+        net.minecraft.world.phys.Vec3 at = null; int still = 0, worst = 0, t = 0; net.minecraft.world.phys.Vec3 where = null;
+        for (; t < maxTicks; t += 5) {
+            ctx.waitTicks(5);
+            var p = ctx.computeOnClient(c -> c.player.position());
+            if (p.distanceTo(new net.minecraft.world.phys.Vec3(x + .5, y, z + .5)) < 2.5) break;
+            if (at == null || p.distanceTo(at) > 1.5) { at = p; still = 0; } else if ((still += 5) > worst) { worst = still; where = p; }
+        }
+        check(t < maxTicks && worst <= 140, "muur, " + name + ": " + (t < maxTicks ? "aangekomen na " + t / 20 + " s" : "niet aangekomen") + ", langst stil " + worst / 20.0 + " s bij " + where);
+        ctx.takeScreenshot("muur-" + name.replace(' ', '-')); say(ctx, "@ai stop"); ctx.waitTicks(40);
+    }
+    /** Blijft blind tegen de muur in het oosten duwen en springen, zoals op 28-12, tot de bewaking het zoveel keer merkte. */
+    static final class Duw implements Skills.Task {
+        private final int keer; private int beurt = Muur.beurt(), n; Duw(int keer) { this.keer = keer; }
+        public String titel() { return "Blind duwen"; }
+        public String doing() { return "poging " + System.currentTimeMillis(); } // verandert steeds: dat mag de bewaking niet foppen
+        public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) {
+            if (beurt != Muur.beurt()) { beurt = Muur.beurt(); if (++n >= keer) { Skills.Walk.stop(c, h); return Skills.Status.done(""); } }
+            Muur.reis(c.player.getX() + 50, c.player.getY(), c.player.getZ(), System.currentTimeMillis()); Muur.kant(50, 0, 0);
+            Skills.turn(c, -90, 0, 5); h.hold(c, Hands.Key.VOORUIT, true); h.hold(c, Hands.Key.SPRING, true); return Skills.Status.BUSY;
+        }
+    }
+    static void walls(ClientGameTestContext ctx, TestServerContext sp) {
+        cmd(sp, "give " + player(ctx) + " diamond_pickaxe"); cmd(sp, "give " + player(ctx) + " bread 32");
+        // Lopend: een U van steen, open aan de verkeerde kant.
+        area(ctx, sp, 300, 0, 48); clear(sp, 270, -30, 340, 30);
+        cmd(sp, "fill 306 -60 -8 306 -56 8 stone"); cmd(sp, "fill 296 -60 -8 306 -56 -8 stone"); cmd(sp, "fill 296 -60 8 306 -56 8 stone");
+        tp(ctx, sp, 303.5, -60, .5); trip(ctx, "lopend uit een U", 318, -60, 0, 1200, null);
+        // In een gang van 1 breed, 2 hoog, midden in een sprong beginnen; de uitgang ligt 2 hoger achter steen.
+        cmd(sp, "fill 300 -60 14 324 -46 26 stone"); cmd(sp, "fill 306 -58 20 312 -57 20 air"); 
+        tp(ctx, sp, 306.5, -57.9, 20.5); trip(ctx, "mijngang vanuit een sprong", 314, -45, 20, 2400, new Resources.TunnelTo(new BlockPos(314, -45, 20)));
+        // De bewaking zelf: een taak die blind tegen een muur blijft duwen wordt losgehaald, en daarna gaat de reis gewoon door.
+        tp(ctx, sp, 304.5, -60, .5); trip(ctx, "bewaking lopend", 318, -60, 0, 1200, new Duw(1));
+        // Vliegend (creative): een hoge U, een rij cobblestone walls en een dak.
+        cmd(sp, "gamemode creative " + player(ctx));
+        area(ctx, sp, 400, 0, 60); clear(sp, 360, -40, 450, 40);
+        cmd(sp, "fill 410 -60 -14 410 -36 14 stone"); cmd(sp, "fill 396 -60 -14 410 -36 -14 stone"); cmd(sp, "fill 396 -60 14 410 -36 14 stone"); cmd(sp, "fill 396 -36 -14 410 -36 14 stone");
+        tp(ctx, sp, 405.5, -58, .5); ctx.waitTicks(100); trip(ctx, "vliegend uit een U met dak", 440, -55, 0, 900, null);
+        tp(ctx, sp, 407.5, -50, .5); trip(ctx, "bewaking 3 keer vliegend", 440, -55, 0, 1200, new Duw(3));
+        area(ctx, sp, 500, 0, 48); clear(sp, 470, -30, 540, 30);
+        cmd(sp, "fill 505 -60 -20 505 -58 20 cobblestone_wall"); cmd(sp, "fill 505 -56 -20 505 -50 20 stone");
+        tp(ctx, sp, 495.5, -60, .5); ctx.waitTicks(60); trip(ctx, "over een rij walls", 515, -60, 0, 900, null);
+        cmd(sp, "gamemode survival " + player(ctx));
+    }
     static Map<String, Integer> list(String file, int div, int maxTypes) {
         Map<String, Integer> all;
         try { all = Schem.read(SCHEMS.resolve(file)).materials(); } catch (Exception e) { throw new RuntimeException(e); }

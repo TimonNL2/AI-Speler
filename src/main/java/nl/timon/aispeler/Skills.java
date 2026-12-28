@@ -226,6 +226,7 @@ final class Skills {
     /** Te ver om te lopen: een lang pad naar iets dat ook echt verderop ligt (een omweg door een deur blijft lopen). */
     static boolean farWalk(int steps, double dist) { return steps > 40 && dist > 16; }
     static class Walk implements Task {
+        private int beurt = Muur.beurt();
         private final Whereabouts where = new Whereabouts();
         final BlockPos target; final double within; final String naam;
         private List<Pathfinder.Node> path; private int index, stuck, replans, cooldown;
@@ -325,6 +326,8 @@ final class Skills {
                 Log.d("LOPEN", "nog " + (path.size() - index) + " stappen te voet en open lucht boven mij: ik vlieg naar " + q.toShortString());
                 stop(c, h); path = null; hop = FlyRoute.of(c, q, "Vlieg naar " + (naam != null ? naam : target.toShortString())); return Status.BUSY;
             }
+            if (beurt != Muur.beurt()) { beurt = Muur.beurt(); path = null; cooldown = 0; }
+            Muur.reis(target.getX() + .5, target.getY(), target.getZ() + .5, System.currentTimeMillis());
             if (path == null || index >= path.size()) {
                 // Pad af maar nog niet aangekomen: niet eindeloos opnieuw hetzelfde pad lopen.
                 if (path != null && ++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); }
@@ -372,7 +375,7 @@ final class Skills {
                     Vec3 da = World.aimUse(c, dp, REACH);
                     if (da == null) break;
                     h.hold(c, Hands.Key.VOORUIT, false); h.hold(c, Hands.Key.SPRINT, false); h.hold(c, Hands.Key.SPRING, false);
-                    look(c, da, 2);
+                    look(c, da, 2); Muur.geenReis();
                     if (c.hitResult instanceof BlockHitResult b && b.getBlockPos().equals(dp) && !safeHand(c, h) && doorWait++ % 8 == 0) { h.tap(c, Hands.Key.GEBRUIK); opened = dp; }
                     if (doorWait > 80) { stop(c, h); return Status.fail("De deur bij " + dp.toShortString() + " ging niet open."); }
                     return Status.BUSY;
@@ -399,6 +402,7 @@ final class Skills {
                 }
             }
             Vec3 center = new Vec3(n.x() + .5, n.y(), n.z() + .5);
+            Muur.kant(center.x - p.getX(), center.y - p.getY(), center.z - p.getZ());
             double dist = Math.hypot(center.x - p.getX(), center.z - p.getZ());
             // Van mijn pad af geduwd (water, een mob, een val): niet terug naar het oude punt, maar een nieuw pad vanaf hier.
             if (dist > 3 && p.onGround() && index > 0) { Log.d("LOPEN", "van het pad af bij " + p.blockPosition().toShortString() + ": nieuw pad"); stop(c, h); path = null; cooldown = 0; if (++replans > 8) return Status.fail("Kom niet bij " + titel().substring(11) + "."); return Status.BUSY; }
@@ -422,8 +426,11 @@ final class Skills {
             h.hold(c, Hands.Key.SPRINT, err < 20 && ahead > 2 && !p.isInWater());
             boolean up = n.y() > Math.floor(p.getY() + .2) || p.horizontalCollision && p.onGround() || p.isInWater() && n.y() > p.getY() - 1.5; // hoofd boven water
             h.hold(c, Hands.Key.SPRING, up);
-            if (p.position().distanceTo(last) > .3) { last = p.position(); stuck = 0; }
-            else if (++stuck > 50) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > (Fly.canFly(c) ? 2 : 6)) { stop(c, h); return Status.fail("Vast komen te zitten."); } } // kan ik vliegen, dan vliegt Go daarna
+            // Springen op dezelfde plek telt niet als vooruitgang (28-12: 59 s tegen een muur gesprongen).
+            if (Math.hypot(p.getX() - last.x, p.getZ() - last.z) > .3 || Math.abs(p.getY() - last.y) > .3 && (p.onGround() || p.isInWater() || p.onClimbable() || Fly.flying(c))) { last = p.position(); stuck = 0; }
+            // Een stap van 2 hoog lukt nooit: het pad begon op de verkeerde hoogte.
+            else if (p.onGround() && dist < 1.6 && n.y() > Math.floor(p.getY() + .2) + 1 && stuck > 2) { Log.d("LOPEN", "stap naar " + n.x() + " " + n.y() + " " + n.z() + " is te hoog vanaf " + p.blockPosition().toShortString() + ": nieuw pad"); path = null; stuck = 0; if (++replans > 4) { stop(c, h); return Status.fail("Kom niet bij " + titel().substring(11) + "."); } }
+            else if (++stuck > 30) { Log.d("LOPEN", "vast bij " + p.blockPosition().toShortString() + " op weg naar " + n.x() + " " + n.y() + " " + n.z() + (p.horizontalCollision ? " (tegen een muur)" : "")); path = null; stuck = 0; if (++replans > (Fly.canFly(c) ? 2 : 6)) { stop(c, h); return Status.fail("Vast komen te zitten."); } } // kan ik vliegen, dan vliegt Go daarna
             return Status.BUSY;
         }
         static void stop(Minecraft c, Hands h) {
@@ -1937,6 +1944,8 @@ final class Skills {
         Fly precise(double p) { precision = p; return this; }
         /** Een stuk van een geplande route: de lijn is al nagekeken. Anders zoek ik zelf een weg als de rechte lijn niet vrij is. */
         boolean raw;
+        /** Eén stuk van een FlyRoute: die houdt zelf bij waar de reis heen gaat. */
+        boolean deel; private int beurt = Muur.beurt();
         private Task detour; private int detours, lineCheck, wallT; private Vec3 lineFrom;
         /** Waar op de lijn a-b ik ben en waar ik heen stuur: {punt op de lijn x, y, z, stuurpunt x, y, z}. Het stuurpunt ligt lead
          * blokken verder. Op de horizontale voortgang gemeten: stijgen en dalen moet gelijk op gaan met vooruitgaan. */
@@ -1990,6 +1999,9 @@ final class Skills {
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (target == null) target = new Vec3(Math.floor(p.getX()) + .5 + dx, Math.floor(p.getY()) + dy, Math.floor(p.getZ()) + .5 + dz);
+            if (!deel) Muur.reis(target.x, target.y, target.z, System.currentTimeMillis());
+            Muur.kant(target.x - p.getX(), target.y - p.getY(), target.z - p.getZ());
+            if (beurt != Muur.beurt()) { beurt = Muur.beurt(); detours = 0; lineCheck = 0; lineFrom = null; noProgress = 0; best = Double.MAX_VALUE; if (!deel) raw = false; }
             if (!flying(c)) {
                 // Zelf vliegen aanzetten, zoals jij: je vliegtoets (Meteor) of twee keer springen (creative).
                 stop(c, h);
@@ -2020,7 +2032,7 @@ final class Skills {
                 var ahead = p.position().add(fast > .3 ? mv.scale((far + 8) / fast) : Vec3.ZERO);
                 boolean known = fast <= .3 || WorldMap.current(c, (int) Math.floor(ahead.x), (int) Math.floor(ahead.z));
                 if (known) unseen = 0;
-                else if (Math.hypot(ex, ez) > far && ++unseen < 60) { stop(c, h); return Status.BUSY; } // hooguit 3 s achter elkaar
+                else if (Math.hypot(ex, ez) > far && ++unseen < 60) { stop(c, h); Muur.geenReis(); return Status.BUSY; } // hooguit 3 s achter elkaar
                 // Ook waar mijn vaart mij heen brengt (in een bocht is dat niet waar ik heen stuur): eerst uitremmen.
                 if (fast > .4 && ++drift < 40 && hotAhead(c, mv.scale(far / fast), brakeDistance(fast, glide) + 2 * fast + 1) != null && hotAhead(c, new Vec3(ex, ey, ez), far) == null) { stop(c, h); return Status.BUSY; }
                 if (fast <= .4) drift = 0;
@@ -2038,7 +2050,7 @@ final class Skills {
                 if (ds.state() != State.BEZIG) detour = null;
                 return ds;
             }
-            if (!raw && !escaping && detours < 3 && lineCheck++ % 5 == 0 && p.position().distanceTo(target) > 1.5 && !FlyRoute.bodyFree(c, target, 48)) {
+            if (!raw && !escaping && detours < 3 && lineCheck++ % 5 == 0 && p.position().distanceTo(target) > 1.5 && (!FlyRoute.bodyFree(c, target, 48) || FlyRoute.kruist(c, target))) {
                 detours++; stop(c, h);
                 detour = FlyRoute.of(c, BlockPos.containing(target), title);
                 if (detour instanceof Fly f) f.precise(precision); else ((FlyRoute) detour).precise(precision);
@@ -2412,13 +2424,19 @@ final class Skills {
         static Task of(Minecraft c, BlockPos to, String title) {
             String dim = c.level.dimension().identifier().toString();
             var from = c.player.blockPosition();
-            if (WorldMap.clear(dim, from, to) && bodyFree(c, Vec3.atBottomCenterOf(to), 24)) { var d = new FlyRoute(to, title); d.legs = List.of(to); return d; }
+            if (WorldMap.clear(dim, from, to) && bodyFree(c, Vec3.atBottomCenterOf(to), 24) && !kruist(c, Vec3.atBottomCenterOf(to))) { var d = new FlyRoute(to, title); d.legs = List.of(to); return d; }
             var near = near(c, to);
             if (near == null && from.distSqr(to) < 12 * 12 && bodyFree(c, Vec3.atBottomCenterOf(to), 12)) { var f = Fly.to(c, to.getX(), to.getY(), to.getZ(), title); f.raw = true; return f; }
             var r = new FlyRoute(to, title);
             if (near != null) { r.legs = near; r.exact = true; Log.d("VLIEGROUTE", "blok voor blok: " + near.size() + " stukken naar " + to.toShortString()); }
             return r;
         }
+        /** Gaat de rechte lijn van hier naar to langs een plek waar ik net vastliep? */
+        static boolean kruist(Minecraft c, Vec3 to) {
+            var p = c.player.position();
+            return Muur.kruist(c.level.dimension().identifier().toString(), new double[] { p.x - .5, p.y, p.z - .5 }, new double[] { to.x - .5, to.y, to.z - .5 });
+        }
+        private int beurt = Muur.beurt();
         private static int clearUp(Minecraft c, BlockPos me) {
             int n = 0; var l = c.level;
             while (n < 14 && l.getBlockState(me.above(n + 2)).getCollisionShape(l, me.above(n + 2)).isEmpty() && l.getFluidState(me.above(n + 2)).isEmpty()) n++;
@@ -2444,13 +2462,17 @@ final class Skills {
             String dim = l.dimension().identifier().toString(); var w = new World(l);
             var r = WorldMap.near(new int[] { me.getX(), me.getY(), me.getZ() }, new int[] { to.getX(), to.getY(), to.getZ() }, p -> {
                 var q = new BlockPos(p[0], p[1], p[2]);
-                return w.loaded(p[0], p[1], p[2]) && l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty() && !WorldMap.hot(dim, p[0], p[1], p[2]);
-            }, p -> w.water(p[0], p[1], p[2]) || w.water(p[0], p[1] + 1, p[2]), 15_000);
+                return w.loaded(p[0], p[1], p[2]) && l.getBlockState(q).getCollisionShape(l, q).isEmpty() && l.getBlockState(q.above()).getCollisionShape(l, q.above()).isEmpty() && !WorldMap.hot(dim, p[0], p[1], p[2])
+                    && !tallBelow(l, q); // boven een fence of wall steekt nog een half blok uit
+            }, p -> (w.water(p[0], p[1], p[2]) || w.water(p[0], p[1] + 1, p[2]) ? 4 : 0) + Muur.extra(dim, p[0], p[1], p[2]), 15_000, true);
             if (r == null || r.isEmpty()) return null;
             var out = new ArrayList<BlockPos>();
             if (Math.hypot(c.player.getX() - me.getX() - .5, c.player.getZ() - me.getZ() - .5) > .15 && l.getBlockState(me).getCollisionShape(l, me).isEmpty()) out.add(me); // eerst midden in mijn eigen blok
             for (var p : r) out.add(new BlockPos(p[0], p[1], p[2]));
             return out;
+        }
+        private static boolean tallBelow(net.minecraft.world.level.Level l, BlockPos q) {
+            var s = l.getBlockState(q.below()).getCollisionShape(l, q.below()); return !s.isEmpty() && World.tall(s.max(net.minecraft.core.Direction.Axis.Y));
         }
         /** Proefvlucht: past mijn echte hitbox op elke halve stap tussen hier en daar (tot max blocks ver), op de echte vormen van de blokken? */
         static boolean bodyFree(Minecraft c, Vec3 to, double max) {
@@ -2485,7 +2507,7 @@ final class Skills {
                 }
             }
             if (++check % 4 != 0) return;
-            while (leg < legs.size() - 1 && WorldMap.clear(dim, me, legs.get(leg + 1), true) && bodyFree(c, Vec3.atBottomCenterOf(legs.get(leg + 1)), 24)) { leg++; fly = null; }
+            while (leg < legs.size() - 1 && WorldMap.clear(dim, me, legs.get(leg + 1), true) && bodyFree(c, Vec3.atBottomCenterOf(legs.get(leg + 1)), 24) && !kruist(c, Vec3.atBottomCenterOf(legs.get(leg + 1)))) { leg++; fly = null; }
             if (next != null || System.currentTimeMillis() - nextT < 400) return;
             nextT = System.currentTimeMillis();
             if (!legs.getLast().equals(to) && leg >= legs.size() - 2) { nextFrom = legs.getLast(); next = planFrom(c, nextFrom); return; }
@@ -2500,9 +2522,10 @@ final class Skills {
         public void reset() { fly = null; }
         private static Vec3 blockedAt; private static long blockedT; private static int blocked;
         /** Een plek dichtbij waar ik in één rechte lijn veilig heen kan, minstens zo ver van hier; liefst hoger en met meer ruimte. */
-        private static BlockPos clearOf(Minecraft c, int least) {
+        static BlockPos clearOf(Minecraft c, int least) { var q = clearOf(c, least, 10, 2); return q != null || least > 4 ? q : clearOf(c, least, 4, 1); }
+        private static BlockPos clearOf(Minecraft c, int least, int far, int step) {
             var l = c.level; var p = c.player.position(); var me = c.player.blockPosition(); BlockPos best = null; double bs = -1e9;
-            for (int dy = 12; dy >= -3; dy--) for (int dx = -10; dx <= 10; dx += 2) for (int dz = -10; dz <= 10; dz += 2) {
+            for (int dy = 12; dy >= -3; dy--) for (int dx = -far; dx <= far; dx += step) for (int dz = -far; dz <= far; dz += step) {
                 double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
                 if (dist < least || dist > 14) continue;
                 double sc = dy * 1.5 - Math.hypot(dx, dz) * .4; if (sc <= bs) continue;
@@ -2551,6 +2574,8 @@ final class Skills {
                 if (s.state() == State.BEZIG) return Status.BUSY;
                 out = null; Fly.stop(c, h); legs = null; legOf = null; replanAt = null; return Status.BUSY;
             }
+            if (beurt != Muur.beurt()) { beurt = Muur.beurt(); Fly.stop(c, h); legs = null; planning = null; next = null; fly = null; legOf = null; replanAt = null; bumps = 0; replans = 0; noRoute = 0; }
+            Muur.reis(to.getX() + .5, to.getY(), to.getZ() + .5, System.currentTimeMillis());
             if (acrossRoof(c.level.dimension().identifier().toString(), c.player.getBlockY(), to.getY())) {
                 Fly.stop(c, h);
                 return Status.fail("Ik kan niet naar " + to.toShortString() + ": dat ligt aan de andere kant van het bedrock-dak van de nether. Daar kom je alleen door een ander portaal.");
@@ -2562,7 +2587,7 @@ final class Skills {
             if (planning != null) {
                 if (!planning.isDone()) {
                     Walk.stop(c, h);
-                    if (System.currentTimeMillis() - planT > 1000) { planning.cancel(true); planning = java.util.concurrent.CompletableFuture.completedFuture(null); Log.d("VLIEGROUTE", "plannen duurde te lang"); }
+                    if (System.currentTimeMillis() - planT > (Muur.lastig() ? WorldMap.PLAN_LANG_MS + 300 : 1000)) { planning.cancel(true); planning = java.util.concurrent.CompletableFuture.completedFuture(null); Log.d("VLIEGROUTE", "plannen duurde te lang"); }
                     return Status.BUSY;
                 }
                 List<BlockPos> r = null; try { r = planning.get(); } catch (Exception ignored) {}
@@ -2612,7 +2637,7 @@ final class Skills {
                     Fly.stop(c, h); replanAt = c.player.position(); bumps = 0; legs = null; fly = null; return Status.BUSY;
                 }
             }
-            if (fly == null) { fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6); fly.raw = true; }
+            if (fly == null) { fly = Fly.to(c, wp.getX(), wp.getY(), wp.getZ(), title).precise(leg == legs.size() - 1 ? precision : exact ? .2 : .6); fly.raw = true; fly.deel = true; }
             boolean last = leg == legs.size() - 1;
             var me = c.player.position();
             // Alleen voor een scherpe bocht afremmen; anders op volle vaart langs het punt.
@@ -2676,7 +2701,7 @@ final class Skills {
         return best;
     }
     static final class Follow implements Task {
-        private final List<int[]> points; private final String title; private int i, stuck, bumps, bestAt = -1; private double best; private Fly enable;
+        private final int beurt = Muur.beurt(); private final List<int[]> points; private final String title; private int i, stuck, bumps, bestAt = -1; private double best; private Fly enable;
         Follow(List<int[]> points, String title) { this.points = points; this.title = title; }
         public String titel() { return "Jouw route naar " + (title != null ? title : "het doel") + " (" + Math.min(i + 1, points.size()) + "/" + points.size() + ")"; }
         public void reset() { stuck = 0; bestAt = -1; }
@@ -2685,6 +2710,9 @@ final class Skills {
             if (i >= points.size()) { Fly.stop(c, h); return Status.done(""); }
             i = pursue(points, i, p.getX(), p.getY(), p.getZ(), Fly.flying(c) ? 3.5 : 1.2);
             int[] w = points.get(i);
+            if (beurt != Muur.beurt()) { Fly.stop(c, h); return Status.fail("Vast op jouw route."); }
+            var eind = points.getLast(); Muur.reis(eind[0] + .5, eind[1], eind[2] + .5, System.currentTimeMillis());
+            Muur.kant(w[0] + .5 - p.getX(), w[1] - p.getY(), w[2] + .5 - p.getZ());
             boolean flyHere = w.length > 3 && w[3] == 1; // eigen spoor zonder vlieg-vlag (nether): lopen zoals hij kwam
             if (flyHere && !Fly.flying(c) && Fly.canFly(c)) {
                 if (enable == null) enable = new Fly(0, 0, 0, "Vliegen aan");
@@ -3922,6 +3950,30 @@ final class Skills {
 
     /** Los komen als ik al een tijd op dezelfde plek hang (tegen een plafond duwen, heen en weer schuiven, tegen een wandje
      * springen). Zit er iets boven me: opzij naar een plek met ruimte erboven. Anders: omhoog. Hooguit 5 seconden. */
+    /** Vastgelopen: eerst een stukje weg van de muur, naar een plek waar ik in één vrije lijn heen kan. Daarna plant de taak een
+     * nieuwe route, om de plek heen waar het misging (zie Muur). */
+    static final class Terug implements Task {
+        private final Fly fly; private int ticks;
+        private Terug(Fly fly) { this.fly = fly; }
+        /** Hoe vaker ik hier vastliep, hoe verder weg. Zit ik ingesloten, dan graven; kan ik niet vliegen, dan lopend loskomen. */
+        static Task of(Minecraft c, int keer) {
+            // Lopend: eerst loslaten en stevig gaan staan, dan een nieuw pad vanaf hier.
+            if (keer == 1 && !Fly.flying(c)) return new Terug(null);
+            if (Fly.canFly(c)) {
+                var me = c.player.blockPosition(); boolean vloog = Fly.flying(c);
+                var q = keer < 3 ? FlyRoute.clearOf(c, keer == 1 ? 2 : 5) : null; if (q == null && keer == 2) q = FlyRoute.clearOf(c, 2);
+                if (q != null) { var f = Fly.to(c, q.getX(), q.getY(), q.getZ(), "Weg van de muur"); f.raw = true; f.deel = true; Log.d("MUUR", "eerst naar " + q.toShortString()); return vloog ? new Terug(f) : new Seq(List.of(new Terug(f), new Optional(new Land(), "Landen"))); }
+                if (!Wide.Webs.below(c) && !DigOut.hopeless(me) && Unstuck.headroom(c, me) < 6) return DigOut.best(c);
+            }
+            return new Unstuck();
+        }
+        public String titel() { return "Weg van de muur"; }
+        public Status tick(Minecraft c, Hands h) {
+            if (fly == null) { Walk.stop(c, h); return ++ticks > 4 && c.player.onGround() || ticks > 20 ? Status.done("") : Status.BUSY; }
+            if (++ticks > 40 || fly.tick(c, h).state() != State.BEZIG) { Fly.stop(c, h); return Status.done(""); }
+            return Status.BUSY;
+        }
+    }
     static final class Unstuck implements Task {
         private Task lift;
         private BlockPos to; private boolean up; private int ticks, back; private Vec3 from; private float yaw0, pitch0; private boolean restoring;

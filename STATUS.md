@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 09:55, 0.15.65.151
+
+- Veranderd: Muur.java (bewaking los van de taaktitel, onthoudt waar hij vastliep; Muur.beurt laat elke lopende route vervallen), Brain.muur, Skills.Terug, Blokken.java (soorten blokken per chunk, `<server>-blokken-<dimensie>.bin.gz`), Wide.Roam gebruikt die eerst. Skills.Walk: springen is geen vooruitgang meer; World.feet rekent vanaf de grond; Resources.TunnelTo landt eerst. WorldMap: vak boven een fence of wall is dicht.
+- Getest: Build.java en de clienttest `TESTS=muur` (lopen, mijngang vanuit een sprong, vliegen, walls, bewaking 1 en 3 keer).
+- Niet getest: in het spel met Meteor Flight, de echte mijnreis, en zoeken via Blokken.
+
 ## 2026-12-28 09:45, 0.15.65.150
 
 - Veranderd: Resources.Deep leegt de tas vóór elke reis bij minder dan 10 vrije vakken (clearStep: puin weg, dan Resources.storeHome), en gaat na een volle tas onder de grond terug naar dezelfde plek (hooguit 4 keer). makeRoom wacht na een mislukte Toss.

@@ -335,6 +335,48 @@ public class Tests {
         public boolean danger(int x, int y, int z) { return lava.contains(k(x, y, z)); }
         public boolean water(int x, int y, int z) { return water.contains(k(x, y, z)); }
     }
+    static void muur() {
+        // Springen tegen een muur, het doel 2 blokken verder: binnen 5 seconden vast.
+        java.util.function.IntFunction<Integer> spring = soort -> {
+            var w = new Muur.Wacht();
+            for (int i = 0; i < 400; i++) {
+                long now = 1_000_000 + i * 50L; double y = 1 + 1.2 * Math.abs(Math.sin(i / 4.0));
+                double x = soort == 1 ? i * .2 : soort == 5 ? 4 * Math.sin(i / 12.0) : 0; boolean toets = soort != 2 && soort != 4, bots = soort == 0 || soort == 3;
+                var r = soort == 3 || soort == 4 ? null : new Muur.Reis(soort == 0 ? 2.2 : 200, 1, 0, now);
+                if (!w.kijk(now, x, soort == 0 ? y : 1, 0, 5, toets, bots && i % 2 == 0, soort == 6 && i % 10 == 0, r).isEmpty()) return i * 50;
+            }
+            return -1;
+        };
+        ok(spring.apply(0) > 0 && spring.apply(0) <= 3500, "springen tegen een muur: vast na " + spring.apply(0) + " ms");
+        ok(spring.apply(1) == -1, "gewoon doorlopen is niet vast");
+        ok(spring.apply(2) > 0 && spring.apply(2) <= 3500, "onderweg stil zonder toetsen: vast na " + spring.apply(2) + " ms");
+        ok(spring.apply(3) > 0 && spring.apply(3) <= 5000, "duwen tegen een muur bij ander werk: vast na " + spring.apply(3) + " ms");
+        ok(spring.apply(4) == -1, "stil staan zonder reis of toetsen is niet vast");
+        ok(spring.apply(5) > 0 && spring.apply(5) <= 6000, "heen en weer: vast na " + spring.apply(5) + " ms");
+        ok(spring.apply(6) == -1, "blokken breken is niet vast");
+        // Vastgelopen op de kortste weg: de volgende route gaat om die plek heen.
+        Muur.vergeet(); int b0 = Muur.beurt(); int[] a = { 0, 5, 0 }, b = { 12, 5, 0 };
+        for (int sx = -2; sx <= 2; sx++) for (int sz = -2; sz <= 2; sz++) for (int sy = -1; sy <= 2; sy++) WorldMap.map("test:vast").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);
+        long now = System.currentTimeMillis();
+        ok(Muur.vast("test:vast", 3.5, 5, .5, new double[] { 1, 0, 0 }, now) == 1 && Muur.vast("test:vast", 3.5, 5, .5, new double[] { 1, 0, 0 }, now + 5000) == 2 && Muur.beurt() == b0 + 2 && Muur.lastig(), "tweede keer op dezelfde plek herkend");
+        ok(Muur.kruist("test:vast", new double[] { 0, 5, 0 }, new double[] { 12, 5, 0 }) && !Muur.kruist("test:anders", new double[] { 0, 5, 0 }, new double[] { 12, 5, 0 }), "de rechte lijn gaat langs de plek waar ik vastliep");
+        var r = WorldMap.plan("test:vast", a, b, 50_000, -10, 40); boolean om = r != null; var prev = a;
+        if (r != null) for (var q : r) { om &= !Muur.kruist("test:vast", new double[] { prev[0], prev[1], prev[2] }, new double[] { q[0], q[1], q[2] }); prev = q; }
+        ok(om, "nieuwe route om de plek waar ik vastliep: " + (r == null ? null : r.stream().map(java.util.Arrays::toString).toList()));
+        Muur.vergeet(); ok(!Muur.kruist("test:vast", new double[] { 0, 5, 0 }, new double[] { 12, 5, 0 }), "vergeten bij een andere wereld");
+        // Welke blokken liggen waar, ook na opslaan en opnieuw laden.
+        try {
+            var d = java.nio.file.Files.createTempDirectory("blokken"); Blokken.use(d, "srv");
+            Blokken.put("minecraft:overworld", -3, 2, Map.of("minecraft:pumpkin", new int[] { 4, 70 << 8 | 5 << 4 | 7 }, "minecraft:stone", new int[] { 900, 60 << 8 }));
+            Blokken.put("minecraft:overworld", 40, 0, Map.of("minecraft:pumpkin", new int[] { 1, -20 << 8 | 1 << 4 | 2 }));
+            Blokken.save(); Blokken.use(null, ""); boolean leeg = Blokken.chunks("minecraft:overworld") == 0; Blokken.use(d, "srv");
+            var v = Blokken.zoek("minecraft:overworld", List.of("minecraft:pumpkin"), 0, 0, -64, 320, 3000, q -> false);
+            var diep = Blokken.zoek("minecraft:overworld", List.of("minecraft:pumpkin"), 0, 0, -64, 0, 3000, q -> false);
+            ok(leeg && v != null && v.aantal() == 4 && v.x() == -41 && v.y() == 70 && v.z() == 37 && diep != null && diep.y() == -20 && diep.x() == 642 && diep.z() == 1
+                && Blokken.zoek("minecraft:overworld", List.of("minecraft:clay"), 0, 0, -64, 320, 3000, q -> false) == null, "blokken per chunk onthouden, bewaard en teruggevonden: " + v + " " + diep);
+            Blokken.use(null, "");
+        } catch (java.io.IOException e) { ok(false, "blokken bewaren: " + e); }
+    }
     static void paths() {
         var g = new Grid();
         for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) g.solid.add(Grid.k(x, 0, z));
@@ -344,6 +386,9 @@ public class Tests {
         var r = Pathfinder.find(g, start, n -> n.equals(goal), goal, 20000);
         ok(r.complete() && r.path().getLast().equals(goal), "pad om de muur");
         ok(r.path().stream().anyMatch(n -> n.x() == 8 && n.z() == 5), "door de opening");
+        // Midden in een sprong: het pad begint op de grond, niet in de lucht (28-12: vier minuten tegen een muur gesprongen).
+        ok(Pathfinder.grond(g, new Pathfinder.Node(0, 2, 0)).y() == 1 && Pathfinder.grond(g, new Pathfinder.Node(0, 1, 0)).y() == 1 && Pathfinder.grond(g, new Pathfinder.Node(0, 9, 0)).y() == 9, "voeten op de grond onder een sprong");
+        muur();
         // Lava naast de kortste weg: hij loopt er met een blok ertussen omheen.
         var gl = new Grid();
         for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) gl.solid.add(Grid.k(x, 0, z));

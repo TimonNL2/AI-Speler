@@ -17,6 +17,8 @@ final class Pathfinder {
         /** Lava, vuur, magma, cactus, poedersneeuw en dergelijke. */
         boolean danger(int x, int y, int z);
         boolean water(int x, int y, int z);
+        /** Extra kosten: hoog waar ik net vastliep. */
+        default double extra(int x, int y, int z) { return 0; }
     }
     record Node(int x, int y, int z) {
         double dist(Node o) { return Math.sqrt(sq(x - o.x) + sq(y - o.y) + sq(z - o.z)); }
@@ -32,6 +34,15 @@ final class Pathfinder {
         return g.solid(x, y - 1, z) || g.water(x, y, z);
     }
 
+    /** Midden in een sprong of val: de plek op de grond eronder, hooguit 3 lager (28-12: het pad begon in de lucht, waardoor de
+     * volgende stap 2 blokken hoog was en hij minutenlang tegen de muur sprong). */
+    static Node grond(Grid g, Node n) {
+        for (int k = 0; k <= 3; k++) {
+            if (k > 0 && !g.passable(n.x, n.y - k, n.z)) return n;
+            if (walkable(g, n.x, n.y - k, n.z)) return new Node(n.x, n.y - k, n.z);
+        }
+        return n;
+    }
     /** Lava, vuur en dergelijke vlak naast deze plek (ook een blok lager, zoals de rand van een lavameer): liever een stuk om. */
     static boolean besideDanger(Grid g, int x, int y, int z) {
         for (int[] d : DIRS) for (int dy = -1; dy <= 1; dy++) if (g.danger(x + d[0], y + dy, z + d[1])) return true;
@@ -73,7 +84,7 @@ final class Pathfinder {
                     }
                     // Het water in is duur (gezien: van de kant het water in gelopen en daar vastgezeten): liever een stuk om.
                     double step = (diag ? 1.414 : 1) + (dy > 0 ? .6 : dy < 0 ? .2 * -dy : 0) + (g.water(nx, ny, nz) ? g.water(n.x, n.y, n.z) ? 3 : 14 : 0)
-                        + (besideDanger(g, nx, ny, nz) ? 8 : 0);
+                        + (besideDanger(g, nx, ny, nz) ? 8 : 0) + g.extra(nx, ny, nz);
                     Node m = new Node(nx, ny, nz);
                     double nc = c + step;
                     Double old = cost.get(m);

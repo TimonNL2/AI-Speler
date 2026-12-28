@@ -14,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class BlockChangeMixin {
     @Inject(method = "sendBlockUpdated", at = @At("HEAD"))
     private void aispeler$changed(BlockPos pos, BlockState old, BlockState now, int flags, CallbackInfo ci) {
-        WorldMap.changed(((ClientLevel) (Object) this).dimension().identifier().toString(), pos.getX(), pos.getY(), pos.getZ(), now);
+        WorldMap.changed((ClientLevel) (Object) this, pos, old, now);
     }
 }

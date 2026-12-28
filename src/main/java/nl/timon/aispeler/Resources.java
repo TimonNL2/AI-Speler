@@ -834,7 +834,7 @@ final class Resources {
      * (en vliegt de volgende stap er gewoon heen). */
     static final class TunnelTo implements Skills.Task {
         final BlockPos to; private Dig.Route route; private Skills.Task steps; private Toss toss; private int tries, tosses;
-        int expand = 400_000; private BlockPos failedAt;
+        int expand = 400_000; private BlockPos failedAt; private Skills.Task landen; private int landingen, lucht;
         TunnelTo(BlockPos to) { this.to = to; }
         public String titel() { return "Door een gang naar " + to.toShortString(); }
         public String doing() { return steps != null ? steps.doing() : "route zoeken"; }
@@ -859,6 +859,13 @@ final class Resources {
                 if (++tries > 4) return Skills.Status.fail("Ik stop: ik kom niet door de gang naar " + to.toShortString() + "; ik blijf hier staan.");
                 return Skills.Status.BUSY;
             }
+            // Pas rekenen als ik stevig sta: zwevend of midden in een sprong klopt het begin van de gang niet (28-12: vier minuten vast).
+            if (landen != null) { if (landen.tick(c, h).state() == Skills.State.BEZIG) return Skills.Status.BUSY; landen = null; Skills.Walk.stop(c, h); }
+            if (route == null && !c.player.onGround() && !c.player.isInWater()) {
+                if (Skills.Fly.flying(c)) { if (landingen++ < 3) { landen = new Skills.Land(); return Skills.Status.BUSY; } }
+                else if (lucht++ < 30) { Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+            }
+            lucht = 0;
             if (route == null) { route = new Dig.Route(c.player.blockPosition(), to, 2.2); route.maxG = 450; route.maxExpanded = expand; Log.d("GRAVEN", "gang terug naar " + to.toShortString() + " zoeken"); }
             int res = route.step(c, 5000);
             if (res == 0) return Skills.Status.BUSY;
