@@ -952,6 +952,14 @@ public final class AiSpeler implements ClientModInitializer {
                 : "Let op: volgens de seed is hier " + b + ", maar ik sta in " + real + ". Sta je op de rand van een biome, probeer het dan ergens anders.")));
             return;
         }
+        // Een overgeslagen item weer aanzetten: ook zonder lopende lijst, meteen en zonder taalmodel.
+        String weer = Gather.unskipText(low), weerId = weer == null ? null : Gather.itemId(weer);
+        if (weerId != null) {
+            var g = Gather.current; boolean loopt = g != null && !g.isFinished();
+            int n = Gather.unskipSaved(weerId); if (loopt) g.setSkip(weerId, false);
+            lastLists = Map.of();
+            tell(weer + (loopt ? " doe ik weer mee op de lijst." : n > 0 ? " staat weer aan voor de volgende keer dat de lijst loopt." : " stond niet op overslaan.")); return;
+        }
         // Zelf ingrijpen terwijl hij bezig is ("andere plek", "kom eruit"): hij doet het en leert ervan.
         var fix = Coach.command(low);
         if (fix != null && brain.active() && !brain.paused()) { tell(brain.teach(c, fix) ? "Ik doe het: " + fix.uitleg + ". Helpt het, dan doe ik dit de volgende keer zelf." : "Dat kan hier nu niet."); return; }

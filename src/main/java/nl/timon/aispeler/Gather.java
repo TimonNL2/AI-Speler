@@ -302,6 +302,11 @@ final class Gather implements Skills.Task {
         Log.d("GATHER", "jij paste aan: " + item + " nu " + total + " nodig");
     }
     /** "quartz blocks", "cobbled deepslate", "minecraft:tuff" → item-id, of null als het spel het niet kent. */
+    /** "Zet gray concrete weer aan", "sla stone niet meer over": het item dat ik niet meer moet overslaan, of null. Zonder taalmodel, want dat weigerde het zonder lopende lijst (28-12). */
+    static String unskipText(String low) {
+        var m = java.util.regex.Pattern.compile("(?:zet )?(.+?) weer aan|sla (.+?) niet (?:meer|langer) over|(.+?) niet (?:meer|langer) overslaan").matcher(low.strip().replaceAll("[.!]+$", ""));
+        return m.matches() ? (m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3)).strip() : null;
+    }
     static String itemId(String name) {
         String w = name.toLowerCase(Locale.ROOT).strip().replaceAll("^(?:de|het|een)\\s+", "").replace("minecraft:", "").replaceAll("[\\s-]+", "_");
         for (var c : new String[] { w, w.replaceAll("es$", ""), w.replaceAll("s$", ""), w.replaceAll("s_", "_") }) {
@@ -1307,7 +1312,7 @@ final class Gather implements Skills.Task {
                     boolean inFront = me0.distSqr(front) <= 2 * 2 && Integer.signum(me0.get(fc.getAxis()) - qq.get(fc.getAxis())) == fc.getAxisDirection().getStep();
                     return inFront ? new Skills.Wait(0) : new Skills.Optional(new Skills.Walk(front, 1.6, "voor de kist"), "voor de kist");
                 }));
-                get.add(new Skills.PlaceAt(q, Skills.item("chest"), "tweede helft van \"" + storeIn + "\""));
+                get.add(new Skills.PlaceAt(q, Skills.item("chest"), "tweede helft van \"" + storeIn + "\"").facing(facing)); // zelfde kant op, anders groeien ze niet samen
                 final var pq = q; final var pp = p;
                 get.add(new Skills.Later("", () -> {
                     var s2 = Minecraft.getInstance().level.getBlockState(pq);

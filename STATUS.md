@@ -5,7 +5,9 @@ Het bovenste bericht is het meest recente.
 ## In de maak (nog geen versie)
 
 - Veranderd: Squids (depth, airNeeded: hoe dieper hoe eerder omhoog; doel hooguit 12 diep; onder een rand meteen terug naar open water), Brain (toetsen los voor het omhoog zwemmen). Aanleiding: lucht tot 50-55 op .144/.145. Dat een vastgehouden toets hem onder hield is afgeleid uit de code, niet gezien.
+- Veranderd: Gather.makeDouble (tweede kist met dezelfde kant naar voren, via PlaceAt.facing), Gather.unskipText met AiSpeler ("zet X weer aan" zonder taalmodel en zonder lopende lijst).
 - Getest: Build.java. Niet getest in het spel.
+- Lava: Wide.lavaSpot accepteert in de overworld alleen lava onder open lucht. Bewust zo gelaten: scheppen in grotten of de nether brengt de netherite gear in gevaar; eerst in de log kijken waarom het zoeken aan de oppervlakte niets vond.
 
 ## 2026-12-28, 0.15.65.162
 
