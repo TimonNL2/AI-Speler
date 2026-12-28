@@ -123,7 +123,9 @@ final class Gear implements Skills.Task {
     static int maxFails(String key) { return key.equals("levels halen") || key.equals("bijkomen") ? 8 : 3; }
     private int f(String key) { return fails.getOrDefault(key, 0); }
 
+    private boolean fresh = true;
     public Skills.Status tick(Minecraft c, Hands h) {
+        if (fresh) { fresh = false; tooPoor = false; }
         if (sub != null) {
             var s = sub.tick(c, h);
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG && subKey.isEmpty()) return s;
@@ -325,6 +327,8 @@ final class Gear implements Skills.Task {
         return nearXp(c);
     }
     /** Alle books die nog missen in één keer kopen bij de librarians (gezien: per book heen en weer, 2 minuten per stuk). */
+    /** Kwam ik in de laatste ronde emeralds tekort (en dus niet: niemand verkoopt het)? Dan heeft wachten op de villagers zin. */
+    static volatile boolean tooPoor;
     private boolean shop(Minecraft c) {
         boolean late = System.currentTimeMillis() > until;
         var list = extras(c);
@@ -374,7 +378,7 @@ final class Gear implements Skills.Task {
             if (miss <= 0 || noBuy.contains(g.getKey())) continue;
             String gkey = "koop " + ench.replace("minecraft:", "") + " " + lv;
             // Geen book of te weinig emeralds: dan komt deze enchant van een reservestuk.
-            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < (Stations.Trade.seenPrice(ench, lv) > 0 ? price(ench, lv) : price(ench, lv) / 2)) { noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
+            if (f(gkey) >= 2 || count(c, "minecraft:book") == 0 || count(c, "minecraft:emerald") < (Stations.Trade.seenPrice(ench, lv) > 0 ? price(ench, lv) : price(ench, lv) / 2)) { if (f(gkey) < 2 && count(c, "minecraft:book") > 0) tooPoor = true; noBuy.add(g.getKey()); Log.d("GEAR", gkey + ": niet te koop (" + count(c, "minecraft:emerald") + " emeralds, " + count(c, "minecraft:book") + " books)"); return true; }
             start(gkey, new Stations.Trade(ench, lv, miss, b.placeLike("villager", "librarian", "trading", "handel")));
             return true;
         }

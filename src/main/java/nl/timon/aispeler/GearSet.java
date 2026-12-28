@@ -175,6 +175,13 @@ final class GearSet implements Skills.Task {
         }
         return out;
     }
+    private boolean part;
+    /** Alle gevraagde enchants en Mending, nog geen netherite. */
+    private static boolean complete(ItemStack s) { return Gear.id(s).contains("netherite") || Gear.lacks(s).isEmpty() && Skills.mending(s); }
+    /** Hoeveel diamond stukken van de set al alles hebben. */
+    private int ready(Minecraft c) { int n = 0; for (var s : Gear.assign(c, pcs(), only())) if (s != null && !Gear.id(s).contains("netherite") && complete(s)) n++; return n; }
+    /** Na een ronde zonder winst alvast door met wat klaar is; nooit bij een set voor jou, die blijft heel. */
+    static boolean partial(int noGain, boolean whole, int ready) { return noGain >= 1 && !whole && ready > 0; }
     private int score(Minecraft c) {
         int v = 0;
         for (var s : Gear.assign(c, pcs(), only())) if (s != null) v += 1 + Gear.value(Gear.kind(s), Stations.enchantsOf(s)) + (Skills.mending(s) ? 5 : 0);
@@ -201,7 +208,16 @@ final class GearSet implements Skills.Task {
                 if (!miss.isEmpty()) {
                     if (now > bestScore) { bestScore = now; noGain = 0; } else noGain++;
                     // De villagers waren uitverkocht maar ik heb nog iron: op het bijvullen wachten en dan verder kopen, niet opgeven.
-                    if (noGain >= 2 && restocks < 12 && b.canEarn(c)) { restocks++; noGain = 0; redo = true; Log.d("GEARSET", "geen winst meer, wel iron over: 10 min wachten tot de villagers weer inkopen (" + restocks + "/12)"); save(); start("wachten op de villagers", new Skills.Wait(600)); return Skills.Status.BUSY; }
+                    // Alleen als ik echt emeralds tekortkwam: een book dat niemand verkoopt komt er met wachten niet (28-12: 41 min gewacht op feather falling).
+                    if (noGain >= 2 && restocks < 12 && Gear.tooPoor && b.canEarn(c)) { restocks++; noGain = 0; redo = true; Log.d("GEARSET", "geen winst meer, wel iron over: 10 min wachten tot de villagers weer inkopen (" + restocks + "/12)"); save(); start("wachten op de villagers", new Skills.Wait(600)); return Skills.Status.BUSY; }
+                    // Voor mezelf: wat alles al heeft gaat alvast naar netherite; het stuk dat nog iets mist blijft diamond en komt in de volgende ronde weer
+                    // aan de beurt (28-12: 8 van de 9 stukken klaar, uren vast op de boots).
+                    if (partial(noGain, st.extra || st.diamond || picks(), ready(c))) {
+                        part = gearDone = true; noGain = 0; netheriteDone = false; fails.remove("netherite");
+                        Log.d("GEARSET", "alvast " + ready(c) + " stukken naar netherite; nog niet: " + String.join("; ", miss));
+                        b.sayGear("Wat alle enchants heeft, maak ik alvast van netherite. Dit komt daarna: " + String.join("; ", miss) + ".");
+                        save(); return Skills.Status.BUSY;
+                    }
                     if (noGain >= 4) { save(); return Skills.Status.fail("Set " + (st.klaar + 1) + " heeft nog niet alle enchants, dus " + (st.diamond ? "hij is nog niet af" : "ik maak er nog geen netherite van") + ". Er mist: " + String.join("; ", miss) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
                     redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen"); fails.remove("tas legen voor minen"); fails.remove("tas legen");
                     Log.d("GEARSET", "nog niet alle enchants (" + String.join("; ", miss) + "): nog een ronde" + (noGain > 0 ? ", " + noGain + "x zonder winst" : ""));
@@ -300,8 +316,13 @@ final class GearSet implements Skills.Task {
         if (!gearDone && f("enchanten") < 2) { var g = new Gear(b, pcs, only(), !st.extra, Long.MAX_VALUE); g.picks = picks(); start("enchanten", g); return Skills.Status.BUSY; }
         if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet" + (st.diamond ? ". " : ", dus ik maak er geen netherite van. ") + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
         // 3. Naar netherite.
-        if (!st.diamond && !netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, only(), !st.extra)); return Skills.Status.BUSY; }
+        if (!st.diamond && !netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, part ? s -> ofSet(s) && complete(s) : only(), !st.extra)); return Skills.Status.BUSY; }
         // Nog niet alles? Een nieuwe ronde lost vaak op wat eerst door een toeval mislukte.
+        if (todo > 0 && part && st.ronde + 1 < MAX_ROUNDS) {
+            part = false; redo = true; st.ronde++; gearDone = netheriteDone = false; bestScore = -1; noGain = 0; fails.clear(); save();
+            Log.d("GEARSET", "nog " + todo + " stukken niet af: weer enchanten, ronde " + (st.ronde + 1));
+            return Skills.Status.BUSY;
+        }
         if (todo > 0 && !st.reisKlaar && st.ronde + 1 < MAX_ROUNDS && !late && (stock(c, TEMPLATE) > 0 && scrapAll(c) >= 4 || need > 0 && stock(c, DIAMOND) >= diaNeed && diaNeed > 0)) {
             st.ronde++; gearDone = netheriteDone = false; fails.clear(); save();
             Log.d("GEARSET", "nog " + todo + " stukken niet af: ronde " + (st.ronde + 1));

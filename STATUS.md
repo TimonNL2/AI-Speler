@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 13:05, 0.15.65.154
+
+- Veranderd: GearSet.partial (eigen set: complete stukken alvast naar netherite, daarna weer enchanten), Gear.tooPoor (alleen wachten op villagers bij te weinig emeralds), Stations.BLOCKED (grindstone waar hij niet bij kan: andere of zelf neerzetten). Gezien op .153: 8 van 9 stukken compleet als diamond, vast op de boots (feather falling 4, mending); 41 van 100 min wachten op een book dat niemand verkoopt, 24x "geen weg" naar de grindstone. Open: kijkrichting blijft vast op een hoek sinds 11:50 (eigen thread). Niet getest in het spel: .154.
+
 ## 2026-12-28 11:00, 0.15.65.153
 
 - Veranderd: Muur.Wacht telt pas vanaf het begin van een reis (op .151 41 van de 46 ingrepen met de reden "al 3 seconden", in de bekeken voorbeelden zonder toetsen); Stations.Sell merkt een blok tussen hem en de villager; Skills.Walk wacht korter na "geen pad".

@@ -69,11 +69,15 @@ final class Stations {
         var f = ownFile(); if (f == null) return;
         try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.write(f, OWN); } catch (Exception ignored) {}
     }
+    /** Werkplekken waar ik net niet bij kon, met het moment; na 20 minuten mag het weer. */
+    private static final Map<BlockPos, Long> BLOCKED = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean blocked(BlockPos p) { Long t = BLOCKED.get(p); return t != null && System.currentTimeMillis() - t < 20 * 60_000; }
     static BlockPos find(Minecraft c, String block, int r) {
         var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
         var m = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) for (int dy = -6; dy <= 6; dy++) for (int dz = -r; dz <= r; dz++) {
             if (!World.id(c.level.getBlockState(m.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz))).equals(block)) continue;
+            if (blocked(m)) continue;
             // Een oven met een hopper erboven, eronder of ernaast hoort bij een machine van jou: het resultaat zakt meteen weg
             // (gezien 25-12: glass verdween in timons kist, "Oven deed 15 s niets", 0 van 104).
             if (furnaceLike(block) && (hopperAt(c, m.immutable()) || !own(c, m.immutable()))) continue;
@@ -126,8 +130,17 @@ final class Stations {
             }
             if (open == null) open = new Skills.Open(at);
             var s = open.tick(c, h);
+            if (s.state() == Skills.State.MISLUKT && block.equals("minecraft:grindstone") && elsewhere < 2) {
+                // Kan ik er niet bij: een andere, of zelf een neerzetten (28-12: 24x "geen weg" naar de grindstone in de xp farm, boots nooit af).
+                elsewhere++; BLOCKED.put(at.immutable(), System.currentTimeMillis()); open = null;
+                Log.d("GEAR", "kom niet bij de " + nice + " op " + at.toShortString() + " (" + s.info() + "): een andere zoeken of zelf neerzetten");
+                at = null;
+                if (find(c, block, 24) == null && Skills.count(c, Skills.item(block)) == 0 && Resources.supply != null) sub = Resources.supply.apply("grindstone", 1);
+                return Skills.Status.BUSY;
+            }
             return s.state() == Skills.State.MISLUKT ? s : Skills.Status.BUSY;
         }
+        private int elsewhere;
         static Slot invSlot(Minecraft c, AbstractContainerScreen<?> s, String id) {
             Slot best = null;
             for (var sl : s.getMenu().slots)

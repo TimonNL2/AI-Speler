@@ -1266,6 +1266,7 @@ public class Tests {
         ok(GearSet.bulk("minecraft:iron_ingot") && !GearSet.bulk("minecraft:diamond") && !GearSet.bulk("minecraft:netherite_upgrade_smithing_template"), "iron mag terug in de kist, diamonds en templates blijven bij me");
         ok(Resources.Deep.clearStep(12, 8, false, false) == 0 && Resources.Deep.clearStep(0, 8, false, false) == 1 && Resources.Deep.clearStep(5, 1, true, false) == 2 && Resources.Deep.clearStep(0, 0, false, false) == 2
             && Resources.Deep.clearStep(4, 1, true, true) == 0 && Resources.Deep.clearStep(1, 1, true, true) == 3, "volle tas voor het minen: puin weg, dan thuis wegleggen, dan pas opgeven");
+        ok(GearSet.partial(1, false, 8) && !GearSet.partial(0, false, 8) && !GearSet.partial(3, true, 8) && !GearSet.partial(2, false, 0), "eigen gear: na een ronde zonder winst alvast naar netherite wat klaar is, een set voor timon nooit half");
         ok(Brain.waitFull(0) == 10 && Brain.waitFull(3) == 80 && Brain.waitFull(50) == 300, "volle tas: steeds langer wachten, hooguit 5 minuten");
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
