@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.150
+
+- Diamonds of lapis minen met een volle tas: hij leegt nu eerst zijn tas. Bovengronds gooit hij puin weg, en helpt dat niet, dan legt hij spullen thuis weg.
+- Raakt de tas onder de grond vol, dan gaat hij naar boven, maakt hij plek en gaat hij terug naar dezelfde plek, in plaats van zonder diamonds te stoppen.
+- Lukt puin weggooien niet in een smalle gang, dan probeert hij het niet meteen drie keer opnieuw.
+
 ## 0.15.65.149
 
 - Netherite gear: met een volle tas legt hij eerst iron en ander spul weg voordat hij gaat enchanten of minen. Hij gaat niet meer minen zonder plek.

@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 09:45, 0.15.65.150
+
+- Veranderd: Resources.Deep leegt de tas vóór elke reis bij minder dan 10 vrije vakken (clearStep: puin weg, dan Resources.storeHome), en gaat na een volle tas onder de grond terug naar dezelfde plek (hooguit 4 keer). makeRoom wacht na een mislukte Toss.
+- Gezien op .149: drie reizen met 0 diamonds; in de gang 3x "Geen ruimte om iets weg te gooien" in 0,2 s. De bot stond niet stil.
+- Getest: Build.java. Niet getest in het spel: .150.
+
 ## 2026-12-28 09:15, 0.15.65.149
 
 - Veranderd: GearSet.bulky/"tas legen" vóór enchanten en minen; Resources.Deep vertrekt niet zonder plek; Brain.emeraldsTask verkoopt eerst wat hij heeft en haalt alleen wat past. Gezien op .147: 1024 iron bij zich, 36 mijnreizen met 0 diamonds, na 07:48 geen verkoop meer. Getest op .147: iron uit de testkist-shulker halen en verkopen werkt (tot 60 emeralds per ronde, daarna zijn de villagers uitverkocht). Niet getest: .148 en .149 in het spel.

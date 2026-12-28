@@ -2155,6 +2155,13 @@ public final class Brain {
     }
 
     private Skills.Task make(Minecraft c, Plan.Step st) {
+        Resources.storeHome = item -> {
+            var mc = Minecraft.getInstance(); var hm = home(); var seq = new ArrayList<Skills.Task>();
+            if (hm != null && mc.player.blockPosition().distSqr(hm) > 48 * 48) seq.add(Skills.travel(mc, hm, "naar huis om weg te leggen"));
+            java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = x -> goods(x) && GearSet.bulky(x) && !itemId(x).equals(item) && !Gather.wanted(itemId(x));
+            seq.add(new Skills.Later("Tas legen", () -> storeIn(Minecraft.getInstance(), what, () -> stashTask(Minecraft.getInstance(), what, true))));
+            return new Skills.Optional(new Skills.Seq(seq), "Tas legen voor het minen");
+        };
         Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
         if (st instanceof Plan.Maak) return new Skills.Replan(() -> build(Minecraft.getInstance(), st), 3);
         var t = build(c, st);

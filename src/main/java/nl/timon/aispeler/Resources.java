@@ -54,6 +54,8 @@ final class Resources {
     static java.util.function.Supplier<Skills.Task> pickaxe;
     /** n van dit item erbij maken, met wat in de kisten ligt (gezet door Brain). */
     static java.util.function.BiFunction<String, Integer, Skills.Task> supply;
+    /** Naar huis en alles wegleggen wat voor het minen van dit item niet mee hoeft (gezet door Brain). */
+    static java.util.function.Function<String, Skills.Task> storeHome;
     /** Genoeg pickaxe voor een mijnreis (gezien 24-12: op y 3 was de enige iron pickaxe op, zonder werkbank kon hij geen nieuwe
      * maken en kwam hij niet meer weg). Vooraf: pickaxes, sticks en een crafting table mee. Onder de grond: zelf een nieuwe craften. */
     /** Ik haal nu juist dit blok zelf (dan mag silk touch het heel laten). */
@@ -873,6 +875,11 @@ final class Resources {
     static final class Deep implements Skills.Task {
         static final int MAX_SPOTS = 6, AWAY = 150; // de gangen zelf blijven op 110
         final String item, block; final int goal; final Collection<BlockPos> base;
+        /** Minder vrije vakken dan dit: eerst de tas legen voor ik omlaag ga. */
+        static final int ROOM = 10;
+        /** Wat er na een volle tas gebeurt: 0 = verder, 1 = puin weggooien, 2 = thuis wegleggen, 3 = niets helpt. */
+        static int clearStep(int free, int waste, boolean tossed, boolean stored) { return free >= ROOM ? 0 : waste > 1 && !tossed ? 1 : !stored ? 2 : free >= 3 ? 0 : 3; }
+        private Skills.Task clear; private boolean tossed, stored; private int fullTrips; private boolean again;
         private int phase, start = -1, spots, spent0 = -1, climbs; private Skills.Task sub, kit; private boolean kitted; private BlockPos entry; private final Deque<BlockPos> todo = new ArrayDeque<>(); private String result = "";
         /** De laatste plek waar het lukte: daar ga ik eerst weer kijken. */
         private static BlockPos last;
@@ -882,11 +889,11 @@ final class Resources {
         private final int level;
         Deep(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = new ArrayList<>(base); level = new Dig(item, block, goal, base).level() + 4; }
         private String name() { return item.replace("minecraft:", "").replace('_', ' '); }
-        public String titel() { return "Minen: " + (goal * per(item)) + "x " + name() + (kit != null ? " · " + kit.titel() : sub != null ? " · " + sub.titel() : ""); }
-        public String doing() { return kit != null ? kit.doing() : sub != null ? sub.doing() : "een plek zoeken om te minen"; }
-        public void reset() { if (kit != null) kit.reset(); else if (sub != null) sub.reset(); }
-        @Override public boolean unstick(String why) { return kit != null ? kit.unstick(why) : sub != null && sub.unstick(why); }
-        @Override public int gained(Minecraft c) { return kit != null ? kit.gained(c) : sub == null ? -1 : sub.gained(c); }
+        public String titel() { return "Minen: " + (goal * per(item)) + "x " + name() + (clear != null ? " · " + clear.titel() : kit != null ? " · " + kit.titel() : sub != null ? " · " + sub.titel() : ""); }
+        public String doing() { return clear != null ? clear.doing() : kit != null ? kit.doing() : sub != null ? sub.doing() : "een plek zoeken om te minen"; }
+        public void reset() { if (clear != null) clear.reset(); else if (kit != null) kit.reset(); else if (sub != null) sub.reset(); }
+        @Override public boolean unstick(String why) { return clear != null ? clear.unstick(why) : kit != null ? kit.unstick(why) : sub != null && sub.unstick(why); }
+        @Override public int gained(Minecraft c) { return clear != null ? clear.gained(c) : kit != null ? kit.gained(c) : sub == null ? -1 : sub.gained(c); }
         /** Plekken rondom mij, dichtbij eerst, die ver genoeg van je kisten en labels liggen. */
         static List<int[]> spots(int mx, int mz, Collection<int[]> base) {
             var out = new ArrayList<int[]>();
@@ -924,6 +931,15 @@ final class Resources {
             int got = Skills.count(c, Skills.item(item)) - start + (item.equals("minecraft:diamond") ? Kit.spent - spent0 : 0);
             switch (phase) {
                 case 0 -> { // erheen, hoog in de lucht
+                    // Eerst plek in de tas (28-12: 0 diamonds per reis met een volle tas): bovengronds puin weg, helpt dat niet dan thuis wegleggen.
+                    if (clear != null) { var s = clear.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; clear = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+                    if (kit == null && sub == null && !DigOut.deep(c)) {
+                        int todoNow = clearStep(Toss.free(c), Toss.stacks(c, Dig::waste), tossed, stored);
+                        if (todoNow == 1) { tossed = true; clear = new Skills.Optional(new Toss(30, Dig::waste), "Puin weggooien"); }
+                        if (todoNow == 2) { stored = true; clear = storeHome == null ? null : storeHome.apply(item); }
+                        if (clear != null) { Log.d("GRAVEN", Toss.free(c) + " vakken vrij voor het minen: " + (todoNow == 1 ? "eerst puin weggooien" : "eerst thuis wegleggen")); return Skills.Status.BUSY; }
+                        if (todoNow == 3) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Mijn tas is te vol om " + name() + " te gaan minen.");
+                    }
                     if (!kitted) { kitted = true; kit = Kit.before(c, block); }
                     if (kit != null) { var s = kit.tick(c, h); if (s.state() == Skills.State.BEZIG) return Skills.Status.BUSY; kit = null; Skills.Mine.release(c, h);
                         // Zonder pickaxe die de ore aankan heeft de reis geen zin (gezien 24-12: hij vertrok met een bijna lege).
@@ -935,8 +951,6 @@ final class Resources {
                         if (climbs++ >= 2) return Skills.Status.fail("Ik zit nog onder de grond bij " + c.player.blockPosition().toShortString() + " en kom niet boven.");
                         kit = new Skills.Optional(DigOut.toSurface(), "Eerst naar boven"); return Skills.Status.BUSY;
                     }
-                    // Zonder plek in de tas komt er niets mee terug (28-12: 36 reizen, 35x "mijn inventaris is vol; 0x diamond").
-                    if (got == 0 && Toss.free(c) < 3 && Toss.stacks(c, Dig::waste) < 4) return Skills.Status.fail("Mijn tas is te vol om " + name() + " te gaan minen.");
                     if (todo.isEmpty() || spots >= MAX_SPOTS) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
                     Log.d("GRAVEN", "mijnplek proberen bij " + entry.getX() + " " + entry.getZ());
@@ -964,11 +978,15 @@ final class Resources {
                 case 2 -> { // graven
                     var s = sub.tick(c, h);
                     if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG && Skills.attackers(c, 8).isEmpty()) s = Skills.Status.fail("weinig levens, ik ga omhoog");
-                    if (s.state() == Skills.State.OPSLAG_NODIG) { s = Skills.Status.done("mijn inventaris is vol"); spots = MAX_SPOTS; } // vol is vol: niet nog een plek proberen
+                    if (s.state() == Skills.State.OPSLAG_NODIG) {
+                        // Boven legen en dan terug naar dezelfde plek; na 4 keer vol stoppen.
+                        s = Skills.Status.done("mijn inventaris is vol"); tossed = stored = false;
+                        if (++fullTrips > 4) spots = MAX_SPOTS; else { again = true; if (spots > 0) spots--; }
+                    }
                     if (s.state() == Skills.State.BEZIG) return s;
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
                     // Alleen terug naar een plek waar het hele aantal lag; elke andere plek is leeg of arm.
-                    if (got >= goal * per(item)) last = entry; else { if (entry.equals(last)) last = null; MINED.addLast(entry); if (MINED.size() > 60) MINED.removeFirst(); }
+                    if (got >= goal * per(item)) last = entry; else if (again) { todo.addFirst(entry); again = false; } else { if (entry.equals(last)) last = null; MINED.addLast(entry); if (MINED.size() > 60) MINED.removeFirst(); }
                     Log.d("GRAVEN", "klaar met minen: " + result + "; " + got + "x " + name() + ", terug omhoog");
                     phase = 3; final var top = entry;
                     // Terugvliegen door mijn eigen schacht of gang; lukt dat niet, dan lopend (24-12: 132 s aan de weg terug).
@@ -980,7 +998,7 @@ final class Resources {
                     var s = sub.tick(c, h);
                     if (s.state() == Skills.State.BEZIG) return s;
                     if (s.state() == Skills.State.MISLUKT) return s;
-                    if (got < goal * per(item) && spots < MAX_SPOTS && c.player.getHealth() >= 12) { phase = 0; sub = null; kitted = false; return Skills.Status.BUSY; }
+                    if (got < goal * per(item) && spots < MAX_SPOTS && c.player.getHealth() >= 12) { phase = 0; sub = null; kitted = tossed = false; return Skills.Status.BUSY; }
                     return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Geen " + name() + " gevonden. " + result);
                 }
             }
@@ -1759,7 +1777,7 @@ final class Resources {
         /** Inventaris vol in een eigen gang: alles van puin weg. Onwaar als er niets weg kan of het steeds niets oplevert. */
         private boolean makeRoom(Minecraft c) {
             if (System.currentTimeMillis() - roomAt > 120_000) rooms = 0;
-            if (Toss.stacks(c, Dig::waste) <= 1 || rooms >= 3) return false;
+            if (Toss.stacks(c, Dig::waste) <= 1 || rooms >= 3 || System.currentTimeMillis() < tossWait) return false; // lukte het net niet, dan niet meteen weer
             rooms++; roomAt = System.currentTimeMillis(); toss = new Toss(14, Dig::waste); Log.d("GRAVEN", "inventaris vol in de gang: puin weggooien (" + rooms + ")"); return true;
         }
         /** Wat in een mijngang weg mag: steen, en ook aarde, gravel, flint en raw copper. */
