@@ -1486,7 +1486,7 @@ public class Tests {
             && Resources.Dig.rank(ores, new int[] { 0, 0, 0 }, 9).size() == 6, "minen: één ore nodig = de dichtste, meer nodig = de ader met de minste stappen per ore");
         ok(Resources.Shaft.cost(64, -48, -48, 30) < Resources.Shaft.cost(90, -48, -48, 0) && Resources.Shaft.cost(70, -48, -48, 0) < Resources.Shaft.cost(64, 30, -48, 0), "schacht: liever laag beginnen, en liever een dichte kolom");
         ok(!Resources.Shaft.off(.1, -.15) && Resources.Shaft.off(0, .25) && Resources.Shaft.off(-.3, 0), "schacht: ver uit het midden eerst schuiven");
-        ok(Owned.carried(Map.of("a", 1, "b", 2, "c", 1), Map.of("a", 1, "b", 1, "c", 2, "d", 1)).equals(Map.of("a", 1, "b", 1)) && Owned.merge(Map.of("a", 1), Map.of("a", 2, "b", 1)).equals(Map.of("a", 2, "b", 1)), "eigen gear telt mee, maar niet als er een van timon bij kan zitten");
+        ok(Owned.carried(Map.of("a", 1, "b", 2, "c", 1), Map.of("a", 1, "b", 1, "c", 2, "d", 1)).equals(Map.of("a", 1, "b", 1, "c", 1)) && Owned.merge(Map.of("a", 1), Map.of("a", 2, "b", 1)).equals(Map.of("a", 2, "b", 1)), "eigen gear telt mee tot het aantal dat ik maakte, een gelijk stuk extra niet");
         ok(Plan.ownGearOrder("deze tools zijn van jou") != null && Plan.ownGearOrder("deze tools zijn van mij") == null, "deze tools zijn van jou");
         var way = new ArrayList<int[]>(); for (int k = 0; k < 10; k++) Crumbs.add(way, new int[] { k, 60 - k, 0 }); // trap omlaag
         for (int k = 1; k < 6; k++) Crumbs.add(way, new int[] { 9, 51, k }); for (int k = 5; k >= 0; k--) Crumbs.add(way, new int[] { 9, 51, k }); // zijgang heen en terug

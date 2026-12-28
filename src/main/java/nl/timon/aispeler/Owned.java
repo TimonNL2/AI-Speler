@@ -18,9 +18,9 @@ final class Owned {
 
     /** Een nieuwe opdracht (leeg) of verder met een bewaarde stand. */
     static synchronized void start(Map<String, Integer> saved) { MADE.clear(); STUCK.clear(); if (saved != null) saved.forEach((k, n) -> { if (n != null && n > 0) MADE.put(k, n); }); }
-    /** Wat ik voor mezelf maakte en nu nog bij me heb. Heb ik er meer bij me dan ik maakte, dan telt die soort niet mee. */
+    /** Wat ik voor mezelf maakte en nu nog bij me heb. Heb ik er meer bij me dan ik maakte, dan telt alleen het aantal dat ik maakte. */
     static Map<String, Integer> carried(Map<String, Integer> made, Map<String, Integer> have) {
-        var out = new TreeMap<String, Integer>(); made.forEach((k, n) -> { int h = have.getOrDefault(k, 0); if (h > 0 && h <= n) out.put(k, h); }); return out;
+        var out = new TreeMap<String, Integer>(); made.forEach((k, n) -> { int h = have.getOrDefault(k, 0); if (h > 0) out.put(k, Math.min(h, n)); }); return out;
     }
     /** Twee standen samen: per stuk het hoogste aantal. */
     static Map<String, Integer> merge(Map<String, Integer> a, Map<String, Integer> b) { var out = new TreeMap<String, Integer>(); if (a != null) out.putAll(a); b.forEach((k, n) -> out.merge(k, n, Math::max)); return out; }
@@ -48,13 +48,18 @@ final class Owned {
     static boolean active() { return System.currentTimeMillis() - beat < 5000; }
     private static void tell() { var r = changed; if (r != null) r.run(); }
 
-    /** Heb ik er meer bij me dan ik er maakte, dan is er een van timon bij en kan ik ze niet uit elkaar houden: geen van alle. */
+    /** Voor wat niet terug te draaien is (grindstone): heb ik er meer bij me dan ik er maakte, dan is er een van timon bij en kan ik ze niet
+     * uit elkaar houden: geen van alle. */
     static boolean mine(String sig, int carried) { return carried > 0 && made(sig) >= carried; }
+    static int carriedNow(Minecraft c, String sig) { int n = 0; for (var x : Gear.all(c)) if (sig(x).equals(sig)) n++; return n; }
+    /** Telt dit stuk mee als het mijne? Van precies gelijke stukken (soort, enchants en naam) zoveel als ik er maakte; de rest blijft over.
+     * Eerder telde er dan geen een mee, en maakte hij steeds dezelfde leggings opnieuw (28-12: 5 stuks met alle enchants, telkens weer
+     * 7 diamonds minen). */
     static boolean owns(Minecraft c, ItemStack s) {
         if (s.isEmpty() || c.player == null) return false;
-        String k = sig(s); if (made(k) == 0) return false;
-        int n = 0; for (var x : Gear.all(c)) if (sig(x).equals(k)) n++;
-        return mine(k, n);
+        String k = sig(s); int made = made(k), n = 0; if (made == 0) return false;
+        for (var x : Gear.all(c)) { if (x == s) return n < made; if (sig(x).equals(k)) n++; }
+        return n > 0 && n <= made; // een kopie van een stuk (niet hetzelfde object)
     }
     static String sig(String id, Map<String, Integer> enchants, String name) { return id + " " + new TreeMap<>(enchants) + (name.isEmpty() ? "" : " \"" + name + "\""); }
     static String sig(ItemStack s) {

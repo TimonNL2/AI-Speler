@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.152
+
+- Netherite gear: hij maakt niet meer steeds hetzelfde stuk opnieuw. Had hij meer precies gelijke stukken bij zich dan hij volgens zijn lijst maakte, dan telde er geen een mee; nu telt het aantal dat hij zelf maakte.
+
 ## 0.15.65.151
 
 - Vastlopen tegen een muur: na ongeveer 3 seconden (heen en weer: 5 seconden) laat de AI los, gaat een stukje terug en neemt een andere route. De plek waar het misging mijdt hij 2 minuten. Lukt het 3 keer niet, dan kiest de taak een andere plek.

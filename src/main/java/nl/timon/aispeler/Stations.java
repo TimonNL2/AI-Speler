@@ -764,7 +764,7 @@ final class Stations {
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
             if (a.getItem().isEmpty()) {
                 if (after != null) { Hands.closeScreen(c); return finish(); }
-                var f = invMatch(c, s, x -> what.test(x) && Owned.owns(c, x) && Owned.mayGrind(Owned.sig(x), 1, enchantsOf(x)));
+                var f = invMatch(c, s, x -> what.test(x) && Owned.owns(c, x) && Owned.mayGrind(Owned.sig(x), Owned.carriedNow(c, Owned.sig(x)), enchantsOf(x)));
                 if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me die ik zelf maakte en waar de grindstone iets af kan halen."); }
                 Hands.click(c, f, false); Hands.click(c, a, false); return Skills.Status.BUSY;
             }
