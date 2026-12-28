@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.161
+
+- Smelten: hij probeerde crimson en warped hout als brandstof, maar dat brandt niet. Gebeurt er 30 seconden niets, dan opent hij de furnace opnieuw; na een minuut haalt hij alles eruit in plaats van het achter te laten.
+- Het log noemt per furnace wat erin ging, hoeveel brandstof, en wat er bij stilstand in lag.
+
 ## 0.15.65.160
 
 - Netherite gear: hij smelt en upgradet eerst wat kan met de ancient debris die hij heeft, en gaat dan pas weer naar de nether. Lukt het graven niet, dan begint hij niet meer in de nether met zijn tas legen, maar gaat hij eerst naar huis.

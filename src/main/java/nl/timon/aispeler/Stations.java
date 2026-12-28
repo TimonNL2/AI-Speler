@@ -29,6 +29,7 @@ final class Stations {
         Map.entry("minecraft:blaze_rod", 12.0), Map.entry("minecraft:dried_kelp_block", 20.0));
     static double fuelValue(String id) {
         for (var f : FUELS) if (f.getKey().equals(id)) return f.getValue();
+        if (id.contains("crimson_") || id.contains("warped_")) return 0; // hout uit de nether brandt niet
         if (id.endsWith("_log") || id.endsWith("_wood") || id.endsWith("_stem") || id.endsWith("_hyphae") || id.endsWith("_planks")) return 1.5;
         return 0;
     }
@@ -159,8 +160,13 @@ final class Stations {
         static volatile long progressT, activeT;
         static boolean stalled() { long now = System.currentTimeMillis(); return now - activeT < 5_000 && now - progressT > 120_000; }
         private long lastT; private int lastGot = -1;
+        private long stallT; private int stallGot = -1, stalls;
+        /** Na 30 s stilte een keer opnieuw openen, na 60 s stoppen. */
+        static boolean stalled(long quiet, int stalls) { return quiet > (stalls == 0 ? 30_000 : 60_000); }
+        private static String stackText(ItemStack st) { return st.isEmpty() ? "niets" : st.getCount() + "x " + Workbench.id(st).replace("minecraft:", ""); }
         public Skills.Status tick(Minecraft c, Hands h) {
             long now = System.currentTimeMillis(); activeT = now;
+            if (sub != null) { lastT = 0; stallT = 0; } // coal halen of een oven neerzetten is geen stilstand
             if (lastT == 0 || got != lastGot) { lastT = now; lastGot = got; progressT = now; }
             // Een oven die 3 minuten niets oplevert (26-12: twee keer vast op 8/69, 13 min): stoppen, zodat de opdracht verder kan.
             if (sub == null && now - lastT > 180_000) {
@@ -182,11 +188,22 @@ final class Stations {
             if (startCount < 0) startCount = Skills.count(c, Skills.item(out));
             got = Math.max(0, Skills.count(c, Skills.item(out)) - startCount);
             var input = m.slots.get(0); var fuel = m.slots.get(1); var result = m.slots.get(2);
+            // Een oven die aan staat geeft elke 10 s iets. Blijft het stil, dan opschrijven wat erin ligt, een keer opnieuw openen, en anders alles
+            // eruit halen en stoppen (28-12: 3 minuten wachten en 12 ancient debris achtergelaten).
+            if (got != stallGot || stallT == 0) { stallGot = got; stallT = now; stalls = 0; }
+            if (!finishing && stalled(now - stallT, stalls)) {
+                stalls++;
+                Log.d("OVEN", "al " + (now - stallT) / 1000 + " s niets bij " + (at == null ? "?" : at.toShortString()) + ": invoer " + stackText(input.getItem()) + ", brandstof " + stackText(fuel.getItem()) + ", brandt " + m.isLit()
+                    + ", aan de muis " + stackText(m.getCarried()) + ", vrije vakken " + Resources.Toss.free(c) + ", in tas " + Skills.count(c, Skills.item(in)) + "x " + in.replace("minecraft:", "") + ": " + (stalls == 1 ? "opnieuw openen" : "alles eruit en stoppen"));
+                if (stalls == 1) { Hands.closeScreen(c); open = null; return Skills.Status.BUSY; }
+                finishing = true;
+            }
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
             if (!result.getItem().isEmpty()) { Hands.click(c, result, true); idle = 0; return Skills.Status.BUSY; }
             if (got >= want || finishing) {
                 // Klaar (of niets meer te doen): wat over is terug in de inventaris.
                 if (!input.getItem().isEmpty()) { Hands.click(c, input, true); return Skills.Status.BUSY; }
+                Log.d("OVEN", "klaar bij " + (at == null ? "?" : at.toShortString()) + ": " + got + "/" + want + " " + out.replace("minecraft:", "") + ", brandstof over " + stackText(fuel.getItem()));
                 Hands.closeScreen(c);
                 return got >= want ? Skills.Status.done("") : Skills.Status.fail("Smelten van " + out.replace("minecraft:", "") + " stopte bij " + got + " van " + want + ".");
             }
@@ -197,7 +214,7 @@ final class Stations {
             int left = want - got - (input.getItem().isEmpty() ? 0 : input.getItem().getCount());
             if (left > 0 && (input.getItem().isEmpty() || Workbench.id(input.getItem()).equals(in) && input.getItem().getCount() < input.getItem().getMaxStackSize())) {
                 var from = invSlot(c, s, in);
-                if (from != null) { Hands.click(c, from, false); Hands.click(c, input, false); idle = 0; return Skills.Status.BUSY; }
+                if (from != null) { Log.d("OVEN", "erin bij " + (at == null ? "?" : at.toShortString()) + ": " + stackText(from.getItem()) + ", er lag al " + stackText(input.getItem())); Hands.click(c, from, false); Hands.click(c, input, false); idle = 0; return Skills.Status.BUSY; }
             }
             boolean burning = m.isLit();
             int queued = input.getItem().isEmpty() ? 0 : input.getItem().getCount();
@@ -213,6 +230,8 @@ final class Stations {
                 }
                 int need = Math.max(1, (int) Math.ceil(queued / v));
                 var from = invSlot(c, s, best);
+                if (from == null) { finishing = true; return Skills.Status.BUSY; }
+                Log.d("OVEN", "brandstof bij " + (at == null ? "?" : at.toShortString()) + ": " + Math.min(need, from.getItem().getCount()) + " van " + stackText(from.getItem()) + " voor " + queued + " stuks");
                 Hands.click(c, from, false);
                 for (int i = 0; i < need && i < 64; i++) Hands.click(c, fuel, 1, false);
                 return Skills.Status.BUSY;

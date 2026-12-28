@@ -674,11 +674,11 @@ final class Gear implements Skills.Task {
             if (have(c, SCRAP) < needScrap && b.known(SCRAP) > 0 && f("scrap halen") < 2) { fails.merge("scrap halen", 1, Integer::sum); var t = b.fetchTask(c, SCRAP, needScrap - have(c, SCRAP)); if (t != null) { start("scrap halen", t); return Skills.Status.BUSY; } }
             if (have(c, SCRAP) + have(c, DEBRIS) < needScrap && b.known(DEBRIS) > 0 && f("debris halen") < 2) { fails.merge("debris halen", 1, Integer::sum); var t = b.fetchTask(c, DEBRIS, needScrap - have(c, SCRAP) - have(c, DEBRIS)); if (t != null) { start("debris halen", t); return Skills.Status.BUSY; } }
             int ore = have(c, DEBRIS);
-            if (ore > 0 && have(c, SCRAP) < needScrap && f("smelten") < 3) {
+            if (ore > 0 && have(c, SCRAP) < needScrap && f("smelten") < 4) {
                 // Eerst brandstof (gezien: de debris lag in de furnace en er was geen coal).
                 var inv = new HashMap<String, Integer>();
                 for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty()) inv.merge(id(s), s.getCount(), Integer::sum);
-                if (Stations.fuelFor(ore, inv) == null && f("brandstof halen") < 2) {
+                if (Stations.fuelFor(ore, inv) == null && f("brandstof halen") < 5) {
                     fails.merge("brandstof halen", 1, Integer::sum);
                     for (var fuel : List.of("minecraft:coal", "minecraft:charcoal", "minecraft:coal_block", "minecraft:dried_kelp_block")) { var t = b.fetchTask(c, fuel, Math.max(1, (int) Math.ceil(ore / Stations.fuelValue(fuel)))); if (t != null) { start("brandstof halen", t); return Skills.Status.BUSY; } }
                 }

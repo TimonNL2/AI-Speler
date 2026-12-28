@@ -1287,6 +1287,8 @@ public class Tests {
         ok(Skills.Repair.work(true, 20) && !Skills.Repair.work(true, 9) && !Skills.Repair.work(false, 20), "tijdens repareren in de xp farm niet verdedigen, behalve met weinig levens");
         ok(!Skills.Repair.stale(100_000, 0) && Skills.Repair.stale(200_000, 0), "na 3 minuten zonder minder slijtage stopt het repareren");
         ok(Resources.Dig.tries("minecraft:ancient_debris") == 2 && Resources.Dig.tries("minecraft:diamond_ore") == 4, "ancient debris: na 2 mislukte gangen het volgende stuk");
+        ok(Stations.fuelValue("minecraft:warped_stem") == 0 && Stations.fuelValue("minecraft:crimson_planks") == 0 && Stations.fuelValue("minecraft:oak_log") == 1.5, "hout uit de nether is geen brandstof");
+        ok(!Stations.Smelt.stalled(20_000, 0) && Stations.Smelt.stalled(31_000, 0) && !Stations.Smelt.stalled(45_000, 1) && Stations.Smelt.stalled(61_000, 1), "stille oven: na 30 s opnieuw openen, na 60 s leeghalen");
         ok(Resources.Dig.startCost(60, 35) < Resources.Dig.startCost(20, 66), "een lagere beginplek is meer waard dan een dichtbije");
         ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");
         ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");

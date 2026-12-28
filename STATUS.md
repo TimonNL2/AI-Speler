@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28, 0.15.65.161
+
+- Veranderd: Stations.Smelt (stilstand na 30 en 60 s, logregels OVEN), fuelValue (geen crimson of warped). Gezien op .160: 5 van de 9 stukken netherite, een reis van 11 minuten met 16 debris; de furnace stopte bij 12 van 24 en later bij 0 van 12, en 12 debris bleven achter.
+- Getest: Build.java. Niet getest in het spel. Dat het hout uit de nether de oorzaak is, is afgeleid uit de code, niet gezien; de regel OVEN "al 30 s niets" laat het zien.
+
 ## 2026-12-28, 0.15.65.160
 
 - Veranderd: Gear.Netherite (reis pas als er niets meer te maken is, opbrengst over reizen heen geteld, debris is kostbaar), GearSet (in de nether eerst terug), Resources.Dig (tries, lavaBelow). Gezien op .159: 0 debris in 8 minuten, drie keer hetzelfde stuk, hangen boven lava, daarna 6 minuten tas legen bij kisten op het netherdak.
