@@ -360,7 +360,7 @@ final class Skills {
                     }
                     if (!fenced) {
                         if (quick || ++replans > 4) { stop(c, h); return Status.fail("Geen pad gevonden naar " + titel().substring(11) + "."); }
-                        cooldown = 20; return Status.BUSY;
+                        cooldown = 8; return Status.BUSY;
                     }
                 }
                 path = r.path(); index = 0; last = p.position(); stuck = 0;

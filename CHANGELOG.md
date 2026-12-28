@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.153
+
+- De bewaking tegen vastlopen greep te vaak in: stilstaan vóór een reis telde mee, dus hij dacht op de eerste stap al dat hij vastzat. De tijd telt nu vanaf het vertrek.
+- Verkopen: staat er een blok tussen hem en de villager, dan gaat hij na een halve seconde dichterbij staan of naar de volgende, in plaats van 4 seconden te blijven richten.
+- Geen looppad gevonden: sneller opnieuw proberen (0,4 in plaats van 1 seconde).
+
 ## 0.15.65.152
 
 - Netherite gear: hij maakt niet meer steeds hetzelfde stuk opnieuw. Had hij meer precies gelijke stukken bij zich dan hij volgens zijn lijst maakte, dan telde er geen een mee; nu telt het aantal dat hij zelf maakte.

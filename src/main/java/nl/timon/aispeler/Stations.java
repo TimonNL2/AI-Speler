@@ -963,7 +963,7 @@ final class Stations {
     }
     /** Iets verkopen voor emeralds (iron, coal): bij elke villager die het koopt behalve librarians, tot ik er genoeg heb. */
     static final class Sell implements Skills.Task {
-        final String item; final int wantEm; final BlockPos hall; int startEm = -1, ticks, waitT, aimT, scrolled, clicks, reroutes; Skills.Task sub;
+        final String item; final int wantEm; final BlockPos hall; int startEm = -1, ticks, waitT, aimT, scrolled, clicks, reroutes; Skills.Task sub; private int achter; private boolean dichterbij;
         net.minecraft.world.entity.npc.villager.Villager target, opened; boolean onBefore; final Set<Integer> checked = new HashSet<>();
         Sell(String item, int wantEm, BlockPos hall) { this.item = item.contains(":") ? item : "minecraft:" + item; this.wantEm = wantEm; this.hall = hall; }
         public String titel() { return "Verkopen: " + item.replace("minecraft:", "") + " voor " + wantEm + " emeralds"; }
@@ -1022,6 +1022,7 @@ final class Stations {
                     double d = v.distanceToSqr(p); if (d < bd) { bd = d; target = v; }
                 }
                 if (target == null && hall != null && p.blockPosition().distSqr(hall) > 8 * 8 && ++reroutes <= 3) { sub = Skills.travel(c, hall, "de villagers"); return Skills.Status.BUSY; }
+                achter = 0; dichterbij = false;
                 if (target == null) return got > 0 ? Skills.Status.done("Alle villagers bekeken: " + got + " emeralds verdiend.") : Skills.Status.fail("Geen villager gevonden die " + item.replace("minecraft:", "") + " koopt.");
                 ticks = 0;
             }
@@ -1032,8 +1033,15 @@ final class Stations {
                 return Skills.Status.BUSY;
             }
             Skills.Walk.stop(c, h);
-            boolean on = Skills.look(c, target.getBoundingBox().getCenter(), 3) && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
-            if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; onBefore = false; }
+            boolean recht = Skills.look(c, target.getBoundingBox().getCenter(), 3), on = recht && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult eh && eh.getEntity() == target;
+            // Ik kijk goed maar er staat een blok tussen (28-12: steeds stil achter een trap): één keer dichterbij, anders de volgende.
+            if (recht && !on && ++achter > 8) {
+                achter = 0; aimT = 0; onBefore = false;
+                if (!dichterbij) { dichterbij = true; var w = new Skills.Walk(target.blockPosition(), 1.2, null); w.quick = true; sub = w; }
+                else { checked.add(target.getId()); target = null; }
+                return Skills.Status.BUSY;
+            }
+            if (on && onBefore) { h.tap(c, Hands.Key.GEBRUIK); aimT = 0; achter = 0; onBefore = false; }
             else if (on) onBefore = true;
             else { onBefore = false; if (++aimT > 20 * 4) { aimT = 0; checked.add(target.getId()); target = null; } }
             return Skills.Status.BUSY;

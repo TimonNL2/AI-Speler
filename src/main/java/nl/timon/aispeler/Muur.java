@@ -37,10 +37,11 @@ final class Muur {
             if (bezig || gat || spullen != inv) { inv = spullen; ax = bx = x; ay = by = y; az = bz = z; since = ruim = now; duw = bots = 0; return ""; }
             if (ver(x, y, z, ax, ay, az) > 1.5) { ax = x; ay = y; az = z; since = now; duw = bots = 0; }
             if (ver(x, y, z, bx, by, bz) > 4) { bx = x; by = y; bz = z; ruim = now; }
+            // De tijd telt pas vanaf het vertrek (28-12: 3 s stil bij een villager, en op de eerste tik van de volgende reis al "vast").
+            if (r == null) since = ruim = now;
             if (toets) duw += dt;
             if (botst) bots += dt;
             boolean onderweg = r != null && r.ver(x, y, z) > 2.5;
-            if (r == null) ruim = now;
             if (onderweg && now - since > STIL_MS) return "al 3 seconden op dezelfde plek";
             // Springen tegen een muur is geen vooruitgang (28-12: 59 s in een mijngang, het doel was maar 2 blokken verder).
             if (duw > DUW_MS && bots > duw / 3 || r != null && duw > DUW_MS && now - since > STIL_MS) return "ik duw tegen iets aan";

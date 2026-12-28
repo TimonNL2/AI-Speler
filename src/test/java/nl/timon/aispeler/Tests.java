@@ -354,6 +354,11 @@ public class Tests {
         ok(spring.apply(4) == -1, "stil staan zonder reis of toetsen is niet vast");
         ok(spring.apply(5) > 0 && spring.apply(5) <= 6000, "heen en weer: vast na " + spring.apply(5) + " ms");
         ok(spring.apply(6) == -1, "blokken breken is niet vast");
+        {   // Eerst 5 s stil bij een villager, dan op reis: pas na 3 s onderweg telt het.
+            var w = new Muur.Wacht(); int na = -1;
+            for (int i = 0; i < 300 && na < 0; i++) { long t = 1_000_000 + i * 50L; if (!w.kijk(t, 0, 1, 0, 5, false, false, false, i < 100 ? null : new Muur.Reis(20, 1, 0, t)).isEmpty()) na = i * 50 - 5000; }
+            ok(na >= 3000 && na <= 3500, "stilstaan vóór de reis telt niet mee: vast na " + na + " ms onderweg");
+        }
         // Vastgelopen op de kortste weg: de volgende route gaat om die plek heen.
         Muur.vergeet(); int b0 = Muur.beurt(); int[] a = { 0, 5, 0 }, b = { 12, 5, 0 };
         for (int sx = -2; sx <= 2; sx++) for (int sz = -2; sz <= 2; sz++) for (int sy = -1; sy <= 2; sy++) WorldMap.map("test:vast").put(WorldMap.key(sx, sy, sz), WorldMap.Section.AIR);

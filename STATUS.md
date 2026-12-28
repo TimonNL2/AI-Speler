@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 11:00, 0.15.65.153
+
+- Veranderd: Muur.Wacht telt pas vanaf het begin van een reis (op .151 41 van de 46 ingrepen met de reden "al 3 seconden", in de bekeken voorbeelden zonder toetsen); Stations.Sell merkt een blok tussen hem en de villager; Skills.Walk wacht korter na "geen pad".
+- Getest: Build.java en clienttest `TESTS=muur` (die laatste vóór de wijziging in Stations.Sell). Niet getest: verkopen in het spel.
+
 ## 2026-12-28 11:10, 0.15.65.152
 
 - Veranderd: Owned.owns telt van gelijke stukken zoveel als er gemaakt zijn (was: geen een zodra er meer bij me zijn), Owned.carried idem; de grindstone blijft streng (Stations.Grind met Owned.carriedNow). Gezien op .151: 5 gelijke leggings met alle enchants, na elke voltooide leggings weer "leggings: craften" en 7 diamonds minen. Niet getest in het spel: .152.
