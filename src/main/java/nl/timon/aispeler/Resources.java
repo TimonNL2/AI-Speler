@@ -935,6 +935,8 @@ final class Resources {
                         if (climbs++ >= 2) return Skills.Status.fail("Ik zit nog onder de grond bij " + c.player.blockPosition().toShortString() + " en kom niet boven.");
                         kit = new Skills.Optional(DigOut.toSurface(), "Eerst naar boven"); return Skills.Status.BUSY;
                     }
+                    // Zonder plek in de tas komt er niets mee terug (28-12: 36 reizen, 35x "mijn inventaris is vol; 0x diamond").
+                    if (got == 0 && Toss.free(c) < 3 && Toss.stacks(c, Dig::waste) < 4) return Skills.Status.fail("Mijn tas is te vol om " + name() + " te gaan minen.");
                     if (todo.isEmpty() || spots >= MAX_SPOTS) return got > 0 ? Skills.Status.done(got + "x " + name() + " gemined.") : Skills.Status.fail("Ik vond geen goede plek om " + name() + " te minen, ver genoeg van je base. " + result);
                     entry = todo.poll();
                     Log.d("GRAVEN", "mijnplek proberen bij " + entry.getX() + " " + entry.getZ());

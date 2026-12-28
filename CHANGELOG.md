@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.149
+
+- Netherite gear: met een volle tas legt hij eerst iron en ander spul weg voordat hij gaat enchanten of minen. Hij gaat niet meer minen zonder plek.
+- Emeralds verdienen: eerst het iron verkopen dat hij al bij zich heeft, en niet meer iron halen dan er in zijn tas past.
+
 ## 0.15.65.148
 
 - Volle tas ver van huis: hij vloog naar huis maar legde daar niets weg. Nu legt hij thuis echt weg en gaat dan terug naar het werk.

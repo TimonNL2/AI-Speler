@@ -527,6 +527,8 @@ public final class Brain {
         if (!botTest(lb) || Gather.current != null && !(plan != null && task instanceof GearSet)) return false;
         return !memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z()) && !memory.hot(ch);
     }
+    /** Hoeveel iron blocks ik tegelijk kwijt kan, ook als ze ingots zijn: 9 ingots per block, 2 vakken vrij houden, hooguit 64. */
+    static int blocksFit(int free) { return Math.max(0, Math.min(64, (free - 3) * 64 / 9)); }
     /** Kan ik emeralds verdienen: iron voor minstens 40 emeralds en een villagerplek. */
     boolean canEarn(Minecraft c) { return placeLike("villager", "librarian", "trading", "handel") != null && knownIron(c, "minecraft:iron_ingot") + 9 * knownIron(c, "minecraft:iron_block") >= 160; }
     private List<Source> ironSources(Minecraft c, String id) { return sources(c, id, 3000, ch -> takeOk(ch, id) || tradeIron(ch)); }
@@ -1734,8 +1736,13 @@ public final class Brain {
         int miss = n - have - stock;
         var hall = placeLike("villager", "librarian", "trading", "handel");
         if (miss > 0 && hall != null) {
-            // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots.
-            var fe = fetchFrom(ironSources(c, iron), iron, Math.min(64 * 9, miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
+            // Een armorer, toolsmith of weaponsmith geeft 1 emerald voor ongeveer 4 iron ingots. Eerst verkopen wat ik al bij me heb: met een tas vol
+            // iron lukt halen niet, en dan werd er nooit meer verkocht (28-12: 1024 iron bij me, een uur lang 0 emeralds).
+            if (Skills.count(c, Skills.item(iron)) >= 64) tasks.add(new Skills.Later("Iron verkopen dat ik bij me heb", () -> {
+                var mc = Minecraft.getInstance(); int now = Skills.count(mc, Skills.item(em));
+                return now >= n ? new Skills.Wait(0) : new Skills.Optional(new Stations.Sell(iron, n - now, hall), "Iron verkopen dat ik bij me heb");
+            }));
+            var fe = fetchFrom(ironSources(c, iron), iron, Math.min(64 * Math.max(0, Math.min(9, Skills.free(c) - 2)), miss * 4 + 16) - Math.min(miss * 4, Skills.count(c, Skills.item(iron))));
             if (fe != null) tasks.add(new Skills.Optional(fe, "Iron halen om te verkopen"));
             // Te weinig ingots, wel iron blocks: die uit elkaar halen. Pas tellen na het halen: een kist kan intussen leeg zijn
             // (24-12: hij ging met te weinig iron naar de villager en moest daarna nog blocks halen).
@@ -1743,7 +1750,7 @@ public final class Brain {
             Log.d("EMERALDS", "nog " + miss + " emeralds te verdienen; ik ken " + knownIron(c, iron) + " iron_ingot en " + knownIron(c, "minecraft:iron_block") + " iron_block");
             if (blocks) tasks.add(new Skills.Later("Iron blocks", () -> {
                 var mc = Minecraft.getInstance(); int short9 = ((n - Skills.count(mc, Skills.item(em))) * 4 - Skills.count(mc, Skills.item(iron)) + 8) / 9;
-                var fb = short9 > 0 ? fetchFrom(ironSources(mc, "minecraft:iron_block"), "minecraft:iron_block", Math.min(short9, 64)) : null;
+                var fb = short9 > 0 ? fetchFrom(ironSources(mc, "minecraft:iron_block"), "minecraft:iron_block", Math.min(short9, blocksFit(Skills.free(mc)))) : null;
                 if (fb == null) { if (short9 <= 0 || Skills.count(mc, Skills.item("minecraft:iron_block")) == 0) return new Skills.Wait(0); fb = new Skills.Wait(0); }
                 return new Skills.Optional(new Skills.Seq(List.of(fb, new Skills.Later("Iron blocks uit elkaar", () -> {
                     int nb = Skills.count(Minecraft.getInstance(), Skills.item("minecraft:iron_block"));

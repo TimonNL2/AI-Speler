@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 09:15, 0.15.65.149
+
+- Veranderd: GearSet.bulky/"tas legen" vóór enchanten en minen; Resources.Deep vertrekt niet zonder plek; Brain.emeraldsTask verkoopt eerst wat hij heeft en haalt alleen wat past. Gezien op .147: 1024 iron bij zich, 36 mijnreizen met 0 diamonds, na 07:48 geen verkoop meer. Getest op .147: iron uit de testkist-shulker halen en verkopen werkt (tot 60 emeralds per ronde, daarna zijn de villagers uitverkocht). Niet getest: .148 en .149 in het spel.
+
 ## 2026-12-28 09:30, 0.15.65.148
 
 - Veranderd: alles tegen stilstaan door een volle tas. Brain.storage: na de vlucht naar huis nu ook echt wegleggen (emptyBag); homeTrips telt pas opnieuw als dat lukte. Brain.fullBag wacht alleen als de tas vol blijft en gaat terug naar het werk. stashTask(keep, build): ook buiten de base zelf kisten maken, één kist als de tweede niet lukt, plek tot 16 blokken. reserveChests: 2 chests bij me. surplus: dubbel gereedschap, eten en lege shulkers. dropCheap: één goedkope stapel weg vanaf poging 2. fullFail: stap mislukt door een volle tas wordt eerst opgeruimd en herhaald. Gather en GearSet melden een volle tas zelf.

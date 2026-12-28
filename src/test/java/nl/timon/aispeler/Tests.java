@@ -1212,6 +1212,8 @@ public class Tests {
         ok(Brain.fullInfo("Mijn inventaris is te vol om te craften.") && Brain.fullInfo("Geen diamond gevonden. mijn inventaris is vol") && Brain.fullInfo("Te weinig plek in mijn inventaris om kist") && !Brain.fullInfo("De kist is vol") && !Brain.fullInfo(null), "mislukt door een volle tas herkennen");
         ok(Brain.cheap("minecraft:cobblestone") && Brain.cheap("minecraft:oak_leaves") && !Brain.cheap("minecraft:diamond") && !Brain.cheap("minecraft:iron_ingot") && !Brain.cheap("minecraft:sandstone") && !Brain.cheap("minecraft:enchanted_book"), "in uiterste nood alleen goedkoop spul weg");
         ok(Brain.reserve("minecraft:chest", 2) && !Brain.reserve("minecraft:chest", 64) && !Brain.reserve("minecraft:barrel", 2), "twee chests blijven als reserve in de tas");
+        ok(Brain.blocksFit(2) == 0 && Brain.blocksFit(12) == 64 && Brain.blocksFit(6) == 21, "iron blocks: alleen wat als ingots in de tas past");
+        ok(GearSet.bulk("minecraft:iron_ingot") && !GearSet.bulk("minecraft:diamond") && !GearSet.bulk("minecraft:netherite_upgrade_smithing_template"), "iron mag terug in de kist, diamonds en templates blijven bij me");
         ok(Brain.waitFull(0) == 10 && Brain.waitFull(3) == 80 && Brain.waitFull(50) == 300, "volle tas: steeds langer wachten, hooguit 5 minuten");
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }

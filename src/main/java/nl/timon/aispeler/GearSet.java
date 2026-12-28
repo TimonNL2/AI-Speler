@@ -201,9 +201,9 @@ final class GearSet implements Skills.Task {
                 if (!miss.isEmpty()) {
                     if (now > bestScore) { bestScore = now; noGain = 0; } else noGain++;
                     // De villagers waren uitverkocht maar ik heb nog iron: op het bijvullen wachten en dan verder kopen, niet opgeven.
-                    if (noGain >= 2 && restocks < 8 && b.canEarn(c)) { restocks++; noGain = 0; redo = true; Log.d("GEARSET", "geen winst meer, wel iron over: 10 min wachten tot de villagers weer inkopen (" + restocks + "/8)"); save(); start("wachten op de villagers", new Skills.Wait(600)); return Skills.Status.BUSY; }
+                    if (noGain >= 2 && restocks < 12 && b.canEarn(c)) { restocks++; noGain = 0; redo = true; Log.d("GEARSET", "geen winst meer, wel iron over: 10 min wachten tot de villagers weer inkopen (" + restocks + "/12)"); save(); start("wachten op de villagers", new Skills.Wait(600)); return Skills.Status.BUSY; }
                     if (noGain >= 4) { save(); return Skills.Status.fail("Set " + (st.klaar + 1) + " heeft nog niet alle enchants, dus " + (st.diamond ? "hij is nog niet af" : "ik maak er nog geen netherite van") + ". Er mist: " + String.join("; ", miss) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
-                    redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen"); fails.remove("tas legen voor minen");
+                    redo = true; fails.remove("diamonds"); fails.remove("ruimte voor minen"); fails.remove("tas legen voor minen"); fails.remove("tas legen");
                     Log.d("GEARSET", "nog niet alle enchants (" + String.join("; ", miss) + "): nog een ronde" + (noGain > 0 ? ", " + noGain + "x zonder winst" : ""));
                     save(); return Skills.Status.BUSY;
                 }
@@ -288,14 +288,15 @@ final class GearSet implements Skills.Task {
             }
             // Nog steeds te vol: gewoon in de opslag (daar komt zo nodig een kist bij). Zonder plek heeft minen geen zin (28-12: 10 reizen, allemaal
             // "mijn inventaris is vol; 0x diamond").
-            if (Resources.Toss.free(c) < 12 && f("tas legen voor minen") < 2) { fails.merge("tas legen voor minen", 1, Integer::sum); start("tas legen voor minen", new Skills.Optional(b.storeTask(c, GearSet::needless), "Tas legen voor het minen")); return Skills.Status.BUSY; }
+            if (Resources.Toss.free(c) < 12 && f("tas legen voor minen") < 2) { fails.merge("tas legen voor minen", 1, Integer::sum); start("tas legen voor minen", new Skills.Optional(b.storeTask(c, GearSet::bulky), "Tas legen voor het minen")); return Skills.Status.BUSY; }
             var t = Resources.Toss.free(c) < 4 ? null : b.mineTask(DIAMOND, diaMiss);
             if (t == null) Log.d("GEARSET", "niet gaan minen: " + Resources.Toss.free(c) + " vrije vakken");
             fails.merge("diamonds", 1, Integer::sum);
             if (t != null) { b.sayGear("Ik mis " + diaMiss + " diamonds; die ga ik zelf minen, ver van je base."); start("diamonds minen", new Skills.Optional(t, "Diamonds minen")); return Skills.Status.BUSY; }
         }
         if (tmpl > 0 && tmpl < todo + 1 && !st.diamond && todo > 0 && stock(c, DIAMOND) >= diaNeed + 7 && f("template bijmaken") < 3) { start("template bijmaken", new DupTemplate(b)); return Skills.Status.BUSY; }
-        // 2. Diamond stukken maken en enchanten.
+        // 2. Diamond stukken maken en enchanten. Met een volle tas lukt craften, ruilen en books halen niet: eerst leegmaken.
+        if (!gearDone && !st.thuis && f("enchanten") < 2 && Resources.Toss.free(c) < 10 && count(c, GearSet::bulky) > 0 && f("tas legen") < 1) { fails.merge("tas legen", 1, Integer::sum); start("tas legen", new Skills.Optional(b.storeTask(c, GearSet::bulky), "Tas legen voor het enchanten")); return Skills.Status.BUSY; }
         if (!gearDone && f("enchanten") < 2) { var g = new Gear(b, pcs, only(), !st.extra, Long.MAX_VALUE); g.picks = picks(); start("enchanten", g); return Skills.Status.BUSY; }
         if (!gearDone) return Skills.Status.fail("Het enchanten van set " + (st.klaar + 1) + " lukte niet" + (st.diamond ? ". " : ", dus ik maak er geen netherite van. ") + String.join("; ", missing(c)) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om het nog eens te proberen.");
         // 3. Naar netherite.
@@ -391,6 +392,9 @@ final class GearSet implements Skills.Task {
         return Owned.active() && s.isDamageableItem() && deliver.contains(Gear.id(s)) && (one && !Gear.id(s).endsWith("_pickaxe") || Owned.enchanted(s) && Owned.owns(c, s));
     }
     /** Wat een mijnreis alleen maar vol maakt: eten boven de grootste stapel, en wat de opdracht niet gebruikt. */
+    static boolean bulky(ItemStack s) { return needless(s) || Resources.Dig.waste(s) || bulk(Gear.id(s)); }
+    /** Handelsvoorraad die ik zo weer uit een kist haal (28-12: 13 stacks iron_ingot, 36 mijnreizen met een volle tas). */
+    static boolean bulk(String id) { return id.matches("minecraft:(iron_ingot|iron_block|raw_iron|gold_ingot|.*_planks|.*_log|coal|charcoal|paper|leather|bookshelf)"); }
     static boolean needless(ItemStack s) {
         if (s.isEmpty() || s.isDamageableItem() || Skills.shulker(s) || Owned.enchanted(s) || Resources.Dig.stone(s)) return false;
         if (!Skills.food(s)) return !needed(Gear.id(s));
