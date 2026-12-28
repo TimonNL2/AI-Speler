@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28, 0.15.65.158
+
+- Veranderd: Resources.Dig (WALKED, fresh, probe, again, noRoute, debrisRoute), Gear.Netherite (eerst terug uit de nether, een reis met opbrengst telt niet als mislukt), GearSet (eigen set met diamond stukken is niet klaar). Gezien op .157: 8 debris in 87 minuten; na 14:16 steeds dezelfde gangen (4078 gangstappen, 328 keer hakken), 81 debris gezien en 0 over, 158 keer "geen veilige route" na 40.000 stappen, en daarna "geen template meer" omdat hij nog in de nether stond.
+- Getest: Build.java. Niet getest in het spel.
+- Open: 39 keer een gangstap zonder pad (hij duwt tegen netherrack op een trap omlaag); wordt nu opnieuw geprobeerd, de oorzaak is niet gevonden.
+
 ## 2026-12-28 13:45, 0.15.65.157
 
 - Veranderd: Resources.Dig (begin, elsewhere, entry: andere beginplek voor de gang naar ancient debris; terugweg eerst naar die plek), Gear.LeaveHome (meer kisten proberen, anders niet vertrekken). Gezien op .155: bij het portaal gaf strip() in geen enkele richting een gang, twee reizen van 8 en 3 seconden zonder debris.

@@ -1164,7 +1164,7 @@ final class Resources {
         /** Vast (gezien: hij kon niet bij het begin van de gang): deze plek overslaan en iets anders kiezen. */
         @Override public boolean unstick(String why) {
             if (craft != null) { craft = null; craftWait = System.currentTimeMillis() + 60_000; return true; }
-            if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); if (n > 3) tried.add(stepsGoal); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
+            if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); again(n); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
             if (mine == null) return false;
             // Er komt niets bij: dit hele stuk laten, en de tweede keer deze plek helemaal.
             if (why.contains("niets bij") && !debris()) {
@@ -1257,6 +1257,7 @@ final class Resources {
                 toss = null;
             }
             if ((debris() || deep(item)) && System.currentTimeMillis() > tossWait && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: puin weggooien"); return Skills.Status.BUSY; }
+            walked(c);
             if (move != null) {
                 var ms = move.tick(c, h);
                 if (ms.state() == Skills.State.BEZIG) return ms;
@@ -1277,7 +1278,7 @@ final class Resources {
                     // Niet meteen opgeven: opnieuw rekenen vanaf waar ik nu sta (3 keer per debris).
                     int n = reroutes.merge(stepsGoal, 1, Integer::sum);
                     Log.d("GRAVEN", "gangstap lukte niet (" + st.info() + "), opnieuw rekenen (" + n + ")");
-                    if (n > 3) tried.add(stepsGoal);
+                    again(n);
                     mine = null; return Skills.Status.BUSY;
                 }
             }
@@ -1312,6 +1313,18 @@ final class Resources {
                         var r = new Route(plan.getFirst(), plan.getLast()); r.path = plan;
                         stepsGoal = plan.getLast(); steps = stepsFor(c, r, reroutes.containsKey(stepsGoal) ? 1 : 3);
                         if (steps != null) return Skills.Status.BUSY;
+                    }
+                    if (plan == null && block.endsWith("ancient_debris") && c.player.getBlockY() <= hi() + 8 && probes < 24) {
+                        if (probe == null) { var to = probeGoal(c); if (to != null) { probes++; probed.add(to); probe = debrisRoute(c.player.blockPosition(), to); } }
+                        if (probe != null) {
+                            int res = probe.step(c, 5000); if (res == 0) return Skills.Status.BUSY;
+                            var pr = probe; probe = null;
+                            if (res > 0) {
+                                strips++; searches = 0; stepsGoal = pr.goal; steps = stepsFor(c, pr, 3);
+                                Log.d("GRAVEN", "hier is alles bekeken: met een omweg naar een nieuw stuk bij " + pr.goal.toShortString() + ", " + pr.path.size() + " stappen");
+                            }
+                            return Skills.Status.BUSY;
+                        }
                     }
                 }
                 if (found.isEmpty() && !poor.isEmpty() && again++ < 1) { poor.clear(); return Skills.Status.BUSY; }
@@ -1494,18 +1507,22 @@ final class Resources {
         private static double steps(int[] p, int[] f) { return Math.max(Math.abs(p[0] - f[0]) + Math.abs(p[2] - f[2]), Math.abs(p[1] - f[1])); }
         private List<BlockPos> debrisCandidates(Minecraft c) {
             var lvl = c.level; var feet = c.player.blockPosition();
-            var cands = new ArrayList<BlockPos>(); int raw = 0;
+            var cands = new ArrayList<BlockPos>(); int raw = 0; int[] why = new int[5];
             var mp = new BlockPos.MutableBlockPos();
             for (int y = Math.max(lo(), lvl.getMinY()); y <= hi(); y++) for (int z = -64; z <= 64; z++) for (int x = -64; x <= 64; x++) {
                 mp.set(feet.getX() + x, y, feet.getZ() + z);
                 if (!World.has(lvl, mp) || !is(World.id(lvl.getBlockState(mp)))) continue;
                 raw++;
-                if (tried.contains(mp) || NO_ROUTE.contains(mp) || nearBase(mp) || hotNear(lvl, mp, 3) || burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) continue;
+                if (tried.contains(mp)) { why[0]++; continue; }
+                if (noRoute(mp, feet)) { why[1]++; continue; }
+                if (block.endsWith("ancient_debris") ? base.stream().anyMatch(b -> b.distSqr(mp) < 32 * 32) || built(lvl, mp) : nearBase(mp)) { why[2]++; continue; } // diep onder je spullen mag, vlak erbij niet
+                if (hotNear(lvl, mp, 3)) { why[3]++; continue; }
+                if (burnt.stream().anyMatch(b -> b.distSqr(mp) < 5 * 5)) { why[4]++; continue; }
                 cands.add(mp.immutable());
             }
             var order = rank(cands.stream().map(b -> new int[] { b.getX(), b.getY(), b.getZ() }).toList(), new int[] { feet.getX(), feet.getY(), feet.getZ() }, Math.max(1, goal - goalGot(c)));
             cands.clear(); for (var o : order) cands.add(new BlockPos(o[0], o[1], o[2]));
-            if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", block.replace("minecraft:", "") + " in de buurt: " + raw + " gezien, " + cands.size() + " veilig");
+            if (raw == 0 || ++debrisLog % 5 == 1) Log.d("GRAVEN", block.replace("minecraft:", "") + " in de buurt: " + raw + " gezien, " + cands.size() + " veilig (al geprobeerd " + why[0] + ", geen route vanaf hier " + why[1] + ", bij je spullen " + why[2] + ", lava of magma " + why[3] + ", vuur " + why[4] + ")");
             aim = cands.isEmpty() ? null : cands.getFirst();
             return cands;
         }
@@ -1518,7 +1535,7 @@ final class Resources {
             if (route == null) {
                 var cands = debrisCandidates(c);
                 if (cands.isEmpty()) return List.of();
-                route = new Route(c.player.blockPosition(), cands.getFirst());
+                route = block.endsWith("ancient_debris") ? debrisRoute(c.player.blockPosition(), cands.getFirst()) : new Route(c.player.blockPosition(), cands.getFirst());
                 Log.d("GRAVEN", "route zoeken naar debris bij " + cands.getFirst().toShortString() + " (" + cands.size() + " kandidaten)");
             }
             var r = route;
@@ -1528,7 +1545,7 @@ final class Resources {
             // Vanaf hier kan geen enkele gang beginnen: dan heeft de volgende ore proberen geen zin (24-12: 11 keer in 1,5 s). Eerst een stukje verder.
             if (res < 0 && r.expanded <= 2 && ++noStart >= 2) { noStart = 0; Log.d("GRAVEN", "vanaf " + r.start.toShortString() + " kan geen gang beginnen: eerst een stukje verder"); return List.of(); }
             if (res > 0) noStart = 0;
-            if (res < 0) { if (r.expanded > 2) tried.add(r.goal); if (r.expanded > 2000) NO_ROUTE.add(r.goal); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
+            if (res < 0) { if (r.expanded > 2 && !block.endsWith("ancient_debris")) tried.add(r.goal); if (r.expanded > (block.endsWith("ancient_debris") ? 2 : 2000)) NO_ROUTE.put(r.goal, r.start); /* pas echt onthouden na veel zoeken (gezien: naast gravel streepte hij alle 31 debris af) */ Log.d("GRAVEN", "geen veilige route naar " + r.goal.toShortString() + " (" + r.expanded + " stappen bekeken)"); pending = true; return List.of(); }
             way = List.of();
             Log.d("GRAVEN", "route naar debris bij " + r.goal.toShortString() + ": " + r.path.size() + " stappen, " + r.tunnel(c).size() + " blocks hakken");
             // Stap voor stap: de blocks van stap i hakken, dan precies op stap i gaan staan (gezien: bij één grote lijst sprong
@@ -1540,7 +1557,11 @@ final class Resources {
             return out;
         }
         /** Debris waar geen veilige route heen was: ook bij een volgende graaftaak niet opnieuw uitrekenen. */
-        static final Set<BlockPos> NO_ROUTE = java.util.Collections.synchronizedSet(new HashSet<>());
+        static final Map<BlockPos, BlockPos> NO_ROUTE = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Van hieruit al geprobeerd? Ancient debris mag 20 blokken verderop opnieuw: vanaf de andere kant kan het vaak wel. */
+        private boolean noRoute(BlockPos q, BlockPos feet) { var from = NO_ROUTE.get(q); return from != null && (!block.endsWith("ancient_debris") || from.distSqr(feet) < 20 * 20); }
+        /** Recht op het doel af rekenen (weight 2,2) en verder mogen: met gewicht 1 waren de 40.000 stappen op voordat er een route was. */
+        private static Route debrisRoute(BlockPos from, BlockPos to) { var r = new Route(from, to, 2.2); r.maxG = 170; r.maxExpanded = 60_000; return r; }
         static Skills.Task stepsFor(Minecraft c, Route r) { return stepsFor(c, r, 3); }
         /** Zoveel stappen tegelijk hakken en dan in één keer doorlopen: anders kost elk blok een keer draaien, stoppen en
          * weer draaien (gemeten: zo'n 2 s per stap). Alleen stappen in dezelfde richting, want daar zie ik alle blokken. */
@@ -1739,7 +1760,7 @@ final class Resources {
             var lvl = c.level;
             // Vliegend: begin op de grond onder mij.
             for (int k = 0; k < 24 && lvl.getBlockState(feet.below()).isAir(); k++) feet = feet.below();
-            List<BlockPos> best = null;
+            List<BlockPos> best = null; int bestFresh = 0;
             var dirs = new ArrayList<>(List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST));
             // Richting de dichtstbijzijnde veilige debris (die ik wel zie maar niet kan bereiken).
             if (aim != null) { int dx = aim.getX() - feet.getX(), dz = aim.getZ() - feet.getZ(); dirs.sort(Comparator.comparingInt(d -> -(d.getStepX() * dx + d.getStepZ() * dz))); }
@@ -1762,6 +1783,13 @@ final class Resources {
                     out.add(nx.immutable());
                     at = nx; steps++;
                 }
+                if (block.endsWith("ancient_debris")) {
+                    int nieuw = fresh(out, WALKED);
+                    if (nieuw < 5 || reroutes.getOrDefault(out.getLast(), 0) > 2) continue;
+                    if (best == null || nieuw > bestFresh) { best = out; bestFresh = nieuw; lastDir = dir; }
+                    if (aim != null || dir == lastStrip && nieuw >= 16) break;
+                    continue;
+                }
                 if (steps >= 2 && aim != null && best == null) { best = out; lastDir = dir; break; } // de eerste goede richting naar de debris
                 if (steps >= 2 && (best == null || out.size() > best.size())) { best = out; lastDir = dir; if (dir == lastStrip && steps >= 20) break; }
             }
@@ -1769,6 +1797,37 @@ final class Resources {
             return null;
         }
         private Direction lastStrip, lastDir;
+        /** Een gang naar deze debris mislukte voor de n-de keer. Eerst nog eens proberen, pas na 3 keer overslaan (28-12: na één
+         * mislukte stap vielen de debris en de rest van de ader meteen af, en van 81 stuks bleef er geen over). */
+        private void again(int n) { if (n > 3) tried.add(stepsGoal); else if (block.endsWith("ancient_debris") && seam.contains(stepsGoal)) tried.removeAll(seam); }
+        /** Waar ik in deze sessie onder de grond al liep voor ancient debris: daar nog eens langs lopen laat niets nieuws zien
+         * (28-12: drie kwartier heen en weer door dezelfde twee gangen). */
+        static final List<BlockPos> WALKED = new ArrayList<>();
+        private void walked(Minecraft c) {
+            if (!block.endsWith("ancient_debris") || c.player.getBlockY() > hi() + 8) return;
+            var me = c.player.blockPosition();
+            for (int i = WALKED.size() - 1; i >= 0; i--) if (WALKED.get(i).distSqr(me) < 3 * 3) return;
+            WALKED.add(me);
+        }
+        /** Hoeveel stappen van deze gang op een plek komen waar ik nog niet was (verder dan 6 blokken van waar ik al liep). */
+        static int freshAt(List<int[]> way, List<int[]> walked) {
+            int n = 0;
+            for (var q : way) if (walked.stream().noneMatch(w -> (w[0] - q[0]) * (w[0] - q[0]) + (w[1] - q[1]) * (w[1] - q[1]) + (w[2] - q[2]) * (w[2] - q[2]) <= 6 * 6)) n++;
+            return n;
+        }
+        private static int fresh(List<BlockPos> way, List<BlockPos> walked) { return freshAt(ints(way), ints(walked)); }
+        private static List<int[]> ints(List<BlockPos> l) { return l.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList(); }
+        /** Loopt elke rechte gang dood of terug, dan met een berekende route om de lava heen naar een nieuw stuk. */
+        private Route probe; private int probes; private final Set<BlockPos> probed = new HashSet<>();
+        private BlockPos probeGoal(Minecraft c) {
+            var me = c.player.blockPosition();
+            for (int far : new int[] { 32, 48, 64 }) for (int k = 0; k < 12; k++) {
+                var q = new BlockPos(me.getX() + (int) Math.round(far * Math.cos(k * Math.PI / 6)), level(), me.getZ() + (int) Math.round(far * Math.sin(k * Math.PI / 6)));
+                if (!World.has(c.level, q) || probed.contains(q) || nearBase(q) || !diggable(c, q) || fresh(List.of(q), WALKED) == 0 || WALKED.stream().anyMatch(w -> w.distSqr(q) < 20 * 20)) continue;
+                return q;
+            }
+            return null;
+        }
         /** Waar mijn gang naar de debris begint als dat niet bij het portaal kon: daar kom ik straks ook weer boven. */
         static BlockPos entry;
         private Skills.Task move; private int moves; private final Set<BlockPos> badStarts = new HashSet<>();

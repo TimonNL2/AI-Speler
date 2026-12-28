@@ -1281,6 +1281,9 @@ public class Tests {
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
         ok(Resources.Dig.elsewhere(66, 24, 0, 0) && Resources.Dig.elsewhere(66, 24, 3, 4) && !Resources.Dig.elsewhere(66, 24, 24, 0) && !Resources.Dig.elsewhere(15, 24, 0, 0) && !Resources.Dig.elsewhere(66, 24, 0, 5),
             "ancient debris: kan er bij het portaal geen gang beginnen, dan een andere beginplek; vanuit een gang nooit");
+        { var gang = new java.util.ArrayList<int[]>(); for (int i = 0; i <= 24; i++) gang.add(new int[] { 0, 15, i });
+          var opzij = new java.util.ArrayList<int[]>(); for (int i = 0; i <= 24; i++) opzij.add(new int[] { i, 15, 24 });
+          ok(Resources.Dig.freshAt(gang, List.of()) == 25 && Resources.Dig.freshAt(gang, gang) == 0 && Resources.Dig.freshAt(opzij, gang) == 18, "een gang waar ik al liep telt niet als nieuw, een zijgang wel"); }
         ok(Resources.Dig.startCost(60, 35) < Resources.Dig.startCost(20, 66), "een lagere beginplek is meer waard dan een dichtbije");
         ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");
         ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");

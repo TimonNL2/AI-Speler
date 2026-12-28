@@ -611,6 +611,14 @@ final class Gear implements Skills.Task {
                 return Skills.Status.BUSY;
             }
             if (c.gui.screen() != null && !(c.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen)) { Hands.closeScreen(c); return Skills.Status.BUSY; }
+            // Nog in de nether (de reis stopte daar)? Eerst naar huis: templates, gold en smithing table zijn daar (28-12: "ik heb geen
+            // netherite upgrade template meer" terwijl ze thuis in een kist lagen).
+            if (wear && b.dim().endsWith("the_nether")) {
+                var bk = f("terug uit de nether") < 4 ? Resources.Nether.back(c) : null;
+                if (bk == null) return Skills.Status.fail("Ik kom niet terug uit de nether, dus ik kan niet verder met het netherite.");
+                fails.merge("terug uit de nether", 1, Integer::sum); start("terug naar de overworld", bk); return Skills.Status.BUSY;
+            }
+            fails.remove("terug uit de nether");
             // Welke stukken moeten nog? Per soort telt hoeveel ik er al van netherite heb.
             var got = assign(c, pieces, only); var todo = new ArrayList<ItemStack>(); var skips = new HashMap<>(skip); now = "";
             for (var s : got) if (s != null && !id(s).contains("netherite")) {
@@ -627,8 +635,9 @@ final class Gear implements Skills.Task {
             final String INGOT = GearSet.INGOT, SCRAP = GearSet.SCRAP, DEBRIS = GearSet.DEBRIS, TEMPLATE = GearSet.TEMPLATE;
             int scrapAll = have(c, SCRAP) + have(c, DEBRIS) + b.known(SCRAP) + b.known(DEBRIS) + 4 * (have(c, INGOT) + b.known(INGOT));
             // Eerst alle ancient debris.
-            if (wear && scrapAll < 4 * todo.size() && f("debris graven") < 3) { 
+            if (wear && scrapAll < 4 * todo.size() && f("debris graven") < 5) {
                 if (scrapAll == lastScrap) fails.merge("debris graven", 1, Integer::sum); // de vorige reis leverde niets op
+                else if (scrapAll > lastScrap) fails.remove("debris graven"); // wel iets: gewoon door tot het genoeg is
                 lastScrap = scrapAll;
                 start("debris graven", debrisTrip(b, c, 4 * todo.size() - scrapAll, true)); return Skills.Status.BUSY;
             }

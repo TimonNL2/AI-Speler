@@ -175,7 +175,7 @@ final class GearSet implements Skills.Task {
         }
         return out;
     }
-    private boolean part;
+    private boolean part; private int bestNeth;
     /** Alle gevraagde enchants en Mending, nog geen netherite. */
     private static boolean complete(ItemStack s) { return Gear.id(s).contains("netherite") || Gear.lacks(s).isEmpty() && Skills.mending(s); }
     /** Hoeveel diamond stukken van de set al alles hebben. */
@@ -318,7 +318,8 @@ final class GearSet implements Skills.Task {
         // 3. Naar netherite.
         if (!st.diamond && !netheriteDone && f("netherite") < 2) { start("netherite", new Gear.Netherite(b, pcs, part ? s -> ofSet(s) && complete(s) : only(), !st.extra)); return Skills.Status.BUSY; }
         // Nog niet alles? Een nieuwe ronde lost vaak op wat eerst door een toeval mislukte.
-        if (todo > 0 && part && st.ronde + 1 < MAX_ROUNDS) {
+        int gedaan = pcs.size() - todo; boolean winst = gedaan > bestNeth; bestNeth = Math.max(bestNeth, gedaan);
+        if (todo > 0 && part && (st.ronde + 1 < MAX_ROUNDS || winst)) {
             part = false; redo = true; st.ronde++; gearDone = netheriteDone = false; bestScore = -1; noGain = 0; fails.clear(); save();
             Log.d("GEARSET", "nog " + todo + " stukken niet af: weer enchanten, ronde " + (st.ronde + 1));
             return Skills.Status.BUSY;
@@ -328,6 +329,8 @@ final class GearSet implements Skills.Task {
             Log.d("GEARSET", "nog " + todo + " stukken niet af: ronde " + (st.ronde + 1));
             return Skills.Status.BUSY;
         }
+        // Mijn eigen set is pas klaar als alles netherite is (28-12: "klaar" met 9 stukken diamond, en toen door met iets anders).
+        if (!st.extra && !st.diamond && !picks() && todo > 0) { save(); return Skills.Status.fail("Mijn netherite set is nog niet af: " + gedaan + " van de " + pcs.size() + " stukken zijn netherite. " + String.join("; ", problems) + ". Zeg \"" + AiSpeler.prefix() + " verder\" om door te gaan."); }
         // Wat staat er nu? Pas vastleggen vóór het afleveren.
         var sb = new StringBuilder(); int neth = 0, any = 0;
         for (var s : Gear.assign(c, pcs, only())) if (s != null) { any++; if (Gear.id(s).contains("netherite")) neth++; sb.append(sb.isEmpty() ? "" : ", ").append(Gear.id(s).replace("minecraft:", "").replace('_', ' ')).append(" [").append(Stations.enchants(s)).append("]"); }

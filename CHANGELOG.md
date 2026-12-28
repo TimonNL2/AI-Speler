@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.158
+
+- Ancient debris: hij liep drie kwartier heen en weer door dezelfde gangen. Hij onthoudt nu waar hij al was en graaft alleen nog naar nieuwe stukken, als het moet met een omweg om lava heen.
+- Mislukt een stap van een gang, dan probeert hij dezelfde debris opnieuw in plaats van die meteen over te slaan. Routes naar debris verder weg vindt hij nu ook.
+- Stopt een reis in de nether, dan gaat hij eerst naar huis voordat hij verder gaat met zijn netherite.
+- Zijn eigen set telt pas als klaar als alle stukken netherite zijn.
+- Het log noemt waarom hij debris afkeurt.
+
 ## 0.15.65.157
 
 - Ancient debris: kan er bij het portaal geen gang naar beneden beginnen, dan zoekt hij in de geladen chunks een plek waar dat wel kan, vliegt daarheen en graaft daar. Eerst ging hij na een paar seconden met lege handen terug.
