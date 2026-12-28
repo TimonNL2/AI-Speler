@@ -11,7 +11,7 @@ Het bovenste bericht is het meest recente.
 
 - Veranderd: Blik.java en BlikMixin. Gezien op .153 vanaf 11:48 (Flight ging net aan): de yaw stond bij elke tik weer op dezelfde waarde, dus hij kwam nooit verder dan één stap van 38 graden en vloog alle vluchten naar het westen achteruit (5,9 in plaats van 24 blokken per seconde). Drie tikken achter elkaar teruggezet: dan zet Blik vóór het vizier en vóór het bewegen de eigen blik terug. Dit is de enige plek die de yaw rechtstreeks zet, en alleen naar waar de AI al keek.
 - Getest: Build.java en clienttest `TESTS=draai,muur` (draai met een nagemaakte vergrendeling).
-- Open: wie de blik terugzet is nog onbekend; de regel BLIK in het log noemt de code. Niet getest in het spel met Vesper.
+- Gezien in het spel (13:09): BLIK noemt `Flight.onPostTick` van Vesper. Heenvluchten weer 44 en 49 s, 0 keer achteruit.
 
 ## 2026-12-28 13:05, 0.15.65.154
 
