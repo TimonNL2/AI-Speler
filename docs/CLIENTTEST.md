@@ -40,6 +40,7 @@ De tests `pumpkin`, `alles`, `inshulkers`, `vol`, `doelvol` en `mix` lezen schem
 - **mix**: de helft van de soorten ligt klaar, voor de rest liggen grondstoffen; iets wat niet bestaat staat op de lijst; halverwege F10 (pauze) en weer F10; daarna haalt "iemand anders" een kist leeg.
 - **muur**: lopend uit een U van steen, uit een mijngang vanuit een sprong, vliegend uit een U met een dak en over een rij walls. Hij mag nergens langer dan 7 s op dezelfde plek hangen.
 - **draai**: een halve draai tijdens het vliegen, ook als iets de yaw elke tik terugzet.
+- **nis**: uit een nis van 2 breed onder een laag dak met trapdoors, zoals in een xp farm.
 - **verbinding** (alleen met `SERVER=true`): de verbinding valt midden in de opdracht weg, daarna opnieuw verbinden en "@ai verder".
 
 ## Wat hier niet getest kan worden

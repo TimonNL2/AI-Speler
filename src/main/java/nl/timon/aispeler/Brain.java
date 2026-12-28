@@ -436,11 +436,14 @@ public final class Brain {
      * nieuwe route, en daardoor begon het tellen steeds opnieuw. Geeft null als ik er al iets aan doe. */
     private Skills.Status muur(Minecraft c, Skills.Task run, Skills.Status s) {
         var p = c.player; long now = System.currentTimeMillis();
-        boolean bezig = run instanceof Skills.Terug || run.titel().equals("Weg van de muur") || run.titel().equals("Landen") || run instanceof Skills.Unstuck || run instanceof DigOut || DigOut.busy() || run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair
-            || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || run.doing().contains("wacht") || c.gui.screen() != null || stationary(run)
+        var r = Muur.reis(now);
+        // Werk waarbij ik stil hoor te staan (xp farm, repareren, ruilen) telt alleen als ik ook echt op mijn plek ben: onderweg erheen
+        // of eruit let ik wel op (28-12: 4,5 minuut vast bij de uitgang van de farm).
+        boolean opPlek = r == null && (run instanceof Skills.Wait || run instanceof Skills.UseSpot || run instanceof Skills.Repair || run.doing().contains("wacht") || stationary(run));
+        boolean bezig = opPlek || run instanceof Skills.Terug || run.titel().equals("Weg van de muur") || run.titel().equals("Landen") || run instanceof Skills.Unstuck || run instanceof DigOut || DigOut.busy() || run instanceof Creepers.Away
+            || run instanceof Skills.Eat || run instanceof Skills.Defend || run instanceof Skills.Flee || run instanceof Skills.Sleep || c.gui.screen() != null
             || c.gameMode != null && c.gameMode.isDestroying();
         int inv = 0; for (var st : p.getInventory().getNonEquipmentItems()) inv += st.getCount();
-        var r = Muur.reis(now);
         String why = wacht.kijk(now, p.getX(), p.getY(), p.getZ(), inv, hands.moving(), p.horizontalCollision || p.verticalCollision && !p.onGround(), bezig, r);
         if (why.isEmpty()) return s;
         wacht.opnieuw();
