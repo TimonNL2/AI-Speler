@@ -734,7 +734,7 @@ final class Resources {
                             return Skills.Status.BUSY;
                         }
                         Skills.Walk.stop(c, h);
-                        arrival = c.player.blockPosition(); Log.d("NETHER", "aangekomen: " + what);
+                        arrival = c.player.blockPosition(); Dig.entry = null; Log.d("NETHER", "aangekomen: " + what);
                         sub = work != null ? work.get() : Find.of(block, () -> block.endsWith("_stem") ? new Skills.Chop(goal, 96, block) : netherDig(item, block, goal, base));
                     }
                     var s = sub.tick(c, h);
@@ -746,8 +746,10 @@ final class Resources {
                     Log.d("NETHER", "klaar: " + result + ", terug naar het portaal");
                     sub = cruise(arrival, "het portaal terug");
                     // Diep in een gang (debris)? Eerst via een te lopen gang omhoog naar het portaal, niet vliegend langs lava.
-                    if (c.player.getBlockY() < arrival.getY() - 8) {
-                        java.util.function.Supplier<Skills.Task> tunnel = () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(arrival), cruise(arrival, "het portaal terug"))));
+                    // Begon de gang op een andere plek dan het portaal, dan eerst daarheen terug en vandaar vliegen.
+                    final var top = block.endsWith("ancient_debris") && Dig.entry != null ? Dig.entry : arrival;
+                    if (c.player.getBlockY() < top.getY() - (top == arrival ? 8 : 3)) {
+                        java.util.function.Supplier<Skills.Task> tunnel = () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(top), cruise(arrival, "het portaal terug"))));
                         // Na quartz en dergelijke ligt alles open: eerst vliegen (gezien 24-12: 5 keer vast in een gang van 184 stappen,
                         // daarna vliegend in 12 s bij het portaal). Alleen na debris zit ik echt in een gang.
                         sub = block.endsWith("ancient_debris") ? tunnel.get() : home(sub, arrival);
@@ -1255,6 +1257,13 @@ final class Resources {
                 toss = null;
             }
             if ((debris() || deep(item)) && System.currentTimeMillis() > tossWait && Toss.free(c) < 4 && Toss.stacks(c, Dig::stone) > 1 && c.gui.screen() == null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); toss = new Toss(10, Dig::stone); Log.d("GRAVEN", "inventaris bijna vol: puin weggooien"); return Skills.Status.BUSY; }
+            if (move != null) {
+                var ms = move.tick(c, h);
+                if (ms.state() == Skills.State.BEZIG) return ms;
+                move = null; Skills.Walk.stop(c, h);
+                if (ms.state() != Skills.State.KLAAR) { entry = null; Log.d("GRAVEN", "kom niet bij de beginplek (" + ms.info() + "): een andere zoeken"); }
+                return Skills.Status.BUSY;
+            }
             if (steps != null) {
                 if (c.player.isOnFire()) { steps = null; Skills.Mine.release(c, h); return Skills.Status.BUSY; }
                 var st = steps.tick(c, h);
@@ -1287,6 +1296,15 @@ final class Resources {
                 // Geen debris te zien: zelf een gang graven op y 15 (timon 23-12, zo doe je dat), en dan opnieuw kijken.
                 if (found.isEmpty() && debris() && strips < 40) {
                     var plan = strip(c);
+                    int far = plan == null ? 0 : plan.size() - 1;
+                    if (block.endsWith("ancient_debris") && elsewhere(c.player.getBlockY(), hi(), far, moves)) {
+                        var me = c.player.blockPosition(); var to = begin(c);
+                        if (to != null) {
+                            moves++; badStarts.add(to); entry = to; searches = 0;
+                            Log.d("GRAVEN", "hier kan geen gang beginnen (" + far + " stappen, op " + World.id(c.level.getBlockState(me.below())) + ", bij een kist: " + nearBase(me) + ", bij iets gebouwds: " + built(c.level, me) + "): naar " + to.toShortString());
+                            Skills.Mine.release(c, h); move = cruise(to, "een beginplek voor de gang"); return Skills.Status.BUSY;
+                        }
+                    }
                     if (plan != null) {
                         strips++; searches = 0;
                         Log.d("GRAVEN", "nog geen " + block.replace("minecraft:", "") + " te bereiken: gang " + strips + " van " + (plan.size() - 1) + " stappen vanaf " + c.player.blockPosition().toShortString() + " naar " + plan.getLast().toShortString());
@@ -1716,8 +1734,9 @@ final class Resources {
             return !hotNear(lvl, q, 2);
         }
         /** Een gang naar y 15 (trap omlaag) of op y 15 rechtdoor, 24 blokken, in de veiligste richting. Null: kan nergens. */
-        private List<BlockPos> strip(Minecraft c) {
-            var lvl = c.level; var feet = c.player.blockPosition();
+        private List<BlockPos> strip(Minecraft c) { return strip(c, c.player.blockPosition()); }
+        private List<BlockPos> strip(Minecraft c, BlockPos feet) {
+            var lvl = c.level;
             // Vliegend: begin op de grond onder mij.
             for (int k = 0; k < 24 && lvl.getBlockState(feet.below()).isAir(); k++) feet = feet.below();
             List<BlockPos> best = null;
@@ -1750,6 +1769,38 @@ final class Resources {
             return null;
         }
         private Direction lastStrip, lastDir;
+        /** Waar mijn gang naar de debris begint als dat niet bij het portaal kon: daar kom ik straks ook weer boven. */
+        static BlockPos entry;
+        private Skills.Task move; private int moves; private final Set<BlockPos> badStarts = new HashSet<>();
+        /** Een gang van zo weinig stappen is hoog boven de debris geen begin: liever een andere plek. */
+        static final int SHORT_START = 8;
+        /** Moet ik een andere beginplek zoeken? Alleen in de open lucht ver boven de laag, nooit vanuit een gang. */
+        static boolean elsewhere(int y, int hi, int steps, int moves) { return y > hi + 8 && steps < SHORT_START && moves < 5; }
+        /** Hoe lager en dichterbij, hoe beter: dichtbij scheelt vliegen, laag scheelt graven (en graven duurt langer). */
+        static double startCost(double dist, int y) { return dist + 3 * Math.max(0, y - 15); }
+        /** De beste plek in de geladen chunks waar een trap naar beneden kan beginnen. Gezien 28-12: bij het portaal kon het in geen
+         * enkele richting, en toen ging hij na 8 s met lege handen terug. */
+        private BlockPos begin(Minecraft c) {
+            var lvl = c.level; var me = c.player.blockPosition(); var spots = new ArrayList<BlockPos>(); var mp = new BlockPos.MutableBlockPos();
+            for (int dx = -132; dx <= 132; dx += 6) for (int dz = -132; dz <= 132; dz += 6) {
+                if (!World.has(lvl, mp.set(me.getX() + dx, 64, me.getZ() + dz))) continue;
+                for (int y = 100; y > hi(); y--) {
+                    mp.set(me.getX() + dx, y, me.getZ() + dz);
+                    if (!lvl.getBlockState(mp).isAir() || lvl.getBlockState(mp.below()).isAir() || !Terrain.standable(c, mp)) continue;
+                    if (!nearBase(mp) && badStarts.stream().noneMatch(b -> b.distSqr(mp) < 12 * 12)) spots.add(mp.immutable());
+                }
+            }
+            spots.sort(Comparator.comparingDouble(q -> startCost(Math.sqrt(q.distSqr(me)), q.getY())));
+            int tested = 0;
+            for (var q : spots) {
+                if (tested++ >= 80) break;
+                if (hotNear(lvl, q, 4) || built(lvl, q)) continue;
+                var keep = lastStrip; var way = strip(c, q); lastStrip = keep;
+                if (way != null && way.size() > 2 * SHORT_START) return q;
+            }
+            Log.d("GRAVEN", "nergens een beginplek voor een gang: " + spots.size() + " plekken gezien, " + Math.min(tested, 80) + " geprobeerd");
+            return null;
+        }
         /** Het gangetje voor de laatst gevonden ore (van de lucht naar de ore toe, de ore zelf niet). */
         List<BlockPos> way = List.of();
         /** Ores mogen in de muur zitten; dirt en dergelijke niet (daar is genoeg van aan de oppervlakte). */

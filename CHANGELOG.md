@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.156
+
+- Ancient debris: kan er bij het portaal geen gang naar beneden beginnen, dan zoekt hij in de geladen chunks een plek waar dat wel kan, vliegt daarheen en graaft daar. Eerst ging hij na een paar seconden met lege handen terug.
+- Hij gaat pas naar de nether als templates, gold, emeralds en diamonds thuis liggen. Lukt het bij de ene kist niet, dan neemt hij de volgende.
+
 ## 0.15.65.155
 
 - Hij vloog achteruit en daardoor drie keer zo traag, en miste kisten achter zich. Iets in het spel zette zijn kijkrichting elke tik terug, dus omdraaien lukte niet. Hij merkt dat nu binnen een paar tikken en houdt zijn eigen blik vast.

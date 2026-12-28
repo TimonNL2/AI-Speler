@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 13:45, 0.15.65.156
+
+- Veranderd: Resources.Dig (begin, elsewhere, entry: andere beginplek voor de gang naar ancient debris; terugweg eerst naar die plek), Gear.LeaveHome (meer kisten proberen, anders niet vertrekken). Gezien op .155: bij het portaal gaf strip() in geen enkele richting een gang, twee reizen van 8 en 3 seconden zonder debris.
+- Getest: Build.java. Niet getest in het spel. De regel "hier kan geen gang beginnen" in het log noemt de reden.
+- Open: waarom het bij het portaal niet kan is nog niet bekend (kist in de buurt, iets gebouwds, soul sand of lava).
+
 ## 2026-12-28 13:20, 0.15.65.155
 
 - Veranderd: Blik.java en BlikMixin. Gezien op .153 vanaf 11:48 (Flight ging net aan): de yaw stond bij elke tik weer op dezelfde waarde, dus hij kwam nooit verder dan één stap van 38 graden en vloog alle vluchten naar het westen achteruit (5,9 in plaats van 24 blokken per seconde). Drie tikken achter elkaar teruggezet: dan zet Blik vóór het vizier en vóór het bewegen de eigen blik terug. Dit is de enige plek die de yaw rechtstreeks zet, en alleen naar waar de AI al keek.

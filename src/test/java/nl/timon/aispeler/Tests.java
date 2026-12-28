@@ -1279,6 +1279,9 @@ public class Tests {
         ok(Brain.waitFull(0) == 10 && Brain.waitFull(3) == 80 && Brain.waitFull(50) == 300, "volle tas: steeds langer wachten, hooguit 5 minuten");
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }
+        ok(Resources.Dig.elsewhere(66, 24, 0, 0) && Resources.Dig.elsewhere(66, 24, 3, 4) && !Resources.Dig.elsewhere(66, 24, 24, 0) && !Resources.Dig.elsewhere(15, 24, 0, 0) && !Resources.Dig.elsewhere(66, 24, 0, 5),
+            "ancient debris: kan er bij het portaal geen gang beginnen, dan een andere beginplek; vanuit een gang nooit");
+        ok(Resources.Dig.startCost(60, 35) < Resources.Dig.startCost(20, 66), "een lagere beginplek is meer waard dan een dichtbije");
         ok(Resources.own("minecraft:ancient_debris") && Resources.own("minecraft:diamond") && !Resources.own("minecraft:quartz"), "mijnreis voor gear mag ook met zelf graven uit, quartz niet");
         ok(Resources.deep("minecraft:diamond") && Resources.deep("minecraft:lapis_lazuli") && !Resources.deep("minecraft:quartz"), "diamonds en lapis zitten diep");
         p = Crafting.plan(Map.of("minecraft:diamond_helmet", 1), Map.of(), all);

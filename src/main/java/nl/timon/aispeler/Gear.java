@@ -561,6 +561,30 @@ final class Gear implements Skills.Task {
         static boolean precious(ItemStack st) {
             return st.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || st.is(Items.GOLD_INGOT) || st.is(Items.NETHERITE_SCRAP) || st.is(Items.NETHERITE_INGOT) || st.is(Items.EMERALD) || st.is(Items.DIAMOND);
         }
+        /** Alles wat kostbaar is in een kist leggen. Lukt het bij de ene kist niet, dan de volgende (28-12: hij kwam niet bij een losse
+         * kist en ging toen met alles op zak naar de nether). Lukt het nergens, dan ga ik niet. */
+        static final class LeaveHome implements Skills.Task {
+            static final int BOXES = 6;
+            private final Brain b; private final Set<BlockPos> not = new HashSet<>(); private Skills.Task sub; private String last = "geen kist in de buurt";
+            LeaveHome(Brain b) { this.b = b; }
+            public String titel() { return "Spullen thuislaten"; }
+            public String doing() { return sub == null ? "een kist zoeken" : sub.doing(); }
+            public void reset() { if (sub != null) sub.reset(); }
+            @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+            public Skills.Status tick(Minecraft c, Hands h) {
+                if (sub != null) {
+                    var s = sub.tick(c, h);
+                    if (s.state() == Skills.State.BEZIG) return s;
+                    if (s.info() != null && !s.info().isBlank()) last = s.info();
+                    sub = null; return Skills.Status.BUSY;
+                }
+                if (Skills.count(c, Netherite::precious) == 0) return Skills.Status.done("");
+                var box = not.size() >= BOXES ? null : b.chestNear(c, 32, not);
+                if (box == null) return Skills.Status.fail("Ik kan mijn templates, gold en diamonds niet thuis wegleggen, dus ik ga niet naar de nether. " + last);
+                not.add(box); sub = new Skills.Chest(box, false, Netherite::precious, 64 * 27, "Templates en gold thuislaten");
+                return Skills.Status.BUSY;
+            }
+        }
         /** Een reis naar de nether voor n ancient debris (hooguit 16 per keer). Templates, gold, scrap, emeralds en diamonds laat
          * ik thuis: sterf ik daar, dan ben ik die niet kwijt. */
         static Skills.Task debrisTrip(Brain b, Minecraft c, int n, boolean leave) {
@@ -568,10 +592,7 @@ final class Gear implements Skills.Task {
             if (leave && Skills.count(c, Netherite::precious) > 0) {
                 var home = b.home();
                 if (b.chestNear(c, 32) == null && home != null) tasks.add(new Skills.Optional(Skills.travel(c, home, "de base"), "Spullen thuislaten"));
-                tasks.add(new Skills.Later("Spullen thuislaten", () -> {
-                    var box = b.chestNear(Minecraft.getInstance(), 32);
-                    return box == null ? new Skills.Wait(0) : new Skills.Optional(new Skills.Chest(box, false, Netherite::precious, 64 * 27, "Templates en gold thuislaten"), "Spullen thuislaten");
-                }));
+                tasks.add(new LeaveHome(b));
             }
             tasks.add(new Skills.Later("Ancient debris halen", () -> b.makeTask(Minecraft.getInstance(), new Plan.Maak("ancient_debris", Math.min(Math.max(1, n), 16)))));
             return new Skills.Seq(tasks);
