@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28, 0.15.65.162
+
+- Veranderd: Owned.ownTool en gearAll, Skills.mine (eigen netherite is niet van timon) en netheriteTool, Skills.Chest.room, Gear.LeaveHome (volle kisten overslaan). Gezien op .160: "geen goede pickaxe voor ancient_debris" met een netherite pickaxe in de hand, en 3 volle kisten met elk 101 klikken.
+- Getest: Build.java. Niet getest in het spel. Letten op: gebruikt en repareert hij alleen zijn eigen netherite tools.
+
 ## 2026-12-28, 0.15.65.161
 
 - Veranderd: Stations.Smelt (stilstand na 30 en 60 s, logregels OVEN), fuelValue (geen crimson of warped). Gezien op .160: 5 van de 9 stukken netherite, een reis van 11 minuten met 16 debris; de furnace stopte bij 12 van 24 en later bij 0 van 12, en 12 debris bleven achter.

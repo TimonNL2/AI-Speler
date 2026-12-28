@@ -161,7 +161,10 @@ final class Skills {
     static boolean lendSilk(ItemStack s) { return silk(s) && !mine(s); }
     /** Netherite tools en wapens zijn van timon zelf (24-12: "die wil ik zelf blijven gebruiken"): niet uit een kist pakken en niet
      * mee hakken of slaan, tot hij "netherite lenen aan" zegt. Ingots, scrap, templates en armor vallen hier niet onder. */
-    static boolean mine(ItemStack s) {
+    static boolean mine(ItemStack s) { return netheriteTool(s) && !Owned.ownTool(s); }
+    /** Netherite tool of wapen, van wie dan ook. Uit een kist pak ik die nooit: daar kan ik niet zien van wie hij is. */
+    static boolean netheriteTool(ItemStack s) {
+        if (s.isEmpty()) return false;
         var k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem());
         return k != null && mineId(k.getPath()) && !AiSpeler.netheriteAllowed();
     }
@@ -1397,7 +1400,7 @@ final class Skills {
             var g = putGuard;
             // Uit een kist nooit timons netherite tools, welke taak het ook vraagt.
             // En niets met enchants, tenzij de taak daar zelf om vraagt (24-12: timons diamond shovel ging zo de grindstone in).
-            if (take) this.what = what.and(st -> !mine(st) && Owned.fromChest(Owned.enchanted(st), enchantedToo)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
+            if (take) this.what = what.and(st -> !netheriteTool(st) && Owned.fromChest(Owned.enchanted(st), enchantedToo)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
         }
         /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
@@ -1421,6 +1424,15 @@ final class Skills {
             return false;
         }
         public void reset() { open = null; opened = -1; base = -1; moved = 0; }
+        /** Is er in de kist een leeg vak hiervoor, of een stapel waar het bij kan? */
+        private static boolean room(Minecraft c, net.minecraft.world.inventory.AbstractContainerMenu menu, ItemStack st) {
+            for (Slot q : menu.slots) {
+                if (q.container == c.player.getInventory() || !q.mayPlace(st)) continue;
+                var in = q.getItem();
+                if (in.isEmpty() || ItemStack.isSameItemSameComponents(in, st) && in.getCount() < Math.min(in.getMaxStackSize(), q.getMaxStackSize(in))) return true;
+            }
+            return false;
+        }
         public Status tick(Minecraft c, Hands h) {
             var screen = c.gui.screen();
             // De kist staat er niet (meer): niet heen (gezien 25-12: voor oak_log eerst naar een lege plek).
@@ -1457,6 +1469,8 @@ final class Skills {
                     if (!take && tool(slot.getItem()) && amount == Integer.MAX_VALUE) continue; // "alles" laat gereedschap zitten
                     if (!take && food(slot.getItem()) && amount == Integer.MAX_VALUE) continue;
                     if (moved >= amount) break;
+                    // Past dit nergens meer in de kist: niet klikken (28-12: 3 volle kisten met elk 101 klikken, samen 45 s).
+                    if (!take && !room(c, menu, slot.getItem())) continue;
                     // Lag hetzelfde vak er na de vorige klik nog precies zo? Dan kwam de muisklik niet aan: zelfde actie direct.
                     if (slot.index == lastSlot && slot.getItem().getCount() == lastCount) {
                         if (++dead == 2 && !direct) { Brain.note("Shift-klik in de kist deed niets: " + Hands.clickInfo(c, slot) + ". Ik verplaats nu direct."); direct = true; }

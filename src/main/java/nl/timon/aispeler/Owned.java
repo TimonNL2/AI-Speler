@@ -27,6 +27,16 @@ final class Owned {
     static String player(Minecraft c) { return c.player.getName().getString(); }
     /** Alle losse diamond gear die ik nu bij me heb (zonder netherite). */
     static Map<String, Integer> gear(Minecraft c) { var m = new TreeMap<String, Integer>(); for (var s : Gear.all(c)) if (Gear.PIECES.contains(Workbench.id(s))) m.merge(sig(s), 1, Integer::sum); return m; }
+    /** Ook wat ik al naar netherite bracht. */
+    static Map<String, Integer> gearAll(Minecraft c) { var m = new TreeMap<String, Integer>(); for (var s : Gear.all(c)) if (Gear.PIECES.contains(Gear.base(Workbench.id(s)))) m.merge(sig(s), 1, Integer::sum); return m; }
+    /** Is deze netherite tool van mij: in een gear-opdracht zelf gemaakt, nu of eerder (28-12: hij telde zijn eigen netherite pickaxe als die van timon,
+     * zocht een nieuwe en zou hem ook nooit repareren). Heb ik er meer gelijke bij me dan ik maakte, dan kan er een van timon bij zitten: dan niet. */
+    static boolean ownTool(ItemStack s) {
+        var c = Minecraft.getInstance(); if (c == null || c.player == null || s.isEmpty()) return false;
+        String k = sig(s); int n = made(k);
+        if (n == 0 && Memory.current != null) n = Memory.current.ownGear(player(c)).getOrDefault(k, 0);
+        return n > 0 && carriedNow(c, k) <= n;
+    }
     static synchronized Map<String, Integer> all() { return new TreeMap<>(MADE); }
     static synchronized int made(String sig) { return MADE.getOrDefault(sig, 0); }
     static void add(String sig, int n) { if (n <= 0) return; synchronized (Owned.class) { MADE.merge(sig, n, Integer::sum); } tell(); }

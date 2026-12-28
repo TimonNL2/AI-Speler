@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.162
+
+- Zijn eigen netherite tools telden als die van jou, dus hij gebruikte en repareerde ze niet en zocht een nieuwe pickaxe. Wat hij zelf maakte mag hij nu gebruiken; jouw netherite blijft verboden, en netherite tools uit kisten pakt hij nooit.
+- Een nieuwe gear-opdracht telt ook de stukken mee die hij al naar netherite bracht.
+- Past iets niet meer in een kist, dan klikt hij daar niet op en gaat hij naar de volgende.
+
 ## 0.15.65.161
 
 - Smelten: hij probeerde crimson en warped hout als brandstof, maar dat brandt niet. Gebeurt er 30 seconden niets, dan opent hij de furnace opnieuw; na een minuut haalt hij alles eruit in plaats van het achter te laten.

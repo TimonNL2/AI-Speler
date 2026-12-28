@@ -565,7 +565,7 @@ final class Gear implements Skills.Task {
          * kist en ging toen met alles op zak naar de nether). Lukt het nergens, dan ga ik niet. */
         static final class LeaveHome implements Skills.Task {
             static final int BOXES = 6;
-            private final Brain b; private final Set<BlockPos> not = new HashSet<>(); private Skills.Task sub; private String last = "geen kist in de buurt";
+            private final Brain b; private final Set<BlockPos> not = new HashSet<>(); private Skills.Task sub; private String last = "geen kist in de buurt"; private int tried;
             LeaveHome(Brain b) { this.b = b; }
             public String titel() { return "Spullen thuislaten"; }
             public String doing() { return sub == null ? "een kist zoeken" : sub.doing(); }
@@ -579,7 +579,9 @@ final class Gear implements Skills.Task {
                     sub = null; return Skills.Status.BUSY;
                 }
                 if (Skills.count(c, Netherite::precious) == 0) return Skills.Status.done("");
-                var box = not.size() >= BOXES ? null : b.chestNear(c, 32, not);
+                var box = tried >= BOXES ? null : b.chestNear(c, 32, not);
+                if (box != null && Skills.Chest.seenFull(box)) { not.add(box); return Skills.Status.BUSY; }
+                tried++;
                 if (box == null) return Skills.Status.fail("Ik kan mijn templates, gold en diamonds niet thuis wegleggen, dus ik ga niet naar de nether. " + last);
                 not.add(box); sub = new Skills.Chest(box, false, Netherite::precious, 64 * 27, "Templates en gold thuislaten");
                 return Skills.Status.BUSY;

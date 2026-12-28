@@ -133,7 +133,7 @@ final class GearSet implements Skills.Task {
             else for (var s : Gear.all(c)) if (valuable(s)) st.eigen.merge(sig(s), 1, Integer::sum);
         }
         // Gear die ik eerder voor mezelf maakte telt mee; een set of stuk voor jou begint altijd nieuw.
-        var before = own() ? Owned.carried(Memory.current.ownGear(Owned.player(c)), Owned.gear(c)) : Map.<String, Integer>of();
+        var before = own() ? Owned.carried(Memory.current.ownGear(Owned.player(c)), Owned.gearAll(c)) : Map.<String, Integer>of();
         if (!before.isEmpty()) { Log.d("GEARSET", "zelf gemaakt en nog bij me: " + before); for (var k : before.keySet()) st.eigen.remove(k); }
         Owned.start(Owned.merge(order.verder() && old != null || same ? st.gemaakt : null, before)); Owned.changed = this::save;
         one = st.stuk != null && !picks(); deliver = one || st.extra ? Set.copyOf(pcs()) : Set.of();
