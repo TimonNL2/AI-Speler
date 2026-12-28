@@ -3021,7 +3021,8 @@ final class Skills {
     }
     /** Een vrije plek naast je om iets neer te zetten: lucht met lucht erboven (om open te kunnen) en een vaste vloer. */
     static BlockPos freeSpot(Minecraft c) { return freeSpot(c, Set.of()); }
-    static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) {
+    static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip) { return freeSpot(c, skip, 6); }
+    static BlockPos freeSpot(Minecraft c, Set<BlockPos> skip, int far) {
         var lvl = c.level; var f = c.player.blockPosition();
         // Jouw shulkerplek (timon 26-12: "een plek in de storage waar hij alle shulkers neerzet", naast elkaar, open naar boven).
         var sp = shulkerArea(c, skip); if (sp != null) return sp;
@@ -3030,8 +3031,8 @@ final class Skills {
         int[][] near = { {2,0},{0,2},{-2,0},{0,-2},{2,1},{1,2},{-2,1},{-1,2},{2,-1},{1,-2},{-2,-1},{-1,-2},{3,0},{0,3},{-3,0},{0,-3} };
         // Daarna verder weg, ring voor ring tot 6 blokken (gezien: "geen vrije plek" tussen de kisten van je basis).
         var list = new ArrayList<int[]>(java.util.Arrays.asList(near));
-        for (int r = 3; r <= 6; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
-            { final int fa = a, fb = b; if (Math.max(Math.abs(a), Math.abs(b)) == r && list.stream().noneMatch(o -> o[0] == fa && o[1] == fb)) list.add(new int[] { a, b }); }
+        for (int r = 3; r <= far; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
+            { final int fa = a, fb = b; if (Math.max(Math.abs(a), Math.abs(b)) == r && (r > 3 || list.stream().noneMatch(o -> o[0] == fa && o[1] == fb))) list.add(new int[] { a, b }); }
         int[][] offs = list.toArray(new int[0][]);
         // Niet bij een portaal (gezien: shulker naast het netherportaal, hij liep erdoor en de taak ging in de nether door).
         var portals = new ArrayList<BlockPos>();

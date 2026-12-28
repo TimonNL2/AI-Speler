@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 09:30, 0.15.65.148
+
+- Veranderd: alles tegen stilstaan door een volle tas. Brain.storage: na de vlucht naar huis nu ook echt wegleggen (emptyBag); homeTrips telt pas opnieuw als dat lukte. Brain.fullBag wacht alleen als de tas vol blijft en gaat terug naar het werk. stashTask(keep, build): ook buiten de base zelf kisten maken, één kist als de tweede niet lukt, plek tot 16 blokken. reserveChests: 2 chests bij me. surplus: dubbel gereedschap, eten en lege shulkers. dropCheap: één goedkope stapel weg vanaf poging 2. fullFail: stap mislukt door een volle tas wordt eerst opgeruimd en herhaald. Gather en GearSet melden een volle tas zelf.
+- Getest: Build.java. Niet getest in het spel: alles hierboven.
+- Open: een tas zonder leeg vak, zonder chests en met alleen waardevolle spullen kan nog alleen wachten en opnieuw proberen.
+
 ## 2026-12-28 07:40, 0.15.65.147
 
 - Veranderd: Brain.fullBag (volle tas pauzeert nooit meer: kist bijzetten, dan steeds langer wachten en opnieuw); stashTask maakt eerst vakken vrij en haalt bekende kisten; vanaf 48 blokken van huis eerst naar huis. emeraldsTask ziet iron in shulkers en in oude testkisten (Brain.tradeIron), oorzaak van "maar 1 emerald". Resources.Deep.MINED: lege mijnplekken niet opnieuw, 6 plekken per ronde. GearSet: na een ronde zonder alle enchants eerst books kopen in plaats van minen. Skills.Chest: volle tas meteen melden en daarna de kist opnieuw openen. Resources.Dig gooit ook bij diamonds puin weg; GearSet mint alleen met plek en wacht op uitverkochte villagers. tools/bewaker/bewaker.ps1: bewaakt het log zonder AI.

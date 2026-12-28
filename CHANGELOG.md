@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.148
+
+- Volle tas ver van huis: hij vloog naar huis maar legde daar niets weg. Nu legt hij thuis echt weg en gaat dan terug naar het werk.
+- Alle kisten vol: hij zet er zelf een bij en gaat meteen verder. Hij zoekt daarvoor tot 16 blokken ver een plek en doet het met één kist als een tweede niet lukt. Alleen als het echt niet lukt, wacht hij even en probeert hij het opnieuw.
+- Hij houdt twee chests als reserve bij zich, als die klaarliggen, zodat hij overal zijn tas kan legen.
+- Tas vol met alleen gereedschap, eten en lege shulkers: wat dubbel is, gaat in een kist. Enchanted gereedschap niet.
+- Is er geen enkel vak vrij, dan gooit hij vanaf de tweede poging één kleine stapel goedkoop spul weg (zoals dirt of cobblestone), nooit iets van de lijst.
+- Mislukt een stap door een volle tas, dan leegt hij die eerst en doet hij de stap opnieuw, in plaats van overslaan. Ook midden in een lijst en bij gear maken.
+- Ancient debris en netherite laat hij nooit achter in een kist in de nether.
+
 ## 0.15.65.147
 
 - Volle tas: hij pauzeert niet meer. Hij maakt vakken vrij, zet zelf een kist bij en probeert het daarna steeds opnieuw. Vanaf 48 blokken van huis gaat hij eerst naar huis.

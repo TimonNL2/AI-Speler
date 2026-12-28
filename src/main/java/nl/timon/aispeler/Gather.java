@@ -114,7 +114,7 @@ final class Gather implements Skills.Task {
     }
     static boolean huge(String id, int n) { return id.equals("minecraft:blue_ice") && n > 32 || id.equals("minecraft:packed_ice") && n > 288 || id.equals("minecraft:cobbled_deepslate") && n > 2048 || id.equals("minecraft:cobblestone") && n > 4096; }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
-    java.util.function.Supplier<Skills.Task> clearInv;
+    java.util.function.Supplier<Skills.Task> clearInv; private int fulls; private long fullT;
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
     private int pickaxes;
     java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed;
@@ -691,6 +691,12 @@ final class Gather implements Skills.Task {
                 var t = newChest(c, new ArrayList<>());
                 if (t != null) { batch = new Skills.Seq(t); batchItem = null; fetching = false; return Skills.Status.BUSY; }
             }
+        }
+        // Midden in de lijst vol met spullen die er niet op staan: eerst weg, anders mislukt elk volgend item en slaat hij het over.
+        if (!storing && Skills.free(c) == 0) {
+            if (System.currentTimeMillis() - fullT > 600_000) fulls = 0;
+            boolean other = false; for (var st : c.player.getInventory().getNonEquipmentItems()) if (!Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && !wanted(Workbench.id(st))) { other = true; break; }
+            if (other && fulls < 3) { fulls++; fullT = System.currentTimeMillis(); Log.d("GATHER", "tas vol midden in de lijst: eerst wegleggen"); return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol."); }
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }

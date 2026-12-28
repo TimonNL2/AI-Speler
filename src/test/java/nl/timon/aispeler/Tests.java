@@ -1209,6 +1209,9 @@ public class Tests {
         ok(new Plan.Mijn("diamond", 20).equals(Plan.mineOrder("mine 20 diamonds")) && new Plan.Mijn("lapis_lazuli", 64).equals(Plan.mineOrder("ga lapis minen")) && Plan.mineOrder("mine dit gebied") == null
             && Plan.mineOrder("maak 2 diamond blocks") == null, "mijnopdracht voor diamonds en lapis: " + Plan.mineOrder("mine 20 diamonds") + " " + Plan.mineOrder("ga lapis minen"));
         ok(!Resources.Deep.fresh(50, 50, List.of(new int[] { 0, 0 })) && Resources.Deep.fresh(130, 0, List.of(new int[] { 0, 0 })), "een lege mijnplek sla ik over, 130 blokken verder niet");
+        ok(Brain.fullInfo("Mijn inventaris is te vol om te craften.") && Brain.fullInfo("Geen diamond gevonden. mijn inventaris is vol") && Brain.fullInfo("Te weinig plek in mijn inventaris om kist") && !Brain.fullInfo("De kist is vol") && !Brain.fullInfo(null), "mislukt door een volle tas herkennen");
+        ok(Brain.cheap("minecraft:cobblestone") && Brain.cheap("minecraft:oak_leaves") && !Brain.cheap("minecraft:diamond") && !Brain.cheap("minecraft:iron_ingot") && !Brain.cheap("minecraft:sandstone") && !Brain.cheap("minecraft:enchanted_book"), "in uiterste nood alleen goedkoop spul weg");
+        ok(Brain.reserve("minecraft:chest", 2) && !Brain.reserve("minecraft:chest", 64) && !Brain.reserve("minecraft:barrel", 2), "twee chests blijven als reserve in de tas");
         ok(Brain.waitFull(0) == 10 && Brain.waitFull(3) == 80 && Brain.waitFull(50) == 300, "volle tas: steeds langer wachten, hooguit 5 minuten");
         { var kisten = List.of(new int[] { 0, 0 }, new int[] { 150, 0 }); var sp = Resources.Deep.spots(0, 0, kisten);
           ok(!sp.isEmpty() && sp.stream().allMatch(q -> kisten.stream().allMatch(k -> Math.hypot(k[0] - q[0], k[1] - q[1]) >= Resources.Deep.AWAY)), "mijnplekken ver van de base: " + sp.size()); }

@@ -1003,7 +1003,10 @@ public final class Brain {
             case MISLUKT -> {
                 hands.releaseAll(c);
                 if (!extra.isEmpty()) { extra.pop(); if (!s.info().isEmpty()) say.accept(s.info()); }
-                else {
+                else if (Skills.free(c) == 0 && fullInfo(s.info()) && fullFail(c)) {
+                    // Mislukt doordat de tas vol is: eerst legen en dan dezelfde stap opnieuw, niet overslaan.
+                    task = null; partial = true;
+                } else {
                     failedMsg = "Dit lukte niet: " + s.info() + " Zeg \"" + AiSpeler.prefix() + " verder\" om het opnieuw te proberen, \""
                         + AiSpeler.prefix() + " overslaan\" voor de volgende stap of \"" + AiSpeler.prefix() + " stop\".";
                     // Eerst meteen nog een keer (zonder stil te staan), pas daarna nadenken (taalmodel, met jouw eigen oplossingen als voorbeeld); intussen staat hij stil.
@@ -1245,7 +1248,8 @@ public final class Brain {
         // 1016 regels): puin weggooien dat niet voor de opdracht is (netherrack, cobblestone, dirt, gravel...).
         long now = System.currentTimeMillis();
         storageRepeats = now - lastStorage < 15_000 ? storageRepeats + 1 : 0; lastStorage = now;
-        if (storageRepeats == 0 && now - lastHomeTrip > 120_000) { homeTrips = 0; compactTries = 0; }
+        if (storageRepeats == 0 && now - lastHomeTrip > 120_000) compactTries = 0;
+        if (now - lastHomeTrip > 30 * 60_000) homeTrips = 0; // eerder alleen als thuis wegleggen lukte: anders vliegt hij vol heen en weer
         // Ver van huis: niet in vreemde kisten daar (27-12: 7 keer weggelegd in kisten tot 1500 blokken van huis, vlak bij een wither),
         // maar meteen naar huis (zie storeLabel).
         var hm0 = home(); boolean far = hm0 != null && c.player.blockPosition().distSqr(hm0) > 150 * 150 && homeTrips < 3;
@@ -1280,6 +1284,8 @@ public final class Brain {
                 extra.push(Skills.travel(c, work, "terug naar het werk"));
                 // Lege shulkers meenemen (timon 26-12: "neem shulker boxes mee"), dan vult hij die de volgende keer ter plekke.
                 if (Resources.supply != null && Skills.count(c, Skills::shulker) < 2) extra.push(new Skills.Optional(new Skills.Later("lege shulkers meenemen", () -> Resources.supply.apply("shulker_box", 2)), "Lege shulkers meenemen"));
+                // Thuis ook echt wegleggen (28-12: hij vloog naar huis, legde niets weg en ging vol weer terug).
+                extra.push(new Skills.Optional(new Skills.Later("Thuis wegleggen", () -> new Skills.Seq(List.of(emptyBag(Minecraft.getInstance(), true), new Skills.Later("Verder", () -> { if (Skills.free(Minecraft.getInstance()) >= 3) homeTrips = 0; return new Skills.Wait(0); })))), "Thuis wegleggen"));
                 if (DigOut.deep(c)) { extra.push(Skills.travel(c, hm, "naar huis om weg te leggen")); extra.push(new Skills.Optional(DigOut.toSurface(), "Naar boven")); }
                 else extra.push(Skills.travel(c, hm, "naar huis om weg te leggen"));
                 return;
@@ -1291,6 +1297,15 @@ public final class Brain {
         if (!sortAway(c, back, true)) { fullBag(c, "er is niets dat ik zomaar weg kan leggen"); return; }
         say.accept("Inventaris vol. Ik leg alles weg in kisten in de buurt (binnen 200 blokken) en kom terug.");
     }
+    private int fullFails; private long fullFailT;
+    static boolean fullInfo(String s) { return s != null && s.toLowerCase(Locale.ROOT).matches("(?s).*((inventaris|inventory|tas) is (te )?vol|inventaris vol|te weinig plek in mijn inventaris).*"); }
+    /** Een stap mislukte met een volle tas: de tas legen, hooguit 3 keer per 10 minuten. */
+    private boolean fullFail(Minecraft c) {
+        long now = System.currentTimeMillis();
+        if (now - fullFailT > 600_000) fullFails = 0;
+        if (fullFails++ >= 3) return false;
+        fullFailT = now; Log.d("OPSLAG", "stap mislukt door een volle tas: eerst legen, dan opnieuw"); storage(c); return true;
+    }
     private int fullWaits; private long fullT;
     /** Vol en nergens plek: nooit stil blijven staan tot iemand helpt (28-12: 6 uur gepauzeerd). Zelf een kist bijzetten, en lukt dat
      * niet, na een korte wachttijd (steeds langer, hooguit 5 minuten) alles opnieuw proberen. */
@@ -1301,10 +1316,76 @@ public final class Brain {
         int sec = waitFull(fullWaits++);
         Log.d("OPSLAG", "vol, " + why + ": zelf een kist bijzetten, poging " + fullWaits + ", daarna " + sec + " s wachten");
         if (fullWaits == 1) say.accept("Mijn tas is vol en " + why + ". Ik zet zelf een kist bij.");
-        extra.push(new Skills.Wait(sec));
-        extra.push(new Skills.Optional(new Skills.Later("Zelf een kist bijzetten", () -> { var t = stashTask(Minecraft.getInstance()); return t == null ? Skills.failing("Hier kan ik geen kist neerzetten.") : t; }), "Kist bijzetten"));
-        var hm = home();
-        if (hm != null && c.player.blockPosition().distSqr(hm) > 48 * 48) extra.push(new Skills.Optional(Skills.travel(c, hm, "naar huis om een kist bij te zetten"), "Naar huis"));
+        if (fullWaits == 4) say.accept("Het lukt me nog niet om plek te maken. Ik blijf het proberen; een lege kist of een paar chests helpt.");
+        var hm = home(); var work = c.player.blockPosition();
+        boolean trip = hm != null && work.distSqr(hm) > 48 * 48;
+        if (trip && !Quarry.active()) extra.push(Skills.travel(c, work, "terug naar het werk"));
+        // Alleen wachten als het niet lukte; met plek in de tas meteen verder.
+        extra.push(new Skills.Later("Verder", () -> { if (Skills.free(Minecraft.getInstance()) < 3) return new Skills.Wait(sec); fullWaits = 0; return new Skills.Wait(0); }));
+        extra.push(new Skills.Optional(new Skills.Later("Zelf een kist bijzetten", () -> emptyBag(Minecraft.getInstance(), false)), "Kist bijzetten"));
+        // Zonder leeg vak kan ik geen kist halen of craften: vanaf de tweede poging de kleinste stapel goedkoop spul weg.
+        if (fullWaits >= 2) extra.push(new Skills.Optional(new Skills.Later("Eén vak vrijmaken", () -> dropCheap(Minecraft.getInstance())), "Eén vak vrijmaken"));
+        if (trip) extra.push(new Skills.Optional(Skills.travel(c, hm, "naar huis om een kist bij te zetten"), "Naar huis"));
+    }
+    /** De tas legen op de plek waar ik nu ben: eerst bestaande kisten (als chests), anders een nieuwe kist. Zit hij alleen vol met
+     * gereedschap, eten en lege shulkers, dan gaat daarvan weg wat dubbel is. */
+    private Skills.Task emptyBag(Minecraft c, boolean chests) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> goodsOnly = this::goods;
+        int n = Resources.Toss.stacks(c, goodsOnly); boolean goods = n > 0;
+        // Leveren de gewone spullen te weinig vakken op, dan ook wat dubbel is.
+        var what = n >= 4 ? goodsOnly : goodsOnly.or(surplus(c));
+        if (!goods && Resources.Toss.stacks(c, what) == 0) return Skills.failing("Alles in mijn tas is gereedschap, eten of een shulker die ik nodig heb.");
+        if (!chests) { var t = stashTask(c, what, true); return t == null ? Skills.failing("Hier kan ik geen kist neerzetten.") : t; }
+        var list = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> !Gather.wanted(itemId(st));
+        var first = goods && Resources.Toss.stacks(c, what.and(list)) > 0 ? what.and(list) : what;
+        return new Skills.Seq(List.of(storeIn(c, first, () -> stashTask(Minecraft.getInstance(), first, true)), reserveChests()));
+    }
+    /** Spullen die in een opslagkist mogen: geen gereedschap, eten, shulkers of mijn reservekisten. */
+    private boolean goods(net.minecraft.world.item.ItemStack s) {
+        if (dim.equals("minecraft:the_nether") && itemId(s).matches("minecraft:(ancient_debris|netherite_.*)")) return false; // nooit achterlaten in de nether
+        return !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && !reserve(itemId(s), s.getCount());
+    }
+    /** Een paar chests blijven altijd bij me: daarmee kan ik overal een volle tas legen. */
+    static boolean reserve(String id, int count) { return id.equals("minecraft:chest") && count <= 4; }
+    /** Wat van gereedschap, eten en lege shulkers dubbel is: gewoon dubbel gereedschap, eten boven de twee grootste stapels, en (zonder lijst) lege
+     * shulkers boven de twee. Op identiteit, dus steeds opnieuw bepaald. */
+    private java.util.function.Predicate<net.minecraft.world.item.ItemStack> surplus(Minecraft c) {
+        return st -> {
+            if (st.isEmpty()) return false;
+            var inv = Minecraft.getInstance().player.getInventory().getNonEquipmentItems();
+            if (!st.isEnchanted() && Gather.spares(Minecraft.getInstance()).contains(st)) return true;
+            if (Skills.food(st)) { int more = 0; boolean seen = false; for (var x : inv) { if (x == st) seen = true; else if (Skills.food(x) && (x.getCount() > st.getCount() || !seen && x.getCount() == st.getCount())) more++; } return more >= 2; }
+            if (Gather.current == null && Skills.shulker(st) && Gather.empty(st)) { int before = 0; for (var x : inv) { if (x == st) break; if (Skills.shulker(x) && Gather.empty(x)) before++; } return before >= 2; }
+            return false;
+        };
+    }
+    /** Goedkoop spul dat overal te halen is; daarvan mag in uiterste nood één stapel weg. Nooit iets wat de lijst nodig heeft. */
+    static boolean cheap(String id) {
+        return id.matches("minecraft:(dirt|coarse_dirt|rooted_dirt|cobblestone|cobbled_deepslate|stone|deepslate|tuff|granite|diorite|andesite|calcite|gravel|sand|red_sand|netherrack|basalt|smooth_basalt|blackstone|soul_sand|soul_soil|flint|pointed_dripstone|dripstone_block|stick|kelp|seagrass|short_grass|fern|raw_copper|rotten_flesh|spider_eye|poisonous_potato|bone|string|feather|prismarine_shard|wheat_seeds|.*_sapling|.*_leaves)");
+    }
+    private Skills.Task dropCheap(Minecraft c) {
+        if (Skills.free(c) > 0) return new Skills.Wait(0);
+        net.minecraft.world.item.ItemStack small = null;
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && cheap(itemId(st)) && !Gather.wanted(itemId(st)) && !Gather.listed(itemId(st)) && (small == null || st.getCount() < small.getCount())) small = st;
+        if (small == null) return new Skills.Wait(0);
+        String id = itemId(small); int n = small.getCount();
+        Log.d("OPSLAG", "geen vak vrij voor een kist: " + n + "x " + id + " weggooien");
+        var toss = new Resources.Toss(1, st -> itemId(st).equals(id) && st.getCount() == n); toss.keep = 0;
+        return toss;
+    }
+    private long reserveT;
+    /** Twee chests bij me houden, als ze voor het pakken liggen of ik het hout heb. Hooguit eens per 10 minuten. */
+    private Skills.Task reserveChests() {
+        return new Skills.Optional(new Skills.Later("Reservekisten", () -> {
+            var mc = Minecraft.getInstance(); int n = 2 - Skills.count(mc, Skills.item("minecraft:chest"));
+            if (n <= 0 || Skills.free(mc) < 4 || System.currentTimeMillis() - reserveT < 600_000) return new Skills.Wait(0);
+            reserveT = System.currentTimeMillis();
+            var get = fetchTask(mc, "minecraft:chest", n, 100);
+            if (get != null) return get;
+            // Niet voor een reservekist bomen gaan hakken.
+            int planks = Skills.count(mc, st -> itemId(st).endsWith("_planks") && !Gather.wanted(itemId(st)));
+            return planks >= 16 ? make(mc, new Plan.Maak("chest", n)) : new Skills.Wait(0);
+        }), "Reservekisten");
     }
     static int waitFull(int n) { return Math.min(300, 10 << Math.min(n, 5)); }
     /** Eén vak vrijmaken om een kist te kunnen halen of craften: de kleinste stapel puin weg. Null als dat niet hoeft of niet kan. */
@@ -1324,23 +1405,26 @@ public final class Brain {
         return true;
     }
     /** De taken voor "shulker of nieuwe kist hier neerzetten en vullen", in volgorde, of null als het niet kan. */
-    Skills.Task stashTask(Minecraft c) {
+    Skills.Task stashTask(Minecraft c) { return stashTask(c, this::goods, false); }
+    /** Met build mag hij ook buiten je basis zelf kisten maken: beter een kist in het veld dan stilstaan. */
+    private Skills.Task stashTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> keep, boolean build) {
         var p = c.player; var inv = p.getInventory();
-        var spot = Skills.freeSpot(c);
+        var spot = Skills.freeSpot(c, Set.of(), 16);
         if (spot == null) return null;
-        var keep = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s);
-        boolean hasShulker = false, hasChest = false;
+        boolean hasShulker = false, hasChest = false, packed = false;
         for (int i = 0; i < 36; i++) {
             var s = inv.getItem(i);
             if (s.isEmpty()) continue;
             if (Skills.shulker(s) && Skills.shulkerRoom(s) > 0) hasShulker = true;
+            if (Skills.shulker(s) && keep.test(s)) packed = true;
             if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
         }
+        if (packed) hasShulker = false; // een shulker past niet in een shulker
         // Bij je basis zonder ruimte (timon: dan mag hij extra dubbelkisten bijbouwen bij de base): een dubbelkist zetten,
         // en zelf de kisten maken als ik er geen twee heb.
-        if (!hasShulker && Resources.nearBases(p.blockPosition(), 64)) {
+        if (!hasShulker && (build || Resources.nearBases(p.blockPosition(), 64))) {
             var side = doubleSide(c, spot);
-            if (side != null) {
+            if (side != null || !hasChest) {
                 int chests = 0;
                 for (int i = 0; i < 36; i++) if (itemId(inv.getItem(i)).equals("minecraft:chest")) chests += inv.getItem(i).getCount();
                 var tasks = new ArrayList<Skills.Task>();
@@ -1349,14 +1433,15 @@ public final class Brain {
                     var room = oneSlot(c, 3); if (room != null) tasks.add(room);
                     int miss = 2 - chests; var get = known("minecraft:chest") >= miss ? fetchTask(c, "minecraft:chest", miss, 200) : null;
                     if (get != null) tasks.add(new Skills.Later("Kisten halen", () -> Skills.free(Minecraft.getInstance()) == 0 ? new Skills.Wait(0) : new Skills.Optional(get, "Kisten halen")));
-                    tasks.add(new Skills.Later("Kisten maken", () -> { var mc = Minecraft.getInstance(); int n = 2 - Skills.count(mc, Skills.item("minecraft:chest")); return n <= 0 ? new Skills.Wait(0) : make(mc, new Plan.Maak("chest", n)); }));
+                    // Lukt het maken niet, dan toch verder met de ene kist die ik wel heb.
+                    tasks.add(new Skills.Optional(new Skills.Later("Kisten maken", () -> { var mc = Minecraft.getInstance(); int n = 2 - Skills.count(mc, Skills.item("minecraft:chest")); return n <= 0 ? new Skills.Wait(0) : Skills.free(mc) == 0 ? Skills.failing("geen vak vrij om te craften") : make(mc, new Plan.Maak("chest", n)); }), "Kisten maken"));
                 }
                 var isChest = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> itemId(st).equals("minecraft:chest");
                 tasks.add(new Skills.PlaceAt(spot, isChest, "kist"));
-                tasks.add(new Skills.PlaceAt(side, isChest, "tweede kist (dubbelkist)"));
+                if (side != null) tasks.add(new Skills.Optional(new Skills.PlaceAt(side, isChest, "tweede kist (dubbelkist)"), "Tweede kist"));
                 tasks.add(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe dubbelkist leggen"));
-                say.accept("Geen kist met ruimte bij je basis: ik zet een dubbelkist neer bij " + spot.toShortString() + ".");
-                Log.d("KIST", "nieuwe dubbelkist bij de basis: " + spot.toShortString() + " + " + side.toShortString());
+                say.accept("Geen kist met ruimte in de buurt: ik zet een " + (side == null ? "kist" : "dubbelkist") + " neer bij " + spot.toShortString() + ".");
+                Log.d("KIST", "nieuwe kist: " + spot.toShortString() + (side == null ? "" : " + " + side.toShortString()));
                 return new Skills.Seq(tasks);
             }
         }
@@ -1535,17 +1620,20 @@ public final class Brain {
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
-        g.clearInv = () -> storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)"));
+        g.clearInv = () -> new Skills.Seq(List.of(storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
         return g;
     }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */
     Skills.Task storeTask(Minecraft c) { return storeTask(c, s -> true); }
     Skills.Task storeTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> also) {
-        var st = new Skills.Store(s -> !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && !(OwnStore.book(s) && Owned.made(Owned.sig(s)) > 0) && also.test(s), 200, pos -> {
+        return storeIn(c, s -> goods(s) && !(OwnStore.book(s) && Owned.made(Owned.sig(s)) > 0) && also.test(s), () -> stashTask(c));
+    }
+    private Skills.Task storeIn(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> what, java.util.function.Supplier<Skills.Task> fallback) {
+        var st = new Skills.Store(what, 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
-        }, () -> stashTask(c));
+        }, fallback);
         // Alleen in kisten met het label "opslag" (de standaard); bij een dubbele kist telt het label van beide helften.
         st.labelOf = pos -> memory == null ? "opslag" : storeLabel(c, pos);
         return st;
@@ -1586,7 +1674,7 @@ public final class Brain {
         // "nog 85", eindeloos).
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> notList = st -> !Gather.wanted(itemId(st));
         boolean any = false;
-        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st) && notList.test(st)) { any = true; break; }
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && goods(st) && notList.test(st)) { any = true; break; }
         if (!any) {
             // Alleen lijstspullen: dan de grootste bulk terug (26-12: 832 oak logs in één keer, tas vol, lijst stil). Gather haalt
             // daarna opnieuw wat nu echt nodig is.
@@ -1600,6 +1688,7 @@ public final class Brain {
             return true;
         }
         if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
+        extra.push(reserveChests());
         extra.push(storeTask(c, notList));
         return true;
     }

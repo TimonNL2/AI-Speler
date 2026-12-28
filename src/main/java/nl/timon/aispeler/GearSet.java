@@ -222,6 +222,10 @@ final class GearSet implements Skills.Task {
         if (!DigOut.deep(c)) fails.remove("naar boven");
         if (st.afleveren) return deliver(c, pcs);
 
+        // Met een volle tas mislukt elke stap (28-12: 6 uur stil): eerst legen, ook aan het begin.
+        if (!st.thuis && Resources.Toss.free(c) < 12 && count(c, GearSet::needless) > 0 && f("tas legen") < 2) { fails.merge("tas legen", 1, Integer::sum); start("tas legen", new Skills.Optional(b.storeTask(c, GearSet::needless), "Tas legen")); return Skills.Status.BUSY; }
+        if (!st.thuis && Resources.Toss.free(c) == 0 && f("tas vol") < 4) { fails.merge("tas vol", 1, Integer::sum); return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol."); }
+        if (Resources.Toss.free(c) > 5) fails.remove("tas vol");
         if (order.verder() && !fetched) { fetched = true; var t = fetchSet(c, pcs); if (t != null) { start("stukken van de set ophalen", t); return Skills.Status.BUSY; } }
         int todo = todo(c);
         // Terug van de nether: eerst mijn eigen gear weer aan.

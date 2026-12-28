@@ -777,7 +777,7 @@ final class Resources {
 
     /** Stapels netherrack, blackstone en basalt weggooien tot er genoeg vakken vrij zijn (één stapel houd ik, om lava dicht te maken). */
     static final class Toss implements Skills.Task {
-        final int wantFree; int t; boolean turned; net.minecraft.world.phys.Vec3 back;
+        final int wantFree; int t, keep = 1; boolean turned; net.minecraft.world.phys.Vec3 back;
         /** Wat weg mag. Standaard netherrack en ander puin; bij de books ook guardian-drops. */
         java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = Toss::rubble;
         Toss(int wantFree) { this.wantFree = wantFree; }
@@ -788,7 +788,7 @@ final class Resources {
         static int rubbleStacks(Minecraft c) { int n = 0; for (int k = 0; k < 36; k++) if (rubble(c.player.getInventory().getItem(k))) n++; return n; }
         public String titel() { return "Netherrack weggooien"; }
         public Skills.Status tick(Minecraft c, Hands h) {
-            if (free(c) >= wantFree || stacks(c, junk) <= 1) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
+            if (free(c) >= wantFree || stacks(c, junk) <= keep) { if (c.gui.screen() != null) Hands.closeScreen(c); return Skills.Status.done(""); }
             if (++t > 20 * 15) { Hands.closeScreen(c); return Skills.Status.done(""); }
             // Eerst achterom kijken (de gang terug in), zodat de stapels niet voor mijn voeten vallen en ik ze weer oppak.
             if (c.gui.screen() == null && !turned) {
@@ -821,7 +821,7 @@ final class Resources {
             int kept = 0;
             for (var sl : inv.getMenu().slots)
                 if (sl.container == c.player.getInventory() && sl.getContainerSlot() < 36 && !sl.getItem().isEmpty() && junk.test(sl.getItem())) {
-                    if (kept++ == 0) continue; // één stapel houden
+                    if (kept++ < keep) continue; // één stapel houden
                     Hands.throwStack(c, sl); return Skills.Status.BUSY;
                 }
             return Skills.Status.BUSY;
