@@ -20,6 +20,7 @@ final class Scenarios {
         if (only.contains("verbinding")) reconnect(ctx, sp);
         if (only.contains("basis")) base(ctx, sp);
         if (only.contains("muur")) walls(ctx, sp);
+        if (only.contains("nis")) niche(ctx, sp);
         if (only.contains("draai")) turnAround(ctx, sp);
     }
 
@@ -36,6 +37,28 @@ final class Scenarios {
         }
         check(t < maxTicks && worst <= 140, "muur, " + name + ": " + (t < maxTicks ? "aangekomen na " + t / 20 + " s" : "niet aangekomen") + ", langst stil " + worst / 20.0 + " s bij " + where);
         ctx.takeScreenshot("muur-" + name.replace(' ', '-')); say(ctx, "@ai stop"); ctx.waitTicks(40);
+    }
+    /** Een nis van 2 breed onder een laag dak, zoals in de xp farm: een open trapdoor in de ene kolom, de uitgang in de andere.
+     * Alleen precies in het midden van de goede kolom kan hij eruit (28-12: 4,5 minuut vast, een paar honderdsten te ver opzij). */
+    static void niche(ClientGameTestContext ctx, TestServerContext sp) {
+        cmd(sp, "gamemode creative " + player(ctx));
+        area(ctx, sp, 600, 0, 48); clear(sp, 570, -30, 630, 30);
+        // Kolommen x 599 (uitgang) en 600 (de plek), nis op z 0 en 1, uitgang omhoog op z -1.
+        cmd(sp, "fill 594 -59 -1 606 -57 3 stone"); cmd(sp, "fill 594 -56 0 606 -55 3 stone");
+        cmd(sp, "fill 599 -58 0 600 -57 0 air"); cmd(sp, "fill 599 -58 -1 600 -57 -1 air");
+        for (var q : List.of("599 -58 0", "600 -58 0", "599 -58 -1")) cmd(sp, "setblock " + q + " spruce_trapdoor[half=bottom,open=false]");
+        cmd(sp, "setblock 600 -58 -1 stone"); cmd(sp, "setblock 600 -57 0 spruce_trapdoor[facing=south,open=true,half=bottom]");
+        int[][] pts = { { 599, -47, -4 }, { 600, -56, -4 }, { 599, -56, -1 }, { 599, -57, -1 }, { 599, -58, -1 }, { 599, -58, 0 }, { 600, -58, 0 } };
+        try { for (int i = 0; i < pts.length; i++) memory().remember("nis ingang" + (i == 0 ? "" : " " + (i + 1)), OW, pts[i][0], pts[i][1], pts[i][2], System.currentTimeMillis()); } catch (Exception e) { throw new RuntimeException(e); }
+        for (double x : new double[] { 600.7, 599.75, 599.5 }) {
+            cmd(sp, "tp " + player(ctx) + " " + x + " -57.8125 0.4875 90 0"); ctx.waitTicks(30);
+            trip(ctx, "uit de nis vanaf x " + x, 620, -50, -10, 900, null);
+        }
+        // Een grove vlucht vanaf de rand: botst tegen de trapdoor en moet zelf naar het midden.
+        cmd(sp, "tp " + player(ctx) + " 599.76 -57.8125 0.4875 90 0"); ctx.waitTicks(30);
+        var grof = ctx.computeOnClient(c -> { var f = Skills.Fly.to(c, 599, -58, -1, "Grof uit de nis"); f.raw = true; f.deel = true; return f; });
+        trip(ctx, "grof uit de nis", 620, -50, -10, 900, grof);
+        cmd(sp, "gamemode survival " + player(ctx));
     }
     /** Blijft blind tegen de muur in het oosten duwen en springen, zoals op 28-12, tot de bewaking het zoveel keer merkte. */
     static final class Duw implements Skills.Task {

@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-28 13:30, 0.15.65.156
+
+- Veranderd: Skills.Fly (preciezer aankomen bij precision onder .6, midden(), geen KLAAR zonder verplaatsing), Brain.muur (uitzonderingen gelden alleen als er geen reis loopt), tools/kaart/Kaart.java leest een stuk van de kaart.
+- Getest: Build.java, clienttest `TESTS=muur,nis`. In de nagebouwde nis kostte de uitgang eerst 14 tot 29 s, nu 7 tot 9 s. Niet getest: de echte xp farm met de vliegsnelheid van de client op de laptop.
+
 ## 2026-12-28 13:20, 0.15.65.155
 
 - Veranderd: Blik.java en BlikMixin. Gezien op .153 vanaf 11:48 (Flight ging net aan): de yaw stond bij elke tik weer op dezelfde waarde, dus hij kwam nooit verder dan één stap van 38 graden en vloog alle vluchten naar het westen achteruit (5,9 in plaats van 24 blokken per seconde). Drie tikken achter elkaar teruggezet: dan zet Blik vóór het vizier en vóór het bewegen de eigen blik terug. Dit is de enige plek die de yaw rechtstreeks zet, en alleen naar waar de AI al keek.

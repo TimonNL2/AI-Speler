@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.156
+
+- Uit een smalle nis (zoals de uitgang van de xp farm): hij bleef 4,5 minuut hangen omdat hij een paar honderdsten te ver opzij hing. Moet het precies, dan stuurt hij nu echt naar het midden. Botst hij tegen een rand, dan gaat hij eerst naar het midden van zijn vak.
+- Een stap van een ingang telt niet meer als klaar als hij niet van zijn plek kwam.
+- De bewaking tegen vastlopen let nu ook op als hij onderweg is tijdens repareren, ruilen of een xp-farm-taak.
+
 ## 0.15.65.155
 
 - Hij vloog achteruit en daardoor drie keer zo traag, en miste kisten achter zich. Iets in het spel zette zijn kijkrichting elke tik terug, dus omdraaien lukte niet. Hij merkt dat nu binnen een paar tikken en houdt zijn eigen blik vast.

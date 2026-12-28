@@ -1969,6 +1969,26 @@ final class Skills {
             }
             return true;
         }
+        private int flips, haak, mid, mids; private double lastEx, lastEz;
+        /** Bots ik opzij van het midden van mijn vak, dan past het in het midden misschien wel: daar dwars heen sturen. True zolang dat bezig is. */
+        private boolean midden(Minecraft c, Hands h, double ex, double ez) {
+            var p = c.player; boolean langsX = Math.abs(ex) > Math.abs(ez);
+            double off = langsX ? Math.floor(p.getZ()) + .5 - p.getZ() : Math.floor(p.getX()) + .5 - p.getX();
+            if (mid == 0) {
+                haak = p.horizontalCollision && Math.hypot(ex, ez) > .2 ? haak + 1 : 0;
+                if (haak < 4 || mids >= 6 || Math.abs(off) < .08 || !c.level.noCollision(p, p.getBoundingBox().deflate(.02).move(langsX ? 0 : off, 0, langsX ? off : 0))) return false;
+                mids++; mid = 1; haak = 0; dwarsZ = langsX; noProgress = 0; lineFrom = null; Log.d("VLIEGROUTE", "tegen een rand bij " + p.blockPosition().toShortString() + ": eerst naar het midden van dit vak"); stop(c, h);
+            }
+            off = dwarsZ ? Math.floor(p.getZ()) + .5 - p.getZ() : Math.floor(p.getX()) + .5 - p.getX();
+            double v = Math.abs(dwarsZ ? p.getDeltaMovement().z : p.getDeltaMovement().x);
+            if (++mid > 30 || Math.abs(off) < .08 && v < .05) { mid = 0; stop(c, h); return false; }
+            double yr = Math.toRadians(p.getYRot()), fwd = dwarsZ ? Math.cos(yr) * off : -Math.sin(yr) * off, right = dwarsZ ? -Math.sin(yr) * off : -Math.cos(yr) * off;
+            boolean go = Math.abs(off) > .05 + Math.min(.3, brakeDistance(v, glide)); double m = Math.max(Math.abs(fwd), Math.abs(right)) * .5;
+            h.hold(c, Hands.Key.VOORUIT, go && fwd > m); h.hold(c, Hands.Key.ACHTERUIT, go && fwd < -m);
+            h.hold(c, Hands.Key.RECHTS, go && right > m); h.hold(c, Hands.Key.LINKS, go && right < -m);
+            return true;
+        }
+        private boolean dwarsZ;
         /** Naar een vast punt. */
         static Fly to(Minecraft c, int x, int y, int z, String title) {
             var p = c.player;
@@ -2065,10 +2085,11 @@ final class Skills {
             if (hd < precision && yOk) { stop(c, h); return Status.done(blockedUp > 10 ? "Hoger kon niet; ik ben er zo dichtbij als het gaat." : ""); }
             // Bijna op het punt en stil: de toetsen reageren niet meer op zo'n klein verschil. Dan is het goed genoeg (gezien 24-12:
             // 16 s stil hangen tijdens "blok voor blok", 5 s per punt).
-            if (hd < .45 && yOk && p.getDeltaMovement().length() < .08) { if (++settled > 6) { stop(c, h); return Status.done(""); } } else settled = 0;
+            // Moet het precies, dan pas zo ruim als hij er al een paar keer overheen schoot (28-12: .3 naast het midden ging het niet omhoog).
+            if (hd < (precision < .6 && flips < 2 ? precision + .05 : .45) && yOk && p.getDeltaMovement().length() < .08) { if (++settled > 6) { stop(c, h); return Status.done(""); } } else settled = 0;
             double dist = Math.hypot(hd, yOk ? 0 : ey);
             if (dist < best - .3) { best = dist; noProgress = 0; }
-            else if (++noProgress > 100) { stop(c, h); return dist < 2 ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
+            else if (++noProgress > 100) { stop(c, h); return dist < (precision < .6 ? .5 : 2) ? Status.done("") : Status.fail("Ik kom niet verder; er zit iets in de weg."); }
             Vec3 v = p.getDeltaMovement();
             boolean creative = p.getAbilities().flying;
             // Uitglijden meten: geen beweegtoets ingedrukt en nog vaart → hoeveel blijft er per tik over.
@@ -2078,7 +2099,11 @@ final class Skills {
                 if (before > .08 && sp < before && !p.horizontalCollision) glide = Math.max(.3, Math.min(.98, glide * .8 + sp / before * .2));
             }
             prevV = v;
-            double brake = through && Math.abs(ey) < 1.5 ? 0 : brakeDistance(sp, glide) + .3;
+            if (hd < 1 && lastEx * ex + lastEz * ez < 0) flips++; // over het punt heen geschoten
+            lastEx = ex; lastEz = ez;
+            // Tegen de rand van een smalle opening: eerst naar het midden van mijn eigen vak, dan pas verder.
+            if (midden(c, h, ex, ez)) return Status.BUSY;
+            double brake = through && Math.abs(ey) < 1.5 ? 0 : brakeDistance(sp, glide) + (flips < 2 ? Math.min(.3, precision * .8) : .3);
             // De lijn zelf volgen, niet alleen het eindpunt: vooruit en omhoog gaan elk op hun eigen snelheid, dus anders vliegt hij
             // een boog naast de nagekeken lijn (gezien 24-12: tegen muren en dakranden in de nether).
             double sx = ex, sy = ey, sz = ez, gapY = 0;
