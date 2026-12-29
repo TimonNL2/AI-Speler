@@ -258,7 +258,9 @@ final class Wide {
                 if (!asked && Resources.buckets != null) { asked = true; sub = Resources.buckets.apply(left.getAsInt()); if (sub != null) return Skills.Status.BUSY; }
                 return end(c, h, Skills.Status.fail("Ik heb geen lege bucket om lava te scheppen."));
             }
-            if (inv.getFreeSlot() < 0 && inv.getItem(slot).getCount() > 1) { h.hold(c, Hands.Key.SNEAK, false); return new Skills.Status(Skills.State.OPSLAG_NODIG, "Geen plek voor een volle bucket."); }
+            // Tas vol met volle buckets: klaar voor nu, dan legt de lijst ze eerst in een shulker en komt terug (29-12: 25 minuten vast op "geen plek voor een volle bucket").
+            if (inv.getFreeSlot() < 0 && inv.getItem(slot).getCount() > 1 && full >= 4 && (bulkOut || Brain.bulk(c) == null)) { Log.d("SCHEPPEN", "tas vol met " + full + " volle buckets: eerst wegleggen"); return end(c, h, Skills.Status.done("")); }
+            if (inv.getFreeSlot() < 0 && inv.getItem(slot).getCount() > 1) { bulkOut = true; h.hold(c, Hands.Key.SNEAK, false); return new Skills.Status(Skills.State.OPSLAG_NODIG, "Geen plek voor een volle bucket."); }
             if (lava == null || !c.level.getFluidState(lava).isSource()) {
                 lava = null; t = 0; var p = c.player;
                 // Vanaf waar ik al veilig sta nog een stuk lava? Anders een andere plek aan deze plas.
@@ -307,7 +309,7 @@ final class Wide {
             }
             return Skills.Status.BUSY;
         }
-        private int taps, got;
+        private int taps, got; private boolean bulkOut;
     }
 
     // ------------------------------------------------------------------ obsidian

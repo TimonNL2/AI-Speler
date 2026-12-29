@@ -1402,7 +1402,9 @@ public final class Brain {
         if (trip && !Quarry.active()) extra.push(Skills.travel(c, work, "terug naar het werk"));
         // Alleen wachten als het niet lukte; met plek in de tas meteen verder.
         extra.push(new Skills.Later("Verder", () -> { if (Skills.free(Minecraft.getInstance()) < 3) return new Skills.Wait(sec); fullWaits = 0; return new Skills.Wait(0); }));
-        extra.push(new Skills.Optional(new Skills.Later("Zelf een kist bijzetten", () -> emptyBag(Minecraft.getInstance(), false)), "Kist bijzetten"));
+        extra.push(new Skills.Optional(new Skills.Later("Zelf een kist bijzetten", () -> Skills.free(Minecraft.getInstance()) >= 3 ? new Skills.Wait(0) : emptyBag(Minecraft.getInstance(), false)), "Kist bijzetten"));
+        // Eerst in de kisten die er al staan (29-12: 8 keer een kist willen craften zonder vrij vak, met honderden bekende kisten thuis).
+        extra.push(new Skills.Optional(new Skills.Later("Wegleggen in een bestaande kist", () -> { var mc = Minecraft.getInstance(); return Skills.free(mc) >= 3 ? new Skills.Wait(0) : emptyBag(mc, true); }), "Wegleggen"));
         // Zonder leeg vak kan ik geen kist halen of craften: vanaf de tweede poging de kleinste stapel goedkoop spul weg.
         if (fullWaits >= 2) extra.push(new Skills.Optional(new Skills.Later("Eén vak vrijmaken", () -> dropCheap(Minecraft.getInstance())), "Eén vak vrijmaken"));
         if (trip) extra.push(new Skills.Optional(Skills.travel(c, hm, "naar huis om een kist bij te zetten"), "Naar huis"));
@@ -1434,6 +1436,9 @@ public final class Brain {
             if (st.isEmpty()) return false;
             var inv = Minecraft.getInstance().player.getInventory().getNonEquipmentItems();
             if (!st.isEnchanted() && Gather.spares(Minecraft.getInstance()).contains(st)) return true;
+            // Oud armor dat minder is dan wat ik draag.
+            int tier = Gear.armorTier(itemId(st));
+            if (tier >= 0) { var on = Minecraft.getInstance().player.getItemBySlot(Minecraft.getInstance().player.getEquipmentSlotForItem(st)); return !on.isEmpty() && Gear.armorTier(itemId(on)) > tier; }
             if (Skills.food(st)) { int more = 0; boolean seen = false; for (var x : inv) { if (x == st) seen = true; else if (Skills.food(x) && (x.getCount() > st.getCount() || !seen && x.getCount() == st.getCount())) more++; } return more >= 2; }
             if (Gather.current == null && Skills.shulker(st) && Gather.empty(st)) { int before = 0; for (var x : inv) { if (x == st) break; if (Skills.shulker(x) && Gather.empty(x)) before++; } return before >= 2; }
             return false;
@@ -1753,20 +1758,24 @@ public final class Brain {
         if (dim.equals("minecraft:the_nether") && Resources.Nether.back(c) != null) { Log.d("GATHER", "lijst begint in de nether: eerst terug naar de overworld"); return "minecraft:overworld"; }
         return dim;
     }
+    /** De soort die de meeste vakken vult (minstens 4), of null. Volle buckets niet: die brengt de lijst zelf weg. */
+    static String bulk(Minecraft c) {
+        var slots = new HashMap<String, Integer>();
+        for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) slots.merge(itemId(st), 1, Integer::sum);
+        return slots.entrySet().stream().filter(e -> e.getValue() >= 4 && !e.getKey().endsWith("_bucket")).max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+    }
     boolean sortAway(Minecraft c, BlockPos back, boolean returnAfter) {
         // Wat de lopende lijst nodig heeft blijft bij mij (gezien 25-12: volle water buckets weggelegd, de teller sprong terug naar
         // "nog 85", eindeloos).
-        java.util.function.Predicate<net.minecraft.world.item.ItemStack> notList = st -> !Gather.wanted(itemId(st));
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> notList = st -> !Gather.wanted(itemId(st)) && !itemId(st).equals("minecraft:bucket"); // lege buckets had hij net gepakt om te scheppen (29-12: weggelegd en meteen weer gehaald, eindeloos)
         boolean any = false;
         for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && goods(st) && notList.test(st)) { any = true; break; }
         if (!any) {
             // Alleen lijstspullen: dan de grootste bulk terug (26-12: 832 oak logs in één keer, tas vol, lijst stil). Gather haalt
             // daarna opnieuw wat nu echt nodig is.
-            var slots = new HashMap<String, Integer>();
-            for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && !Skills.tool(st) && !Skills.food(st) && !Skills.shulker(st)) slots.merge(itemId(st), 1, Integer::sum);
-            var big = slots.entrySet().stream().filter(e -> e.getValue() >= 4).max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+            var big = bulk(c);
             if (big == null) return false;
-            Log.d("OPSLAG", "tas vol met lijstspullen: " + slots.get(big) + " vakken " + big + " terug in een kist");
+            Log.d("OPSLAG", "tas vol met lijstspullen: alle vakken " + big + " terug in een kist");
             if (returnAfter && !Quarry.active()) extra.push(Skills.travel(c, back, "terug naar het werk"));
             extra.push(storeTask(c, st -> itemId(st).equals(big)));
             return true;

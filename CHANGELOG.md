@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.165
+
+- Water en lava buckets: is zijn tas vol met volle buckets, dan legt hij die eerst in een shulker en gaat daarna verder. Eerst bleef hij hangen op "geen plek voor een volle bucket".
+- Lege buckets legt hij niet meer weg terwijl hij aan het scheppen is; hij legt dan de grootste stapel weg, zoals logs. Eerst pakte hij dezelfde buckets steeds opnieuw.
+- Bij het halen van buckets rekent hij met één per vak in plaats van 64.
+- Loopt hij onderweg vast, dan slaat hij niet meer een verkeerde kist drie dagen over.
+- Volle tas en geen vrij vak: hij gebruikt eerst de kisten die er al staan, en gaat pas daarna zelf een kist maken.
+- Oud armor dat minder is dan wat hij draagt, mag hij dan wegleggen.
+
 ## 0.15.65.164
 
 - De grote smelter werd na een geslaagde lading twee uur overgeslagen, omdat de paar extra items die erin bleven telden als stilstand. Dat telt niet meer mee. Voor hij de smelter stil noemt, kijkt hij eerst in de uitvoerkist, en dat oordeel geldt nog 30 minuten.

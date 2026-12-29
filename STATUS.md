@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.165
+
+- Veranderd: Wide.Lava (klaar bij een volle tas met 4+ volle buckets), Gather (reizen voor niet-stapelbare items tellen niet mee), Brain.fullBag (eerst bestaande kisten), surplus (minder armor), sortAway (geen buckets terug in een kist). Gezien op .164: item 28 van 40 (voorbij de comparator), 0 vrij, 10 water buckets, 9 vakken logs, 3 diamond armor; 8 keer "geen vak vrij om te craften".
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-29, 0.15.65.164
 
 - Veranderd: Stations.MachineSmelt (PENDING weg bij klaar, eerst uitvoer bekijken, SLOW 30 minuten), Gear.Wear en Gear.upgrade (beter eigen armor wisselen), Brain (wearT). Gezien op .163: 410/408 stone in 74 s, daarna "39x zonder uitvoer: hij staat stil" en alles in een losse furnace; netherite chestplate, leggings en boots in de tas, diamond aan.

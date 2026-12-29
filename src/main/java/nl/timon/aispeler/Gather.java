@@ -570,7 +570,10 @@ final class Gather implements Skills.Task {
                 // lava_bucket daarna meteen overgeslagen). Dus ook per gehaald item kijken.
                 var inv = inventory(c); boolean gained = false;
                 for (var e : obtainCounts.entrySet()) if (inv.getOrDefault(e.getKey(), 0) > e.getValue()) { gained = true; obtainTries.remove(e.getKey()); }
-                if ((invTotal(c) > obtainBefore + 8 || gained) && ++obtainTrips < 12) obtainTries.clear();
+                // Niet stapelbaar (buckets): 481 stuks vraagt tientallen reizen, die tellen niet mee voor de grens.
+                boolean single = batchItem == null && idx < items.size() && stackSize(items.get(idx).getKey()) == 1 && inv.getOrDefault(items.get(idx).getKey(), 0) > obtainCounts.getOrDefault(items.get(idx).getKey(), 0);
+                if (single) obtainTries.clear();
+                else if ((invTotal(c) > obtainBefore + 8 || gained) && ++obtainTrips < 12) obtainTries.clear();
                 obtainBefore = -1; obtainCounts.clear();
             }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
@@ -590,7 +593,10 @@ final class Gather implements Skills.Task {
                 // dichtbij ligt). Gezien 25-12: steeds weer naar dezelfde verre kist voor sticks, waar hij niet bij kwam.
                 // Ook als er uit een andere kist wel iets bijkwam: een verre kist waar ik niet bij kwam overslaan (gezien 25-12: twee keer
                 // dezelfde vlucht naar een kist achter een blokkade voor item frames).
+                // Vastgelopen onderweg: alleen de kist waar ik nu het dichtst bij ben kan de oorzaak zijn (29-12: een goede kist 1000 blokken verderop 3 dagen overgeslagen).
+                BlockPos nearest = null; for (var q : fetchFrom) if (nearest == null || q.distSqr(c.player.blockPosition()) < nearest.distSqr(c.player.blockPosition())) nearest = q;
                 if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
+                    if (s.info() != null && s.info().contains("heen en weer") && !q.equals(nearest)) continue;
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
                     // Een volle tas of een kist die dichtging ligt niet aan de kist (26-12: de uitvoerkist van de smelter en de hoofdopslag 3 dagen overgeslagen).
@@ -925,7 +931,9 @@ final class Gather implements Skills.Task {
                 if (!mayObtain && !Resources.deep(m.getKey())) continue; // diamonds en lapis: ver van de base, dat mag altijd
                 int tries = obtainTries.getOrDefault(m.getKey(), 0);
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
-                int amount = Math.min(m.getValue(), room);
+                // Een vol bucket stapelt niet: een vak is er dan één, geen 64 (29-12: "448 water buckets in één keer" met 7 vrije vakken).
+                int per = stackSize(m.getKey()), fitsNow = Math.max(1, room / 64 * per);
+                int amount = Math.min(m.getValue(), fitsNow);
                 // Uit de nether (quartz): in één reis voor alle items die het nog nodig hebben, niet per item (gezien: een
                 // netherreis voor 36 quartz voor alleen de smooth quartz slabs, terwijl er ~880 nodig waren).
                 var nb = Resources.blockFor(m.getKey());
@@ -941,7 +949,7 @@ final class Gather implements Skills.Task {
                     // plan al 20 oak en 24 dark oak noemde; elke soort log is goed voor planks en sticks).
                     if (m.getKey().endsWith("_log")) { int logs = 0; for (var en1 : toObtain(all).entrySet()) if (en1.getKey().endsWith("_log") && !en1.getKey().contains("stripped")) logs += en1.getValue(); tot = Math.max(tot, logs); }
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
-                    if (tot > amount) { amount = Math.min(tot, room); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
+                    if (tot > amount) { amount = Math.min(tot, fitsNow); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }
                 // Silk Touch nodig (ice, grass) en geen bij me: eerst een Silk Touch tool uit een kist halen (gezien: "ik mis 9x
                 // ice" terwijl de pickaxe in een kist bij de base lag).
@@ -964,7 +972,7 @@ final class Gather implements Skills.Task {
                 var t = Resources.obtain(m.getKey(), amount, bases, AiSpeler.digAllowed() ? null : box);
                 if (t == null) continue;
                 obtainTries.merge(m.getKey(), 1, Integer::sum);
-                room -= amount; get.add(t);
+                room -= amount * (64 / Math.max(1, per)); get.add(t);
                 Log.d("GATHER", "zelf halen voor " + item + ": " + amount + "x " + m.getKey() + " (poging " + (tries + 1) + ")");
             }
             // Geen string voor de bows van een dispenser: bows kopen bij de fletcher (er is geen spider farm).
