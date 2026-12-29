@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.166
+
+- Valt de verbinding met de server weg tijdens een opdracht, dan verbindt hij zelf opnieuw (na 20 s, 1, 2 en daarna steeds 5 minuten, hooguit 12 keer) en gaat hij verder waar hij was. Niet na een kick of ban, niet als je op een andere plek inlogt, en niet als je zelf de wereld verlaat of de opdracht had gepauzeerd.
+
 ## 0.15.65.165
 
 - Water en lava buckets: is zijn tas vol met volle buckets, dan legt hij die eerst in een shulker en gaat daarna verder. Eerst bleef hij hangen op "geen plek voor een volle bucket".

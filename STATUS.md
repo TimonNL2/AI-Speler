@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.166
+
+- Veranderd: Reconnect (nieuw), AiSpeler (leave, tick, join). Gezien: op 29-12 16:36 en 30-12 00:23 "Connection reset", daarna stil tot iemand het spel opnieuw startte.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-30, 0.15.65.165
 
 - Veranderd: Wide.Lava (klaar bij een volle tas met 4+ volle buckets), Gather (reizen voor niet-stapelbare items tellen niet mee), Brain.fullBag (eerst bestaande kisten), surplus (minder armor), sortAway (geen buckets terug in een kist). Gezien op .164: item 28 van 40 (voorbij de comparator), 0 vrij, 10 water buckets, 9 vakken logs, 3 diamond armor; 8 keer "geen vak vrij om te craften".

@@ -1422,6 +1422,8 @@ public class Tests {
         ok("gray concrete".equals(Gather.unskipText("zet gray concrete weer aan")) && "stone".equals(Gather.unskipText("sla stone niet meer over.")) && Gather.unskipText("sla stone over") == null, "Item weer aanzetten zonder taalmodel");
         ok(Gear.armorTier("minecraft:netherite_boots") > Gear.armorTier("minecraft:diamond_boots") && Gear.armorTier("minecraft:elytra") < 0 && Gear.armorTier("minecraft:netherite_sword") < 0, "Armor op waarde");
         ok(Gear.betterArmor(6, 4, 5, 4) && !Gear.betterArmor(5, 4, 5, 4) && !Gear.betterArmor(6, 0, 5, 4) && !Gear.betterArmor(6, 4, -1, 0), "Alleen beter armor wisselen, elytra blijft aan");
+        ok(Reconnect.lost("Connection Lost Internal Exception: java.net.SocketException: Connection reset") && Reconnect.lost("x [disconnect.timeout]") && !Reconnect.lost("Connection Lost You are banned: timed out")
+            && !Reconnect.lost("[multiplayer.disconnect.duplicate_login]") && !Reconnect.lost("Connection Lost Kicked by an operator") && Reconnect.pause(0) == 20 && Reconnect.pause(9) == 300, "Alleen opnieuw verbinden als de verbinding wegviel");
         ok(Brain.falseAlarm(5) && !Brain.falseAlarm(2) && !Brain.falseAlarm(0), "Vol gemeld met plek in de tas is vals alarm");
         {
             // 29-12: na een volle tas bleef OnFail voor altijd "vol" melden.

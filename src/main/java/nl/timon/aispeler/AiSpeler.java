@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.165";
+    static final String VERSION = "0.15.65.166";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -438,6 +438,7 @@ public final class AiSpeler implements ClientModInitializer {
         recordWanted = cfg.opnameStandaardAan;
         scanned.clear(); scanQueue.clear(); warnedServer = false; lastPos = null; lastDim = null; cornerA = cornerB = null;
         if (recordWanted) startRecording(c);
+        terug.joined(kind.equals("multiplayer") ? c.getCurrentServer() : null);
         String lostTask = brain.lost(server);
         if (lostTask == null && !rij.leeg() && allowed()) tell("Ik was nog bezig met: " + String.join(", ", rij.alles().stream().map(Wachtrij.Taak::naam).toList()) + ". Zeg \"" + prefix() + " verder\" of druk op F10, dan ga ik verder.");
         if (lostTask != null && allowed()) tell("De verbinding viel weg tijdens: " + lostTask + ". Zeg \"" + prefix() + " verder\" of druk op F10 om verder te gaan.");
@@ -479,7 +480,9 @@ public final class AiSpeler implements ClientModInitializer {
             LOG.info("Geheugen van {} overgenomen als {}", from, name);
         } catch (Exception e) { LOG.warn("Geheugen overnemen mislukt: {}", e.toString()); }
     }
+    private final Reconnect terug = new Reconnect();
     private void leave(String why) {
+        terug.left(null, allowed() && brain.active() && !brain.paused());
         Thread.ofVirtual().start(WorldMap::save);
         brain.interrupted(server);
         brain.stop("Gestopt: " + why + ".");
@@ -526,7 +529,8 @@ public final class AiSpeler implements ClientModInitializer {
             } else { level = c.level; player = c.player; }
             if (c.level == null) { level = null; player = null; connection = null; escort = null; escortJob = null; job = null; autoJob = null; uses.clear(); }
         }
-        if (c.player == null || c.level == null) { handleBridge(c, false); return; }
+        if (c.player == null || c.level == null) { if (c.level == null) terug.tick(c); handleBridge(c, false); return; }
+        if (terug.resumeNow() && allowed() && !brain.active()) brain.resumeLost(server, memory);
         tick++;
         dim = c.level.dimension().identifier().toString();
         keys(c);
@@ -566,6 +570,7 @@ public final class AiSpeler implements ClientModInitializer {
     }
     /** Alles stoppen: de taak, het nadenken, de AI die zelf speelt, en meekijken. Eén knop (F10), "@ai stop" of de webinterface. */
     void stopAll(Minecraft c, String why) {
+        terug.cancel();
         boolean any = brain.active() || externalLeft > 0 || thinking != null || agent != null || pendingPlan != null;
         // Een kist of mijn inventaris met planken in het craftveld bleef open staan (gezien 25-12): dicht, dan komt alles terug.
         if (c.gui.screen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) Hands.closeScreen(c);
