@@ -1420,6 +1420,14 @@ public class Tests {
         { var up = Skills.steep(.5, 1.62, .5, .5, 5.1, .5, 0, 0, 37); var side = Skills.steep(.9, 1.62, .5, 1.1, 5.1, .5, 1, 0, 37); ok(up[0] == 37 && up[1] == -90 && Math.abs(side[0] + 90) < .01 && side[1] < -85 && side[1] > -90, "mikken op een ore bijna recht boven mij: " + side[0] + " " + side[1]); }
         ok(new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("verzamel 20 clay_ball")) && new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("haal 20 clay")) && new Plan.Maak("oak_log", 32).equals(Plan.quickCollect("hak 32 oak logs")) && Plan.quickCollect("haal 3 chests") == null && Plan.quickCollect("verzamel de materialen") == null, "verzamel 20 clay_ball: zelf halen, niet alleen erheen");
         ok("gray concrete".equals(Gather.unskipText("zet gray concrete weer aan")) && "stone".equals(Gather.unskipText("sla stone niet meer over.")) && Gather.unskipText("sla stone over") == null, "Item weer aanzetten zonder taalmodel");
+        ok(Brain.falseAlarm(5) && !Brain.falseAlarm(2) && !Brain.falseAlarm(0), "Vol gemeld met plek in de tas is vals alarm");
+        {
+            // 29-12: na een volle tas bleef OnFail voor altijd "vol" melden.
+            var vol = new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol.");
+            java.util.function.Function<Skills.Status, Skills.Task> vast = st -> new Skills.Task() { public String titel() { return "t"; } public void reset() {} public Skills.Status tick(net.minecraft.client.Minecraft c, Hands h) { return st; } };
+            var niets = new Skills.OnFail(vast.apply(vol), () -> new Skills.Wait(0));
+            ok(niets.tick(null, null).state() == Skills.State.OPSLAG_NODIG && niets.tick(null, null).state() == Skills.State.OPSLAG_NODIG, "Vol voor het pakken: na het legen verder met dezelfde stap");
+        }
         ok(Squids.airNeeded(0, true) == 150 && Squids.airNeeded(0, false) == 100 && Squids.airNeeded(12, true) == 198 && Squids.airNeeded(30, true) == 260, "Dieper onder water eerder omhoog voor lucht");
         ok(!Brain.needAir(200, 300, 20, false, true) && Brain.needAir(119, 300, 20, false, true) && Brain.needAir(200, 300, 9, false, true) && Brain.needAir(200, 300, 20, false, false) && Brain.needAir(200, 300, 20, true, true), "onder water: met Respiration tot 40% lucht, daarna tot vol");
         {

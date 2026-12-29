@@ -465,7 +465,7 @@ final class Gather implements Skills.Task {
         return true;
     }
     /** Lege shulkers mag ik ook uit een doelkist pakken (gezien: "Ik ken er 0 lege" met 12 lege in de kist materials). */
-    private boolean emptySource(Memory.Chest ch) {
+    boolean emptySource(Memory.Chest ch) {
         if (source(ch)) return true;
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
         if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p) || memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;

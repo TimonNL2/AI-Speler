@@ -2,6 +2,16 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.163
+
+- Hij bleef eindeloos heen en weer vliegen met "Mijn tas is vol", ook als er plek was (29-12: 10 uur op de comparator). Die stap wordt nu na het legen van de tas opnieuw gepland, en "vol" met 3 of meer vrije vakken stuurt hem niet meer naar huis.
+- Lege shulkers pakt hij uit een kist die hij mag gebruiken, in elke kleur, in plaats van ze te willen craften.
+- Een kist bijzetten: de plek kiest hij pas nadat hij de kisten heeft gehaald of gemaakt, en hij loopt vaker dichterbij voor hij opgeeft.
+- Squids: hoe dieper hij is, hoe eerder hij omhoog gaat voor lucht. Hij jaagt niet dieper dan 12 blokken en gaat niet onder randen.
+- Een kist dubbel maken: de tweede helft kijkt altijd dezelfde kant op.
+- "Zet X weer aan" werkt meteen, ook als er geen lijst loopt.
+- Bij een volle tas staat in de log wat erin zit.
+
 ## 0.15.65.162
 
 - Zijn eigen netherite tools telden als die van jou, dus hij gebruikte en repareerde ze niet en zocht een nieuwe pickaxe. Wat hij zelf maakte mag hij nu gebruiken; jouw netherite blijft verboden, en netherite tools uit kisten pakt hij nooit.

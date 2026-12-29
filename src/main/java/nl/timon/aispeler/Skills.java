@@ -3290,7 +3290,7 @@ final class Skills {
                 if (!World.reachable(c, at.below(), REACH)) {
                     // Niet meteen opgeven: eerst één keer dichterbij (gezien: na "lopen" stond hij nog net te ver).
                     if (farSteps < 3 && c.player.blockPosition().distSqr(at) > 8 * 8) { farSteps++; move = new Go(at.offset(1, 0, 0), "de plek voor de " + name); return Status.BUSY; }
-                    if (farSteps++ < 1) { Log.d("PLAATS", "plek " + at.toShortString() + " niet te raken vanaf " + c.player.blockPosition().toShortString() + String.format(java.util.Locale.ROOT, " (%.1f blok), dichterbij: ", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(at))) + clipInfo(c, at)); move = new Walk(at, 1.8, null); return Status.BUSY; }
+                    if (farSteps++ < 4) { Log.d("PLAATS", "plek " + at.toShortString() + " niet te raken vanaf " + c.player.blockPosition().toShortString() + String.format(java.util.Locale.ROOT, " (%.1f blok), dichterbij: ", c.player.getEyePosition().distanceTo(Vec3.atCenterOf(at))) + clipInfo(c, at)); move = new Walk(at, 1.8, null); return Status.BUSY; }
                     Log.d("PLAATS", "te ver: " + why(c, at) + " | " + clipInfo(c, at));
                     return Status.fail("De plek voor de " + name + " is te ver.");
                 }
@@ -3489,23 +3489,30 @@ final class Skills {
     }
     /** Doet main; mislukt die, dan eerst opruimen (cleanup) en daarna toch de fout van main teruggeven. */
     static final class OnFail implements Task {
-        final Task main; final java.util.function.Supplier<Task> cleanup; private Task clean; private Status failed;
+        final Task main; final java.util.function.Supplier<Task> cleanup; private Task clean; private Status failed; private boolean cleaned;
         OnFail(Task main, java.util.function.Supplier<Task> cleanup) { this.main = main; this.cleanup = cleanup; }
         public String titel() { return clean != null ? clean.titel() : main.titel(); }
         public void reset() { if (clean != null) clean.reset(); else main.reset(); }
         @Override public boolean unstick(String why) { return clean == null && main.unstick(why); }
         @Override public int gained(Minecraft c) { return clean == null ? main.gained(c) : -1; }
         public Status tick(Minecraft c, Hands h) {
+            // Na een volle tas is de tas nu geleegd en de shulker terug in zijn kist: deze reeks kan niet verder, dus mislukt en opnieuw plannen
+            // (29-12: hij bleef voor altijd "Inventaris vol" melden, ook met plek in de tas, en vloog 10 uur heen en weer).
+            if (cleaned) return failed.state() == State.OPSLAG_NODIG ? Status.fail(failed.info()) : failed;
             if (clean == null) {
                 var s = main.tick(c, h);
                 // Ook "inventaris vol" (OPSLAG_NODIG) en andere afbrekers: gezien dat hij met jouw shulker naar de farm vloog.
                 if (s.state() == State.BEZIG || s.state() == State.KLAAR) return s;
-                failed = s; Walk.stop(c, h); Hands.closeScreen(c); clean = cleanup.get();
+                var back = cleanup.get();
+                // Vol voordat er iets gepakt was: niets op te ruimen, na het legen gaat deze stap gewoon verder.
+                if (s.state() == State.OPSLAG_NODIG && back instanceof Wait) return s;
+                failed = s; Walk.stop(c, h); Hands.closeScreen(c); clean = back;
                 Log.d("SHULKER", "mislukt (" + s.info() + "), shulker terug in de kist");
                 return Status.BUSY;
             }
             var s = clean.tick(c, h);
-            return s.state() == State.BEZIG ? s : failed;
+            if (s.state() == State.BEZIG) return s;
+            cleaned = true; return failed;
         }
     }
     /** Een neergezette shulker oppakken: breken, en dan echt wachten (en erheen lopen) tot hij in mijn inventaris zit.

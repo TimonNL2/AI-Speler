@@ -2,7 +2,9 @@
 
 Het bovenste bericht is het meest recente.
 
-## In de maak (nog geen versie)
+## 2026-12-29, 0.15.65.163
+
+- Veranderd: Skills.OnFail (bleef na OPSLAG_NODIG voor altijd vol melden), Brain.storage (vals alarm bij 3+ vrije vakken), Brain.emptyShulkers, Brain.stashTask (plek na het halen), PlaceAt (farSteps), tas in de log. Gezien op .162: van 05:58 tot 16:35 dezelfde ronde van 83 s op de comparator, 469x "tas is vol", 134x "te ver". De tas zelf stond niet in de log; dat er plek was is afgeleid uit de code en uit "alles is gereedschap".
 
 - Veranderd: Squids (depth, airNeeded: hoe dieper hoe eerder omhoog; doel hooguit 12 diep; onder een rand meteen terug naar open water), Brain (toetsen los voor het omhoog zwemmen). Aanleiding: lucht tot 50-55 op .144/.145. Dat een vastgehouden toets hem onder hield is afgeleid uit de code, niet gezien.
 - Veranderd: Gather.makeDouble (tweede kist met dezelfde kant naar voren, via PlaceAt.facing), Gather.unskipText met AiSpeler ("zet X weer aan" zonder taalmodel en zonder lopende lijst).
