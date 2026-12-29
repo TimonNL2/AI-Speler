@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.164
+
+- De grote smelter werd na een geslaagde lading twee uur overgeslagen, omdat de paar extra items die erin bleven telden als stilstand. Dat telt niet meer mee. Voor hij de smelter stil noemt, kijkt hij eerst in de uitvoerkist, en dat oordeel geldt nog 30 minuten.
+- Heeft hij zelfgemaakt armor in zijn tas dat beter is dan wat hij draagt, dan wisselt hij het zelf. Eerst trok hij alleen iets aan in een leeg vak, dus zijn netherite bleef in de tas terwijl hij diamond droeg.
+
 ## 0.15.65.163
 
 - Hij bleef eindeloos heen en weer vliegen met "Mijn tas is vol", ook als er plek was (29-12: 10 uur op de comparator). Die stap wordt nu na het legen van de tas opnieuw gepland, en "vol" met 3 of meer vrije vakken stuurt hem niet meer naar huis.

@@ -1420,6 +1420,8 @@ public class Tests {
         { var up = Skills.steep(.5, 1.62, .5, .5, 5.1, .5, 0, 0, 37); var side = Skills.steep(.9, 1.62, .5, 1.1, 5.1, .5, 1, 0, 37); ok(up[0] == 37 && up[1] == -90 && Math.abs(side[0] + 90) < .01 && side[1] < -85 && side[1] > -90, "mikken op een ore bijna recht boven mij: " + side[0] + " " + side[1]); }
         ok(new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("verzamel 20 clay_ball")) && new Plan.Maak("clay_ball", 20).equals(Plan.quickCollect("haal 20 clay")) && new Plan.Maak("oak_log", 32).equals(Plan.quickCollect("hak 32 oak logs")) && Plan.quickCollect("haal 3 chests") == null && Plan.quickCollect("verzamel de materialen") == null, "verzamel 20 clay_ball: zelf halen, niet alleen erheen");
         ok("gray concrete".equals(Gather.unskipText("zet gray concrete weer aan")) && "stone".equals(Gather.unskipText("sla stone niet meer over.")) && Gather.unskipText("sla stone over") == null, "Item weer aanzetten zonder taalmodel");
+        ok(Gear.armorTier("minecraft:netherite_boots") > Gear.armorTier("minecraft:diamond_boots") && Gear.armorTier("minecraft:elytra") < 0 && Gear.armorTier("minecraft:netherite_sword") < 0, "Armor op waarde");
+        ok(Gear.betterArmor(6, 4, 5, 4) && !Gear.betterArmor(5, 4, 5, 4) && !Gear.betterArmor(6, 0, 5, 4) && !Gear.betterArmor(6, 4, -1, 0), "Alleen beter armor wisselen, elytra blijft aan");
         ok(Brain.falseAlarm(5) && !Brain.falseAlarm(2) && !Brain.falseAlarm(0), "Vol gemeld met plek in de tas is vals alarm");
         {
             // 29-12: na een volle tas bleef OnFail voor altijd "vol" melden.

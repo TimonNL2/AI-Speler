@@ -491,8 +491,8 @@ final class Stations {
             loadSlow();
             // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).
             long now = System.currentTimeMillis(); String pre = m.out() + "|";
-            for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 120 * 60_000L) { Log.d("SMELTER", "smelter " + m.out().toShortString() + " overgeslagen: stil gezien om " + java.time.Instant.ofEpochMilli(e.getValue()) + " (" + e.getKey() + "); '@ai smelter aan' wist dat"); return true; }
-            return false; } // 2 uur: hij staat dan echt stil (gezien 25-12: na een uur weer 200 s wachten)
+            for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 30 * 60_000L) { Log.d("SMELTER", "smelter " + m.out().toShortString() + " overgeslagen: stil gezien om " + java.time.Instant.ofEpochMilli(e.getValue()) + " (" + e.getKey() + "); '@ai smelter aan' wist dat"); return true; }
+            return false; } // 30 minuten: een vals oordeel kost dan niet de hele avond (29-12)
         private long lastGain; private int flushes;
         /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
         static volatile java.util.function.BiFunction<net.minecraft.core.BlockPos, String, Skills.Task> clearOut;
@@ -525,7 +525,7 @@ final class Stations {
         int want() { return want; }
         /** Alleen ophalen wat ik er eerder in deed. */
         static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
-        private boolean collecting, stalled; private int putTotal;
+        private boolean collecting, stalled, probed; private int putTotal, probeGot; private Skills.Task probe;
         /** De smelter bewaakt zelf hoe lang het duurt (en gaat na 150 s naar een furnace): meekijken blijft er dan af. */
         private static volatile long activeT;
         static boolean active() { return System.currentTimeMillis() - activeT < 2000; }
@@ -538,6 +538,7 @@ final class Stations {
             int before = got;
             got = Math.max(0, Skills.count(c, Skills.item(out)) - start);
             if (got > before) { int dlt = got - before; PENDING.computeIfPresent(m.out(), (k, v) -> v[0] - dlt <= 0 ? null : new long[] { v[0] - dlt, v[1] }); }
+            if (probe != null) { var s = probe.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s; probe = null; return Skills.Status.BUSY; }
             if (!checked) {
                 checked = true;
                 // Uitvoerkist bijna vol met iets anders (timon: zat vol met stone): eerst leeghalen en wegleggen.
@@ -550,7 +551,15 @@ final class Stations {
                 // Een paar stuks over (de marge van een vorige stap, of al uit de uitvoer gepakt): geen stilstand (gezien 25-12: "2x
                 // zonder uitvoer" waren de 2 extra logs van de lanterns, en dan ging hij voor niets een eigen oven maken).
                 if (p != null && p[0] <= 32 && System.currentTimeMillis() - p[1] > 150_000L) { PENDING.remove(m.out()); p = null; }
-                if (p != null && System.currentTimeMillis() - p[1] > 150_000L) {
+                // Eerst in de uitvoerkist kijken: ligt mijn resultaat daar gewoon klaar, dan doet de smelter het.
+                if (p != null && sub == null && System.currentTimeMillis() - p[1] > 150_000L && !probed) {
+                    probed = true; checked = false; probeGot = Skills.count(c, Skills.item(out));
+                    Log.d("SMELTER", p[0] + "x van eerder in de smelter: eerst in de uitvoerkist kijken");
+                    probe = new Skills.Optional(new Skills.Chest(m.out(), true, Skills.item(out), (int) Math.min(p[0], want), "Kijken wat er klaar is in de smelter"), "Uitvoer bekijken");
+                    return Skills.Status.BUSY;
+                }
+                if (probed && p != null && Skills.count(c, Skills.item(out)) > probeGot) { Log.d("SMELTER", "er lag resultaat klaar: de smelter werkt"); PENDING.remove(m.out()); p = null; }
+                if (probed && p != null && System.currentTimeMillis() - p[1] > 150_000L) {
                     Log.d("SMELTER", "er zit al " + (System.currentTimeMillis() - p[1]) / 1000 + " s " + p[0] + "x in de smelter zonder uitvoer: hij staat stil, de rest doe ik in een gewone oven");
                     markSlow(m, in); PENDING.remove(m.out());
                     // Eerst mijn invoer terug uit de invoerkist (gezien 25-12: 115 sand bleef erin, de oven kreeg een portie van 7).
@@ -590,7 +599,8 @@ final class Stations {
                 }
                 return Skills.Status.BUSY;
             }
-            if (got >= want) { Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
+            // Alles binnen: wat er nu nog in zit is mijn marge, geen stilstand (29-12: 39 cobblestone over van 449, smelter 2 uur overgeslagen).
+            if (got >= want) { PENDING.remove(m.out()); Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
             int inInv = Skills.count(c, Skills.item(in));
             if (!put) {
                 // Eerste keer: wat nodig is plus de marge erin (wat ik heb).

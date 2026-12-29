@@ -838,6 +838,14 @@ public final class Brain {
         }
         if (!fleeing && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
 
+        // Mijn eigen netherite in de tas terwijl ik diamond draag: aantrekken, zodra het even rustig is.
+        if (!fleeing && !luring && extra.isEmpty() && !(task instanceof GearSet) && c.gui.screen() == null && p.onGround() && !p.isOnFire() && !p.isInLava() && !p.isInWater()
+            && System.currentTimeMillis() - wearT > 60_000 && Skills.free(c) > 0 && Skills.threats(c, 16).isEmpty()) {
+            wearT = System.currentTimeMillis();
+            var up = Gear.upgrade(c, s -> true);
+            if (!up.isEmpty()) { Log.d("GEAR", "beter armor in de tas: " + Owned.text(up)); wearT += 9 * 60_000; hands.releaseAll(c); if (task != null) task.reset(); extra.push(new Skills.Optional(new Gear.Wear(), "Armor aantrekken")); return; }
+        }
+
         // In brand (niet in lava): weg van het vuur en daarna gewoon door, niet meteen alles stoppen (gezien op Stonehaven:
         // de hele opdracht stopte zonder levensverlies). Duurt het langer dan 10 s of zakken de levens, dan toch de noodstop.
         if (p.isOnFire() && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)) {
@@ -1284,6 +1292,7 @@ public final class Brain {
     }
     private int tossN; private long tossT;
     private java.util.ArrayDeque<Long> dives;
+    private long wearT;
     private int falseFull; private long falseFullT;
     /** Wat er in de tas zit, voor de log: bij een volle tas was dat achteraf niet te zien (29-12). */
     private static String bag(Minecraft c) {

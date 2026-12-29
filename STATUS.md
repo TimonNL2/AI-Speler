@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-29, 0.15.65.164
+
+- Veranderd: Stations.MachineSmelt (PENDING weg bij klaar, eerst uitvoer bekijken, SLOW 30 minuten), Gear.Wear en Gear.upgrade (beter eigen armor wisselen), Brain (wearT). Gezien op .163: 410/408 stone in 74 s, daarna "39x zonder uitvoer: hij staat stil" en alles in een losse furnace; netherite chestplate, leggings en boots in de tas, diamond aan.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-29, 0.15.65.163
 
 - Veranderd: Skills.OnFail (bleef na OPSLAG_NODIG voor altijd vol melden), Brain.storage (vals alarm bij 3+ vrije vakken), Brain.emptyShulkers, Brain.stashTask (plek na het halen), PlaceAt (farSteps), tas in de log. Gezien op .162: van 05:58 tot 16:35 dezelfde ronde van 83 s op de comparator, 469x "tas is vol", 134x "te ver". De tas zelf stond niet in de log; dat er plek was is afgeleid uit de code en uit "alles is gereedschap".

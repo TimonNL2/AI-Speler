@@ -985,8 +985,27 @@ final class Gear implements Skills.Task {
             || i.endsWith(":rotten_flesh") || i.endsWith(":cobbled_deepslate") || i.endsWith("tropical_fish") || i.endsWith("pufferfish");
     }
     /** Armor aantrekken: inventaris open, shift-klik op elk stuk. */
+    /** Hoe goed is dit armor-stuk, of -1 als het geen gewoon armor is (elytra, hoofden). */
+    static int armorTier(String id) {
+        if (!id.matches("minecraft:\\w+_(helmet|chestplate|leggings|boots)")) return -1;
+        return id.contains("netherite") ? 6 : id.contains("diamond") ? 5 : id.contains("iron") ? 4 : id.contains("copper") || id.contains("chainmail") ? 3 : 2;
+    }
+    /** Beter dan wat ik aan heb: van beter materiaal en niet minder Protection. */
+    static boolean betterArmor(int tier, int prot, int wornTier, int wornProt) { return wornTier >= 0 && tier > wornTier && prot >= wornProt; }
+    /** Mijn eigen armor in de tas dat beter is dan wat ik draag (29-12: hij liep dagen in diamond met drie netherite stukken in zijn tas,
+     * omdat aantrekken alleen in een leeg vak kon). Alleen wat ik zelf maakte: gear voor een kist of van timon trek ik niet aan. */
+    static ItemStack upgrade(Minecraft c, java.util.function.Predicate<ItemStack> what) {
+        for (var s : c.player.getInventory().getNonEquipmentItems()) {
+            if (s.isEmpty() || armorTier(Workbench.id(s)) < 0 || !what.test(s)) continue;
+            var eq = c.player.getEquipmentSlotForItem(s); if (!eq.isArmor()) continue;
+            var on = c.player.getItemBySlot(eq); if (on.isEmpty()) continue;
+            String prot = "minecraft:protection";
+            if (betterArmor(armorTier(Workbench.id(s)), Stations.level(s, prot), armorTier(Workbench.id(on)), Stations.level(on, prot)) && Owned.ownTool(s) && Stations.level(on, "minecraft:binding_curse") == 0) return s;
+        }
+        return ItemStack.EMPTY;
+    }
     static final class Wear implements Skills.Task {
-        int t;
+        int t; private int swaps;
         /** Alleen deze stukken aantrekken. */
         java.util.function.Predicate<ItemStack> what = s -> true;
         public String titel() { return "Gear aantrekken"; }
@@ -999,14 +1018,28 @@ final class Gear implements Skills.Task {
                 var eq = s.isEmpty() || !what.test(s) ? null : p.getEquipmentSlotForItem(s);
                 if (eq != null && eq.isArmor() && p.getItemBySlot(eq).isEmpty()) need = true;
             }
+            // Iets beters in de tas dan ik draag: het oude eerst uit (dat kan alleen met een leeg vak).
+            var up = swaps < 8 && Skills.free(c) > 0 ? upgrade(c, what) : ItemStack.EMPTY;
+            if (!up.isEmpty()) need = true;
             if (!need) { if (screen != null) Hands.closeScreen(c); return Skills.Status.done("Gear aangetrokken."); }
             if (!(screen instanceof InventoryScreen inv)) { if (screen != null) Hands.closeScreen(c); else if (t % 10 == 1) h.tap(c, Hands.Key.INVENTARIS); return Skills.Status.BUSY; }
             if (t % 4 != 0) return Skills.Status.BUSY;
+            // Het beste stuk voor een leeg vak, niet het eerste (anders ging het oude diamond stuk er weer in).
+            net.minecraft.world.inventory.Slot best = null; int bt = Integer.MIN_VALUE;
             for (var sl : inv.getMenu().slots) {
                 var s = sl.getItem();
                 if (sl.container != p.getInventory() || s.isEmpty() || sl.getContainerSlot() >= 36 || !what.test(s)) continue;
                 var eq = p.getEquipmentSlotForItem(s);
-                if (eq.isArmor() && p.getItemBySlot(eq).isEmpty()) { Hands.click(c, sl, true); return Skills.Status.BUSY; }
+                if (!eq.isArmor() || !p.getItemBySlot(eq).isEmpty()) continue;
+                int v = armorTier(Workbench.id(s)) * 10 + Stations.level(s, "minecraft:protection") + (armorTier(Workbench.id(s)) == 6 && Owned.ownTool(s) ? 5 : 0);
+                if (v > bt) { bt = v; best = sl; }
+            }
+            if (best != null) { Log.d("GEAR", "aantrekken: " + Owned.text(best.getItem())); Hands.click(c, best, true); return Skills.Status.BUSY; }
+            if (!up.isEmpty()) {
+                var on = p.getItemBySlot(p.getEquipmentSlotForItem(up));
+                for (var sl : inv.getMenu().slots) if (sl.container == p.getInventory() && sl.getContainerSlot() >= 36 && sl.getItem() == on) {
+                    swaps++; Log.d("GEAR", "uittrekken: " + Owned.text(on) + ", want ik heb " + Owned.text(up)); Hands.click(c, sl, true); return Skills.Status.BUSY;
+                }
             }
             return Skills.Status.BUSY;
         }
