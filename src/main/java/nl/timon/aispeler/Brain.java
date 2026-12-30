@@ -652,6 +652,7 @@ public final class Brain {
             boolean hiss = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             Skills.Task next = null; String why = "";
             if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && Skills.Flee.again(hiss) && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
+                && (hiss || !near.isEmpty() || p.getHealth() > 6 || Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20) // zonder mobs en eten helpt vluchten niet (30-12: elke 35 s opnieuw)
                 && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20)) { next = new Skills.Flee(); why = "weg van de mobs"; } // < 8: ook binnen (27-12: 2,7 levens tussen de guardians van de xp farm)
             else if (!flee && !lure) {
                 var cr = dim.equals("minecraft:overworld") && !p.isUnderWater() && !DigOut.deep(c) && Skills.Fly.canFly(c) && now - Creepers.Away.ended > 5000 && !mobFarm(p) ? Creepers.danger(c) : null;

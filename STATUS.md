@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, na .168 (nog zonder nieuw versienummer, komt in de volgende versie mee)
+
+- In het spel gezien op .168: met 1,6 levens uit de nether naar huis gevlogen, gegeten en hersteld, alle gear nog. Stone farm b loopt weer.
+- Veranderd: Brain (wacht zonder opdracht): bij weinig levens niet steeds opnieuw vluchten als er geen mobs zijn en eten niet kan.
+- Getest: Build.java (794 controles). Niet getest in het spel.
+- Open: "Ik ken er 0 lege" shulkers terwijl er eerder 124 in het geheugen stonden; oorzaak wordt opgezocht.
+
 ## 2026-12-30, 0.15.65.168
 
 - Veranderd: Gevaar (nieuw, aispeler/gevaar.txt), Muur.extra en Muur.kruist tellen die plekken mee, Brain (melden bij schade, vluchten alleen met mobs in de buurt).
