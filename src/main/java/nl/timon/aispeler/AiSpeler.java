@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.175";
+    static final String VERSION = "0.15.65.176";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1216,7 +1216,7 @@ public final class AiSpeler implements ClientModInitializer {
                 return true;
             }
             var brk = java.util.regex.Pattern.compile("(?i)^\\s*(?:breek|sloop|mijn)\\s+(?:het\\s+|dat\\s+|de\\s+)?(?:blok\\s+|shulker\\s+|cobweb\\s+)?(?:(?:op|bij)\\s+)?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\s*$").matcher(text);
-            if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("trek (?:je |jouw |de )?(?:armor|gear|harnas|uitrusting)(?: weer)? aan")) {
+            if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("trek (?:je |jouw |de )?(?:armor|gear|harnas|uitrusting)(?: weer)? aan|(?:je |jouw |de )?(?:armor|gear|harnas|uitrusting)(?: weer)? aan(?:trekken|doen)")) {
                 start(c, new Plan(List.of(new Plan.Aantrekken()), "", null)); return true;
             }
             // "haal je spullen op": naar de plek waar ik het laatst doodging (die onthoudt het spel zelf).

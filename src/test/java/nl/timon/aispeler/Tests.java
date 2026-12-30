@@ -1706,6 +1706,11 @@ public class Tests {
         ok(Skills.Replan.chest("Bij die kist is lava of vuur; ik pak het ergens anders.") && Skills.Replan.chest("Ik kan niet bij de kist komen, hij is niet te bereiken.")
             && !Skills.Replan.chest("Om 2x iron_pickaxe te craften mis ik 5x iron_ingot, en ik ken geen kist waar dat in zit.") && !Skills.Replan.chest(null), "andere kist als deze niet kan");
         owned();
+        ok(Schuil.moet(14, 1) && Schuil.moet(5, 4) && !Schuil.moet(15, 4) && !Schuil.moet(5, 0), "schuilen voor phantoms onder de 14 levens");
+        ok(Schuil.klaar(19, true, 0) && !Schuil.klaar(12, true, 9999) && !Schuil.klaar(12, false, 100) && Schuil.klaar(12, false, 601), "pas onder het dak weg als ik weer heel ben, of zonder eten als ze weg zijn");
+        ok(Schuil.deksel("minecraft:dirt", false) && !Schuil.deksel("minecraft:cobblestone", false) && Schuil.deksel("minecraft:cobblestone", true), "een deksel dat ik er zelf weer af krijg");
+        ok(Brain.foodCost(20, 2) > Brain.foodCost(100, 64) && Brain.foodCost(20, 2) < Brain.foodCost(300, 64), "liever een kist met genoeg eten");
+        ok(Raap.waarde("minecraft:netherite_boots") < Raap.waarde("minecraft:white_shulker_box") && Raap.waarde("minecraft:bow") < Raap.waarde("minecraft:basalt"), "na doodgaan eerst mijn gear oprapen");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }
 }

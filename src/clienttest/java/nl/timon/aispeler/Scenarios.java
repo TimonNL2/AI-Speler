@@ -25,8 +25,43 @@ final class Scenarios {
         if (only.contains("verdwaald")) lost(ctx, sp);
         if (only.contains("buckets")) fullBuckets(ctx, sp);
         if (only.contains("ingesloten")) walledIn(ctx, sp);
+        if (only.contains("phantoms")) phantoms(ctx, sp, 2200, true);
+        if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
+        if (only.contains("spullen")) lostGear(ctx, sp);
     }
 
+    /** 's Nachts vliegend aangevallen door phantoms met weinig levens en eten (30-12: dood in volle netherite). */
+    static void phantoms(ClientGameTestContext ctx, TestServerContext sp, int X, boolean dak) {
+        String me = player(ctx), hoe = dak ? "met een dak" : "zonder dak"; area(ctx, sp, X, 0, 60); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me);
+        if (dak) cmd(sp, "fill " + (X + 17) + " -57 -3 " + (X + 23) + " -57 3 stone");
+        else cmd(sp, "fill " + (X - 24) + " -60 -24 " + (X + 24) + " -55 24 dirt"); // dik genoeg voor een gat
+        for (var a : new String[][] { { "head", "helmet" }, { "chest", "chestplate" }, { "legs", "leggings" }, { "feet", "boots" } }) cmd(sp, "item replace entity " + me + " armor." + a[0] + " with iron_" + a[1]);
+        cmd(sp, "give " + me + " iron_sword"); cmd(sp, "give " + me + " cooked_beef 16"); cmd(sp, "give " + me + " cobblestone 32");
+        cmd(sp, "difficulty normal"); cmd(sp, "time set midnight"); tp(ctx, sp, X + .5, dak ? -60 : -54, .5);
+        cmd(sp, "effect give " + me + " hunger 6 200 true"); ctx.waitTicks(130); cmd(sp, "effect clear " + me);
+        say(ctx, "@ai ga naar " + X + (dak ? " -60 -200" : " -54 -20")); ctx.waitTicks(40);
+        cmd(sp, "damage " + me + " 14 generic");
+        for (int k = 0; k < 4; k++) cmd(sp, "execute at " + me + " run summon phantom ~" + (k * 3 - 5) + " ~12 ~6 {PersistenceRequired:1b}");
+        boolean dood = false; float laagst = 20; int t = 0;
+        for (; t < 20 * 100; t += 10) {
+            ctx.waitTicks(10); float hp = ctx.computeOnClient(c -> c.player.getHealth()); laagst = Math.min(laagst, hp); if (hp <= 0) { dood = true; break; }
+            if (t % 300 == 0) { log("phantoms " + hoe + " na " + t / 20 + " s: hp " + hp + ", eten " + ctx.computeOnClient(c -> c.player.getFoodData().getFoodLevel()) + ", plek " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); }
+            if (t > 200 && hp >= 19) break;
+        }
+        if (!dak) { cmd(sp, "kill @e[type=phantom]"); ctx.waitTicks(200); check(ctx.computeOnClient(c -> c.player.getZ() < -5), "weer uit het gat en onderweg: " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); }
+        ctx.takeScreenshot("phantoms-" + (dak ? "dak" : "gat")); check(!dood && t < 20 * 100, "phantoms " + hoe + ": " + (dood ? "dood" : "hersteld") + " na " + t / 20 + " s, laagste hp " + laagst);
+        cmd(sp, "kill @e[type=phantom]"); cmd(sp, "difficulty peaceful"); cmd(sp, "time set day"); say(ctx, "@ai stop"); ctx.waitTicks(100);
+    }
+    /** Dood in de lucht: de spullen liggen 30 blokken lager op de grond. */
+    static void lostGear(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 3000; String me = player(ctx); area(ctx, sp, X, 0, 60); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me); cmd(sp, "setworldspawn " + X + " -60 30"); cmd(sp, "spawnpoint " + me + " " + X + " -60 30");
+        cmd(sp, "gamemode survival " + me); for (String g : List.of("netherite_chestplate", "netherite_boots", "netherite_axe", "bow", "white_shulker_box", "basalt 64", "spruce_log 64")) cmd(sp, "give " + me + " " + g);
+        cmd(sp, "setblock " + X + " -29 -20 stone"); tp(ctx, sp, X + .5, -28, -19.5); ctx.waitTicks(40);
+        log("dood op " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); cmd(sp, "setblock " + X + " -29 -20 air"); cmd(sp, "kill " + me);
+        boolean ok = true; try { ctx.waitFor(c -> c.player != null && c.player.isAlive() && inHand(c) >= 7, 20 * 75); } catch (AssertionError e) { ok = false; }
+        check(ok, "spullen na doodgaan terug: " + ctx.computeOnClient(Scenarios::inHand) + " van 7 soorten"); say(ctx, "@ai stop"); ctx.waitTicks(40);
+    }
+    static int inHand(net.minecraft.client.Minecraft c) { var s = new HashSet<String>(); for (int i = 0; i < 41; i++) { var st = c.player.getInventory().getItem(i); if (!st.isEmpty()) s.add(Workbench.id(st)); } return s.size(); }
     /** Eén gevulde shulker is niet te bereiken (30-12: vast bij nr. 372, daarna bleven er 26 staan en telde hij die als kwijt). */
     static void walledIn(ClientGameTestContext ctx, TestServerContext sp) {
         int X = 1800; area(ctx, sp, X, 0, 40); clear(sp, X - 30, -30, X + 30, 30); String me = player(ctx); cmd(sp, "clear " + me);

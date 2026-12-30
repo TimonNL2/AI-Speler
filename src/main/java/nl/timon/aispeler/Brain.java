@@ -653,7 +653,8 @@ public final class Brain {
             var near = Skills.threats(c, 10);
             boolean hiss = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             Skills.Task next = null; String why = "";
-            if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && Skills.Flee.again(hiss) && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
+            if (!flee && !p.isUnderWater() && Skills.Flee.again(false) && Schuil.moet(c)) { next = new Skills.Flee(); why = "schuilen voor phantoms"; }
+            else if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && Skills.Flee.again(hiss) && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
                 && (hiss || !near.isEmpty() || p.getHealth() > 6 || Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20) // zonder mobs en eten helpt vluchten niet (30-12: elke 35 s opnieuw)
                 && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20)) { next = new Skills.Flee(); why = "weg van de mobs"; } // < 8: ook binnen (27-12: 2,7 levens tussen de guardians van de xp farm)
             else if (!flee && !lure) {
@@ -837,7 +838,7 @@ public final class Brain {
         }
         if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && (!p.isOnFire() || onlyBurning(c)) && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
-            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (creeper || !near.isEmpty() || p.getHealth() > 6) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+            if (Skills.Flee.again(creeper) && Schuil.moet(c) || Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (creeper || !near.isEmpty() || p.getHealth() > 6) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
@@ -950,13 +951,7 @@ public final class Brain {
             else if (memory != null && System.currentTimeMillis() - foodFetch > 120_000) {
                 // Geen eten bij me: uit de dichtstbijzijnde kist die ik ken met eten erin.
                 foodFetch = System.currentTimeMillis();
-                Memory.Chest best = null; double bd = 1e18; var me = p.blockPosition();
-                for (var ch : memory.chests()) {
-                    if (!ch.dim().equals(dim) || !memory.mayTake(ch)) continue;
-                    boolean has = ch.items().entrySet().stream().anyMatch(e -> e.getValue() > 0 && Skills.foodId(e.getKey()));
-                    double d = me.distSqr(new BlockPos(ch.x(), ch.y(), ch.z()));
-                    if (has && d < bd && d < 300 * 300) { bd = d; best = ch; }
-                }
+                var best = foodChest(c, food <= 10 ? 1500 : 300); // ver van huis zonder eten: wel terug, anders genees ik niet meer (30-12)
                 if (best != null) {
                     Log.d("ETEN", "honger en geen eten bij me: eten halen uit de kist bij " + best.x() + " " + best.y() + " " + best.z());
                     extra.push(new Skills.Chest(new BlockPos(best.x(), best.y(), best.z()), true, Skills::food, 32, "Eten ophalen"));
@@ -1306,13 +1301,17 @@ public final class Brain {
     private java.util.ArrayDeque<Long> dives;
     private int rescues, gevaarNo; private long rescueAt;
     /** De dichtstbijzijnde kist met eten in deze wereld waar ik uit mag pakken, of null. */
+    /** Een kist met maar een paar stuks eten telt als 150 blokken verder (30-12: twee carrots gepakt met 5 levens). */
+    static double foodCost(double dist, int n) { return n < 16 ? dist + 150 : dist; }
     private Memory.Chest foodChest(Minecraft c, double max) {
         if (memory == null) return null;
-        String here = c.level.dimension().identifier().toString(); Memory.Chest best = null; double bd = max * max; var me = c.player.blockPosition();
+        String here = c.level.dimension().identifier().toString(); Memory.Chest best = null; double bd = 1e18; var me = c.player.blockPosition();
         for (var ch : memory.chests()) {
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
             if (!ch.dim().equals(here) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(q) || ch.items().entrySet().stream().noneMatch(e -> e.getValue() > 0 && Skills.foodId(e.getKey()))) continue;
-            double d = me.distSqr(q); if (d < bd) { bd = d; best = ch; }
+            int n = ch.items().entrySet().stream().filter(e -> Skills.foodId(e.getKey())).mapToInt(Map.Entry::getValue).sum();
+            double d = Math.sqrt(me.distSqr(q)); if (d > max) continue;
+            d = foodCost(d, n); if (d < bd) { bd = d; best = ch; }
         }
         return best;
     }
@@ -2793,10 +2792,9 @@ public final class Brain {
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.TestOpruimen o -> tidyTests(c);
             case Plan.Terughalen t -> { var at = new BlockPos(t.plek().x(), t.plek().y(), t.plek().z());
-                var steps = new ArrayList<Skills.Task>(); steps.add(Skills.travel(c, at.above(2), "naar mijn spullen"));
-                // In water drijven ze weg: rondom en op een paar hoogtes oprapen.
-                for (var q : List.of(at, at.above(), at.below(), at.above(3), at.offset(4, 0, 0), at.offset(-4, 0, 0), at.offset(0, 0, 4), at.offset(0, 0, -4), at.above(6)))
-                    steps.add(new Skills.Optional(new Skills.PickUp(q), "Spullen oprapen"));
+                // Ze vallen: niet zoeken waar ik doodging maar op de grond eronder (30-12: 30 blokken te hoog gezocht, 5 minuten later waren ze weg).
+                var steps = new ArrayList<Skills.Task>(); steps.add(new Skills.Optional(Skills.travel(c, Raap.onder(c, at).above(), "naar mijn spullen"), "Naar mijn spullen"));
+                steps.add(new Raap(at));
                 steps.add(new Skills.Optional(new Gear.Wear(), "Armor aantrekken")); // daarna meteen weer aan (27-12: het model maakte "druk op 1, 2, 3, 4")
                 yield new Skills.Seq(steps); }
             case Plan.Aantrekken a -> new Gear.Wear();

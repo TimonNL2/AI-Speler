@@ -1880,7 +1880,7 @@ final class Skills {
 
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
-        private int ticks, startFood = -1, dodge; private ToHotbar fetch;
+        private int ticks, startFood = -1, dodge, aimT; private ToHotbar fetch; private Vec3 aim;
         /** Wanneer eten het laatst mislukte: dan even niet opnieuw (behalve bij echte honger). */
         static volatile long failT;
         public String titel() { return "Eten"; }
@@ -1890,7 +1890,7 @@ final class Skills {
             String id = World.id(st);
             return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron|redstone_ore|sweet_berry|cave_vines|flower_pot|jukebox|campfire|candle|beehive|bee_nest|bookshelf|decorated_pot|sign|jigsaw|command|structure).*");
         }
-        public void reset() { ticks = 0; fetch = null; }
+        public void reset() { ticks = 0; fetch = null; aim = null; }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
             if (startFood < 0) startFood = p.getFoodData().getFoodLevel();
@@ -1911,15 +1911,21 @@ final class Skills {
                 var e = p.getEyePosition(); var v = p.getLookAngle(); look(c, e.add(-v.x * 3, ++dodge % 80 < 40 ? 4 : -4, -v.z * 3), 4);
                 return Status.BUSY;
             }
+            // Het wegkijken afmaken: eerder was dat één klein stukje per 15 tikken, dus keek hij nog steeds naar hetzelfde blok (30-12: eten in de
+            // hand, 6 seconden gebruiktoets, niets gegeten, dood).
+            if (aim != null) {
+                if (p.isUsingItem() || look(c, p.getEyePosition().add(aim), 6) || ++aimT > 15) aim = null;
+                else { h.hold(c, Hands.Key.GEBRUIK, false); ticks++; return Status.BUSY; }
+            }
             h.hold(c, Hands.Key.GEBRUIK, true);
             // Rechtsklik ingedrukt maar hij eet niet (het blok in het richtkruis vangt de klik, gezien 25-12: redstone ore in een gang,
             // 40 keer "Eten lukte niet"): eerst recht naar de vloer kijken, dan naar het plafond, dan de lucht in de gang.
             if (ticks > 10 && !p.isUsingItem() && ticks % 15 == 0) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
-                var e = p.getEyePosition(); var v = p.getLookAngle(); int k = ticks / 15 % 3;
-                look(c, k == 1 ? e.add(v.x * .1, -3, v.z * .1) : k == 2 ? e.add(v.x * .1, 3, v.z * .1) : e.add(-v.x * 3, 0, -v.z * 3), 4);
+                var v = p.getLookAngle(); int k = ticks / 15 % 3;
+                aim = k == 1 ? new Vec3(v.x * .1, 3, v.z * .1) : k == 2 ? new Vec3(-v.x * 3, 1, -v.z * 3) : new Vec3(v.x * .1, -3, v.z * .1); aimT = 0;
             }
-            if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 120) {
+            if (p.getFoodData().getFoodLevel() > startFood || ++ticks > 160) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
                 if (p.getFoodData().getFoodLevel() <= startFood) failT = System.currentTimeMillis();
                 return p.getFoodData().getFoodLevel() > startFood ? Status.done("Gegeten.") : Status.fail("Eten lukte niet.");
@@ -3738,6 +3744,8 @@ final class Skills {
     /** Mobs die mij vanzelf aanvallen zodra ze mij zien. Een zombie heft zijn armen maar af en toe, dus alleen daarop letten was te
      * weinig (gezien 25-12: klaar met vechten terwijl de zombies er nog stonden, van 19 naar 7 levens). */
     static boolean hostile(net.minecraft.world.entity.player.Player p, net.minecraft.world.entity.Entity e) {
+        // Een phantom is geen Monster (30-12: die telde pas mee als hij al geraakt had).
+        if (e instanceof net.minecraft.world.entity.monster.Phantom ph) return ph.isAlive() && !ph.hasCustomName() && p.hasLineOfSight(ph);
         return e instanceof net.minecraft.world.entity.monster.Monster m && m.isAlive() && !m.hasCustomName() && !(e instanceof net.minecraft.world.entity.NeutralMob) && p.hasLineOfSight(m);
     }
     static List<LivingEntity> threats(Minecraft c, double r) {
@@ -3755,7 +3763,7 @@ final class Skills {
         /** Mag ik (weer) vluchten? Na een vlucht 5 s niet, na een mislukte 25 s niet: dan is vechten beter dan heen en weer. Een sissende creeper gaat altijd voor. */
         static boolean again(boolean creeper) { long now = System.currentTimeMillis(); return now - ended > 5000 && (creeper || now > stuckT); }
         public String titel() { return "Weg van de mobs, eerst weer levens"; }
-        public String doing() { return high ? "wacht op levens" : "omhoog"; }
+        public String doing() { return schuil != null ? schuil.doing() : high ? "wacht op levens" : "omhoog"; }
         public void reset() { up = null; eat = null; }
         /** Genoeg hersteld? Pas als ik bijna heel ben: bij 16 levens stond hij meteen weer tussen dezelfde mobs (25-12: 2,5 min heen en weer).
          * Kan ik niet genezen (geen eten), dan na een halve minuut. */
@@ -3770,8 +3778,12 @@ final class Skills {
             double d = Math.hypot(x, z); if (d < .1) { x = 1; z = 0; d = 1; }
             return BlockPos.containing(p.getX() + x / d * 24, p.getY() + 12, p.getZ() + z / d * 24);
         }
+        private Schuil schuil;
+        @Override public boolean unstick(String why) { return schuil != null && schuil.unstick(why); }
         public Status tick(Minecraft c, Hands h) {
             var p = c.player;
+            if (schuil == null && (t == 0 || t % 10 == 0) && Schuil.moet(c)) { up = null; eat = null; Fly.stop(c, h); schuil = new Schuil(); }
+            if (schuil != null) { t++; if (schuil.tick(c, h).state() == State.BEZIG) return Status.BUSY; schuil = null; return end(c, h, true); }
             if (++t > 20 * 120) return end(c, h, true);
             if (t == 1) { h.releaseAll(c); fromY = p.getY(); if (openUp(c)) up = Fly.to(c, p.getBlockX(), p.getBlockY() + 24, p.getBlockZ(), "Weg van de mobs");
                 // In een grot (27-12: creeper, daarna stil hangen terwijl een skeleton schoot): langs de weg naar boven naar buiten.
@@ -3786,7 +3798,9 @@ final class Skills {
                 if (Fly.canFly(c) && moves++ < 3 && Unstuck.headroom(c, p.blockPosition()) >= 3) { h.hold(c, Hands.Key.GEBRUIK, false); eat = null; var q = away(c, near); up = FlyRoute.of(c, q, "Weg van de mobs"); Log.d("VEILIG", "nog " + near.size() + " mobs dichtbij, verder weg naar " + q.toShortString()); return Status.BUSY; }
                 // Geen ruimte om te vliegen: lopend weg van de mobs, hooguit drie keer.
                 if (moves++ < 3) { h.hold(c, Hands.Key.GEBRUIK, false); eat = null; var q = away(c, near); var w = new Walk(new BlockPos(q.getX(), p.getBlockY(), q.getZ()), 2.0, null); w.quick = true; up = w; Log.d("VEILIG", "geen ruimte om te vliegen: lopend weg naar " + q.toShortString()); return Status.BUSY; }
-                if (!threats(c, high ? 3 : 6).isEmpty()) return end(c, h, false);
+                // Te weinig levens om te vechten: dan blijven eten, ook als ze me raken (30-12: niet eten en niet vechten, eten bleef op 11).
+                boolean etend = p.getHealth() < 10 && p.getFoodData().getFoodLevel() < 20 && count(c, Skills::food) > 0;
+                if (!etend && !threats(c, high ? 3 : 6).isEmpty()) return end(c, h, false);
             }
             if (eat != null) { if (eat.tick(c, h).state() == State.BEZIG) return Status.BUSY; eat = null; }
             int food = p.getFoodData().getFoodLevel(); boolean has = count(c, Skills::food) > 0;

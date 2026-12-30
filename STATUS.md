@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.176
+
+- Gezien op .174: dood door phantoms. Hij vluchtte 3 minuten omhoog, at niet (gebruiktoets ingedrukt, eten bleef gelijk) en zocht zijn spullen daarna op de hoogte waar hij doodging, niet op de grond eronder.
+- Nieuw: Schuil (dak binnen 32 blokken, anders een gat met deksel; zonder pickaxe alleen dirt; zonder vliegen een trapje eruit) en Raap (spullen onder de plek van doodgaan, gear eerst). Skills.hostile telt Phantom mee, Flee geeft door aan Schuil, Eat draait echt weg van het blok, Brain.foodChest liever met 16 of meer stuks en tot 1500 blokken bij eten 10 of lager.
+- Getest: Build.java (808 controles) en de clienttests "phantoms", "schuilgat" en "spullen" (nieuw). Niet getest: phantoms tijdens het vliegen, het wegdraaien bij eten en ver weg eten halen; die moeten in het spel blijken.
+
 ## 2026-12-30, 0.15.65.175
 
 - Gezien op .174: bij het wegleggen van 41 shulkers vast bij één shulker; 26 bleven staan, telden bij het natellen als kwijt en hij begon alles opnieuw te halen (73 items).

@@ -2,6 +2,15 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.176
+
+- Phantoms: bij 14 levens of minder gaat hij omlaag en onder een dak of boom, en blijft daar eten tot hij weer heel is. Is er geen dak, dan graaft hij een gat met een blok erop en klimt daar later weer uit.
+- Tijdens het vluchten blijft hij eten, ook als er nog mobs in de buurt zijn.
+- Eten lukt weer als hij naar een blok kijkt dat de klik opvangt: hij draait nu echt weg.
+- Zonder eten en ver van huis haalt hij op tijd eten, liefst uit een kist waar genoeg in zit.
+- Na doodgaan zoekt hij zijn spullen op de grond onder de plek waar hij doodging, en pakt zijn gear eerst.
+- "@ai gear aantrekken" werkt nu direct.
+
 ## 0.15.65.175
 
 - Komt hij bij het wegleggen niet bij één shulker, dan gaat hij door met de andere en probeert hij die later nog twee keer.
