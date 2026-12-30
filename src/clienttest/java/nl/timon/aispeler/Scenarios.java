@@ -24,8 +24,31 @@ final class Scenarios {
         if (only.contains("draai")) turnAround(ctx, sp);
         if (only.contains("verdwaald")) lost(ctx, sp);
         if (only.contains("buckets")) fullBuckets(ctx, sp);
+        if (only.contains("ingesloten")) walledIn(ctx, sp);
     }
 
+    /** Eén gevulde shulker is niet te bereiken (30-12: vast bij nr. 372, daarna bleven er 26 staan en telde hij die als kwijt). */
+    static void walledIn(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 1800; area(ctx, sp, X, 0, 40); clear(sp, X - 30, -30, X + 30, 30); String me = player(ctx); cmd(sp, "clear " + me);
+        var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:dirt", 64 * 27); want.put("minecraft:granite", 64 * 27); want.put("minecraft:diorite", 64 * 10);
+        var all = new ArrayList<>(chests(sp, X - 12, -60, -8, stacks(want)));
+        all.addAll(chests(sp, X + 8, -60, -8, List.of("white_shulker_box", "white_shulker_box", "white_shulker_box", "white_shulker_box")));
+        var target = chests(sp, X + 5, -60, 10, List.of()); all.addAll(target); know(ctx, sp, all); label(target.getFirst(), "muurtje"); tp(ctx, sp, X + .5, -60, .5);
+        ClientMods.testMaterials = new ClientMods.Materials("Muurtje", want, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Muurtje stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag muurtje");
+        ctx.waitTicks(60); say(ctx, "@ai ja");
+        BlockPos[] eerste = { null };
+        ctx.waitFor(c -> { try {
+            var f = Gather.class.getDeclaredField("ours"); f.setAccessible(true); if (Gather.current == null) return false;
+            var l = ((Set<?>) f.get(Gather.current)).stream().map(q -> (BlockPos) q).filter(q -> World.id(c.level.getBlockState(q)).endsWith("shulker_box")).toList();
+            if (l.size() == 1) eerste[0] = l.getFirst(); return l.size() >= 2 && eerste[0] != null;
+        } catch (Exception e) { throw new RuntimeException(e); } }, 20 * 150);
+        for (int[] d : new int[][] { { 1, 0, 0 }, { -1, 0, 0 }, { 0, 0, 1 }, { 0, 0, -1 }, { 0, 1, 0 } }) cmd(sp, "setblock " + (eerste[0].getX() + d[0]) + " " + (eerste[0].getY() + d[1]) + " " + (eerste[0].getZ() + d[2]) + " bedrock");
+        untilIdle(ctx, 20 * 300); ClientMods.testMaterials = null;
+        target.add(target.getFirst().east()); target.add(target.getFirst().west()); var in = inLabelled(sp, target); int boxes = in.getOrDefault("minecraft:white_shulker_box", 0);
+        check(boxes == 2, "ingesloten shulker: de andere twee liggen in de kist: " + in);
+        check(in.getOrDefault("minecraft:diorite@shulker", 0) == 640, "ingesloten shulker: niets dubbel gehaald");
+    }
     /** Water buckets halen met een tas vol grondstoffen voor een later item (30-12: 3 keer "Niets om weg te leggen", 37 keer een bucket
      * willen craften met een volle tas, en toen overgeslagen). */
     static void fullBuckets(ClientGameTestContext ctx, TestServerContext sp) {

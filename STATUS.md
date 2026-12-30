@@ -2,10 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
-## Nog zonder versie (na 0.15.65.174, komt in de volgende)
+## 2026-12-30, 0.15.65.175
 
-- "Om 17x bucket mis ik 302x iron_ingot": hij wilde ingots uit nuggets maken en die nuggets uit omgesmolten gereedschap. Beide weg (Recipes.meltsGear, Crafting.fewNuggets); zonder ijzer is het nu 51 raw iron, dat hij zelf kan minen.
-- Bezig: natellen telt neergezette shulkers mogelijk niet mee; wacht op feiten van de laptop.
+- Gezien op .174: bij het wegleggen van 41 shulkers vast bij één shulker; 26 bleven staan, telden bij het natellen als kwijt en hij begon alles opnieuw te halen (73 items).
+- Veranderd: Gather.putAway (vast = deze shulker overslaan, pas van de lijst als hij echt in de kist ligt), hooguit twee extra rondes (storeFails, storeRounds), recount haalt niets opnieuw als een kist of shulker niet te zien is.
+- "Om 17x bucket mis ik 302x iron_ingot": hij wilde ingots uit nuggets maken en die nuggets uit omgesmolten gereedschap. Beide weg (Recipes.meltsGear, Crafting.fewNuggets).
+- Getest: Build.java (803 controles) en de clienttest "ingesloten" (nieuw): één shulker onbereikbaar, de andere twee in de kist, niets dubbel gehaald. Niet getest: het vastlopen tijdens het vliegen zelf, en ijzer halen in het spel.
 
 ## 2026-12-30, 0.15.65.174
 

@@ -37,6 +37,7 @@ final class Gather implements Skills.Task {
     private final boolean shulkers; private final String label;
     /** Label van de kist waar de gevulde shulkers van deze opdracht aan het eind in gaan (leeg = laten staan / terugleggen). */
     private final String storeIn;
+    private int storeFails, storeRounds;
     private boolean storing; private final Map<BlockPos, Integer> planned = new HashMap<>(); private final List<String> stored = new ArrayList<>();
     private int shulkerCrafts;
     /** Shulkers die je al bij je had toen de opdracht begon (bv. met wither roses): die zijn niet van deze opdracht. */
@@ -209,9 +210,11 @@ final class Gather implements Skills.Task {
         if (!storeIn.isEmpty()) for (var ch : memory.labelled(dim, storeIn)) spots.add(new BlockPos(ch.x(), ch.y(), ch.z()));
         for (var q : ours) spots.add(q);
         // Een kist die nog niet geladen of te ver is, telt niet; van een dubbele kist is één helft genoeg.
-        var list = new ArrayList<BlockPos>();
+        var list = new ArrayList<BlockPos>(); int hidden = 0;
         for (var q : spots) {
-            if (base != null && q.distSqr(base) > 96 * 96 || !World.has(c.level, q) || !(c.level.getBlockEntity(q) instanceof Container)) continue;
+            // Niet te zien: dan weet ik niet wat erin zit, en is een verschil geen bewijs dat er iets mist.
+            if (base != null && q.distSqr(base) > 96 * 96 || !World.has(c.level, q)) { hidden++; continue; }
+            if (!(c.level.getBlockEntity(q) instanceof Container)) continue;
             var st = c.level.getBlockState(q); var tp = net.minecraft.world.level.block.ChestBlock.TYPE;
             if (st.hasProperty(tp) && st.getValue(tp) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE && list.contains(q.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st)))) continue;
             list.add(q);
@@ -219,7 +222,8 @@ final class Gather implements Skills.Task {
         if (list.isEmpty()) return null;
         var real = new HashMap<String, Integer>(); var failed = new HashSet<BlockPos>(); var tasks = new ArrayList<Skills.Task>();
         for (var q : list) tasks.add(new Count(q, real, failed));
-        tasks.add(new Skills.Later("Natellen", () -> { counted(Minecraft.getInstance(), real, failed.size(), list.size()); return new Skills.Wait(0); }));
+        final int unseen = hidden;
+        tasks.add(new Skills.Later("Natellen", () -> { counted(Minecraft.getInstance(), real, failed.size() + unseen, list.size() + unseen); return new Skills.Wait(0); }));
         return new Skills.Seq(tasks);
     }
     private void counted(Minecraft c, Map<String, Integer> real, int failed, int boxes) {
@@ -233,7 +237,7 @@ final class Gather implements Skills.Task {
         if (failed > 0 || gap.isEmpty() || recounts >= 2) return; // niet alles gezien: dan is een verschil geen bewijs
         say.accept("Bij het natellen mis ik nog " + Log.items(gap) + ". Dat haal ik nu.");
         gap.forEach((k, n) -> { if (indexOf(k) < 0) { items.add(Map.entry(k, n)); already.merge(k, -n, Integer::sum); } else delivered.merge(k, -n, Integer::sum); missing.remove(k); obtainTries.remove(k); if (!revisit.contains(k)) revisit.add(k); });
-        returning = storing = false;
+        returning = storing = false; storeFails = storeRounds = 0;
     }
     private int clears; private String clearsFor = ""; private boolean homeAtEnd;
     /** Vers: niets van de lijst (of de grondstoffen ervan) uit je voorraad, alles zelf uit de wereld. Gereedschap en lege buckets wel. */
@@ -855,6 +859,11 @@ final class Gather implements Skills.Task {
                     new Skills.Later("", () -> { stored.add(sid); return new Skills.Wait(0); }))));
             }
             if (!tasks.isEmpty()) { batch = new Skills.Seq(tasks); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+        }
+        // Bleven er shulkers staan omdat het wegleggen mislukte: nog hooguit twee rondes, nu vanaf een andere plek.
+        if (idx >= items.size() && storing && storeFails > 0 && storeRounds < 2) {
+            storeRounds++; Log.d("GATHER", storeFails + " shulkers niet weggelegd: nog een ronde (" + storeRounds + " van 2)");
+            problems.removeIf(x -> x.startsWith("shulker ") && x.contains(" niet in kist ")); storeFails = 0; storing = false; return Skills.Status.BUSY;
         }
         // Eigen werkbanken weer opruimen (timon wil zijn basis zoals hij was).
         if (idx >= items.size() && !cleaned) {
@@ -1489,7 +1498,6 @@ final class Gather implements Skills.Task {
             return null;
         }
         planned.merge(best, 1, Integer::sum);
-        ours.remove(at);
         final BlockPos to = best;
         Log.d("GATHER", "shulker " + id + " naar kist " + storeIn + " op " + to.toShortString());
         // Pas "gelegd" melden als het echt lukte; mislukt het, dan zeggen waar hij nu is en doorgaan met de volgende
@@ -1499,19 +1507,26 @@ final class Gather implements Skills.Task {
             new Skills.Later("Shulker in kist " + storeIn, () -> new Skills.Chest(to, false,
                 st -> Skills.shulker(st) && !empty(st) && !mineAtStart.contains(Skills.shulkerPrint(st)), 1, "Shulker " + id + " in kist " + storeIn).strict())));
         return new Skills.Task() {
+            private int stucks; private String vast;
             public String titel() { return inner.titel(); }
+            public String doing() { return inner.doing(); }
             public void reset() { inner.reset(); }
+            /** Vast bij één shulker: die laten staan en door met de volgende (30-12: 26 van de 41 bleven staan door één muurtje). */
+            @Override public boolean unstick(String why) { if (++stucks > 2 || !inner.unstick(why)) vast = why; return true; }
             public Skills.Status tick(Minecraft c2, Hands h2) {
-                var s = inner.tick(c2, h2);
+                if (vast != null) { Skills.Walk.stop(c2, h2); Skills.Fly.stop(c2, h2); Hands.closeScreen(c2); h2.releaseAll(c2); }
+                var s = vast != null ? Skills.Status.fail("vastgelopen (" + vast + ").") : inner.tick(c2, h2);
                 if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
-                if (s.state() == Skills.State.KLAAR) { if (!id.isEmpty()) stored.add(id); return s; }
+                // Pas van de lijst als hij echt in de kist ligt: anders telt het natellen hem niet mee en haalt hij alles opnieuw.
+                if (s.state() == Skills.State.KLAAR) { ours.remove(at); if (!id.isEmpty()) stored.add(id); return s; }
+                planned.merge(to, -1, Integer::sum); storeFails++;
                 boolean onGround = c2.level.getBlockState(at).getBlock().getClass().getSimpleName().contains("ShulkerBox");
                 boolean inInv = false; for (var q : c2.player.getInventory().getNonEquipmentItems()) inInv |= Skills.shulker(q) && !empty(q) && !mineAtStart.contains(Skills.shulkerPrint(q));
                 String waar = onGround ? "staat nog op " + at.toShortString() : inInv ? "zit in mijn inventaris" : "ligt mogelijk als item bij " + at.toShortString() + " (raap hem binnen 5 minuten op!)";
                 problems.add("shulker " + id + " niet in kist " + storeIn + ": " + s.info());
                 say.accept("Shulker " + (id.isEmpty() ? "" : id + " ") + "kreeg ik niet in de kist \"" + storeIn + "\": " + s.info() + " Hij " + waar + ".");
                 Log.d("GATHER", "shulker " + id + " niet weggelegd (" + s.info() + "), " + waar);
-                if (onGround) ours.add(at);
+                if (onGround) ours.add(at); else ours.remove(at);
                 return Skills.Status.done("");
             }
         };

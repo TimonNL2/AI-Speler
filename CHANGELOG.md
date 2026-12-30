@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.175
+
+- Komt hij bij het wegleggen niet bij één shulker, dan gaat hij door met de andere en probeert hij die later nog twee keer.
+- Volle shulkers die nog buiten staan tellen mee bij het natellen. Hij haalt spullen niet meer opnieuw als hij niet alles kon natellen.
+- Hij smelt nooit gereedschap om tot nuggets, en maakt alleen ingots uit nuggets als er genoeg zijn. Daardoor vindt hij weer iron voor buckets.
+
 ## 0.15.65.174
 
 - Zit zijn tas vol met spullen die de lijst later nodig heeft, dan legt hij die thuis weg in plaats van met een volle tas verder te gaan.
