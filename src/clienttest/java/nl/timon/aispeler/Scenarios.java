@@ -26,6 +26,7 @@ final class Scenarios {
         if (only.contains("buckets")) fullBuckets(ctx, sp);
         if (only.contains("ingesloten")) walledIn(ctx, sp);
         if (only.contains("veldje")) farAway(ctx, sp);
+        if (only.contains("eigengear")) ownBack(ctx, sp);
         if (only.contains("omleiding")) detour(ctx, sp, false);
         if (only.contains("omweg")) detour(ctx, sp, true);
         if (only.contains("phantoms")) phantoms(ctx, sp, 2200, true);
@@ -186,6 +187,21 @@ final class Scenarios {
         var box = contents(sp, X, -61, 30);
         check(box.getOrDefault("minecraft:birch_log@shulker", 0) + box.getOrDefault("minecraft:birch_log", 0) >= 40 && box.getOrDefault("minecraft:iron_ingot@shulker", 0) + box.getOrDefault("minecraft:iron_ingot", 0) >= 40, "verdwaald: lijst daarna af: " + box);
         ClientMods.testMaterials = null;
+    }
+    /** Eigen netherite pickaxe uit een kist terugpakken; die van een ander (andere enchants) blijft liggen. Daarna niet meer weg te leggen. */
+    static void ownBack(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 4200; String me = player(ctx); area(ctx, sp, X, 0, 32); cmd(sp, "clear " + me);
+        chestWith(sp, X + 6, -61, 0, "netherite_pickaxe[enchantments={fortune:3,efficiency:5}]", "netherite_pickaxe[enchantments={silk_touch:1,efficiency:5}]");
+        tp(ctx, sp, X + 6.5, -61, -1.5); open(ctx, X + 6, -61, 0);
+        cmd(sp, "give " + me + " netherite_pickaxe[enchantments={fortune:3,efficiency:5}]"); ctx.waitTicks(20);
+        ctx.runOnClient(c -> { try { var m = memory(); m.ownGear(Owned.player(c), Owned.gearAll(c)); } catch (Exception e) { throw new RuntimeException(e); } });
+        say(ctx, "@ai leg 1 netherite_pickaxe in de kist bij " + (X + 6) + " -61 0"); ctx.waitTicks(100);
+        check(ctx.computeOnClient(c -> Owned.gearAll(c).size()) == 1, "eigen pickaxe blijft bij hem");
+        cmd(sp, "clear " + me); ctx.waitTicks(20);
+        say(ctx, "@ai pak je eigen gear terug uit " + (X + 6) + " -61 0"); ctx.waitTicks(20 * 12);
+        String got = ctx.computeOnClient(c -> Owned.gearAll(c).toString()); check(got.contains("fortune") && !got.contains("silk"), "eigen gear terug: " + got);
+        say(ctx, "@ai pak je eigen gear terug uit " + (X + 6) + " -61 0"); ctx.waitTicks(20 * 8);
+        got = ctx.computeOnClient(c -> Owned.gearAll(c).toString()); check(!got.contains("silk"), "die van een ander blijft liggen: " + got);
     }
     /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */
     static void farAway(ClientGameTestContext ctx, TestServerContext sp) {

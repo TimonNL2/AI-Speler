@@ -2101,7 +2101,7 @@ public final class Brain {
     }
     /** Dubbel gereedschap in een opslagkist, voor een lange reis. */
     private Skills.Task toolStore(Minecraft c) {
-        var st = new Skills.Store(s -> Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
+        var st = new Skills.Store(s -> !Owned.blijft(s) && Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;
@@ -2536,7 +2536,7 @@ public final class Brain {
                 if (box == null) yield Skills.failing("Ik weet geen kist om dit in te leggen. Open de kist een keer zodat ik hem ken.");
                 // Jij noemt de kist zelf: dan mag het erin, ook als het de doelkist van een opdracht is (26-12: 72x "beschermde kist deepslate").
                 if (l.plek() != null && pos0 == null) activeTarget = l.plek().strip().toLowerCase(java.util.Locale.ROOT);
-                java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = l.item() == null ? s -> true : Skills.item(l.item());
+                java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = (l.item() == null ? (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) s -> true : Skills.item(l.item())).and(s -> !Owned.blijft(s));
                 final int[] had = { -1 };
                 var put = new Skills.Chest(box, false, what, l.item() == null ? Integer.MAX_VALUE : l.aantal() > 0 ? l.aantal() : 2304, l.titel());
                 if (l.aantal() > 0) yield put.strict();
@@ -2781,6 +2781,11 @@ public final class Brain {
             case Plan.Repareer r -> new MendTools(this, true);
             case Plan.MendingOp m -> new MendTools(this, false);
             case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));
+            case Plan.EigenGear eg when eg.uit() != null -> {
+                var kist = new BlockPos(eg.uit().x(), eg.uit().y(), eg.uit().z()); var known = memory == null ? null : memory.chestAt(dim, kist.getX(), kist.getY(), kist.getZ());
+                if (known == null || !memory.mayTake(known)) yield Skills.failing("Uit die kist pak ik niets: die ken ik niet of mag ik niet aanraken.");
+                yield new Skills.Seq(List.of(new Skills.Go(kist, "de kist met mijn gear"), new Skills.Chest(kist, true, gs -> gs.isDamageableItem() && Owned.terug(gs), 1, "Eigen gear terugpakken").eigen().strict()));
+            }
             case Plan.EigenGear eg -> new Skills.Later(eg.titel(), () -> {
                 var mc = Minecraft.getInstance(); if (memory == null) return Skills.failing("Ik heb hier nog geen geheugen.");
                 var own = Owned.gear(mc); memory.ownGear(Owned.player(mc), Owned.merge(own, Owned.carried(memory.ownGear(Owned.player(mc)), Owned.gearAll(mc))));

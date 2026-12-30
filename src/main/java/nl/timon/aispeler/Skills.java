@@ -1400,7 +1400,7 @@ final class Skills {
             var g = putGuard;
             // Uit een kist nooit timons netherite tools, welke taak het ook vraagt.
             // En niets met enchants, tenzij de taak daar zelf om vraagt (24-12: timons diamond shovel ging zo de grindstone in).
-            if (take) this.what = what.and(st -> !netheriteTool(st) && Owned.fromChest(Owned.enchanted(st), enchantedToo)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
+            if (take) this.what = what.and(st -> (!netheriteTool(st) || eigen && Owned.terug(st)) && Owned.fromChest(Owned.enchanted(st), enchantedToo)); else this.what = g == null ? what : what.and(st -> g.test(box, st));
         }
         /** Harde controle vlak voor het neerleggen (bijv. alleen smeltbare items in de invoer van een smelter). */
         static volatile java.util.function.BiPredicate<BlockPos, ItemStack> putGuard;
@@ -1415,7 +1415,9 @@ final class Skills {
         Chest strict() { strict = true; return this; }
         /** Ook items met enchants pakken: alleen als jij erom vroeg of het om vaste, bekende stukken gaat. */
         Chest enchantedToo() { enchantedToo = true; return this; }
-        private boolean enchantedToo;
+        private boolean enchantedToo, eigen;
+        /** Mijn eigen weggelegde gear terugpakken: alleen wat precies gelijk is aan wat ik in mijn geheugen als eigen heb en nu mis. */
+        Chest eigen() { eigen = true; return enchantedToo(); }
         public String titel() { return titel; }
         /** Past er nog iets van dit soort in mijn tas: een leeg vak, of een niet-volle stapel ervan. */
         private static boolean fits(Minecraft c, Predicate<ItemStack> what) {

@@ -37,6 +37,14 @@ final class Owned {
         if (n == 0 && Memory.current != null) n = Memory.current.ownGear(player(c)).getOrDefault(k, 0);
         return n > 0 && carriedNow(c, k) <= n;
     }
+    /** Mijn eigen gear met enchants: die leg ik niet weg als "dubbel gereedschap" of omdat een plan dat bedacht (30-12: allebei zijn netherite pickaxes). */
+    static boolean blijft(ItemStack s) { return enchanted(s) && s.isDamageableItem() && ownTool(s); }
+    /** Een stuk in een kist dat precies zo is als eigen gear die ik nu mis: soort, enchants en naam gelijk, en ik heb er minder bij me dan ik heb. */
+    static boolean terug(ItemStack s) {
+        var c = Minecraft.getInstance(); if (c == null || c.player == null || s.isEmpty() || Memory.current == null) return false;
+        String k = sig(s); return mist(Memory.current.ownGear(player(c)).getOrDefault(k, 0), carriedNow(c, k));
+    }
+    static boolean mist(int heb, int bijMe) { return heb > bijMe; }
     static synchronized Map<String, Integer> all() { return new TreeMap<>(MADE); }
     static synchronized int made(String sig) { return MADE.getOrDefault(sig, 0); }
     static void add(String sig, int n) { if (n <= 0) return; synchronized (Owned.class) { MADE.merge(sig, n, Integer::sum); } tell(); }
