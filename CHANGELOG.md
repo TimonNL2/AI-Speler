@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.174
+
+- Zit zijn tas vol met spullen die de lijst later nodig heeft, dan legt hij die thuis weg in plaats van met een volle tas verder te gaan.
+- Buckets vullen: hij maakt eerst ruimte, en zonder lege bucket gaat hij niet meer zoeken naar water of lava.
+- "ga naar" met coördinaten die jij typt geldt in de wereld waar hij dan is, ook in de nether.
+- Een nieuwe "ga naar" vervangt de vorige; hij vliegt daarna niet meer terug naar het oude doel.
+
 ## 0.15.65.173
 
 - Moet hij tijdens een stap eerst terug uit de nether, dan slaat hij daardoor geen kist of item meer over: hij plant die stap daarna opnieuw.

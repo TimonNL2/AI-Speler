@@ -2,7 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
-## Nog zonder versie (na 0.15.65.173, komt in de volgende)
+## 2026-12-30, 0.15.65.174
+
+- Gezien op .173: 1 vak vrij, 3 keer "Niets om weg te leggen", 37 keer een bucket willen craften met een volle tas, water_bucket overgeslagen.
+- Veranderd: Gather.roomFor, keepFor en clearMore, Brain.forceRoom, Wide.Room en de controle op een lege bucket in Wide.fluid.
+- Getest: Build.java en de clienttest "buckets" (nieuw): 34 vakken grondstoffen voor een later item, 6 water buckets geleverd. Daar maakte de gewone opslag de ruimte; Brain.forceRoom zelf kwam niet aan de beurt. Niet getest in het spel.
 
 - Zelf getypte coördinaten bij "ga naar" gelden in de wereld waar hij is; eerder weigerde hij in de nether als er thuis iets op dat punt lag (Plan.GaNaar.getypt).
 - Een nieuwe "ga naar" vervangt de vorige in plaats van hem in de wachtrij te zetten (AiSpeler.begin, alleenReis). Ander werk gaat nog wel opzij en komt daarna terug.

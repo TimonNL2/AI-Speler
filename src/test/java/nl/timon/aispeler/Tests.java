@@ -1437,6 +1437,8 @@ public class Tests {
             ok(n == 41 && Gather.astray(n, true, true) == 0 && Gather.astray(n, false, false) == 0, "Verkeerde wereld tijdens een stap telt, een netherreis niet");
         }
         ok(AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar(null, new Plan.Pos(1, 2, 3), true)), "", null)) && !AiSpeler.alleenReis(null) && !AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar("x", new Plan.Pos(1, 2, 3)), new Plan.Maak("stick", 1)), "", null)), "Alleen een losse reis wordt vervangen door een nieuwe reis");
+        ok(Gather.keepFor("minecraft:water_bucket", new Crafting.Result(List.of(), Map.of("minecraft:iron_ingot", 3), Map.of("minecraft:water_bucket", 1))).equals(Set.of("minecraft:water_bucket", "minecraft:bucket", "minecraft:iron_ingot"))
+            && Gather.keepFor("minecraft:stick", null).size() == 2, "Bij ruimte maken blijft alleen bij me wat dit item nodig heeft");
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
         try {
             var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;

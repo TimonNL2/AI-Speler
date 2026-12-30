@@ -227,10 +227,22 @@ final class Wide {
     }
     /** Eerst de lege buckets, dan pas zoeken: anders vloog hij van de gevonden plek terug naar huis en was hij die kwijt (gezien 25-12). */
     private static Skills.Task fluid(String fluid, int goal, ToIntFunction<Minecraft> have, IntSupplier left) {
-        return new Skills.Seq(List.of(new Skills.Later("Buckets pakken", () -> {
+        return new Skills.Seq(List.of(new Room(), new Skills.Later("Buckets pakken", () -> {
             int miss = goal - Skills.count(Minecraft.getInstance(), Skills.item("minecraft:bucket"));
             var t = miss <= 0 || Resources.buckets == null ? null : Resources.buckets.apply(miss); return t != null ? new Skills.Optional(t, "Buckets pakken") : new Skills.Wait(1);
-        }), new Roam(fluid, List.of("minecraft:" + fluid), -64, 319, 5, 10, have, Wide::lavaSpot, null, q -> new Lava(q, left, fluid))));
+        // Zonder bucket niet gaan zoeken (30-12: 37 keer een bucket willen craften bij steeds een andere plek water).
+        }), new Skills.Later("Heb ik een bucket?", () -> Skills.count(Minecraft.getInstance(), Skills.item("minecraft:bucket")) > 0 ? new Skills.Wait(0) : new Skills.Fail("Ik heb geen lege bucket en kan er geen halen of maken.")),
+            new Roam(fluid, List.of("minecraft:" + fluid), -64, 319, 5, 10, have, Wide::lavaSpot, null, q -> new Lava(q, left, fluid))));
+    }
+    /** Eén keer om ruimte vragen als er te weinig vakken vrij zijn om buckets te craften en te vullen. */
+    static final class Room implements Skills.Task {
+        private boolean asked;
+        public String titel() { return "Ruimte voor buckets"; }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (asked || Skills.free(c) >= 3) return Skills.Status.done("");
+            asked = true; Log.d("SCHEPPEN", "te weinig plek voor buckets (vrij " + Skills.free(c) + "): eerst wegleggen");
+            return new Skills.Status(Skills.State.OPSLAG_NODIG, "Te weinig plek voor buckets.");
+        }
     }
     /** Buckets vullen bij één lavaplas (of bij water): ernaast landen, erheen lopen, gebukt blijven staan en scheppen. */
     static final class Lava implements Skills.Task {

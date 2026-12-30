@@ -23,8 +23,26 @@ final class Scenarios {
         if (only.contains("nis")) niche(ctx, sp);
         if (only.contains("draai")) turnAround(ctx, sp);
         if (only.contains("verdwaald")) lost(ctx, sp);
+        if (only.contains("buckets")) fullBuckets(ctx, sp);
     }
 
+    /** Water buckets halen met een tas vol grondstoffen voor een later item (30-12: 3 keer "Niets om weg te leggen", 37 keer een bucket
+     * willen craften met een volle tas, en toen overgeslagen). */
+    static void fullBuckets(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 1400; area(ctx, sp, X, 0, 40); clear(sp, X - 30, -30, X + 30, 30); String me = player(ctx); cmd(sp, "clear " + me);
+        cmd(sp, "forceload add " + (X + 80) + " -20 " + (X + 120) + " 20"); cmd(sp, "fill " + (X + 96) + " -61 -6 " + (X + 106) + " -61 6 water");
+        var spare = chests(sp, X - 20, -60, 10, List.of("iron_block 6")); var boxes = chests(sp, X + 10, -60, -15, List.of("white_shulker_box", "white_shulker_box", "white_shulker_box")); var target = chests(sp, X + 5, -60, 15, List.of());
+        var all = new ArrayList<>(boxes); all.addAll(spare); all.addAll(target);
+        cmd(sp, "setblock " + X + " -60 12 crafting_table"); know(ctx, sp, all); label(target.getFirst(), "emmers");
+        // Observers kan hij niet meteen maken (geen quartz), dus de buckets komen eerst en alles in de tas is grondstof voor later.
+        String[] vol = { "cobblestone 64", "redstone 64" };
+        for (int i = 0; i < 34; i++) cmd(sp, "item replace entity " + me + " container." + i + " with " + vol[i % 2]);
+        cmd(sp, "item replace entity " + me + " container.34 with iron_pickaxe"); tp(ctx, sp, X + .5, -60, .5);
+        var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:water_bucket", 6); want.put("minecraft:observer", 300);
+        order(ctx, "Emmers", "emmers", want, 6);
+        target.add(target.getFirst().east()); target.add(target.getFirst().west()); var in = inLabelled(sp, target);
+        check(in.getOrDefault("minecraft:water_bucket@shulker", 0) >= 6, "buckets met een tas vol grondstoffen: " + in);
+    }
     /** Midden in een stap voor de overworld ongemerkt in de nether, met "ik verwacht een wissel" nog aan (30-12: 5 minuten birch zoeken in
      * de nether). Hij moet de stap stoppen, door het portaal terug en de lijst afmaken. */
     static void lost(ClientGameTestContext ctx, TestServerContext sp) {

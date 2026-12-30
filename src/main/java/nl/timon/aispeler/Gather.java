@@ -114,6 +114,24 @@ final class Gather implements Skills.Task {
     }
     static boolean huge(String id, int n) { return id.equals("minecraft:blue_ice") && n > 32 || id.equals("minecraft:packed_ice") && n > 288 || id.equals("minecraft:cobbled_deepslate") && n > 2048 || id.equals("minecraft:cobblestone") && n > 4096; }
     /** Wegleggen wat niet voor deze opdracht is (gezet door Brain); voor een volle inventaris. */
+    /** Ook lijstspullen thuis wegleggen die dit item niet nodig heeft (gezet door Brain); krijgt wat bij me moet blijven. */
+    java.util.function.Function<java.util.function.Predicate<String>, Skills.Task> clearMore;
+    /** Helpt gewoon wegleggen niet, dan ook grondstoffen voor latere items: die haalt hij straks weer op (30-12: alles leek nodig, 3 keer "Niets om
+     * weg te leggen", en daarna water buckets halen met 1 vak vrij). */
+    private Skills.Task roomFor(String item, Crafting.Result p) {
+        var keep = keepFor(item, p);
+        return new Skills.Later("Meer ruimte maken", () -> {
+            var c = Minecraft.getInstance(); if (clearMore == null || Skills.free(c) >= 12) return new Skills.Wait(0);
+            Log.d("GATHER", "wegleggen gaf te weinig ruimte (vrij " + Skills.free(c) + "): ook grondstoffen voor latere items");
+            return new Skills.Optional(clearMore.apply(keep::contains), "Meer ruimte maken");
+        });
+    }
+    /** Wat bij me blijft voor dit item: het item zelf, de grondstoffen, de tussenstappen en lege buckets. */
+    static Set<String> keepFor(String item, Crafting.Result p) {
+        var keep = new HashSet<String>(List.of(item, "minecraft:bucket"));
+        if (p != null) { keep.addAll(p.raw().keySet()); keep.addAll(p.missing().keySet()); for (var st : p.steps()) { keep.add(st.recipe().result()); keep.addAll(st.chosen()); } }
+        return keep;
+    }
     java.util.function.Supplier<Skills.Task> clearInv; private int fulls; private long fullT;
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
     private int pickaxes;
@@ -961,7 +979,7 @@ final class Gather implements Skills.Task {
                 // De tweede keer ook steen weggooien, ook als de lijst er wat van nodig heeft (gezien 26-12: 105 cobblestone, 79 cobbled
                 // deepslate en 22 tuff bij me, en de jukeboxes overgeslagen met "past niet").
                 java.util.function.Predicate<net.minecraft.world.item.ItemStack> stone = st -> !wants(Workbench.id(st)) && Resources.Dig.stone(st);
-                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), new Skills.Optional(new Resources.Toss(Math.max(6, 12 - free), stone), "Steen weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
+                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), roomFor(item, p), new Skills.Optional(new Resources.Toss(Math.max(6, 12 - free), stone), "Steen weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
             // Zelf halen mag (instelling), of alleen binnen je MiniHUD-box als die er is (timon 23-12: "mag in de minihud
@@ -1090,7 +1108,7 @@ final class Gather implements Skills.Task {
                 // Legt dat niets weg (alles lijkt nodig), dan de tweede keer ook puin en rommel weggooien (gezien 25-12: twee keer
                 // "wegleggen" in 0,1 s, daarna dispensers overgeslagen).
                 java.util.function.Predicate<net.minecraft.world.item.ItemStack> junk = st -> !wants(Workbench.id(st)) && (Resources.Dig.stone(st) || st.is(net.minecraft.world.item.Items.ROTTEN_FLESH) || st.is(net.minecraft.world.item.Items.DIRT) || st.is(net.minecraft.world.item.Items.GRAVEL) || st.is(net.minecraft.world.item.Items.NETHERRACK));
-                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), new Skills.Optional(new Resources.Toss(free + 9, junk), "Puin weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
+                batch = clears >= 2 ? new Skills.Seq(List.of(new Skills.Optional(clearInv.get(), "Wegleggen"), roomFor(item, p), new Skills.Optional(new Resources.Toss(free + 9, junk), "Puin weggooien"))) : clearInv.get(); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
             String why = p.missing().isEmpty() ? "past niet in mijn inventaris" : "ik mis " + String.join(", ", p.missing().entrySet().stream().map(m -> m.getValue() + "x " + m.getKey().replace("minecraft:", "")).toList());

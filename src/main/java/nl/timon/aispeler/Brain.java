@@ -1510,6 +1510,14 @@ public final class Brain {
         var first = goods && Resources.Toss.stacks(c, what.and(list)) > 0 ? what.and(list) : what;
         return new Skills.Seq(List.of(storeIn(c, first, () -> stashTask(Minecraft.getInstance(), first, true)), reserveChests()));
     }
+    /** Alles naar de opslag wat voor het huidige item niet nodig is; levert dat te weinig op, dan ook wat dubbel is. */
+    private Skills.Task forceRoom(Minecraft c, java.util.function.Predicate<String> keep) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> some = st -> !st.isEmpty() && goods(st) && !keep.test(itemId(st));
+        int n = Resources.Toss.stacks(c, some); var extraToo = surplus(c);
+        var what = n >= 6 ? some : some.or(st -> !keep.test(itemId(st)) && extraToo.test(st));
+        Log.d("OPSLAG", "ruimte maken: " + n + " stapels weg te leggen; tas: " + bag(c));
+        return storeIn(c, what, () -> stashTask(Minecraft.getInstance(), what, true));
+    }
     /** Spullen die in een opslagkist mogen: geen gereedschap, eten, shulkers of mijn reservekisten. */
     private boolean goods(net.minecraft.world.item.ItemStack s) {
         if (dim.equals("minecraft:the_nether") && itemId(s).matches("minecraft:(ancient_debris|netherite_.*)")) return false; // nooit achterlaten in de nether
@@ -1797,6 +1805,7 @@ public final class Brain {
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
+        g.clearMore = keep -> forceRoom(Minecraft.getInstance(), keep);
         g.clearInv = () -> new Skills.Seq(List.of(storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
         return g;
     }
