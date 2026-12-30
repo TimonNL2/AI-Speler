@@ -1425,6 +1425,12 @@ public class Tests {
         ok(Reconnect.lost("Connection Lost Internal Exception: java.net.SocketException: Connection reset") && Reconnect.lost("x [disconnect.timeout]") && !Reconnect.lost("Connection Lost You are banned: timed out")
             && !Reconnect.lost("[multiplayer.disconnect.duplicate_login]") && !Reconnect.lost("Connection Lost Kicked by an operator") && Reconnect.pause(0) == 20 && Reconnect.pause(9) == 300, "Alleen opnieuw verbinden als de verbinding wegviel");
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
+        try {
+            var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;
+            java.nio.file.Files.writeString(gf, tot + " test:nether 100 70 100\nonzin\n1 test:nether 0 0 0\n"); Gevaar.bestand(gf);
+            ok(Muur.extra("test:nether", 105, 70, 100) > 0 && Muur.extra("test:nether", 140, 70, 100) == 0 && Muur.extra("test:nether", 0, 0, 0) == 0 && Muur.extra("minecraft:overworld", 100, 70, 100) == 0, "Route om gevaarlijke mobs heen");
+            ok(Muur.kruist("test:nether", new double[] { 60, 70, 100 }, new double[] { 140, 70, 100 }) && !Muur.kruist("test:nether", new double[] { 60, 110, 100 }, new double[] { 140, 110, 100 }), "Rechte vlucht door gevaar telt, erboven niet"); java.nio.file.Files.writeString(gf, ""); Gevaar.bestand(gf);
+        } catch (java.io.IOException e) { ok(false, "gevaar.txt: " + e); }
         ok(Brain.falseAlarm(5) && !Brain.falseAlarm(2) && !Brain.falseAlarm(0), "Vol gemeld met plek in de tas is vals alarm");
         {
             // 29-12: na een volle tas bleef OnFail voor altijd "vol" melden.

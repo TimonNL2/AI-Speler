@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.168
+
+- Plekken in de nether waar mobs hem net sloegen onthoudt hij 20 minuten, ook na een herstart; zijn vliegroutes gaan daar liever omheen.
+- Bij weinig hp zonder mobs in de buurt gaat hij meteen naar huis en eten, in plaats van eerst een halve minuut te wachten.
+
 ## 0.15.65.167
 
 - Nooit zonder eten de nether in: hij haalt eerst eten. Bij minder dan 14 hp, of zonder eten en met honger, gaat hij meteen terug naar het portaal.

@@ -816,6 +816,7 @@ public final class Brain {
         // Veiligheid eerst.
         // Weinig levens of een creeper: weg van de mobs, eten en daarna verder. Alleen stoppen als dat net niet hielp.
         boolean fleeing = extra.peek() instanceof Skills.Flee;
+        if (p.hurtTime > 0 && gevaarNo++ % 5 == 0 && dim.endsWith("the_nether")) for (var mob : Skills.threats(c, 16)) Gevaar.meld(dim, mob.getBlockX(), mob.getBlockY(), mob.getBlockZ());
         // Een creeper bij iets gebouwds: niet afwachten maar hem er weglokken (25-12: de helft van je smelter opgeblazen). Ook als ik daar
         // hang te wachten, met een kist open of al aan het vechten ben.
         boolean luring = extra.peek() instanceof Creepers.Away;
@@ -832,7 +833,7 @@ public final class Brain {
         }
         if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && (!p.isOnFire() || onlyBurning(c)) && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
-            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && !(extra.peek() instanceof Herstel && near.isEmpty()) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (creeper || !near.isEmpty() || p.getHealth() > 6) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
@@ -1299,7 +1300,7 @@ public final class Brain {
     }
     private int tossN; private long tossT;
     private java.util.ArrayDeque<Long> dives;
-    private int rescues; private long rescueAt;
+    private int rescues, gevaarNo; private long rescueAt;
     /** De dichtstbijzijnde kist met eten in deze wereld waar ik uit mag pakken, of null. */
     private Memory.Chest foodChest(Minecraft c, double max) {
         if (memory == null) return null;

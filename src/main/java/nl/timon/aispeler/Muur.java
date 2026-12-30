@@ -79,14 +79,13 @@ final class Muur {
     static void vergeet() { plekken = List.of(); keer = 0; vt = 0; reis = null; }
     /** Extra kosten voor een route door dit blok: hoog bij een plek waar ik net vastliep. Nooit helemaal dicht, want het kan de enige weg zijn. */
     static double extra(String dim, double x, double y, double z) {
-        var l = plekken; if (l.isEmpty()) return 0;
+        var l = plekken; double gevaar = Gevaar.extra(dim, x, y, z); if (l.isEmpty()) return gevaar;
         long now = System.currentTimeMillis();
-        for (var p : l) if (p.tot() > now && p.dim().equals(dim) && Wacht.ver(x + .5, y + .5, z + .5, p.x(), p.y(), p.z()) < p.straal()) return 25;
-        return 0;
+        for (var p : l) if (p.tot() > now && p.dim().equals(dim) && Wacht.ver(x + .5, y + .5, z + .5, p.x(), p.y(), p.z()) < p.straal()) return 25 + gevaar;
+        return gevaar;
     }
     /** Komt de rechte lijn a-b langs een plek waar ik net vastliep? */
     static boolean kruist(String dim, double[] a, double[] b) {
-        if (plekken.isEmpty()) return false;
         double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz); int n = (int) Math.ceil(len * 2);
         for (int i = 0; i <= n; i++) { double t = n == 0 ? 0 : (double) i / n; if (extra(dim, a[0] + dx * t, a[1] + dy * t, a[2] + dz * t) > 0) return true; }
         return false;

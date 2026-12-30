@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.168
+
+- Veranderd: Gevaar (nieuw, aispeler/gevaar.txt), Muur.extra en Muur.kruist tellen die plekken mee, Brain (melden bij schade, vluchten alleen met mobs in de buurt).
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-30, 0.15.65.167
 
 - Veranderd: Brain.Herstel (nieuw, in plaats van de noodstop bij 6 levens, hooguit 3 keer per 20 minuten), Brain.fetchFood, Resources.Nether (eerst eten, leaveNether). Gezien op .166 om 01:55-01:57: quartz halen zonder eten, piglins en hoglins, van 19 naar 1,6 levens, en de noodstop brak zijn eigen terugvlucht af.
