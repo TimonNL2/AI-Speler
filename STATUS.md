@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, na .179 (nog geen versie; gaat mee in de volgende)
+
+- Met alleen een silk touch pickaxe hakte hij stone met de shovel (bestTool gaf niets terug): nu altijd de juiste soort tool.
+- "je gear zijn van jou" vult eigenGear aan in plaats van te vervangen.
+- Getest: Build.java en de clienttest "eigengear".
+
 ## 2026-12-30, 0.15.65.179
 
 - Gezien op .177/.178: beide eigen netherite pickaxes lagen in kisten (één als "dubbel gereedschap", één door een plan van het taalmodel) en hij mocht ze niet terugpakken.
