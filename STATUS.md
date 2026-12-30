@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.173
+
+- Gebruik deze, niet .172: die release sloeg na een verkeerde wereld de kist 3 dagen over (gezien in de clienttest, hier opgelost in Gather).
+
 ## 2026-12-30, 0.15.65.172
 
 - Gezien op .170: portaal na 20 s opgegeven, daarna toch erdoor; 5 minuten birch zoeken in de nether, 2850 blokken van het portaal; daarna een onbereikbaar portaal gekozen.

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.173
+
+- Moet hij tijdens een stap eerst terug uit de nether, dan slaat hij daardoor geen kist of item meer over: hij plant die stap daarna opnieuw.
+
 ## 0.15.65.172
 
 - Belandt hij tijdens een stap voor de overworld toch in de nether, dan stopt hij na 2 seconden met die stap en gaat hij eerst terug. Eerst zocht hij daar minutenlang verder en raakte hij ver van zijn portaal.
