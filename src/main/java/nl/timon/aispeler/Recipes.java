@@ -163,9 +163,12 @@ final class Recipes {
         try (var in = io.get()) { to.accept(new String(in.readAllBytes(), StandardCharsets.UTF_8)); } catch (Exception ignored) {}
     }
     /** Vanilla-recepten plus wat in je receptenboek staat (recepten van mods of de server). */
+    /** Gereedschap en armor omsmelten tot nuggets: nooit doen. Zonder ijzer in huis werd dat zijn plan voor ijzer: 302 ingots nodig voor 17
+     * buckets (30-12), in plaats van 51 of raw iron minen. */
+    static boolean meltsGear(Crafting.Recipe r) { return r.kind().equals(SMELT) && r.result().endsWith("_nugget"); }
     static Map<String, List<Crafting.Recipe>> all(net.minecraft.client.Minecraft c) {
         var out = new HashMap<String, List<Crafting.Recipe>>();
-        vanilla().forEach((k, v) -> out.put(k, new ArrayList<>(v)));
+        vanilla().forEach((k, v) -> out.put(k, new ArrayList<>(v.stream().filter(r -> !meltsGear(r)).toList())));
         Workbench.recipes(c).forEach((k, v) -> {
             var l = out.computeIfAbsent(k, x -> new ArrayList<>());
             for (var r : v) if (l.stream().noneMatch(o -> o.kind().equals(CRAFT) && o.cells().size() == r.cells().size() && o.width() == r.width())) l.add(r);

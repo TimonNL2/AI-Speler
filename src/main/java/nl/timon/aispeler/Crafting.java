@@ -28,7 +28,7 @@ final class Crafting {
         if (took > 0) { avail.put(item, a - took); raw.merge(item, took, Integer::sum); }
         int rest = n - took;
         if (rest <= 0) return;
-        Recipe r = depth > 5 || stack.contains(item) ? null : choose(recipes.getOrDefault(item, List.of()), avail, recipes, stack);
+        Recipe r = depth > 5 || stack.contains(item) ? null : choose(recipes.getOrDefault(item, List.of()).stream().filter(o -> !fewNuggets(o, rest, avail)).toList(), avail, recipes, stack);
         if (r == null) { missing.merge(item, rest, Integer::sum); return; }
         int crafts = (rest + r.count() - 1) / r.count();
         stack.add(item);
@@ -52,6 +52,12 @@ final class Crafting {
         steps.add(new Step(r, crafts, chosen));
         int extra = crafts * r.count() - rest;
         if (extra > 0) avail.merge(item, extra, Integer::sum);
+    }
+    /** Ingots uit nuggets alleen als er voor alles genoeg nuggets zijn (30-12: 157 nuggets in huis, en daardoor 302 iron_ingot "nodig" voor 17 buckets). */
+    static boolean fewNuggets(Recipe r, int need, Map<String, Integer> avail) {
+        var cells = r.cells().stream().filter(cl -> !cl.isEmpty()).toList();
+        return cells.size() == 9 && cells.stream().allMatch(cl -> cl.stream().allMatch(i -> i.endsWith("_nugget")))
+            && cells.getFirst().stream().mapToInt(i -> avail.getOrDefault(i, 0)).sum() < 9 * ((need + r.count() - 1) / r.count());
     }
     /** Het recept dat het minst tekort geeft (uitgerekend tot de grondstoffen), bij gelijkspel werkbank vóór steenzaag
      * vóór oven. Zo kiest hij voor ijzer een ijzerblok uit je kist en niet "smelt een ijzeren schep". */

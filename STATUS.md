@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## Nog zonder versie (na 0.15.65.174, komt in de volgende)
+
+- "Om 17x bucket mis ik 302x iron_ingot": hij wilde ingots uit nuggets maken en die nuggets uit omgesmolten gereedschap. Beide weg (Recipes.meltsGear, Crafting.fewNuggets); zonder ijzer is het nu 51 raw iron, dat hij zelf kan minen.
+- Bezig: natellen telt neergezette shulkers mogelijk niet mee; wacht op feiten van de laptop.
+
 ## 2026-12-30, 0.15.65.174
 
 - Gezien op .173: 1 vak vrij, 3 keer "Niets om weg te leggen", 37 keer een bucket willen craften met een volle tas, water_bucket overgeslagen.

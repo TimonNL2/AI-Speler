@@ -1439,6 +1439,13 @@ public class Tests {
         ok(AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar(null, new Plan.Pos(1, 2, 3), true)), "", null)) && !AiSpeler.alleenReis(null) && !AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar("x", new Plan.Pos(1, 2, 3)), new Plan.Maak("stick", 1)), "", null)), "Alleen een losse reis wordt vervangen door een nieuwe reis");
         ok(Gather.keepFor("minecraft:water_bucket", new Crafting.Result(List.of(), Map.of("minecraft:iron_ingot", 3), Map.of("minecraft:water_bucket", 1))).equals(Set.of("minecraft:water_bucket", "minecraft:bucket", "minecraft:iron_ingot"))
             && Gather.keepFor("minecraft:stick", null).size() == 2, "Bij ruimte maken blijft alleen bij me wat dit item nodig heeft");
+        {
+            String ing = "minecraft:iron_ingot", nug = "minecraft:iron_nugget", raw = "minecraft:raw_iron", sh = "minecraft:iron_shovel", bu = "minecraft:bucket";
+            var gear = new Crafting.Recipe(nug, 1, 0, 0, List.of(List.of(sh)), Recipes.SMELT);
+            var ijzer = Map.of(bu, List.of(new Crafting.Recipe(bu, 1, 3, 2, List.of(List.of(ing), List.of(), List.of(ing), List.of(), List.of(ing), List.of()), Recipes.CRAFT)),
+                ing, List.of(new Crafting.Recipe(ing, 1, 3, 3, java.util.Collections.nCopies(9, List.of(nug)), Recipes.CRAFT), new Crafting.Recipe(ing, 1, 0, 0, List.of(List.of(raw)), Recipes.SMELT)));
+            ok(Recipes.meltsGear(gear) && !Recipes.meltsGear(ijzer.get(ing).getLast()) && Crafting.plan(Map.of(bu, 17), Map.of(nug, 157), ijzer).missing().equals(Map.of(raw, 51)), "Geen gereedschap omsmelten: 17 buckets vragen 51 raw iron");
+        }
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
         try {
             var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;
