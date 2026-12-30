@@ -832,11 +832,18 @@ public final class Brain {
         }
         if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && (!p.isOnFire() || onlyBurning(c)) && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
-            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+            if (Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && !(extra.peek() instanceof Herstel && near.isEmpty()) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
-        if (!fleeing && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
+        // Weinig levens: niet de opdracht afbreken en blijven hangen (30-12: 1,6 levens boven de lava in de nether, zonder eten), maar naar huis en eten.
+        var top = extra.peek();
+        if (!fleeing && !(top instanceof Herstel) && !(top instanceof DigOut) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty()) && rescues < 3) {
+            if (System.currentTimeMillis() - rescueAt > 20 * 60_000) rescues = 0;
+            rescues++; rescueAt = System.currentTimeMillis(); hands.releaseAll(c); shut(c); extra.clear();
+            Log.d("VEILIG", "weinig levens (" + (int) p.getHealth() + "): eerst in veiligheid en eten, poging " + rescues); say.accept("Ik heb weinig levens. Eerst breng ik mezelf in veiligheid en eet ik."); extra.push(new Herstel()); return;
+        }
+        if (!fleeing && !(top instanceof Herstel) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
 
         // Mijn eigen netherite in de tas terwijl ik diamond draag: aantrekken, zodra het even rustig is.
         if (!fleeing && !luring && extra.isEmpty() && !(task instanceof GearSet) && c.gui.screen() == null && p.onGround() && !p.isOnFire() && !p.isInLava() && !p.isInWater()
@@ -1292,6 +1299,48 @@ public final class Brain {
     }
     private int tossN; private long tossT;
     private java.util.ArrayDeque<Long> dives;
+    private int rescues; private long rescueAt;
+    /** De dichtstbijzijnde kist met eten in deze wereld waar ik uit mag pakken, of null. */
+    private Memory.Chest foodChest(Minecraft c, double max) {
+        if (memory == null) return null;
+        String here = c.level.dimension().identifier().toString(); Memory.Chest best = null; double bd = max * max; var me = c.player.blockPosition();
+        for (var ch : memory.chests()) {
+            var q = new BlockPos(ch.x(), ch.y(), ch.z());
+            if (!ch.dim().equals(here) || !memory.mayTake(ch) || Skills.Open.UNREACHABLE.contains(q) || ch.items().entrySet().stream().noneMatch(e -> e.getValue() > 0 && Skills.foodId(e.getKey()))) continue;
+            double d = me.distSqr(q); if (d < bd) { bd = d; best = ch; }
+        }
+        return best;
+    }
+    private Skills.Task fetchFood(Minecraft c, double max) {
+        var ch = foodChest(c, max); if (ch == null) return null;
+        Log.d("ETEN", "eten halen uit de kist bij " + ch.x() + " " + ch.y() + " " + ch.z());
+        return new Skills.Chest(new BlockPos(ch.x(), ch.y(), ch.z()), true, Skills::food, 32, "Eten ophalen");
+    }
+    /** Weinig levens: uit de nether, eten halen als ik niets heb, eten en bijkomen. Daarna gaat de opdracht gewoon verder. */
+    private final class Herstel implements Skills.Task {
+        private Skills.Task sub; private int t, foods, backs, rest;
+        public String titel() { return "In veiligheid en eten" + (sub == null ? "" : " · " + sub.titel()); }
+        public String doing() { return sub == null ? "bijkomen" : sub.doing(); }
+        public void reset() { if (sub != null) sub.reset(); }
+        @Override public boolean unstick(String why) { return sub != null && sub.unstick(why); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            var p = c.player;
+            if (++t > 20 * 60 * 8) return Skills.Status.fail("Ik kreeg mijn levens niet terug.");
+            if (sub != null) { var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; sub = null; Skills.Walk.stop(c, h); return Skills.Status.BUSY; }
+            boolean food = Skills.count(c, Skills::food) > 0; int level = p.getFoodData().getFoodLevel();
+            if (p.getHealth() >= 16) return Skills.Status.done("");
+            if (food && level < 20) { sub = new Skills.Eat(); return Skills.Status.BUSY; }
+            // Vol genoeg om vanzelf te genezen: stil blijven.
+            if (level >= 18) { rest++; return Skills.Status.BUSY; }
+            if (c.level.dimension().equals(net.minecraft.world.level.Level.NETHER)) {
+                if (backs++ >= 3) return Skills.Status.fail("Ik kom niet terug uit de nether.");
+                sub = Resources.Nether.back(c); return sub == null ? Skills.Status.fail("Ik ken geen portaal terug.") : Skills.Status.BUSY;
+            }
+            if (foods++ >= 4) return Skills.Status.fail("Ik kan geen eten vinden.");
+            sub = fetchFood(c, 1500);
+            return sub == null ? Skills.Status.fail("Ik ken geen kist met eten.") : Skills.Status.BUSY;
+        }
+    }
     private long wearT;
     private int falseFull; private long falseFullT;
     /** Wat er in de tas zit, voor de log: bij een volle tas was dat achteraf niet te zien (29-12). */
@@ -2253,6 +2302,7 @@ public final class Brain {
             seq.add(new Skills.Later("Tas legen", () -> storeIn(Minecraft.getInstance(), what, () -> stashTask(Minecraft.getInstance(), what, true))));
             return new Skills.Optional(new Skills.Seq(seq), "Tas legen voor het minen");
         };
+        Resources.food = () -> fetchFood(Minecraft.getInstance(), 1500);
         Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
         if (st instanceof Plan.Maak) return new Skills.Replan(() -> build(Minecraft.getInstance(), st), 3);
         var t = build(c, st);

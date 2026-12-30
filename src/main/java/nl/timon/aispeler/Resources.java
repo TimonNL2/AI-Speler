@@ -533,7 +533,12 @@ final class Resources {
     }
 
     /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
+    /** Eten halen uit een kist die ik ken, of null (gezet door Brain). */
+    static volatile java.util.function.Supplier<Skills.Task> food;
+    /** Terug uit de nether: te weinig levens, of niets te eten terwijl ik niet meer vanzelf genees. */
+    static boolean leaveNether(float hp, int level, boolean hasFood) { return hp < 14 || !hasFood && level < 18; }
     static final class Nether implements Skills.Task {
+        private int foodTries; private Skills.Task meal;
         final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what; Boolean roof;
         private Skills.Task stepOut; private long portalT, stepOutT;
         private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
@@ -710,6 +715,12 @@ final class Resources {
             if (door != null && dim(c).equals("minecraft:the_nether") == (phase >= 3) && door.distSqr(c.player.blockPosition()) < 16 * 16) expectT = System.currentTimeMillis();
             switch (phase) {
                 case 0 -> { // naar het portaal
+                    // Nooit zonder eten de nether in (30-12: quartz halen met honger 16 en niets te eten, van 15 naar 1 leven).
+                    if (meal != null) { var ms = meal.tick(c, h); if (ms.state() == Skills.State.BEZIG) return ms; meal = null; return Skills.Status.BUSY; }
+                    if (sub == null && !dim(c).equals("minecraft:the_nether") && Skills.count(c, Skills::food) < 8) {
+                        if (foodTries++ < 3 && food != null) { meal = food.get(); if (meal != null) { Log.d("NETHER", "eerst eten meenemen"); return Skills.Status.BUSY; } }
+                        if (Skills.count(c, Skills::food) == 0) return Skills.Status.fail("Ik heb geen eten en ga zo niet de nether in.");
+                    }
                     if (sub == null) {
                         var q = portal(c, roof); if (q == null) return Skills.Status.fail("Ik ken geen portaal naar de nether" + (Boolean.TRUE.equals(roof) ? " dat op het dak uitkomt." : "."));
                         home = new BlockPos(q.fx(), q.fy(), q.fz());
@@ -739,7 +750,7 @@ final class Resources {
                     }
                     var s = sub.tick(c, h);
                     // Te weinig levens in de nether: meteen terug (geen tweede poging daar).
-                    if (c.player.getHealth() < 12 && s.state() == Skills.State.BEZIG) { Skills.Walk.stop(c, h); s = Skills.Status.fail("weinig levens, ik ga terug"); }
+                    if (leaveNether(c.player.getHealth(), c.player.getFoodData().getFoodLevel(), Skills.count(c, Skills::food) > 0) && s.state() == Skills.State.BEZIG) { Skills.Walk.stop(c, h); s = Skills.Status.fail("weinig levens of geen eten, ik ga terug"); }
                     if (s.state() == Skills.State.OPSLAG_NODIG) s = Skills.Status.done("Mijn inventaris is vol.");
                     if (s.state() == Skills.State.BEZIG) return s;
                     result = s.info() == null ? "" : s.info(); Skills.Mine.release(c, h);

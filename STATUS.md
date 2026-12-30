@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.167
+
+- Veranderd: Brain.Herstel (nieuw, in plaats van de noodstop bij 6 levens, hooguit 3 keer per 20 minuten), Brain.fetchFood, Resources.Nether (eerst eten, leaveNether). Gezien op .166 om 01:55-01:57: quartz halen zonder eten, piglins en hoglins, van 19 naar 1,6 levens, en de noodstop brak zijn eigen terugvlucht af.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-30, 0.15.65.166
 
 - Veranderd: Reconnect (nieuw), AiSpeler (leave, tick, join). Gezien: op 29-12 16:36 en 30-12 00:23 "Connection reset", daarna stil tot iemand het spel opnieuw startte.
