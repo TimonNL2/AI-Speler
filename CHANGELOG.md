@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.180
+
+- Veel stone, deepslate, andesite, diorite, granite, tuff, netherrack en ander steen haalt hij nu met een gang van 3 breed en 3 hoog, zoals een speler. De spullen gaan vanzelf mee en tijdens de vaste pauze na elk blok draait hij al naar het volgende.
+- In de clienttest: stone van 5.770 naar 8.209 per uur, deepslate 7.781 per uur (efficiency 5, zonder Haste).
+- Lava die pas laat zichtbaar wordt maakt hij dicht, en daarna neemt hij een andere gang.
+
 ## 0.15.65.179
 
 - Zijn eigen gear met enchants legt hij niet meer weg als "dubbel gereedschap" of omdat een plan dat bedenkt.

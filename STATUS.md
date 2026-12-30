@@ -2,6 +2,14 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.180
+
+- Nieuw: Galerij.java, gebruikt in Resources.Dig vanaf 96 blokken steen zonder box. Lukt het niet, dan de oude manier (Skills.Mine); 25 blokken verderop probeert hij het opnieuw. BreekAccess leest alleen de pauze na een blok.
+- Gemeten (nieuwe clienttest "bulk", "bulkdiep"): stone 5.770 -> 8.209 per uur, deepslate 7.781. Zonder Haste is ongeveer 9.000 het maximum: 3 tikken per blok plus 5 tikken vaste pauze.
+- Lava: een plak mag niet als er lava binnen 5 blokken is, en elke tik kijkt hij 3 blokken om zich heen. Clienttest "bulklava" (100 ms vertraging): 5 keer lava vlak voor hem, elke keer dichtgemaakt, geen schade.
+- Niet getest: echt terrein met grotten en mobs in de donkere gang, en een hele lijst in het spel.
+- Volgende stap: tijd rond het hakken (reizen, wegleggen) met de metingen uit het spel.
+
 ## 2026-12-30, 0.15.65.179
 
 - Gezien op .177/.178: beide eigen netherite pickaxes lagen in kisten (één als "dubbel gereedschap", één door een plan van het taalmodel) en hij mocht ze niet terugpakken.

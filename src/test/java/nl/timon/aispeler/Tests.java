@@ -1571,6 +1571,10 @@ public class Tests {
         ok(OwnStore.lost(0, 11) && !OwnStore.lost(2, 11) && !OwnStore.lost(0, 3), "eigen opslag: labels alleen herstellen als ze allemaal weg zijn en de rijen er staan");
         ok(Resources.Shaft.moved(false, 5, 5, 6, 7) && !Resources.Shaft.moved(false, 5, 5, 5, 5) && !Resources.Shaft.moved(true, 5, 5, 6, 5), "schacht: begint waar hij landt, maar schuift niet op als hij al hakt");
         ok(Resources.Seek.grows("grass_block", "dirt") && Resources.Seek.grows("sand", "sand") && !Resources.Seek.grows("grass_block", "sand"), "dirt halen: grasland telt ook als plek voor dirt");
+        ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
+        var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");
+        ok(Galerij.toetsen(0, 1, 0)[0] && !Galerij.toetsen(0, 1, 0)[2] && Galerij.toetsen(0, 1, 180)[1] && Galerij.toetsen(1, 0, 0)[2] && Galerij.toetsen(-1, 0, 0)[3], "naar het midden schuiven zonder om te draaien");
+        var pt = Galerij.dichtst(new double[] { .5, 1.62, .5 }, new double[] { 0, 0, 1 }, new int[] { 0, 1, 2 }); ok(Math.abs(pt[2] - 2.02) < 1e-9 && Math.abs(pt[0] - .5) < 1e-9 && Math.abs(pt[1] - 1.62) < 1e-9, "mikken waar ik al kijk");
         ok(Resources.Seek.cost(200, 0, 0) < Resources.Seek.cost(100, 30, 0) && Resources.Dig.patch(false, false) > Resources.Dig.patch(true, false), "liever open grasland dan een bos dichterbij, en grotere stukken dirt in één keer");
         var hops = new HashSet<String>(); boolean steps1 = true; for (int k = 0; k < 25; k++) { var a = Wide.hop(k); var b = Wide.hop(k + 1); hops.add(a[0] + "," + a[1]); steps1 &= Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) == 1; }
         ok(hops.size() == 25 && steps1 && hops.stream().allMatch(q -> q.matches("-?[0-2],-?[0-2]")), "verkennen: in vierkanten om het beginpunt, nooit twee keer hetzelfde stuk");
