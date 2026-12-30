@@ -6,6 +6,7 @@
     "MouseMixin",
     "InteractMixin",
     "ScreenAccess",
+    "BreekAccess",
     "BackgroundMixin",
     "InputMixin$Keys",
     "InputMixin$Buttons",

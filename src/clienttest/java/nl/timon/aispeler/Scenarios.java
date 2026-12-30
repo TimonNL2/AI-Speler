@@ -31,6 +31,9 @@ final class Scenarios {
         if (only.contains("phantoms")) phantoms(ctx, sp, 2200, true);
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
+        if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 768);
+        if (only.contains("bulklava")) bulkLava(ctx, sp);
+        if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
 
     /** 's Nachts vliegend aangevallen door phantoms met weinig levens en eten (30-12: dood in volle netherite). */
@@ -54,6 +57,59 @@ final class Scenarios {
         if (!dak) { cmd(sp, "kill @e[type=phantom]"); ctx.waitTicks(200); check(ctx.computeOnClient(c -> c.player.getZ() < -5), "weer uit het gat en onderweg: " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); }
         ctx.takeScreenshot("phantoms-" + (dak ? "dak" : "gat")); check(!dood && t < 20 * 100, "phantoms " + hoe + ": " + (dood ? "dood" : "hersteld") + " na " + t / 20 + " s, laagste hp " + laagst);
         cmd(sp, "kill @e[type=phantom]"); cmd(sp, "difficulty peaceful"); cmd(sp, "time set day"); say(ctx, "@ai stop"); ctx.waitTicks(100);
+    }
+    /** Lava die de client pas ziet als hij er vlakbij is (zoals een server die ore en lava verbergt): elke keer dat hij in een gang staat komt er
+     * lava in het blok naast of voor hem. Hij moet dat dichtmaken of weggaan, zonder schade, en daarna verder minen. */
+    static void bulkLava(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 5000; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        for (int x = -32; x < 32; x += 16) for (int z = -32; z < 32; z += 16) cmd(sp, "fill " + (X + x) + " -60 " + z + " " + (X + x + 15) + " -50 " + (z + 15) + " stone");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " cobblestone 32"); cmd(sp, "difficulty normal"); cmd(sp, "gamerule spawn_mobs false");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -46, .5); ctx.waitTicks(60); say(ctx, "@ai ga naar " + X + " -46 3"); ctx.waitTicks(3);
+        var dig = new Resources.Dig("minecraft:cobblestone", "minecraft:stone", 700, List.of());
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(dig); } catch (Exception e) { throw new RuntimeException(e); } });
+        float hp = 20; int got = 0, t = 0, keer = 0, brand = 0;
+        for (; t < 20 * 200 && got < 400; t += 5) {
+            ctx.waitTicks(5); var r = ctx.computeOnClient(c -> new Object[] { c.player.getHealth(), Skills.count(c, Skills.item("minecraft:cobblestone")), c.player.isOnFire(), c.player.blockPosition(), c.player.getDirection() });
+            hp = Math.min(hp, (float) r[0]); got = (int) r[1]; if ((boolean) r[2]) brand++;
+            if (t % 500 == 495 && keer < 5) { var q = ((BlockPos) r[3]).relative((net.minecraft.core.Direction) r[4], 2).above(keer % 3); keer++; cmd(sp, "setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " lava"); log("lava " + keer + " bij " + q.toShortString() + ", ik sta op " + ((BlockPos) r[3]).toShortString()); }
+        }
+        ctx.takeScreenshot("bulklava"); check(got >= 400 && keer >= 3 && hp >= 18 && brand == 0, "verborgen lava in de gang: " + got + " cobblestone in " + t / 20 + " s, laagste hp " + hp + ", in brand " + brand);
+        say(ctx, "@ai stop"); ctx.waitTicks(20); cmd(sp, "difficulty peaceful");
+    }
+    /** Hoe snel gaat het minen van grote hoeveelheden? Een berg met andesite, dirt, een grot en lava erin; telt per tik waar de tijd blijft. */
+    static void bulk(ClientGameTestContext ctx, TestServerContext sp, String item, String block, String rock, int goal) {
+        int X = rock.equals("stone") ? 4200 : 4600; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        for (int x = -32; x < 32; x += 16) for (int z = -32; z < 32; z += 16) cmd(sp, "fill " + (X + x) + " -60 " + z + " " + (X + x + 15) + " " + (-50 + (x + z + 64) / 16) + " " + (z + 15) + " " + rock);
+        var rnd = new Random(7); String[] mix = { "andesite", "dirt", "coal_ore", "granite" };
+        for (int k = 0; k < 40; k++) { int x = X - 30 + rnd.nextInt(56), y = -59 + rnd.nextInt(9), z = -30 + rnd.nextInt(56), r = 1 + rnd.nextInt(3); cmd(sp, "fill " + x + " " + y + " " + z + " " + (x + r) + " " + (y + Math.min(r, 2)) + " " + (z + r) + " " + mix[k % 4] + " replace " + rock); }
+        cmd(sp, "fill " + (X + 6) + " -56 6 " + (X + 12) + " -54 9 air"); cmd(sp, "setblock " + (X + 9) + " -56 7 lava");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " diamond_shovel[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -40, .5); ctx.waitTicks(60);
+        say(ctx, "@ai ga naar " + X + " -40 3"); ctx.waitTicks(3);
+        var dig = new Resources.Dig(item, block, goal, List.of());
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(dig); } catch (Exception e) { throw new RuntimeException(e); } });
+        var where = new TreeMap<String, Integer>(); int t = 0, first = -1, got = 0; long t0 = System.currentTimeMillis(); float hp = 20;
+        for (; t < 20 * 900; t++) {
+            ctx.waitTicks(1);
+            Object[] r = ctx.computeOnClient(c -> {
+                boolean hit = c.options.keyAttack.isDown(); boolean on = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+                String d = dig.doing().replaceAll("-?\\d+, -?\\d+, -?\\d+", "").replaceAll("\\d+", "#");
+                return new Object[] { (hit && on ? "SLAAT " + (c.gameMode.isDestroying() ? "breekt" : "wacht") : d) + (c.player.onGround() ? "" : " (lucht)"), Skills.count(c, Skills.item(item)), c.player.getHealth() };
+            });
+            got = (int) r[1]; hp = Math.min(hp, (float) r[2]); if (first < 0 && got > 0) first = t; if (first >= 0) where.merge((String) r[0], 1, Integer::sum);
+            if (got >= goal) break;
+        }
+        int ticks = Math.max(1, t - Math.max(0, first)); ctx.takeScreenshot("bulk-" + rock);
+        where.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(16).forEach(e -> log("bulk " + rock + " tikken " + e.getValue() + " (" + e.getValue() * 100 / ticks + "%) " + e.getKey()));
+        log("bulk " + rock + ": aanloop " + first + " tikken, " + ticks + " tikken voor " + got + ", per tik " + (System.currentTimeMillis() - t0) / Math.max(1, t) + " ms");
+        check(got >= goal && hp > 15, "bulk " + rock + ": " + got + "/" + goal + ", " + (long) got * 72000 / ticks + " per uur, laagste hp " + hp);
+        // En er daarna ook weer uit: naar een punt boven de berg.
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); ((Deque<?>) f.get(brain())).clear(); } catch (Exception e) { throw new RuntimeException(e); } });
+        say(ctx, "@ai stop"); ctx.waitTicks(20); say(ctx, "@ai ga naar " + (X - 20) + " -40 -20"); int uit = 0;
+        for (; uit < 20 * 60; uit += 5) { ctx.waitTicks(5); if (ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -40, -19.5)) < 5)) break; }
+        check(uit < 20 * 60, "uit de gang naar boven in " + uit / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(40);
     }
     /** Dood in de lucht: de spullen liggen 30 blokken lager op de grond. */
     static void lostGear(ClientGameTestContext ctx, TestServerContext sp) {

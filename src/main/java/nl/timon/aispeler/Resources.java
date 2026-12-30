@@ -1226,9 +1226,12 @@ final class Resources {
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
+        /** Veel steen: een gang van 3 breed in plaats van losse plekken (zie Galerij). Lukt dat hier niet, dan zoals altijd. */
+        private Galerij gang; private int gangFails, gangGot; private long gangT; private BlockPos gangBij;
+        private void gangWeg(Minecraft c, Hands h, String why) { Log.d("GALERIJ", "gestopt na " + gang.gangen + " gangen: " + why); gang = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); }
         private Skills.Task craft; private long craftWait;
-        public String doing() { return craft != null ? craft.doing() : steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
-        public void reset() { if (mine != null) mine.reset(); }
+        public String doing() { return craft == null && gang != null ? gang.doing() : craft != null ? craft.doing() : steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
+        public void reset() { if (mine != null) mine.reset(); if (gang != null) gang.reset(); }
         /** In een gang op weg naar de ore komt er nog niets bij: dat telt niet als "het lukt niet" (gezien 24-12: halverwege de trap
          * naar diamond-diepte brak meekijken af en klom hij 44 blokken terug). Echt vastzitten merkt "op dezelfde plek" nog steeds. */
         @Override public int gained(Minecraft c) { return start < 0 || steps != null || route != null || toss != null || craft != null || shears != null || escape != null ? -1 : have(c); }
@@ -1236,6 +1239,7 @@ final class Resources {
         @Override public boolean unstick(String why) {
             if (craft != null) { craft = null; craftWait = System.currentTimeMillis() + 60_000; return true; }
             if (steps != null) { steps = null; int n = reroutes.merge(stepsGoal, 1, Integer::sum); again(n); Log.d("GRAVEN", "vast in de gang, opnieuw rekenen"); return true; }
+            if (gang != null) { if (++gangFails > 2) { gang = null; gangBij = Minecraft.getInstance().player.blockPosition(); Log.d("GALERIJ", "te vaak vast: verder met losse plekken"); } else gang.laat(); return true; }
             if (mine == null) return false;
             // Er komt niets bij: dit hele stuk laten, en de tweede keer deze plek helemaal.
             if (why.contains("niets bij") && !debris()) {
@@ -1352,6 +1356,16 @@ final class Resources {
                     again(n);
                     mine = null; return Skills.Status.BUSY;
                 }
+            }
+            if (gang == null && gangFails < 6 && (gangBij == null || gangBij.distSqr(c.player.blockPosition()) > 24 * 24) && area == null && !wet && (mine == null || mine.empty()) && Galerij.loont(block, goal * per(item) - got)) {
+                gang = new Galerij(this::is, q -> nearBase(q) || built(c.level, q) || avoid(q)); gangT = System.currentTimeMillis(); gangGot = got;
+            }
+            if (gang != null) {
+                long nu = System.currentTimeMillis();
+                if (got >= gangGot + 48) { gangGot = got; gangT = nu; }
+                var gs = nu - gangT > 60_000 ? Skills.Status.fail("te weinig erbij in 60 s") : gang.tick(c, h);
+                if (gs.state() == Skills.State.BEZIG || gs.state() == Skills.State.OPSLAG_NODIG) return gs;
+                gangFails++; gangBij = c.player.blockPosition(); gangWeg(c, h, gs.info()); return Skills.Status.BUSY;
             }
             // Tussen twee plekken in de lucht zonder grond onder mij (bv. na een mislukte ader boven lava): eerst naar vaste grond.
             if (steps == null && (mine == null || mine.empty())) {
