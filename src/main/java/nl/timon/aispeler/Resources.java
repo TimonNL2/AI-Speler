@@ -1209,7 +1209,11 @@ final class Resources {
         }
         private Skills.Task douse; private long douseT; private boolean noted; private int stucks, rounds, roundGot = -1;
         Dig(String item, String block, int goal, Collection<BlockPos> base) { this.item = item; this.block = block; this.goal = goal; this.base = base; }
-        int have(Minecraft c) { return haveOf(c, item, block); }
+        /** Wat ik heb, plus wat er tussendoor in een kist ging: anders begint de teller na het wegleggen weer onderaan (30-12: 0/64 stone, 55 minuten lang). */
+        int have(Minecraft c) { return haveOf(c, item, block) + weg; }
+        private int weg, vorige = -1;
+        /** Zoveel ging er in één keer uit de tas naar een kist; kleine beetjes zijn neergezette blokken. */
+        static int weggelegd(int vorige, int nu) { return vorige - nu >= 32 ? vorige - nu : 0; }
         /** Ook het ore-blok zelf telt (Silk Touch): dat smelt hij later (gezien 25-12: 0/24 quartz met 70 ore bij zich). */
         static int haveOf(Minecraft c, String item, String block) {
             int n = Skills.count(c, Skills.item(item));
@@ -1292,6 +1296,7 @@ final class Resources {
                 if (craft == null) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert en ik kan er geen maken.");
                 Log.d("GEREEDSCHAP", "geen goede pickaxe voor " + block.replace("minecraft:", "") + ": eerst een nieuwe maken");
             }
+            { int nu = haveOf(c, item, block); weg += weggelegd(vorige, nu); vorige = nu; }
             if (start < 0) { start = have(c); spent0 = Kit.spent; }
             int got = have(c) - start + (deepDiamond() ? Kit.spent - spent0 : 0);
             if (got >= goal * per(item)) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.done(got + "x " + item.replace("minecraft:", "") + " gehaald."); }
@@ -1577,7 +1582,7 @@ final class Resources {
         }
         /** Ancient debris: de dichtstbijzijnde (y 8-24, 64 blokken), met een gang van 2 hoog vanaf de lucht (tot 32 lang),
          * nergens binnen 2 blokken van lava. Eerder zocht hij alleen een rechte gang van 8: "geen vrijliggend debris". */
-        private int goalGot(Minecraft c) { return start < 0 ? 0 : (Skills.count(c, Skills.item(item)) - start) / Math.max(1, per(item)); }
+        private int goalGot(Minecraft c) { return start < 0 ? 0 : (have(c) - start) / Math.max(1, per(item)); }
         /** Volgorde om ores te halen: zo min mogelijk stappen per ore. Een ader telt samen, en andere ores binnen 10 blokken half mee
          * (24-12: drie gangen van 50 blokken voor 2 diamonds). Meer dan nodig is niets waard. */
         static List<int[]> rank(List<int[]> ores, int[] feet, int need) {

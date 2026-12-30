@@ -120,13 +120,16 @@ final class Gather implements Skills.Task {
     /** Helpt gewoon wegleggen niet, dan ook grondstoffen voor latere items: die haalt hij straks weer op (30-12: alles leek nodig, 3 keer "Niets om
      * weg te leggen", en daarna water buckets halen met 1 vak vrij). */
     private Skills.Task roomFor(String item, Crafting.Result p) {
-        var keep = keepFor(item, p);
+        var keep = new HashSet<>(keepFor(item, p));
         return new Skills.Later("Meer ruimte maken", () -> {
             var c = Minecraft.getInstance(); if (clearMore == null || Skills.free(c) >= 12) return new Skills.Wait(0);
+            if (volMetZelf(Skills.count(c, Skills.item(item)), Skills.free(c))) keep.remove(item); // ligt het in een kist, dan pakt hij het daar later uit
             Log.d("GATHER", "wegleggen gaf te weinig ruimte (vrij " + Skills.free(c) + "): ook grondstoffen voor latere items");
             return new Skills.Optional(clearMore.apply(keep::contains), "Meer ruimte maken");
         });
     }
+    /** Weinig plek doordat er al veel van het item zelf in de tas zit. */
+    static boolean volMetZelf(int bij, int vrij) { return bij >= 512 && vrij < 8; }
     /** Wat bij me blijft voor dit item: het item zelf, de grondstoffen, de tussenstappen en lege buckets. */
     static Set<String> keepFor(String item, Crafting.Result p) {
         var keep = new HashSet<String>(List.of(item, "minecraft:bucket"));
@@ -947,9 +950,15 @@ final class Gather implements Skills.Task {
         }
         // Past alleen een klein deel omdat er iets ontbreekt dat ik zelf kan halen (hout voor sticks): eerst dat halen, dan de
         // rest in één keer (gezien 25-12: item frames per stuk, met voor elke frame een netherreis voor 1 leather).
+        // De tas zit vol met het item zelf: eerst dat inpakken, anders volgen er ritten van 64 (30-12: 1117 van 6003 cobblestone bij me, ruimte 64).
+        int bij = Math.min(rest, Skills.count(c, Skills.item(item))); boolean inpakken = false;
+        if (volMetZelf(bij, free) && free >= (needShulker ? 2 : 1)) {
+            var eigen = planFor(c, item, bij, needChest, have);
+            if (eigen.missing().isEmpty()) { inpakken = true; n = bij; plan = eigen; Log.d("GATHER", "tas vol met " + item + ": eerst " + n + " inpakken (vrij " + free + ")"); }
+        }
         int fitN = n; var fitPlan = plan;
         // Niet stapelbaar (lava buckets): dan toch eerst wegleggen wat er is, anders blijft de tas vol (27-12: 17 buckets bij me, 2 vrij).
-        if (n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
+        if (!inpakken && n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
             var full = planFor(c, item, rest, needChest, have);
             if (!full.missing().isEmpty() && toObtain(full, obtainTries.keySet()).keySet().stream().anyMatch(k -> obtainTries.getOrDefault(k, 0) == 0)) {
                 Log.d("GATHER", "item " + item + ": portie " + n + " van " + rest + " is te klein, eerst zelf halen: " + Log.items(full.missing()));

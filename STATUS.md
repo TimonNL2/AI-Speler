@@ -2,7 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-30, na .181 (nog geen versie; gaat mee in de volgende)
+## 2026-12-30, versie 0.15.65.182
+
+- Volle tas met het item zelf eerst inpakken (Gather.volMetZelf), teller loopt door na wegleggen (Dig.weggelegd), naar huis vanuit een grot (Brain.storage).
+- Getest: clienttest "volletas" (beide delen) en Build.java. De weg naar huis vanuit een grot is alleen gebouwd en moet nog in het spel blijken.
 
 - Clay, glowstone en snow niet met silk touch: hij kreeg blokken en telde clay_ball op 0 (cyan_terracotta van stone farm b).
 - "Draait rondjes" komt niet meer in de log als er in die 10 s wel iets bijkwam (hakken in de gang van 3x3). Alleen Build.java gedraaid.

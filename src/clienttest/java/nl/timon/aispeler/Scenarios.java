@@ -33,9 +33,37 @@ final class Scenarios {
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
+        if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulklava")) bulkLava(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
+    }
+
+    /** Tas vol cobblestone terwijl de lijst cobblestone wil (30-12: ritten van 64, en na het wegleggen bleef de teller op 0/64). */
+    static void fullOfItself(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 5400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        var target = chests(sp, X - 5, -60, 15, List.of("white_shulker_box", "white_shulker_box", "white_shulker_box")); var spare = chests(sp, X - 12, -60, 15, List.of());
+        var all = new ArrayList<>(target); all.addAll(spare); know(ctx, sp, all); label(target.getFirst(), "farm");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " cobblestone 1117");
+        cmd(sp, "item replace entity " + me + " container.35 with iron_axe"); for (String w : List.of("iron_shovel", "iron_sword", "iron_hoe", "shears", "flint_and_steel", "bow", "iron_pickaxe", "fishing_rod", "brush")) cmd(sp, "give " + me + " " + w);
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(40);
+        log("volle tas: vrij " + ctx.computeOnClient(Skills::free));
+        say(ctx, "@ai verzamel 1500 cobblestone in kist farm"); int t = 0, in = 0;
+        for (; t < 20 * 60 && in < 1117; t += 40) { ctx.waitTicks(40); in = inLabelled(sp, target).getOrDefault("minecraft:cobblestone@shulker", 0); if (t % 1200 == 0) log("volle tas na " + t / 20 + " s: " + in + ", " + lastSaid(ctx, 1)); }
+        ctx.takeScreenshot("volletas"); check(in >= 1117, "volle tas met het item zelf eerst ingepakt: " + in + "/1117 in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+        // Midden in het hakken gaat alles in een kist: de teller loopt door.
+        int Y = X + 400; area(ctx, sp, Y, 0, 64); clear(sp, Y - 48, -48, Y + 48, 48); cmd(sp, "fill " + (Y + 4) + " -60 -14 " + (Y + 28) + " -50 14 stone");
+        cmd(sp, "clear " + me + " cobblestone"); cmd(sp, "give " + me + " cobblestone 640"); tp(ctx, sp, Y + .5, -60, .5); ctx.waitTicks(60);
+        say(ctx, "@ai ga naar " + Y + " -60 3"); ctx.waitTicks(3);
+        var dig = new Resources.Dig("minecraft:cobblestone", "minecraft:stone", 64, List.of());
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(dig); } catch (Exception e) { throw new RuntimeException(e); } });
+        boolean weg = false, klaar = false; int na = 0;
+        for (t = 0; t < 20 * 90 && !klaar; t += 5) {
+            ctx.waitTicks(5); int n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:cobblestone")));
+            if (!weg && n >= 650) { weg = true; cmd(sp, "clear " + me + " cobblestone"); }
+            else if (weg) { na = n; klaar = ctx.computeOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); return !((Deque<?>) f.get(brain())).contains(dig); } catch (Exception e) { throw new RuntimeException(e); } }); }
+        }
+        check(weg && klaar && na < 200, "teller loopt door na het wegleggen: klaar " + klaar + ", daarna nog " + na + " gehakt in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
 
     /** 's Nachts vliegend aangevallen door phantoms met weinig levens en eten (30-12: dood in volle netherite). */

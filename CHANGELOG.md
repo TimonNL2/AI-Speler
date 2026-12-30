@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.182
+
+- Een volle tas met het item zelf: hij pakt dat eerst in, in plaats van steeds ritten van 64 te maken.
+- De teller bij het hakken loopt door als er tussendoor iets in een kist gaat (stond een uur op 0/64).
+- Vanuit een grot niet meer "thuis wegleggen" ver van huis: eerst naar buiten, dan opnieuw naar huis.
+- Clay, glowstone en snow niet met silk touch, zodat de stukjes tellen.
+- "Draait rondjes" alleen nog als er ook niets bijkomt.
+
 ## 0.15.65.181
 
 - Heeft hij alleen een silk touch pickaxe, dan hakt hij stone daarmee en niet meer met de shovel. Voor cobblestone maakt hij eerst een gewone pickaxe.

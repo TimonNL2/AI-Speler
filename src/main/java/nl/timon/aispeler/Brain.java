@@ -1443,7 +1443,12 @@ public final class Brain {
                 // Lege shulkers meenemen (timon 26-12: "neem shulker boxes mee"), dan vult hij die de volgende keer ter plekke.
                 if (Resources.supply != null && Skills.count(c, Skills::shulker) < 2) extra.push(new Skills.Optional(new Skills.Later("lege shulkers meenemen", () -> emptyShulkers(Minecraft.getInstance(), 2)), "Lege shulkers meenemen"));
                 // Thuis ook echt wegleggen (28-12: hij vloog naar huis, legde niets weg en ging vol weer terug).
-                extra.push(new Skills.Optional(new Skills.Later("Thuis wegleggen", () -> new Skills.Seq(List.of(emptyBag(Minecraft.getInstance(), true), new Skills.Later("Verder", () -> { if (Skills.free(Minecraft.getInstance()) >= 3) homeTrips = 0; return new Skills.Wait(0); })))), "Thuis wegleggen"));
+                extra.push(new Skills.Optional(new Skills.Later("Thuis wegleggen", () -> new Skills.Seq(List.of(
+                    // Nog niet thuis (30-12: geen vrije weg uit een grot, daarna "thuis wegleggen" op 1700 blokken van huis): eerst naar buiten en dan alsnog.
+                    new Skills.Later("Naar huis", () -> { var mc = Minecraft.getInstance(); if (mc.player.blockPosition().distSqr(hm) <= 64 * 64) return new Skills.Wait(0);
+                        Log.d("OPSLAG", "nog niet thuis: eerst naar buiten en dan opnieuw naar huis");
+                        return new Skills.Seq(List.of(new Skills.Optional(DigOut.toSurface(), "Naar boven"), Skills.travel(mc, hm, "naar huis om weg te leggen"))); }),
+                    new Skills.Later("Wegleggen", () -> emptyBag(Minecraft.getInstance(), true)), new Skills.Later("Verder", () -> { if (Skills.free(Minecraft.getInstance()) >= 3) homeTrips = 0; return new Skills.Wait(0); })))), "Thuis wegleggen"));
                 if (DigOut.deep(c)) { extra.push(Skills.travel(c, hm, "naar huis om weg te leggen")); extra.push(new Skills.Optional(DigOut.toSurface(), "Naar boven")); }
                 else extra.push(Skills.travel(c, hm, "naar huis om weg te leggen"));
                 return;

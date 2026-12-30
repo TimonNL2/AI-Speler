@@ -1571,6 +1571,8 @@ public class Tests {
         ok(OwnStore.lost(0, 11) && !OwnStore.lost(2, 11) && !OwnStore.lost(0, 3), "eigen opslag: labels alleen herstellen als ze allemaal weg zijn en de rijen er staan");
         ok(Resources.Shaft.moved(false, 5, 5, 6, 7) && !Resources.Shaft.moved(false, 5, 5, 5, 5) && !Resources.Shaft.moved(true, 5, 5, 6, 5), "schacht: begint waar hij landt, maar schuift niet op als hij al hakt");
         ok(Resources.Seek.grows("grass_block", "dirt") && Resources.Seek.grows("sand", "sand") && !Resources.Seek.grows("grass_block", "sand"), "dirt halen: grasland telt ook als plek voor dirt");
+        ok(Resources.Dig.weggelegd(-1, 0) == 0 && Resources.Dig.weggelegd(1117, 0) == 1117 && Resources.Dig.weggelegd(100, 97) == 0 && Resources.Dig.weggelegd(10, 64) == 0, "wat in een kist ging blijft meetellen bij het hakken, neergezette blokken niet");
+        ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
         var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");
         ok(Galerij.toetsen(0, 1, 0)[0] && !Galerij.toetsen(0, 1, 0)[2] && Galerij.toetsen(0, 1, 180)[1] && Galerij.toetsen(1, 0, 0)[2] && Galerij.toetsen(-1, 0, 0)[3], "naar het midden schuiven zonder om te draaien");
