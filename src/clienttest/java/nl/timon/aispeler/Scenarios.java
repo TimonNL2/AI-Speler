@@ -214,6 +214,8 @@ final class Scenarios {
         cmd(sp, "clear " + me); cmd(sp, "give " + me + " netherite_shovel"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5}]"); ctx.waitTicks(20);
         say(ctx, "@ai je gear zijn van jou"); ctx.waitTicks(40);
         String own = ctx.computeOnClient(c -> { try { return memory().ownGear(Owned.player(c)).toString(); } catch (Exception e) { return e.toString(); } }); check(own.contains("silk_touch") && own.contains("fortune"), "eigen gear aangevuld, niet vervangen: " + own);
+        cmd(sp, "give " + me + " diamond_shovel[enchantments={silk_touch:1}]"); cmd(sp, "clear " + me + " netherite_shovel"); ctx.waitTicks(10);
+        check(ctx.computeOnClient(c -> Skills.bestTool(c, net.minecraft.world.level.block.Blocks.CLAY.defaultBlockState())) < 0, "clay niet met silk touch");
         String tool = ctx.computeOnClient(c -> { int i = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); return i < 0 ? "hand" : Workbench.id(c.player.getInventory().getItem(i)); }); check(tool.equals("minecraft:diamond_pickaxe"), "stone met de silk touch pickaxe: " + tool);
     }
     /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */

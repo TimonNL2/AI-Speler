@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, na .181 (nog geen versie; gaat mee in de volgende)
+
+- Clay, glowstone en snow niet met silk touch: hij kreeg blokken en telde clay_ball op 0 (cyan_terracotta van stone farm b).
+- Getest: Build.java en de clienttest "eigengear".
+
 ## 2026-12-30, 0.15.65.181
 
 - Met alleen een silk touch pickaxe hakte hij stone met de shovel (bestTool gaf niets terug): nu altijd de juiste soort tool.

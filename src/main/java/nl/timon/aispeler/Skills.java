@@ -117,6 +117,7 @@ final class Skills {
 
     /** Kiest het beste gereedschap. Staat het in de hotbar, dan drukt hij de cijfertoets. Zo niet, dan geeft hij de
      * inventarisplek terug zodat {@link ToHotbar} het eerst naar de hotbar haalt. Sloopt geen bijna kapot gereedschap. */
+    static boolean stukjes(String id) { return id.matches("minecraft:(clay|glowstone|snow_block)"); }
     static int bestTool(Minecraft c, BlockState state) { return bestTool(c, state, false); }
     /** Met nood (ik stik onder zand of gravel) mag alles, anders nooit zijn netherite. */
     static int bestTool(Minecraft c, BlockState state, boolean nood) {
@@ -131,6 +132,8 @@ final class Skills {
             // Het sword is om te vechten: geen blokken mee breken (2 schade per blok; gezien 25-12: sword 356 -> 841 van 1561 voor ~130
             // bamboo). Cobweb voor string is de uitzondering. Bamboo gaat met de axe.
             if (!nood && Workbench.id(s).endsWith("_sword") && !World.id(state).equals("minecraft:cobweb")) continue;
+            // Clay, glowstone en snow vallen met silk touch als blok en niet als de stukken die ik tel (30-12: 49 clay in de tas, teller op 0): dan liever met de hand.
+            if (stukjes(World.id(state)) && silk(s)) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
             double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
