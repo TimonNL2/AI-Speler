@@ -38,6 +38,8 @@ final class WheatPlot implements Skills.Task {
         Click(BlockPos at) { this.at = at; }
         public String titel() { return "Klik op " + at.toShortString(); }
         public Skills.Status tick(Minecraft c, Hands h) {
+            // Al geklikt: alleen nog even wachten. Het blok is dan veranderd en niet altijd meer te raken (clienttest 30-12: elk gelukt vak telde als mislukt).
+            if (used) return ++t >= 56 ? Skills.Status.done("") : Skills.Status.BUSY;
             var aim = World.aimUse(c, at, 4.5);
             if (aim == null) return ++t > 40 ? Skills.Status.fail("Ik kan " + at.toShortString() + " niet raken.") : Skills.Status.BUSY;
             Skills.lookAt(c, at, aim, 2);
@@ -71,6 +73,24 @@ final class WheatPlot implements Skills.Task {
         }
         return null;
     }
+    /** Hier in de buurt niets: gewoon gras verderop, tot 160 blokken, langs de bovenkant van de grond (30-12: hij stond midden in de opslag bij de seeds). */
+    private static BlockPos verderop(Minecraft c) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e18;
+        for (int dx = -160; dx <= 160; dx += 4) for (int dz = -160; dz <= 160; dz += 4) {
+            double d = dx * dx + dz * dz; int x = me.getX() + dx, z = me.getZ() + dz;
+            if (d < 24 * 24 || d >= bd || !World.has(c.level, new BlockPos(x, me.getY(), z))) continue;
+            int y = c.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z) - 1; boolean ok = true;
+            for (int i = -2; i <= 2 && ok; i++) for (int j = -2; j <= 2 && ok; j++) {
+                var q = new BlockPos(x + i, y, z + j); ok = World.id(c.level.getBlockState(q)).equals("minecraft:grass_block") && c.level.getBlockState(q.above(2)).isAir() && c.level.getFluidState(q.above()).isEmpty()
+                    && (Math.abs(i) == 2 || Math.abs(j) == 2 || c.level.getBlockState(q.above()).isAir());
+            }
+            if (!ok || World.hot(c.level, new BlockPos(x, y, z))) continue;
+            for (var q : BlockPos.betweenClosed(new BlockPos(x - 8, y - 2, z - 8), new BlockPos(x + 8, y + 4, z + 8))) if (c.level.getBlockEntity(q) != null || World.usable(c.level.getBlockState(q))) { ok = false; break; }
+            if (ok) { bd = d; best = new BlockPos(x + 2, y + 1, z); }
+        }
+        return best;
+    }
+    private int reizen;
     /** Dit item in de hand: false = nog bezig (of mislukt via fail). */
     private Boolean hold(Minecraft c, Hands h, Predicate<ItemStack> what) {
         var inv = c.player.getInventory(); int slot = -1;
@@ -90,13 +110,17 @@ final class WheatPlot implements Skills.Task {
         if (Skills.count(c, WheatPlot::hoe) == 0) return Skills.Status.fail("Ik heb geen hoe.");
         if (Skills.count(c, WheatPlot::seeds) == 0) return Skills.Status.fail("Ik heb geen wheat seeds.");
         if (plot == null && last != null && World.id(c.level.getBlockState(last.get(4))).equals("minecraft:farmland")) { plot = last; Log.d("WHEAT", "mijn veldje van eerder op " + plot.get(4).toShortString()); stand = null; }
-        if (plot == null) { plot = findPlot(c); if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); last = plot; stand = null; }
-        if (++t > 20 * 60 * 15) return Skills.Status.fail("Wheat verbouwen duurde te lang (" + got() + "/" + want + ").");
+        if (plot == null) { plot = findPlot(c);
+            if (plot == null && reizen++ < 2) { var q = verderop(c); if (q != null) { Log.d("WHEAT", "hier geen plek: naar het gras bij " + q.toShortString()); sub = new Skills.Go(q, "gras om wheat te verbouwen"); return Skills.Status.BUSY; } }
+            if (plot == null) return Skills.Status.fail("Geen vrij stuk gras of dirt van 3x3 hier."); Log.d("WHEAT", "veldje op " + plot.get(4).toShortString()); mine.addAll(plot); last = plot; stand = null; }
+        if (++t > 20 * 60 * 45) return Skills.Status.fail("Wheat verbouwen duurde te lang (" + got() + "/" + want + ").");
         var mid = plot.get(4);
         // Naast het veldje staan, nooit erop: erop springen maakt farmland weer dirt (26-12) en het vak onder mij raak ik slecht.
         if (stand == null) stand = side(c, mid);
         if (stand == null) { Log.d("WHEAT", "geen plek naast " + mid.toShortString() + ": nieuw veldje"); plot = null; last = null; return Skills.Status.BUSY; }
-        if (c.player.blockPosition().distSqr(stand) > 1) { sub = new Skills.Go(stand, "naast het wheatveldje"); return Skills.Status.BUSY; }
+        // Na het oprapen sta ik soms nog op een vak van het veldje: er dan eerst af (clienttest 30-12: stilstaan na ronde 1).
+        var ik = c.player.blockPosition(); boolean erop = plot.stream().anyMatch(q -> q.getX() == ik.getX() && q.getZ() == ik.getZ());
+        if (ik.distSqr(stand) > 1 || erop) { sub = ik.distSqr(stand) <= 9 ? new Skills.Walk(stand, .35, "naast het wheatveldje") : new Skills.Go(stand, "naast het wheatveldje"); return Skills.Status.BUSY; }
         // Verandert er 30 s niets aan het veldje, of is elk vak overgeslagen: een nieuw veldje (26-12: 2 minuten stil bij een dirt-vak).
         int sig = 0; for (var q : plot) { sig = sig * 31 + c.level.getBlockState(q).hashCode(); sig = sig * 31 + c.level.getBlockState(q.above()).hashCode(); }
         if (sig != lastSig) { lastSig = sig; sigT = t; }

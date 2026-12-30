@@ -2,11 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-30, na .177 (nog geen versie; gaat mee in .178)
+## 2026-12-30, 0.15.65.178
 
 - De laatste netherite upgrade template thuis blijft liggen (Brain.templatesHome; een template ver weg telt niet mee). "craft netherite_upgrade_smithing_template" gebruikt nu GearSet.DupTemplate.
 - Een tweede pickaxe met dezelfde fortune of silk touch wordt niet meer naar netherite gebracht (Gear.dubbel).
-- Getest: Build.java (810 controles). Nog niet in de client of het spel.
+- WheatPlot.verderop: gras tot 160 blokken verderop als er bij de opslag niets is.
+- WheatPlot: een gelukte klik telde als mislukt en na de eerste oogst bleef hij op zijn eigen veldje staan; allebei weg, en hij mag er 45 minuten over doen.
+- Getest: Build.java (810 controles) en de clienttest "veldje" (nieuw). De templates en pickaxes zijn niet in de client of het spel getest.
 
 ## 2026-12-30, 0.15.65.177
 

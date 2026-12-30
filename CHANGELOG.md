@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.178
+
+- De laatste netherite upgrade template thuis blijft altijd liggen; een template in een kist ver weg telt niet meer mee.
+- "@ai craft 1 netherite upgrade smithing template" werkt: hij maakt er met 7 diamonds en netherrack een bij.
+- Hij maakt geen twee netherite pickaxes meer met dezelfde fortune of silk touch.
+- Wheat verbouwen gaat door na de eerste oogst. Is er bij de opslag geen vrij gras, dan zoekt hij dat tot 160 blokken verderop.
+
 ## 0.15.65.177
 
 - Staat er in de nether nieuwe lava op zijn weg terug, dan zoekt hij over zijn hele kaart een andere weg naar het portaal en hakt daarvoor zo nodig een paar blokken weg.

@@ -25,6 +25,7 @@ final class Scenarios {
         if (only.contains("verdwaald")) lost(ctx, sp);
         if (only.contains("buckets")) fullBuckets(ctx, sp);
         if (only.contains("ingesloten")) walledIn(ctx, sp);
+        if (only.contains("veldje")) farAway(ctx, sp);
         if (only.contains("omleiding")) detour(ctx, sp, false);
         if (only.contains("omweg")) detour(ctx, sp, true);
         if (only.contains("phantoms")) phantoms(ctx, sp, 2200, true);
@@ -129,6 +130,16 @@ final class Scenarios {
         var box = contents(sp, X, -61, 30);
         check(box.getOrDefault("minecraft:birch_log@shulker", 0) + box.getOrDefault("minecraft:birch_log", 0) >= 40 && box.getOrDefault("minecraft:iron_ingot@shulker", 0) + box.getOrDefault("minecraft:iron_ingot", 0) >= 40, "verdwaald: lijst daarna af: " + box);
         ClientMods.testMaterials = null;
+    }
+    /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */
+    static void farAway(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 3600; String me = player(ctx); area(ctx, sp, X, 0, 80);
+        for (int x = -48; x < 48; x += 32) cmd(sp, "fill " + (X + x) + " -61 -48 " + (X + x + 31) + " -61 47 stone");
+        tp(ctx, sp, X + .5, -60, .5); cmd(sp, "clear " + me); cmd(sp, "give " + me + " stone_hoe"); cmd(sp, "give " + me + " wheat_seeds 32"); cmd(sp, "give " + me + " bone_meal 128"); ctx.waitTicks(40);
+        say(ctx, "@ai ga naar " + X + " -60 3"); ctx.waitTicks(3);
+        ctx.runOnClient(c -> { try { var q0 = Brain.class.getDeclaredField("extra"); q0.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) q0.get(brain()); q.push(new WheatPlot(25)); } catch (Exception e) { throw new RuntimeException(e); } });
+        boolean ok = true; try { ctx.waitFor(c -> Skills.count(c, Skills.item("minecraft:wheat")) >= 25, 20 * 120); } catch (AssertionError e) { ok = false; ctx.takeScreenshot("veldje"); }
+        check(ok, "wheat verbouwen op gras verderop: " + ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:wheat")))); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Nieuwe lava midden in mijn eigen gang terug naar het portaal in de nether (30-12: dezelfde route geprobeerd en gestopt). */
     static void detour(ClientGameTestContext ctx, TestServerContext sp, boolean direct) {
