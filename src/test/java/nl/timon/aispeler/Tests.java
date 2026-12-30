@@ -338,6 +338,10 @@ public class Tests {
         public boolean danger(int x, int y, int z) { return lava.contains(k(x, y, z)); }
         public boolean water(int x, int y, int z) { return water.contains(k(x, y, z)); }
     }
+    private static boolean nieuwKlopt() {
+        java.util.function.Function<String, Blokken.Vondst> z = b -> Blokken.zoek("minecraft:overworld", List.of(b), 0, 0, -64, 320, 3000, q -> false);
+        var p = z.apply("minecraft:pumpkin"); return Blokken.chunks("minecraft:overworld") == 3 && z.apply("minecraft:melon") != null && z.apply("minecraft:clay") != null && z.apply("minecraft:stone") == null && p != null && p.x() == 642;
+    }
     static void muur() {
         // Blik: iets zet de yaw elke tik terug naar -90. Eén losse sprong (server) blijft staan, vanaf de derde tik wint de AI.
         {
@@ -391,6 +395,14 @@ public class Tests {
             var diep = Blokken.zoek("minecraft:overworld", List.of("minecraft:pumpkin"), 0, 0, -64, 0, 3000, q -> false);
             ok(leeg && v != null && v.aantal() == 4 && v.x() == -41 && v.y() == 70 && v.z() == 37 && diep != null && diep.y() == -20 && diep.x() == 642 && diep.z() == 1
                 && Blokken.zoek("minecraft:overworld", List.of("minecraft:clay"), 0, 0, -64, 320, 3000, q -> false) == null, "blokken per chunk onthouden, bewaard en teruggevonden: " + v + " " + diep);
+            // Bij afsluiten alleen het nieuwe, in een klein bestand; daarna weer samen in één bestand.
+            var alles = d.resolve("srv-blokken-minecraft_overworld.bin.gz"); var bij = d.resolve("srv-blokkenbij-minecraft_overworld.bin.gz");
+            long groot = java.nio.file.Files.getLastModifiedTime(alles).toMillis();
+            Blokken.put("minecraft:overworld", -3, 2, Map.of("minecraft:melon", new int[] { 2, 71 << 8 })); Blokken.put("minecraft:overworld", 7, 7, Map.of("minecraft:clay", new int[] { 5, 40 << 8 }));
+            Blokken.snel(); boolean los = java.nio.file.Files.exists(bij) && java.nio.file.Files.getLastModifiedTime(alles).toMillis() == groot;
+            Blokken.use(null, ""); Blokken.use(d, "srv"); boolean samen = nieuwKlopt();
+            Blokken.save(); boolean weg = !java.nio.file.Files.exists(bij); Blokken.use(null, ""); Blokken.use(d, "srv");
+            ok(los && samen && weg && nieuwKlopt(), "kaart bij afsluiten: alleen het nieuwe, en niets kwijt: " + los + samen + weg);
             Blokken.use(null, "");
         } catch (java.io.IOException e) { ok(false, "blokken bewaren: " + e); }
     }

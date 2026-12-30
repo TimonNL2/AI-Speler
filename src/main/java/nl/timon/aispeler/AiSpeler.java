@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.183";
+    static final String VERSION = "0.15.65.184";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -356,7 +356,7 @@ public final class AiSpeler implements ClientModInitializer {
             try { bridge = new Bridge(configDir, cfg.webThuisnetwerk ? cfg.webSleutel : ""); if (cfg.webThuisnetwerk) bridge.thuisnetwerk(true, cfg.webSleutel); LOG.info("Lokale koppeling op {}", bridge.address()); }
             catch (Exception | LinkageError e) { LOG.error("Lokale koppeling kon niet starten", e); }
         });
-        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); WorldMap.save(); /* hier echt op wachten: de achtergrondtaak werd halverwege afgebroken */ if (bridge != null) bridge.close(); saver.shutdown(); });
+        ClientLifecycleEvents.CLIENT_STOPPING.register(c -> { leave("afsluiten"); WorldMap.snel(); /* hier echt op wachten: de achtergrondtaak werd halverwege afgebroken */ if (bridge != null) bridge.close(); saver.shutdown(); });
         ClientTickEvents.END_CLIENT_TICK.register(c -> { try { tick(c); } finally { Blik.tik(c.player); } });
         net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((c, screen, w, h) -> labelButton(c, screen));
         // Bij een shulker met een AI-label staat dat label in de tooltip (ook als hij in je inventaris zit).

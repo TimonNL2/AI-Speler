@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.184
+
+- Met een volle tas hakt hij zich nu wel een weg uit een grot, zodat hij thuis kan wegleggen.
+- Afsluiten gaat vlugger: van de blokkenkaart gaat alleen het nieuwe mee in een klein bestand. Eerder duurde het zo lang dat het spel als vastgelopen werd afgebroken.
+
 ## 0.15.65.183
 
 - Kwam er water in een gang, dan begint hij binnen 6 blokken daarvan geen nieuwe meer, en plekken met water vlakbij slaat hij vooraf over.

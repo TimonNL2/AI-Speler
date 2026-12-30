@@ -524,7 +524,7 @@ final class Skills {
                 if (!c.level.getBlockState(f).getFluidState().isEmpty()) { release(c, h); plug = new Plug(f); }
                 return Status.BUSY;
             }
-            if (free(c) == 0) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
+            if (free(c) == 0 && !volMag) { release(c, h); return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }
             // Tussendoor de spullen oprapen die bij het hakken vielen, zodat ze niet blijven liggen of verdwijnen.
             if (current == null && collect(c, h)) return Status.BUSY;
             if (current == null) {
@@ -809,6 +809,8 @@ final class Skills {
         /** Niets oprapen (gangstap), of alleen dit (debris): gezien: tot 25 s wachten op netherrack die hij niet kon pakken. */
         /** Een gang om weg te komen: zonder bruikbaar gereedschap met de hand (traag, maar beter dan vastzitten). */
         boolean hand;
+        /** Een volle tas geeft niet: het gaat om de weg, niet om de spullen. */
+        boolean volMag;
         boolean noPickup; java.util.function.Predicate<net.minecraft.world.item.ItemStack> pickOnly;
         private int chain, collectedAt, collectT; private Walk collectWalk; private final Set<Integer> skipItems = new HashSet<>();
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */

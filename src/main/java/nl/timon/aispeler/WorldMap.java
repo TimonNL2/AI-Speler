@@ -187,7 +187,7 @@ public final class WorldMap {
 
     // ------------------------------------------------------------------ bewaren
     static void use(Path geheugenDir, String srv) {
-        save();
+        snel();
         MAPS.clear(); fresh = true; dir = geheugenDir; server = srv == null ? "" : srv;
         Blokken.use(geheugenDir, srv); Muur.vergeet();
         if (dir == null || server.isEmpty()) return;
@@ -218,8 +218,12 @@ public final class WorldMap {
     static boolean leftover(String file) { return file.contains(".tmp"); }
     static String dimOf(String file) { return file.replace(".bin.gz", "").replaceFirst("_", ":"); }
     private static void maybeSave() { if (dirty && System.currentTimeMillis() - lastSave > 300_000) { lastSave = System.currentTimeMillis(); Thread.ofVirtual().start(WorldMap::save); } } // niet op de speltik: dat haperde bij een grote kaart
-    static synchronized void save() {
-        Blokken.save();
+    /** Snel inpakken: iets grotere bestanden, maar een paar keer zo vlug klaar. */
+    static OutputStream inpakken(OutputStream out) throws IOException { return new GZIPOutputStream(out, 1 << 16) { { def.setLevel(java.util.zip.Deflater.BEST_SPEED); } }; }
+    static void save() { Blokken.save(); kaart(); }
+    /** Bij afsluiten en wisselen van server: het spel wacht hierop. */
+    static void snel() { Blokken.snel(); kaart(); }
+    private static synchronized void kaart() {
         if (!dirty || dir == null || server.isEmpty()) return;
         dirty = false; lastSave = System.currentTimeMillis();
         for (var e : MAPS.entrySet()) {
@@ -227,7 +231,7 @@ public final class WorldMap {
             var tmp = f.resolveSibling(f.getFileName() + ".tmp");
             try {
                 Files.createDirectories(dir);
-                try (var out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(tmp))))) {
+                try (var out = new DataOutputStream(new BufferedOutputStream(inpakken(Files.newOutputStream(tmp)), 1 << 16))) {
                     var snap = new ArrayList<>(e.getValue().entrySet());
                     out.writeInt(-snap.size());
                     for (var s : snap) {

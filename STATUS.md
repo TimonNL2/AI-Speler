@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, versie 0.15.65.184
+
+- Uit een grot met een volle tas (Skills.Mine.volMag in DigOut) en een kleine opslag bij afsluiten (Blokken.snel, bestand "blokkenbij").
+- Getest: Build.java (opslaan, afsluiten, weer laden) en de clienttest "volgat". Hoe lang afsluiten duurt met de grote kaart moet nog in het spel blijken.
+
 ## 2026-12-30, 0.15.65.183
 
 - Gezien op .181 (een uur cobblestone): 38,6 min hakken, 8,9 wegleggen, 7,2 reizen, 5,1 overig; 5 keer een gang bij hetzelfde water, en gangen opgegeven met "te weinig erbij in 60 s" en "ik kom niet bij mijn gang".

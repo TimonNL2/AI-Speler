@@ -51,7 +51,7 @@ final class Blokken {
     static void put(String dim, int cx, int cz, Map<String, int[]> kinds) {
         var a = new int[kinds.size() * 3]; int i = 0;
         for (var e : kinds.entrySet()) { a[i++] = id(e.getKey()); a[i++] = e.getValue()[0]; a[i++] = e.getValue()[1]; }
-        map(dim).put(key(cx, cz), a); dirty = true;
+        map(dim).put(key(cx, cz), a); nieuw(dim).add(key(cx, cz)); dirty = true;
     }
     static int chunks(String dim) { return map(dim).size(); }
 
@@ -75,40 +75,61 @@ final class Blokken {
 
     // ------------------------------------------------------------------ bewaren
     private static Path file(String dim) { return dir.resolve(server + "-blokken-" + dim.replace(':', '_') + ".bin.gz"); }
-    static synchronized void use(Path d, String srv) {
-        save(); MAPS.clear(); dir = d; server = srv == null ? "" : srv; dirty = false;
+    /** Wat er sinds de laatste hele opslag veranderde. Bij afsluiten gaat alleen dat in een klein bestand ernaast: alles opnieuw inpakken duurde
+     * zo lang dat Minecraft zichzelf als vastgelopen zag (30-12: 79 MB, crash bij het sluiten). */
+    private static Path bij(String dim) { return dir.resolve(server + "-blokkenbij-" + dim.replace(':', '_') + ".bin.gz"); }
+    private static final Map<String, Set<Long>> NIEUW = new ConcurrentHashMap<>();
+    private static Set<Long> nieuw(String dim) { return NIEUW.computeIfAbsent(dim, d -> ConcurrentHashMap.newKeySet()); }
+    private static final java.util.concurrent.atomic.AtomicInteger HAAST = new java.util.concurrent.atomic.AtomicInteger();
+    static void use(Path d, String srv) { snel(); wissel(d, srv); }
+    private static synchronized void wissel(Path d, String srv) {
+        MAPS.clear(); NIEUW.clear(); dir = d; server = srv == null ? "" : srv; dirty = false;
         if (dir == null || server.isEmpty()) return;
-        try (var files = Files.list(dir)) {
-            for (var f : files.filter(p -> p.getFileName().toString().startsWith(server + "-blokken-") && p.getFileName().toString().endsWith(".bin.gz")).toList()) {
-                String dim = WorldMap.dimOf(f.getFileName().toString().substring((server + "-blokken-").length()));
-                try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f))))) {
-                    int[] ids = new int[in.readInt()]; for (int i = 0; i < ids.length; i++) ids[i] = id(in.readUTF());
-                    int n = in.readInt(); var m = map(dim);
-                    for (int i = 0; i < n; i++) {
-                        long k = in.readLong(); int[] a = new int[in.readInt()];
-                        for (int j = 0; j < a.length; j++) { a[j] = in.readInt(); if (j % 3 == 0) a[j] = ids[a[j]]; }
-                        m.putIfAbsent(k, a);
-                    }
-                    Log.d("KAART", dim + ": blokken van " + n + " chunks geladen");
-                } catch (IOException | RuntimeException e) { Log.d("KAART", "lezen mislukt " + f.getFileName() + ": " + e); }
-            }
-        } catch (IOException ignored) {}
+        for (boolean extra : new boolean[] { false, true }) {
+            String begin = server + (extra ? "-blokkenbij-" : "-blokken-");
+            try (var files = Files.list(dir)) {
+                for (var f : files.filter(p -> p.getFileName().toString().startsWith(begin) && p.getFileName().toString().endsWith(".bin.gz")).toList()) {
+                    String dim = WorldMap.dimOf(f.getFileName().toString().substring(begin.length()));
+                    try (var in = new DataInputStream(new BufferedInputStream(new GZIPInputStream(Files.newInputStream(f), 1 << 16), 1 << 16))) {
+                        int[] ids = new int[in.readInt()]; for (int i = 0; i < ids.length; i++) ids[i] = id(in.readUTF());
+                        int n = in.readInt(); var m = map(dim);
+                        for (int i = 0; i < n; i++) {
+                            long k = in.readLong(); int[] a = new int[in.readInt()];
+                            for (int j = 0; j < a.length; j++) { a[j] = in.readInt(); if (j % 3 == 0) a[j] = ids[a[j]]; }
+                            if (!extra) m.putIfAbsent(k, a);
+                            else if (nieuw(dim).add(k)) { m.put(k, a); dirty = true; } // net opnieuw gezien: dat is nieuwer
+                        }
+                        Log.d("KAART", dim + ": blokken van " + n + " chunks geladen" + (extra ? " (laatste stukje)" : ""));
+                    } catch (IOException | RuntimeException e) { Log.d("KAART", "lezen mislukt " + f.getFileName() + ": " + e); }
+                }
+            } catch (IOException ignored) {}
+        }
     }
-    static synchronized void save() {
+    /** Alleen wat nieuw is, voor bij afsluiten en wisselen van server. Een hele opslag die nog loopt stopt meteen. */
+    static void snel() { HAAST.incrementAndGet(); try { bewaar(true); } finally { HAAST.decrementAndGet(); } }
+    static void save() { bewaar(false); }
+    private static synchronized void bewaar(boolean alleenNieuw) {
         if (!dirty || dir == null || server.isEmpty()) return;
         dirty = false;
         for (var e : MAPS.entrySet()) {
-            var f = file(e.getKey()); var tmp = f.resolveSibling(f.getFileName() + ".tmp");
+            String dim = e.getKey(); var keys = nieuw(dim); if (keys.isEmpty()) continue;
+            var f = alleenNieuw ? bij(dim) : file(dim); var tmp = f.resolveSibling(f.getFileName() + ".tmp");
             try {
                 Files.createDirectories(dir);
-                try (var out = new DataOutputStream(new BufferedOutputStream(new GZIPOutputStream(Files.newOutputStream(tmp))))) {
-                    var snap = new ArrayList<>(e.getValue().entrySet()); var names = List.copyOf(NAMES); // eerst de chunks: hun namen staan dan zeker in de lijst
+                var klaar = new HashMap<Long, int[]>(); for (long k : keys) { var a = e.getValue().get(k); if (a != null) klaar.put(k, a); }
+                try (var out = new DataOutputStream(new BufferedOutputStream(WorldMap.inpakken(Files.newOutputStream(tmp)), 1 << 16))) {
+                    var snap = new ArrayList<>((alleenNieuw ? klaar : e.getValue()).entrySet()); var names = List.copyOf(NAMES); // eerst de chunks: hun namen staan dan zeker in de lijst
                     out.writeInt(names.size()); for (var s : names) out.writeUTF(s);
                     out.writeInt(snap.size());
-                    for (var s : snap) { out.writeLong(s.getKey()); out.writeInt(s.getValue().length); for (int v : s.getValue()) out.writeInt(v); }
+                    for (var s : snap) {
+                        if (!alleenNieuw && HAAST.get() > 0) throw new IOException("het spel sluit, alleen het nieuwe gaat mee");
+                        out.writeLong(s.getKey()); out.writeInt(s.getValue().length); for (int v : s.getValue()) out.writeInt(v);
+                    }
                 }
                 Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (IOException ex) { dirty = true; Log.d("KAART", "blokken bewaren mislukt: " + ex); }
+                // Wat tijdens het schrijven nog veranderde blijft als nieuw staan.
+                if (!alleenNieuw) { klaar.forEach((k, a) -> { if (e.getValue().get(k) == a) keys.remove(k); }); Files.deleteIfExists(bij(dim)); if (!keys.isEmpty()) dirty = true; }
+            } catch (IOException ex) { dirty = true; Log.d("KAART", "blokken bewaren mislukt: " + ex.getMessage()); }
         }
     }
 }

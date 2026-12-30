@@ -33,6 +33,7 @@ final class Scenarios {
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
+        if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulkwater")) bulkWater(ctx, sp);
@@ -40,6 +41,19 @@ final class Scenarios {
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
 
+    /** Met een volle tas in een dichte grot: toch naar buiten hakken (30-12: "Naar boven" stopte meteen omdat de tas vol was). */
+    static void fullInCave(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 6200; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        for (int y = -60; y < -36; y += 8) cmd(sp, "fill " + (X - 20) + " " + y + " -20 " + (X + 20) + " " + (y + 7) + " 20 stone");
+        cmd(sp, "fill " + (X - 3) + " -59 -3 " + (X + 3) + " -57 3 air");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 64"); cmd(sp, "give " + me + " gravel 2176");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -59, .5); ctx.waitTicks(60); int vrij = ctx.computeOnClient(Skills::free);
+        say(ctx, "@ai ga naar " + X + " -59 2"); ctx.waitTicks(3);
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(DigOut.toSurface()); } catch (Exception e) { throw new RuntimeException(e); } });
+        int t = 0; double hoog = -99; for (; t < 20 * 90 && hoog < -37; t += 5) { ctx.waitTicks(5); hoog = Math.max(hoog, ctx.computeOnClient(c -> c.player.getY())); }
+        ctx.takeScreenshot("volgat"); check(vrij == 0 && hoog >= -37, "met een volle tas uit de grot: vrij " + vrij + ", hoogte " + hoog + " na " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
     /** Tas vol cobblestone terwijl de lijst cobblestone wil (30-12: ritten van 64, en na het wegleggen bleef de teller op 0/64). */
     static void fullOfItself(ClientGameTestContext ctx, TestServerContext sp) {
         int X = 5400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);

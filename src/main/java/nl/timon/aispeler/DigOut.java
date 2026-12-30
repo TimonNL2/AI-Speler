@@ -271,7 +271,7 @@ final class DigOut implements Skills.Task {
                 cells.addAll(more);
             }
             var m = new Skills.Mine(cells, st -> false, "Uitgang hakken", new net.minecraft.world.phys.AABB(next).inflate(4));
-            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.hand = true; m.hoverOk = true; m.noWaterPlug = up;
+            m.tunnel.addAll(cells); m.noFly = true; m.noPickup = true; m.volMag = true; /* 30-12: met een volle tas kwam hij de grot niet uit om weg te leggen */ m.hand = true; m.hoverOk = true; m.noWaterPlug = up;
             bad.addAll(cells); mining = true; sub = m; // blijft het staan, dan een andere weg
             return Skills.Status.BUSY;
         }
