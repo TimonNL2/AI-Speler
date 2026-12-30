@@ -1179,7 +1179,7 @@ public final class AiSpeler implements ClientModInitializer {
             String go = Plan.quickGo(text);
             if (go != null) {
                 var at = Plan.coords(go);
-                if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at)), "", null)); return true; }
+                if (at != null) { start(c, new Plan(List.of(new Plan.GaNaar(null, at, true)), "", null)); return true; }
                 // "ga naar de nether": dat is een dimensie, geen plek. Naar het dichtstbijzijnde portaal (gezien 24-12: hij vloog
                 // naar timons waypoint "nether mob switch", 90.000 blokken ver in de overworld).
                 if (go.matches("(?:the\\s+)?(?:nether|overworld|end)")) go = "nether portal";
@@ -1282,11 +1282,13 @@ public final class AiSpeler implements ClientModInitializer {
         var s = p == straksVan ? straks : null; if (s != null) { straks = null; straksVan = null; }
         String wanneer = s == null ? "nu" : s[0];
         if (wanneer.equals("erna")) { rij.achteraan(new Wachtrij.Taak(s[1], "", s[2], null)); rijOpslaan(); tell("Staat in de wachtrij: " + s[1] + "."); if (!brain.active()) volgende(c); return; }
-        if (wanneer.equals("nu") && brain.active() && agent == null) opzij();
+        // Een nieuwe reis vervangt de vorige reis (30-12: na een paar keer "ga naar" vloog hij terug naar een oud doel).
+        if (wanneer.equals("nu") && brain.active() && agent == null && !(alleenReis(p) && alleenReis(brain.plan()))) opzij();
         lopend = new Wachtrij.Taak(s != null ? s[1] : p.uitleg() == null || p.uitleg().isBlank() ? p.steps().getFirst().titel() : p.uitleg(), s != null || tekstNu == null ? "" : tekstNu, s != null ? s[2] : "", null);
         tekstNu = null; rijOpslaan();
         brain.start(p, memory);
     }
+    static boolean alleenReis(Plan p) { return p != null && !p.steps().isEmpty() && p.steps().stream().allMatch(s -> s instanceof Plan.GaNaar); }
     /** Wat nu loopt, om het na opnieuw opstarten opnieuw te kunnen beginnen (staat dan vooraan in de wachtrij). */
     private Wachtrij.Taak lopend; private String tekstNu;
     private void opzij() {

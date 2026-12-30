@@ -34,7 +34,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             return (oven && d.size() == 1 ? "" : "Lijst: ") + String.join("; ", d);
         }
     }
-    record GaNaar(String plek, Pos doel) implements Step {
+    /** getypt: de coördinaten kwamen letterlijk van jou, dus gelden ze in de wereld waar ik nu ben. */
+    record GaNaar(String plek, Pos doel, boolean getypt) implements Step {
+        GaNaar(String plek, Pos doel) { this(plek, doel, false); }
         public String titel() { return "Ga naar " + (plek != null ? plek + " (" + doel + ")" : doel); }
     }
     record Graaf(Pos van, Pos tot, String blok) implements Step {

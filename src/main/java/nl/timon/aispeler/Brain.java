@@ -2209,7 +2209,7 @@ public final class Brain {
     /** Een plek uit het geheugen waarvan de naam een van deze woorden bevat (bv. "villagers"). */
     /** Hoort dit doel bij de overworld: een plek met die naam daar, of een kist of plek daar vlakbij en niets hier? */
     private boolean overworldOnly(Plan.GaNaar g) {
-        if (memory == null) return false;
+        if (memory == null || g.getypt()) return false;
         if (g.plek() != null) { var pl = memory.place(g.plek()); if (pl != null) return pl.dim().equals("minecraft:overworld") && !pl.dim().equals(dim); }
         int x = g.doel().x(), y = g.doel().y(), z = g.doel().z(); boolean ow = false, here = false;
         for (var ch : memory.chests()) {

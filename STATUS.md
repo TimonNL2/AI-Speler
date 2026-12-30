@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## Nog zonder versie (na 0.15.65.173, komt in de volgende)
+
+- Zelf getypte coördinaten bij "ga naar" gelden in de wereld waar hij is; eerder weigerde hij in de nether als er thuis iets op dat punt lag (Plan.GaNaar.getypt).
+- Een nieuwe "ga naar" vervangt de vorige in plaats van hem in de wachtrij te zetten (AiSpeler.begin, alleenReis). Ander werk gaat nog wel opzij en komt daarna terug.
+- Getest: Build.java. Niet getest in het spel.
+
 ## 2026-12-30, 0.15.65.173
 
 - Gebruik deze, niet .172: die release sloeg na een verkeerde wereld de kist 3 dagen over (gezien in de clienttest, hier opgelost in Gather).

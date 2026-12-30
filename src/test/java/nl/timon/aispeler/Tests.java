@@ -1436,6 +1436,7 @@ public class Tests {
             int n = 0; for (int i = 0; i < 41; i++) n = Gather.astray(n, true, false);
             ok(n == 41 && Gather.astray(n, true, true) == 0 && Gather.astray(n, false, false) == 0, "Verkeerde wereld tijdens een stap telt, een netherreis niet");
         }
+        ok(AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar(null, new Plan.Pos(1, 2, 3), true)), "", null)) && !AiSpeler.alleenReis(null) && !AiSpeler.alleenReis(new Plan(List.of(new Plan.GaNaar("x", new Plan.Pos(1, 2, 3)), new Plan.Maak("stick", 1)), "", null)), "Alleen een losse reis wordt vervangen door een nieuwe reis");
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
         try {
             var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;
