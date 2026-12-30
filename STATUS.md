@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, na .184 (nog geen versie; gaat mee in de volgende)
+
+- Een duidelijke opdracht start meteen, ook als er nog iets ouds in de wachtrij ligt. Alleen Build.java gedraaid.
+
 ## 2026-12-30, versie 0.15.65.184
 
 - Uit een grot met een volle tas (Skills.Mine.volMag in DigOut) en een kleine opslag bij afsluiten (Blokken.snel, bestand "blokkenbij").

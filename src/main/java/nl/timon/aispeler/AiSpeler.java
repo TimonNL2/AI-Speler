@@ -1124,7 +1124,8 @@ public final class AiSpeler implements ClientModInitializer {
         tekstNu = text;
         if (thinking != null) { if (nogTeDoen.size() < 8) nogTeDoen.addLast(new String[] { text, source }); return; } // hij typte door: straks op volgorde
         // Een losse, duidelijke opdracht herken ik meteen, zonder taalmodel. Een gesprek, of iets nieuws terwijl er al iets loopt, niet.
-        boolean praat = Gesprek.praat(text) || lastQuestion != null || brain.active() && !source.equals("extern") || !rij.leeg();
+        // Ligt er alleen nog iets van vorige keer in de wachtrij, dan wel (30-12: het taalmodel pakte daardoor een oude opdracht in plaats van de gevraagde).
+        boolean praat = Gesprek.praat(text) || lastQuestion != null || brain.active() && !source.equals("extern");
         if (!praat && quick(c, text)) return;
         // Antwoord op een vraag van de AI die zelf speelt.
         if (agent != null && agent.waiting) { agent.waiting = false; agent.answer = text; lastQuestion = null; askAgent(c); return; }
