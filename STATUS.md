@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.183
+
+- Gezien op .181 (een uur cobblestone): 38,6 min hakken, 8,9 wegleggen, 7,2 reizen, 5,1 overig; 5 keer een gang bij hetzelfde water, en gangen opgegeven met "te weinig erbij in 60 s" en "ik kom niet bij mijn gang".
+- Veranderd in Galerij: NAT (water onthouden, deze sessie), water en bereik in de keuze van de gang, alarm voor water of lava alleen op zijn plek in de gang. In Resources.Dig telt gangT alleen tikken dat hij hakt.
+- Getest: Build.java (818 controles) en met 100 ms vertraging de clienttests "bulkwater" (nieuw: 3 keer water in de gang, 70 s weg en terug) en "bulklava" (geen schade).
+- Nog in het spel te meten: items per uur en de GALERIJ-regels met "gestopt". Dat de tijdteller de oorzaak was van "te weinig erbij" is uit de code afgeleid, niet in het log van .181 nagekeken.
+
 ## 2026-12-30, versie 0.15.65.182
 
 - Volle tas met het item zelf eerst inpakken (Gather.volMetZelf), teller loopt door na wegleggen (Dig.weggelegd), naar huis vanuit een grot (Brain.storage).
