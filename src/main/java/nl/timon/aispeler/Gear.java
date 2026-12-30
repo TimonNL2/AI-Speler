@@ -104,6 +104,8 @@ final class Gear implements Skills.Task {
         return out;
     }
     /** De stukken waar deze opdracht over gaat: alles, of alleen wat bij deze opdracht hoort (ook als ik het draag). */
+    /** Heeft deze pickaxe fortune of silk touch die een andere al heeft? */
+    static boolean dubbel(Set<String> ench, List<Set<String>> andere) { for (var e : List.of("minecraft:fortune", "minecraft:silk_touch")) if (ench.contains(e)) for (var a : andere) if (a.contains(e)) return true; return false; }
     static List<ItemStack> mine(Minecraft c, java.util.function.Predicate<ItemStack> only) {
         if (only == null) { var a = all(c); a.removeIf(Gear::hopeless); return a; }
         var out = new ArrayList<ItemStack>();
@@ -624,6 +626,8 @@ final class Gear implements Skills.Task {
             // Welke stukken moeten nog? Per soort telt hoeveel ik er al van netherite heb.
             var got = assign(c, pieces, only); var todo = new ArrayList<ItemStack>(); var skips = new HashMap<>(skip); now = "";
             for (var s : got) if (s != null && !id(s).contains("netherite")) {
+                // Een tweede pickaxe met dezelfde fortune of silk touch blijft diamond: van netherite is die niet meer te veranderen (30-12: twee keer fortune).
+                if (id(s).endsWith("_pickaxe") && dubbel(Stations.enchantsOf(s).keySet(), Arrays.stream(got).filter(x -> x != null && x != s && id(x).equals("minecraft:netherite_pickaxe")).map(x -> Stations.enchantsOf(x).keySet()).toList())) { skipped.add("de tweede pickaxe (zelfde enchant als de eerste, de andere moet silk touch of fortune zijn)"); continue; }
                 if (skips.getOrDefault(id(s), 0) > 0) { skips.merge(id(s), -1, Integer::sum); continue; }
                 todo.add(s);
             }
@@ -646,8 +650,11 @@ final class Gear implements Skills.Task {
                 start("debris graven", debrisTrip(b, c, 4 * todo.size() - scrapAll, true)); return Skills.Status.BUSY;
             }
             if (scrapAll < 4) { stop = "geen ancient debris meer"; return Skills.Status.BUSY; }
+            // De laatste template blijft altijd over (timon 27-12); een in een kist ver weg telt niet mee.
+            int tm = have(c, TEMPLATE) + b.templatesHome();
+            if (tm <= 1) { stop = tm == 1 ? "de laatste netherite upgrade template bewaar ik" : "ik heb geen netherite upgrade template meer"; return Skills.Status.BUSY; }
             if (have(c, TEMPLATE) < 1) {
-                var t = f("templates halen") < 3 ? b.fetchTask(c, TEMPLATE, todo.size()) : null;
+                var t = f("templates halen") < 3 ? b.fetchTask(c, TEMPLATE, Math.min(todo.size(), tm - 1), 500) : null;
                 if (t == null) { stop = "ik heb geen netherite upgrade template meer"; return Skills.Status.BUSY; }
                 start("templates halen", t); return Skills.Status.BUSY;
             }

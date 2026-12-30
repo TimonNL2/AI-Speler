@@ -103,7 +103,7 @@ final class GearSet implements Skills.Task {
     private java.util.function.Predicate<ItemStack> only() { return this::ofSet; }
     private boolean foreign(ItemStack s) { return (s.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) || pcs().contains(Gear.id(s)) && !s.isEnchanted()) && !Owned.owns(Minecraft.getInstance(), s); }
     private int have(Minecraft c, String id) { return Skills.count(c, Skills.item(id)); }
-    private int stock(Minecraft c, String id) { return have(c, id) + b.known(id); }
+    private int stock(Minecraft c, String id) { return have(c, id) + (id.equals(TEMPLATE) ? b.templatesHome() : b.known(id)); }
     private int f(String k) { return fails.getOrDefault(k, 0); }
     private void start(String k, Skills.Task t) { key = k; sub = t; phaseStart = System.currentTimeMillis(); Log.d("GEARSET", "set " + (st.klaar + 1) + ": " + k); }
 
@@ -549,7 +549,7 @@ final class GearSet implements Skills.Task {
                 int miss = e.getValue() - Skills.count(c, Skills.item(e.getKey()));
                 if (miss <= 0) continue;
                 if (!got.add(e.getKey())) return Skills.Status.fail("Ik mis " + miss + "x " + e.getKey().replace("minecraft:", "") + " voor een template.");
-                var t = b.fetchTask(c, e.getKey(), miss);
+                var t = b.fetchTask(c, e.getKey(), miss, e.getKey().equals(TEMPLATE) ? 500 : 3000);
                 if (t == null) return Skills.Status.fail("Ik ken geen kist met " + e.getKey().replace("minecraft:", "") + " (nodig voor een template).");
                 sub = t; return Skills.Status.BUSY;
             }

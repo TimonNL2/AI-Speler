@@ -1710,6 +1710,7 @@ public class Tests {
         ok(Skills.Replan.chest("Bij die kist is lava of vuur; ik pak het ergens anders.") && Skills.Replan.chest("Ik kan niet bij de kist komen, hij is niet te bereiken.")
             && !Skills.Replan.chest("Om 2x iron_pickaxe te craften mis ik 5x iron_ingot, en ik ken geen kist waar dat in zit.") && !Skills.Replan.chest(null), "andere kist als deze niet kan");
         owned();
+        ok(Gear.dubbel(java.util.Set.of("minecraft:fortune"), List.of(java.util.Set.of("minecraft:fortune", "minecraft:mending"))) && !Gear.dubbel(java.util.Set.of("minecraft:silk_touch"), List.of(java.util.Set.of("minecraft:fortune"))) && !Gear.dubbel(java.util.Set.of("minecraft:fortune"), List.of()), "geen twee netherite pickaxes met dezelfde enchant");
         ok(Schuil.moet(14, 1) && Schuil.moet(5, 4) && !Schuil.moet(15, 4) && !Schuil.moet(5, 0), "schuilen voor phantoms onder de 14 levens");
         ok(Schuil.klaar(19, true, 0) && !Schuil.klaar(12, true, 9999) && !Schuil.klaar(12, false, 100) && Schuil.klaar(12, false, 601), "pas onder het dak weg als ik weer heel ben, of zonder eten als ze weg zijn");
         ok(Schuil.deksel("minecraft:dirt", false) && !Schuil.deksel("minecraft:cobblestone", false) && Schuil.deksel("minecraft:cobblestone", true), "een deksel dat ik er zelf weer af krijg");

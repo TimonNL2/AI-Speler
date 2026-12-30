@@ -2212,6 +2212,12 @@ public final class Brain {
         if (memory != null) for (var ch : memory.chests()) if (ch.dim().equals("minecraft:overworld") && takeOk(ch)) n += Math.max(0, ch.items().getOrDefault(id, 0) - memory.enchantedIn(ch, id, false));
         return n;
     }
+    /** Templates thuis (binnen 500 blokken van huis). Eén ver weg telt niet: die telde als reserve terwijl thuis de laatste opging (30-12). */
+    int templatesHome() {
+        int n = 0; var hm = home(); if (memory == null) return 0;
+        for (var ch : memory.chests()) if (ch.dim().equals("minecraft:overworld") && takeOk(ch) && (hm == null || hm.distSqr(new BlockPos(ch.x(), ch.y(), ch.z())) < 500 * 500)) n += ch.items().getOrDefault(GearSet.TEMPLATE, 0);
+        return n;
+    }
     BlockPos xpFarm() {
         for (var e : memory.places().entrySet()) if (Skills.xpFarm(e.getKey()) && e.getValue().dim().equals(dim)) return new BlockPos(e.getValue().x(), e.getValue().y(), e.getValue().z());
         return null;
@@ -2574,6 +2580,8 @@ public final class Brain {
                 // Grondstof uit de wereld (quartz): verzamelen zoals bij een schematic, met de netherreis als het moet.
                 yield withStore(c, new Gather("opdracht", Map.of("minecraft:" + mk.item(), mk.aantal()), memory, dim, say, false, ""));
             }
+            // Een template bijmaken heeft een template nodig: het gewone craften zag die in de tas niet als grondstof en vloog weg voor een tweede (30-12).
+            case Plan.Maak mk when mk.item().equals("netherite_upgrade_smithing_template") -> new GearSet.DupTemplate(this);
             case Plan.Maak mk -> {
                 // Eerst wat ontbreekt uit de kisten halen die ik ken, dan craften (met de werkbank in de buurt of in je inventaris).
                 String id = "minecraft:" + mk.item();

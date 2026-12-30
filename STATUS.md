@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, na .177 (nog geen versie; gaat mee in .178)
+
+- De laatste netherite upgrade template thuis blijft liggen (Brain.templatesHome; een template ver weg telt niet mee). "craft netherite_upgrade_smithing_template" gebruikt nu GearSet.DupTemplate.
+- Een tweede pickaxe met dezelfde fortune of silk touch wordt niet meer naar netherite gebracht (Gear.dubbel).
+- Getest: Build.java (810 controles). Nog niet in de client of het spel.
+
 ## 2026-12-30, 0.15.65.177
 
 - Gezien op .176: nieuwe lava op zijn eigen weg terug in de nether; dezelfde route steeds opnieuw, geen gang mogelijk omdat hij zweefde, daarna gestopt. Ook koos hij een portaal boven het bedrock.
