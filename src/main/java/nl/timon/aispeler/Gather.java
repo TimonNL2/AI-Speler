@@ -128,6 +128,13 @@ final class Gather implements Skills.Task {
             return new Skills.Optional(clearMore.apply(keep::contains), "Meer ruimte maken");
         });
     }
+    /** De laatste plek "x, y, z" in een melding, of null. */
+    static int[] plekIn(String info) {
+        var m = java.util.regex.Pattern.compile("(-?\\d+), (-?\\d+), (-?\\d+)").matcher(info); int[] r = null;
+        while (m.find()) r = new int[] { Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)) };
+        return r;
+    }
+    static boolean bijPlek(int[] p, int x, int y, int z) { return Math.abs(p[0] - x) <= 4 && Math.abs(p[1] - y) <= 4 && Math.abs(p[2] - z) <= 4; }
     /** Weinig plek doordat er al veel van het item zelf in de tas zit. */
     static boolean volMetZelf(int bij, int vrij) { return bij >= 512 && vrij < 8; }
     /** Wat bij me blijft voor dit item: het item zelf, de grondstoffen, de tussenstappen en lege buckets. */
@@ -665,7 +672,11 @@ final class Gather implements Skills.Task {
                 // dezelfde vlucht naar een kist achter een blokkade voor item frames).
                 // Vastgelopen onderweg: alleen de kist waar ik nu het dichtst bij ben kan de oorzaak zijn (29-12: een goede kist 1000 blokken verderop 3 dagen overgeslagen).
                 BlockPos nearest = null; for (var q : fetchFrom) if (nearest == null || q.distSqr(c.player.blockPosition()) < nearest.distSqr(c.player.blockPosition())) nearest = q;
+                // Noemt de fout een plek vlak bij een van de kisten, dan ligt het aan die kist en niet aan de andere (30-12: de verkeerde 3 dagen overgeslagen).
+                var plek = s.info() == null ? null : plekIn(s.info()); BlockPos schuld = null;
+                if (plek != null) for (var q : fetchFrom) if (bijPlek(plek, q.getX(), q.getY(), q.getZ())) schuld = q;
                 if (s.state() == Skills.State.MISLUKT) for (var q : fetchFrom) {
+                    if (schuld != null && !q.equals(schuld)) continue;
                     if (s.info() != null && s.info().contains("heen en weer") && !q.equals(nearest)) continue;
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
@@ -904,6 +915,7 @@ final class Gather implements Skills.Task {
         // Eerst alleen wat hier ligt: kan ik het daarmee maken, dan niet naar de nether (gezien: 46 cobblestone slabs uit je
         // netherkisten, terwijl er duizenden keien bij je basis lagen).
         var have = available(c, false);
+        Resources.stoneHeel = Resources.silkPick();
         var nearMiss = Crafting.plan(Map.of(item, rest), have, recipes).missing();
         if (!nearMiss.isEmpty()) {
             // Alleen wat hier echt ontbreekt van ver halen (gezien: 1100 blokken vliegen voor 1 stick met 18 planks bij me,
@@ -958,7 +970,7 @@ final class Gather implements Skills.Task {
         }
         int fitN = n; var fitPlan = plan;
         // Niet stapelbaar (lava buckets): dan toch eerst wegleggen wat er is, anders blijft de tas vol (27-12: 17 buckets bij me, 2 vrij).
-        if (!inpakken && n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
+        if (!inpakken && !(free < 8 && n >= 128) && n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
             var full = planFor(c, item, rest, needChest, have);
             if (!full.missing().isEmpty() && toObtain(full, obtainTries.keySet()).keySet().stream().anyMatch(k -> obtainTries.getOrDefault(k, 0) == 0)) {
                 Log.d("GATHER", "item " + item + ": portie " + n + " van " + rest + " is te klein, eerst zelf halen: " + Log.items(full.missing()));

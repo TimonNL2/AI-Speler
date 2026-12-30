@@ -2,7 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-30, na .184 (nog geen versie; gaat mee in de volgende)
+## 2026-12-30, versie 0.15.65.185
+
+- Stone met silk touch heel hakken (Resources.stoneHeel, silkPick), eerst maken wat al in de tas zit, juiste kist overslaan (Gather.plekIn).
+- Getest: Build.java en clienttest "heelsteen". De lijst kiest in de clienttest zelf voor stone hakken; het hele rondje van hakken tot inpakken moet nog in het spel blijken.
+- Open: de smelter gaf in het spel maar ongeveer een derde van de invoer terug.
 
 - Een duidelijke opdracht start meteen, ook als er nog iets ouds in de wachtrij ligt. Alleen Build.java gedraaid.
 

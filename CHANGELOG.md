@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.185
+
+- Stone hakt hij met een silk touch pickaxe meteen heel, zonder smelter. Is die pickaxe bijna op, dan smelt hij weer cobblestone.
+- Met een volle tas en genoeg grondstoffen maakt hij eerst wat hij heeft, in plaats van nog 64 te gaan halen.
+- Bij een kist die niet te bereiken is slaat hij alleen die kist over, niet een andere uit dezelfde ronde.
+- Een duidelijke opdracht start meteen, ook als er nog iets ouds in de wachtrij ligt.
+
 ## 0.15.65.184
 
 - Met een volle tas hakt hij zich nu wel een weg uit een grot, zodat hij thuis kan wegleggen.

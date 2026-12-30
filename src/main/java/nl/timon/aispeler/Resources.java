@@ -18,6 +18,7 @@ final class Resources {
         if (id.endsWith("_log") && !id.startsWith("stripped_") && !id.startsWith("crimson") && !id.startsWith("warped")) return "minecraft:" + id;
         return switch (id) {
             case "cobblestone" -> "minecraft:stone";
+            case "stone" -> stoneHeel ? "minecraft:stone" : null; // met een goede silk touch pickaxe meteen als stone, dat scheelt al het smelten
             case "cobbled_deepslate" -> "minecraft:deepslate";
             case "andesite", "diorite", "granite", "tuff", "calcite", "dripstone_block", "sand", "red_sand", "gravel", "dirt",
                  "netherrack", "blackstone", "basalt", "end_stone", "soul_sand", "soul_soil", "mud", "moss_block", "terracotta" -> "minecraft:" + id;
@@ -160,6 +161,15 @@ final class Resources {
         for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); if (Workbench.id(s).endsWith("_pickaxe") && !Skills.mine(s) && s.getMaxDamage() - s.getDamageValue() > 40) return true; }
         return false;
     }
+    /** Heb ik nu een silk touch pickaxe om stone heel te hakken? Bijgewerkt bij elk item van een lijst. */
+    static volatile boolean stoneHeel;
+    /** Een silk touch pickaxe die ik mag gebruiken en die nog lang niet op is. */
+    static boolean silkPick() {
+        var p = net.minecraft.client.Minecraft.getInstance().player; if (p == null) return false;
+        for (int i = 0; i < 36; i++) if (goodSilk(p.getInventory().getItem(i))) return true;
+        return false;
+    }
+    static boolean goodSilk(net.minecraft.world.item.ItemStack s) { return Workbench.id(s).matches("minecraft:(iron|diamond|netherite)_pickaxe") && Skills.lendSilk(s) && s.getMaxDamage() - s.getDamageValue() > 60; }
     static boolean hasSilk() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
         if (p == null) return false;
@@ -167,7 +177,7 @@ final class Resources {
         return false;
     }
     /** Alleen te halen met Silk Touch: het blok zelf (ice), of een ore als blok. */
-    static boolean needsSilk(String item) { var b = blockFor(item); return b != null && (Skills.silkNeeded(b) || oreItem(item, b)); }
+    static boolean needsSilk(String item) { var b = blockFor(item); return b != null && (Skills.silkNeeded(b) || oreItem(item, b) || item.matches("(minecraft:)?stone")); }
     static boolean oreItem(String item, String block) { return block.endsWith("_ore") && block.equals(item.startsWith("minecraft:") ? item : "minecraft:" + item); }
     /** Net nog bezig met een ore die heel moet blijven: dan juist wel met Silk Touch (zie Skills.bestTool). */
     static volatile long oreT;
@@ -1283,6 +1293,8 @@ final class Resources {
                     Log.d("GRAVEN", "shears op: ik haal of craft nieuwe"); shears = Wide.needShears("leaves"); return Skills.Status.BUSY;
                 }
             }
+            rawWanted = item.contains(":") ? item : "minecraft:" + item; // een lijst zet soms meer taken klaar, de laatste won dan
+            if (item.matches("(minecraft:)?stone") && !silkPick()) { stoneHeel = false; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Mijn silk touch pickaxe is bijna op, dus stone smelt ik weer uit cobblestone."); }
             // Geen pickaxe waarmee dit blok iets oplevert (27-12: alleen nog een Silk Touch pickaxe, 3 rondes 0/768 stone): eerst een nieuwe.
             if (craft == null && c.gui.screen() == null && System.currentTimeMillis() > craftWait && !DEEP.contains(block) && noPick(c, block)) {
                 if (pickTries++ >= 3) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert; maken lukte 3 keer niet.");

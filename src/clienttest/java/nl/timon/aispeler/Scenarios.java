@@ -33,6 +33,7 @@ final class Scenarios {
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
+        if (only.contains("heelsteen")) wholeStone(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
@@ -41,6 +42,24 @@ final class Scenarios {
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
 
+    /** Stone met de silk touch pickaxe heel hakken, ook met een snellere fortune pickaxe erbij; bijna op: stoppen. */
+    static void wholeStone(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 6600; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        cmd(sp, "fill " + (X + 4) + " -60 -14 " + (X + 28) + " -50 14 stone");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5}]"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={fortune:3,efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60);
+        for (boolean op : new boolean[] { false, true }) {
+            if (op) { cmd(sp, "clear " + me); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5},damage=1470]"); cmd(sp, "give " + me + " cooked_beef 32"); ctx.waitTicks(20); }
+            say(ctx, "@ai ga naar " + X + " -60 3"); ctx.waitTicks(3); var dig = new Resources.Dig("minecraft:stone", "minecraft:stone", 200, List.of());
+            ctx.runOnClient(c -> { Resources.rawWanted = "minecraft:tuff"; try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(dig); } catch (Exception e) { throw new RuntimeException(e); } });
+            int t = 0; boolean klaar = false; for (; t < 20 * 120 && !klaar; t += 5) { ctx.waitTicks(5); klaar = ctx.computeOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); return !((Deque<?>) f.get(brain())).contains(dig); } catch (Exception e) { throw new RuntimeException(e); } }); }
+            int n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:stone"))), kei = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:cobblestone")));
+            int over = ctx.computeOnClient(c -> { int r = 0; for (int i = 0; i < 36; i++) { var st = c.player.getInventory().getItem(i); if (Skills.silk(st)) r = st.getMaxDamage() - st.getDamageValue(); } return r; });
+            check(klaar && kei < 10 && (op ? over >= 50 && over <= 61 : n >= 200), (op ? "bijna op: " : "stone heel: ") + n + " stone, " + kei + " cobblestone, pickaxe nog " + over + ", " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+        }
+        ctx.takeScreenshot("heelsteen");
+    }
     /** Met een volle tas in een dichte grot: toch naar buiten hakken (30-12: "Naar boven" stopte meteen omdat de tas vol was). */
     static void fullInCave(ClientGameTestContext ctx, TestServerContext sp) {
         int X = 6200; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
