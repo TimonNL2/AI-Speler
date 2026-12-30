@@ -1421,12 +1421,13 @@ public final class Brain {
     /** Lege shulkers uit een kist die ik daarvoor mag gebruiken, elke kleur; pas als die er niet is zelf craften (29-12: "mis ik 2x chest"
      * terwijl er tientallen lege klaarlagen). */
     private Skills.Task emptyShulkers(Minecraft c, int n) {
-        var g = Gather.current; var me = c.player.blockPosition(); BlockPos best = null; double bd = 200 * 200;
+        var g = Gather.current; var me = c.player.blockPosition(); BlockPos best = null; Memory.Chest from = null; double bd = 200 * 200;
         if (g != null && !g.isFinished()) for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || ch.items().getOrDefault("shulker:leeg", 0) <= 0 || !g.emptySource(ch)) continue;
-            var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me); if (d < bd) { bd = d; best = q; }
+            var q = new BlockPos(ch.x(), ch.y(), ch.z()); double d = q.distSqr(me); if (d < bd) { bd = d; best = q; from = ch; }
         }
-        return best != null ? new Skills.Chest(best, true, st -> Skills.shulker(st) && Gather.empty(st), n, "Lege shulkers pakken") : Resources.supply.apply("shulker_box", n);
+        final var src = from;
+        return best != null ? new Skills.Chest(best, true, st -> Skills.shulker(st) && Gather.empty(st) && g.mayFill(src, st), n, "Lege shulkers pakken") : Resources.supply.apply("shulker_box", n);
     }
     private int fullFails; private long fullFailT;
     static boolean fullInfo(String s) { return s != null && s.toLowerCase(Locale.ROOT).matches("(?s).*((inventaris|inventory|tas) is (te )?vol|inventaris vol|te weinig plek in mijn inventaris).*"); }

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.169
+
+- Lege shulkers in de kist van de lijst zelf (zoals "stone farm") gebruikt hij nu ook, behalve de kleur die op de lijst staat. Eerst zag hij die niet en craftte hij steeds nieuwe.
+- Zonder opdracht en zonder mobs in de buurt begint hij niet steeds opnieuw met vluchten.
+
 ## 0.15.65.168
 
 - Plekken in de nether waar mobs hem net sloegen onthoudt hij 20 minuten, ook na een herstart; zijn vliegroutes gaan daar liever omheen.

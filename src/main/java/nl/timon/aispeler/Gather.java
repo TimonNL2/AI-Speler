@@ -475,9 +475,21 @@ final class Gather implements Skills.Task {
         if (lb != null && !lb.isBlank() && !Memory.labelIn(lb, storeIn) && memory.targets().contains(lb.strip().toLowerCase(java.util.Locale.ROOT))) return false;
         // Uit mijn eigen doelkist geen "lege" shulker als er shulker boxes op de lijst staan: dat zijn dan afgeleverde materialen
         // (gezien 25-12: een van de 7 gray shulker boxes uit test7 gehaald om te vullen).
-        if (lb != null && Memory.labelIn(lb, storeIn) && items.stream().anyMatch(e -> e.getKey().endsWith("shulker_box"))) return false;
+        // Alleen de kleuren van de lijst blijven liggen; andere lege mag ik vullen (30-12: "ik ken er 0 lege" met 96 lege in "stone farm").
+        if (lb != null && Memory.labelIn(lb, storeIn) && spareEmpty(ch.items(), orig.keySet()) <= 0) return false;
         String r = Memory.role(lb);
         return !r.equals("invoer") && !r.equals("niet aanraken");
+    }
+    /** Hoeveel lege shulkers in deze kist zeker geen materiaal van de lijst zijn: alle lege, min alle shulkers van een kleur op de lijst. */
+    static int spareEmpty(Map<String, Integer> chest, Set<String> wanted) {
+        int n = chest.getOrDefault("shulker:leeg", 0);
+        for (var id : wanted) if (id.endsWith("shulker_box")) n -= chest.getOrDefault(id, 0);
+        return Math.max(0, n);
+    }
+    /** Mag ik deze shulker uit die kist pakken? Uit mijn doelkist nooit een kleur die zelf op de lijst staat. */
+    boolean mayFill(Memory.Chest ch, ItemStack st) {
+        String lb = memory.label(ch.dim(), ch.x(), ch.y(), ch.z());
+        return lb == null || !Memory.labelIn(lb, storeIn) || !orig.containsKey(Workbench.id(st));
     }
     static final int FAR = 2000;
     /** Een kist in deze wereld, verder dan RANGE van het begin (timon 23-12: 12.600 oak logs bij zijn tree farm op 750 blokken). */
@@ -1111,7 +1123,7 @@ final class Gather implements Skills.Task {
             if (from == null) return stop(label.isEmpty() ? "geen lege shulkerbox meer (niet bij me en niet in een kist die ik ken, en ik kan er geen maken). Er moet nog ongeveer "
                     + shulkersNeeded() + " shulker" + (shulkersNeeded() == 1 ? "" : "s") + " vol"
                 : "geen shulker \"" + label + "\" met ruimte (niet neergezet, niet bij me en niet in een kist die ik ken)");
-            tasks.add(new Skills.Chest(new BlockPos(from.x(), from.y(), from.z()), true, this::usable, 1, label.isEmpty() ? "Lege shulkerbox ophalen" : "Shulker \"" + label + "\" ophalen"));
+            tasks.add(new Skills.Chest(new BlockPos(from.x(), from.y(), from.z()), true, label.isEmpty() ? st -> usable(st) && mayFill(from, st) : this::usable, 1, label.isEmpty() ? "Lege shulkerbox ophalen" : "Shulker \"" + label + "\" ophalen"));
             pendingOrigin = new BlockPos(from.x(), from.y(), from.z()); // na het vullen terug in deze kist
         }
         if (!tasks.isEmpty()) {
@@ -1762,7 +1774,7 @@ final class Gather implements Skills.Task {
         if (shulkers && label.isEmpty()) {
             int empties = 0;
             for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && usable(st)) empties += st.getCount();
-            for (var ch : memory.chests()) if (emptySource(ch)) empties += ch.items().getOrDefault("shulker:leeg", 0);
+            for (var ch : memory.chests()) if (emptySource(ch)) empties += Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn) ? spareEmpty(ch.items(), orig.keySet()) : ch.items().getOrDefault("shulker:leeg", 0);
             int need = shulkersNeeded();
             say.accept("Daar zijn ongeveer " + need + " shulkers voor nodig. Ik ken er " + empties + " lege" + (empties < need ? "; de rest maak ik als het kan, anders zeg ik hoeveel er nog missen." : "."));
         }

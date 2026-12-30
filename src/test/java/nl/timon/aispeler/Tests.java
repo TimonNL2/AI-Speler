@@ -231,6 +231,9 @@ public class Tests {
         ok(lj != null && lj.items().size() == 4 && lj.items().get("clay_ball") == 16 && lj.items().get("moss_block") == 8 && lj.kist().equals("test") && lj.vers(), "lijst-opdracht met kist en vers");
         ok(Plan.quickList("verzamel 20 clay_ball") == null, "één item is geen lijst");
         ok(!Quarry.playerBlock("minecraft:redstone_ore") && !Quarry.playerBlock("minecraft:deepslate_redstone_ore") && !Quarry.playerBlock("minecraft:rail") && !Quarry.playerBlock("minecraft:smooth_basalt") && Quarry.playerBlock("minecraft:chest") && Quarry.playerBlock("minecraft:white_wool"), "mijn: ores en mineshafts zijn niet gebouwd");
+        ok(Gather.spareEmpty(Map.of("shulker:leeg", 54, "minecraft:shulker_box", 60), java.util.Set.of("minecraft:white_shulker_box")) == 54
+            && Gather.spareEmpty(Map.of("shulker:leeg", 7, "minecraft:gray_shulker_box", 7), java.util.Set.of("minecraft:gray_shulker_box")) == 0
+            && Gather.spareEmpty(Map.of("shulker:leeg", 9, "minecraft:white_shulker_box", 4), java.util.Set.of("minecraft:white_shulker_box", "minecraft:dirt")) == 5, "lege shulkers in de doelkist: wel gebruiken, behalve de kleur van de lijst");
         ok(!Brain.inside("gray_shulker_box|dispenser=1").contains("shulker_box") && Brain.inside("white|wither_rose=3").contains("wither_rose"), "leegmaken: alleen de inhoud telt, niet de kleur van de shulker");
         ok(Brain.botTest("test9") && Brain.botTest("t12") && Brain.botTest("ai test") && !Brain.botTest("materials") && !Brain.botTest("slime farm") && !Brain.botTest("pumpkin 2x2"), "leegmaken: alleen eigen testkisten");
         var fm = Plan.quickFarm("farm 200000 cobbled_deepslate in kist deepslate");

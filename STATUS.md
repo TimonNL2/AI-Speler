@@ -2,12 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-30, na .168 (nog zonder nieuw versienummer, komt in de volgende versie mee)
+## 2026-12-30, 0.15.65.169
 
 - In het spel gezien op .168: met 1,6 levens uit de nether naar huis gevlogen, gegeten en hersteld, alle gear nog. Stone farm b loopt weer.
 - Veranderd: Brain (wacht zonder opdracht): bij weinig levens niet steeds opnieuw vluchten als er geen mobs zijn en eten niet kan.
-- Getest: Build.java (794 controles). Niet getest in het spel.
-- Open: "Ik ken er 0 lege" shulkers terwijl er eerder 124 in het geheugen stonden; oorzaak wordt opgezocht.
+- Veranderd: Gather.emptySource, spareEmpty, mayFill en Brain.emptyShulkers. "Ik ken er 0 lege" kwam doordat de lijst zelf een white_shulker_box vraagt: toen telde geen enkele lege shulker in de doelkist mee (96 stuks).
+- Getest: Build.java (795 controles). Niet getest in het spel.
 
 ## 2026-12-30, 0.15.65.168
 
