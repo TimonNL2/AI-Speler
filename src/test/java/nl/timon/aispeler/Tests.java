@@ -1576,6 +1576,7 @@ public class Tests {
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
         var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");
         ok(Galerij.toetsen(0, 1, 0)[0] && !Galerij.toetsen(0, 1, 0)[2] && Galerij.toetsen(0, 1, 180)[1] && Galerij.toetsen(1, 0, 0)[2] && Galerij.toetsen(-1, 0, 0)[3], "naar het midden schuiven zonder om te draaien");
+        var nat = List.of(new int[] { 10, 30, 10 }); ok(Galerij.dichtbij(nat, 14, 30, 14, 6) && !Galerij.dichtbij(nat, 17, 30, 10, 6), "geen nieuwe gang vlak bij water dat ik al tegenkwam");
         var pt = Galerij.dichtst(new double[] { .5, 1.62, .5 }, new double[] { 0, 0, 1 }, new int[] { 0, 1, 2 }); ok(Math.abs(pt[2] - 2.02) < 1e-9 && Math.abs(pt[0] - .5) < 1e-9 && Math.abs(pt[1] - 1.62) < 1e-9, "mikken waar ik al kijk");
         ok(Resources.Seek.cost(200, 0, 0) < Resources.Seek.cost(100, 30, 0) && Resources.Dig.patch(false, false) > Resources.Dig.patch(true, false), "liever open grasland dan een bos dichterbij, en grotere stukken dirt in één keer");
         var hops = new HashSet<String>(); boolean steps1 = true; for (int k = 0; k < 25; k++) { var a = Wide.hop(k); var b = Wide.hop(k + 1); hops.add(a[0] + "," + a[1]); steps1 &= Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) == 1; }

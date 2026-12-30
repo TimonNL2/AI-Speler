@@ -1233,7 +1233,7 @@ final class Resources {
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         /** Veel steen: een gang van 3 breed in plaats van losse plekken (zie Galerij). Lukt dat hier niet, dan zoals altijd. */
-        private Galerij gang; private int gangFails, gangGot; private long gangT; private BlockPos gangBij;
+        private Galerij gang; private int gangFails, gangGot, gangT; private BlockPos gangBij;
         private void gangWeg(Minecraft c, Hands h, String why) { Log.d("GALERIJ", "gestopt na " + gang.gangen + " gangen: " + why); gang = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); }
         private Skills.Task craft; private long craftWait;
         public String doing() { return craft == null && gang != null ? gang.doing() : craft != null ? craft.doing() : steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
@@ -1365,12 +1365,13 @@ final class Resources {
                 }
             }
             if (gang == null && gangFails < 6 && (gangBij == null || gangBij.distSqr(c.player.blockPosition()) > 24 * 24) && area == null && !wet && (mine == null || mine.empty()) && Galerij.loont(block, goal * per(item) - got)) {
-                gang = new Galerij(this::is, q -> nearBase(q) || built(c.level, q) || avoid(q)); gangT = System.currentTimeMillis(); gangGot = got;
+                gang = new Galerij(this::is, q -> nearBase(q) || built(c.level, q) || avoid(q)); gangT = 0; gangGot = got;
             }
             if (gang != null) {
-                long nu = System.currentTimeMillis();
-                if (got >= gangGot + 48) { gangGot = got; gangT = nu; }
-                var gs = nu - gangT > 60_000 ? Skills.Status.fail("te weinig erbij in 60 s") : gang.tick(c, h);
+                // Alleen tikken dat ik echt hak: na het wegleggen (30-12: 9 minuten weg) leek het anders meteen "te weinig erbij in 60 s".
+                if (gang.hakt()) gangT++; if (got < gangGot) gangGot = got;
+                if (got >= gangGot + 48) { gangGot = got; gangT = 0; }
+                var gs = gangT > 20 * 60 ? Skills.Status.fail("te weinig erbij in 60 s") : gang.tick(c, h);
                 if (gs.state() == Skills.State.BEZIG || gs.state() == Skills.State.OPSLAG_NODIG) return gs;
                 gangFails++; gangBij = c.player.blockPosition(); gangWeg(c, h, gs.info()); return Skills.Status.BUSY;
             }

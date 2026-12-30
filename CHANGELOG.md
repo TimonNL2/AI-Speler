@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.183
+
+- Kwam er water in een gang, dan begint hij binnen 6 blokken daarvan geen nieuwe meer, en plekken met water vlakbij slaat hij vooraf over.
+- Na het wegleggen gaat hij terug naar zijn eigen gang en verder. Eerder telde de tijd van het wegleggen mee als "te weinig erbij" en gaf hij de gang op.
+- Hij kiest alleen een gang waar hij door open ruimte bij kan, en geeft het na 12 s zonder dichterbij te komen op (was 40 s).
+
 ## 0.15.65.182
 
 - Een volle tas met het item zelf: hij pakt dat eerst in, in plaats van steeds ritten van 64 te maken.

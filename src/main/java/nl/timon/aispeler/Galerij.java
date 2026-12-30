@@ -22,7 +22,22 @@ final class Galerij {
     private List<BlockPos> pad = List.of(); private int at; private Direction dir, opzij; private boolean zij;
     private final Set<BlockPos> skip = new HashSet<>(); private final Map<BlockPos, Integer> geslagen = new HashMap<>();
     private final Set<BlockPos> slecht = new HashSet<>();
-    private Skills.Task go; private int goT, goFails; private Skills.ToHotbar fetch; private Skills.Plug plug; private int plugs;
+    private Skills.Task go; private int goT, goFails; private double goBest;
+    /** Plekken waar water in de gang kwam: daar 6 blokken omheen geen nieuwe gang (30-12: 5 keer achter elkaar hetzelfde water op y 30). */
+    private static final List<BlockPos> NAT = new ArrayList<>(); private static String natDim = "";
+    static boolean dichtbij(List<int[]> nat, int x, int y, int z, int r) { for (var n : nat) if ((n[0] - x) * (n[0] - x) + (n[1] - y) * (n[1] - y) + (n[2] - z) * (n[2] - z) <= r * r) return true; return false; }
+    private static void nat(Minecraft c, BlockPos q) { bijNat(c, q); if (NAT.size() > 200) NAT.removeFirst(); NAT.add(q); }
+    private static boolean bijNat(Minecraft c, BlockPos f) {
+        String d = c.level.dimension().identifier().toString(); if (!d.equals(natDim)) { natDim = d; NAT.clear(); }
+        return dichtbij(NAT.stream().map(q -> new int[] { q.getX(), q.getY(), q.getZ() }).toList(), f.getX(), f.getY(), f.getZ(), 6);
+    }
+    /** Water binnen dezelfde afstand als waarop ik in de gang alarm sla: daar begin ik niet aan, ook niet als er nog een muur tussen zit. */
+    private static boolean water(Minecraft c, BlockPos f) {
+        for (var q : BlockPos.betweenClosed(f.offset(-2, -2, -2), f.offset(2, 2, 2))) if (q.distSqr(f) < 9 && !c.level.getFluidState(q).isEmpty()) return true;
+        return false;
+    }
+    /** Ben ik echt aan het hakken, en niet onderweg naar de gang? */
+    boolean hakt() { return go == null && fetch == null && plug == null; } private Skills.ToHotbar fetch; private Skills.Plug plug; private int plugs;
     private BlockPos doel; private Vec3 mik; private int mikT, slaT, wachtT; int gangen, gebroken;
 
     Galerij(Predicate<String> want, Predicate<BlockPos> verboden) { this.want = want; this.verboden = verboden; }
@@ -50,7 +65,21 @@ final class Galerij {
         var vloer = l.getBlockState(f.below());
         if (!vloer.getFluidState().isEmpty() || World.danger(vloer) || !vloer.isCollisionShapeFullBlock(l, f.below())) return false;
         for (int up = 0; up < (omlaag ? 3 : 2); up++) { var q = f.above(up); if (!l.getBlockState(q).isAir() && !Resources.Dig.diggable(c, q)) return false; if (!l.getFluidState(q).isEmpty()) return false; }
-        return !Resources.Dig.hotNear(l, f, 5);
+        return !water(c, f) && !bijNat(c, f) && !Resources.Dig.hotNear(l, f, 5);
+    }
+    /** Lucht waar ik vanaf hier door open ruimte bij kan (28 blokken rond, begrensd): een grot achter een muur is geen begin. */
+    private static Set<Long> bereik(Minecraft c, BlockPos me) {
+        var seen = new HashSet<Long>(); var q = new ArrayDeque<BlockPos>(); q.add(me); seen.add(me.asLong());
+        while (!q.isEmpty() && seen.size() < 60_000) {
+            var p = q.poll();
+            for (var d : Direction.values()) {
+                var n = p.relative(d);
+                if (Math.abs(n.getX() - me.getX()) > 28 || Math.abs(n.getZ() - me.getZ()) > 28 || n.getY() > me.getY() + 16 || n.getY() < me.getY() - 34 || seen.contains(n.asLong())) continue;
+                var st = c.level.getBlockState(n); if (!st.getCollisionShape(c.level, n).isEmpty() || !st.getFluidState().isEmpty()) continue;
+                seen.add(n.asLong()); q.add(n);
+            }
+        }
+        return seen;
     }
     /** Een gang vanaf hier: rechtdoor zolang er genoeg steen is, anders een trede omlaag (hooguit zoveel). Stopt bij gevaar of na 4 arme plakken. */
     private List<BlockPos> plan(Minecraft c, BlockPos from, Direction d, int len, int omlaag) {
@@ -74,10 +103,11 @@ final class Galerij {
         zij = false; opzij = null; long t0 = System.nanoTime();
         var me = c.player.blockPosition(); if (!Terrain.standable(c, me)) for (int k = 1; k < 4 && !Terrain.standable(c, me); k++) me = me.below();
         record K(BlockPos p, Direction d, double w) {}
+        var open = bereik(c, c.player.blockPosition());
         var ks = new ArrayList<K>(); var mp = new BlockPos.MutableBlockPos();
         for (int dx = -24; dx <= 24; dx += 3) for (int dz = -24; dz <= 24; dz += 3) for (int y = me.getY() + 12; y >= me.getY() - 32; y--) {
             mp.set(me.getX() + dx, y, me.getZ() + dz);
-            if (c.level.getBlockState(mp.below()).isAir() || !Terrain.standable(c, mp)) continue;
+            if (c.level.getBlockState(mp.below()).isAir() || !open.contains(mp.asLong()) || !Terrain.standable(c, mp)) continue;
             var s = mp.immutable();
             for (var d : Direction.Plane.HORIZONTAL) {
                 int n = 0; for (int k = 1; k <= 13; k += 3) n += rijk(c, s.relative(d, k).below(k <= 4 ? 0 : 1), d);
@@ -91,7 +121,7 @@ final class Galerij {
             if (++t > 24) break;
             var p = plan(c, k.p, k.d, LANG, 10); int n = opbrengst(c, p, k.d);
             double w = n / (p.size() + 4.0) - Math.sqrt(k.p.distSqr(me)) * .05;
-            if (n >= 48 && w > bw && !verboden.test(k.p) && !Resources.Dig.hotNear(c.level, k.p, 5)) { best = p; bd = k.d; bw = w; }
+            if (n >= 48 && w > bw && !slecht.contains(k.p) && !water(c, k.p) && !bijNat(c, k.p) && !verboden.test(k.p) && !Resources.Dig.hotNear(c.level, k.p, 5)) { best = p; bd = k.d; bw = w; }
         }
         if (best == null) return false;
         Log.d("GALERIJ", "gang van " + (best.size() - 1) + " stappen vanaf " + best.getFirst().toShortString() + " naar het " + bd.getName() + ", " + opbrengst(c, best, bd) + " blokken (gezocht in " + (System.nanoTime() - t0) / 1_000_000 + " ms)");
@@ -158,12 +188,14 @@ final class Galerij {
         if (Skills.free(c) == 0) { los(c, h); return new Skills.Status(Skills.State.OPSLAG_NODIG, "Inventaris vol."); }
         if (p.isOnFire()) { los(c, h); return Skills.Status.fail("vuur in de gang"); }
         // Lava of water dat vrijkwam (een server kan het verborgen houden tot het blok ervoor weg is): dichtmaken en hier weg.
-        if (go == null && !pad.isEmpty()) {
+        // Alleen op mijn plek in de gang: ben ik op weg naar een andere gang, dan ga ik er al vandaan.
+        if (go == null && !pad.isEmpty() && at <= pad.size() && Math.hypot(pad.get(at - 1).getX() + .5 - p.getX(), pad.get(at - 1).getZ() + .5 - p.getZ()) <= 2.2) {
             BlockPos lek = null; var me = p.blockPosition();
             for (var q : BlockPos.betweenClosed(me.offset(-3, -2, -3), me.offset(3, 4, 3))) { var fs = l.getFluidState(q); if (!fs.isEmpty() && (World.lava(l.getBlockState(q)) || q.distSqr(me) < 9) && (lek == null || World.lava(l.getBlockState(q)) && q.distSqr(me) < lek.distSqr(me))) lek = q.immutable(); }
             if (lek != null) {
                 boolean lava = World.lava(l.getBlockState(lek)); los(c, h); Log.d("GALERIJ", (lava ? "lava" : "water") + " bij " + lek.toShortString() + ": dichtmaken en een andere gang");
                 if (at < pad.size()) slecht.add(pad.get(at));
+                if (!lava) nat(c, lek);
                 if (++plugs > 6 || Skills.filler(c) < 0 || !World.has(l, lek)) return Skills.Status.fail((lava ? "lava" : "water") + " in de gang");
                 plug = new Skills.Plug(lek); return Skills.Status.BUSY;
             }
@@ -176,13 +208,15 @@ final class Galerij {
         var sta = pad.get(at - 1); double dx = sta.getX() + .5 - p.getX(), dz = sta.getZ() + .5 - p.getZ(), ver = Math.hypot(dx, dz);
         if (go != null) {
             var s = go.tick(c, h);
-            if (s.state() == Skills.State.BEZIG && ++goT < 20 * 40) return Skills.Status.BUSY;
+            // Zolang ik dichterbij kom is het goed, ook als het ver is (na het wegleggen); 12 s niet dichterbij: een andere gang.
+            double nogVer = p.position().distanceTo(Vec3.atBottomCenterOf(sta)); if (nogVer < goBest - 1) { goBest = nogVer; goT = 0; }
+            if (s.state() == Skills.State.BEZIG && ++goT < 20 * 12) return Skills.Status.BUSY;
             go = null; los(c, h); if (Skills.Fly.flying(c)) Skills.Fly.stop(c, h);
             if (s.state() != Skills.State.KLAAR) { slecht.add(pad.get(0)); laat(); if (++goFails >= 3) return Skills.Status.fail("ik kom niet bij mijn gang"); }
             return Skills.Status.BUSY;
         }
-        if (ver > 2.2 || p.getY() < sta.getY() - .6 || p.getY() > sta.getY() + 1.7 && p.onGround()) { los(c, h); goT = 0; go = Skills.travel(c, sta, "de gang"); return Skills.Status.BUSY; }
-        if (Skills.Fly.flying(c)) { los(c, h); go = new Skills.Land(); goT = 0; return Skills.Status.BUSY; }
+        if (ver > 2.2 || p.getY() < sta.getY() - .6 || p.getY() > sta.getY() + 1.7 && p.onGround()) { los(c, h); goT = 0; goBest = 1e9; go = Skills.travel(c, sta, "de gang"); return Skills.Status.BUSY; }
+        if (Skills.Fly.flying(c)) { los(c, h); go = new Skills.Land(); goT = 0; goBest = 0; return Skills.Status.BUSY; }
 
         var nog = open(c, at);
         // Plak leeg: door naar de volgende, zonder te stoppen met slaan. Eerst kijken of die nog veilig is.

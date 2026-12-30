@@ -35,6 +35,7 @@ final class Scenarios {
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
+        if (only.contains("bulkwater")) bulkWater(ctx, sp);
         if (only.contains("bulklava")) bulkLava(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
@@ -95,6 +96,25 @@ final class Scenarios {
             Resources.rawWanted = "minecraft:cobblestone"; boolean kei = Resources.Dig.noPick(c, "minecraft:stone"); int t = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             Resources.rawWanted = "minecraft:stone"; return kei + " " + Resources.Dig.noPick(c, "minecraft:stone") + " " + (t < 0 ? "niets" : Workbench.id(c.player.getInventory().getItem(t))); } finally { Resources.rawWanted = old; } });
         check(r.equals("true false minecraft:diamond_pickaxe"), "alleen silk touch: " + r);
+    }
+    /** Steen vol waterbronnen (30-12: 5 keer een gang met hetzelfde water), en halverwege 70 s weg zoals bij het wegleggen: daarna terug naar zijn gang. */
+    static void bulkWater(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 5400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        for (int x = -32; x < 32; x += 16) for (int z = -32; z < 32; z += 16) cmd(sp, "fill " + (X + x) + " -60 " + z + " " + (X + x + 15) + " -50 " + (z + 15) + " stone");
+        var rnd = new Random(5); for (int k = 0; k < 30; k++) { int x = X - 30 + rnd.nextInt(60), y = -58 + rnd.nextInt(7), z = -30 + rnd.nextInt(60); if (Math.hypot(x - X, z) > 5) cmd(sp, "setblock " + x + " " + y + " " + z + " water"); }
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " cobblestone 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -46, .5); ctx.waitTicks(60); say(ctx, "@ai ga naar " + X + " -46 3"); ctx.waitTicks(3);
+        var dig = new Resources.Dig("minecraft:cobblestone", "minecraft:stone", 700, List.of());
+        java.util.function.Consumer<Skills.Task> duw = t -> ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(t); } catch (Exception e) { throw new RuntimeException(e); } });
+        duw.accept(dig); int got = 0, t = 0, los = 0, werk = 0, bron = 0; boolean weg = false;
+        for (; t < 20 * 260 && got < 420; t += 5) {
+            ctx.waitTicks(5); got = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:cobblestone"))) - 32; werk += 5; if (!ctx.computeOnClient(c -> dig.doing()).contains("gang")) los++;
+            if (got >= 60 + 130 * bron && bron < 3) { var r = ctx.computeOnClient(c -> new Object[] { c.player.blockPosition(), c.player.getDirection() }); var q = ((BlockPos) r[0]).relative((net.minecraft.core.Direction) r[1], 2).above(); bron++; cmd(sp, "setblock " + q.getX() + " " + q.getY() + " " + q.getZ() + " water"); log("water " + bron + " bij " + q.toShortString()); }
+            if (!weg && got >= 200) { weg = true; log("na 200 weg, " + werk / 20 + " s"); duw.accept(new Skills.Wait(70)); ctx.waitTicks(20); tp(ctx, sp, X + 60.5, -60, 40.5); ctx.waitTicks(20 * 70); }
+        }
+        ctx.takeScreenshot("bulkwater"); check(got >= 420 && weg && bron == 3 && los < 60, "steen met water: " + got + " cobblestone in " + werk / 20 + " s, buiten een gang " + los / 4 + " s");
+        say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Lava die de client pas ziet als hij er vlakbij is (zoals een server die ore en lava verbergt): elke keer dat hij in een gang staat komt er
      * lava in het blok naast of voor hem. Hij moet dat dichtmaken of weggaan, zonder schade, en daarna verder minen. */
