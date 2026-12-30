@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.171
+
+- Gezien op .170: met 394 cobblestone en 3 oude diamond armor de nether in, tas te snel vol.
+- Veranderd: Brain.netherBag en netherJunk (nieuw), Resources.Nether fase 0 (eerst wegleggen, dan eten, dan het portaal).
+- Getest: Build.java (797 controles). Niet getest in het spel en nog niet op de laptop gezet.
+
 ## 2026-12-30, 0.15.65.170
 
 - Gezien op .169: nog steeds "Ik ken er 0 lege"; de lege in "stone farm" zijn vooral white, en die kleur staat zelf op de lijst.

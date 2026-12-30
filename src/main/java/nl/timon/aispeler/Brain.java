@@ -1313,6 +1313,39 @@ public final class Brain {
         }
         return best;
     }
+    /** Mag deze stapel thuisblijven als ik naar de nether ga? same = stapels van dezelfde soort die ik al houd, fillers = stapels bouwblokken
+     * die ik al houd. Wat de lijst nodig heeft blijft, behalve goedkoop spul boven twee stapels. Eén stapel bouwblokken gaat altijd mee. */
+    static boolean netherJunk(String id, boolean wanted, int same, int fillers) {
+        if (id.matches("minecraft:(.*bucket|torch|crafting_table|flint_and_steel|firework_rocket|ender_pearl|.*arrow|totem_of_undying|obsidian)")) return false;
+        if (wanted) return cheap(id) && same >= 2;
+        return !Skills.FILLERS.contains(id) || fillers >= 1;
+    }
+    private Skills.Task netherBag(Minecraft c, String item, String block) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = st -> {
+            if (st.isEmpty()) return false;
+            String id = itemId(st);
+            if (id.equals(item) || id.equals(block)) return false;
+            if (Gear.armorTier(id) >= 0) return !Gather.wanted(id) && surplus(Minecraft.getInstance()).test(st);
+            if (!goods(st)) return false;
+            int same = 0, fillers = 0;
+            for (var x : Minecraft.getInstance().player.getInventory().getNonEquipmentItems()) {
+                if (x == st) break;
+                if (x.isEmpty()) continue;
+                if (itemId(x).equals(id)) same++;
+                if (Skills.FILLERS.contains(itemId(x))) fillers++;
+            }
+            return netherJunk(id, Gather.wanted(id), same, fillers);
+        };
+        int n = Resources.Toss.stacks(c, what); var hm = home();
+        if (n < 3 || hm == null) return null;
+        double far = c.player.blockPosition().distSqr(hm);
+        if (far > 1500.0 * 1500) return null;
+        Log.d("OPSLAG", "voor de nether: " + n + " stapels rommel thuis laten, vrij " + Skills.free(c));
+        var seq = new ArrayList<Skills.Task>();
+        if (far > 48 * 48) seq.add(Skills.travel(c, hm, "naar huis om rommel weg te leggen"));
+        seq.add(new Skills.Later("Rommel wegleggen", () -> storeIn(Minecraft.getInstance(), what, () -> stashTask(Minecraft.getInstance(), what, true))));
+        return new Skills.Optional(new Skills.Seq(seq), "Rommel wegleggen voor de nether");
+    }
     private Skills.Task fetchFood(Minecraft c, double max) {
         var ch = foodChest(c, max); if (ch == null) return null;
         Log.d("ETEN", "eten halen uit de kist bij " + ch.x() + " " + ch.y() + " " + ch.z());
@@ -2305,6 +2338,7 @@ public final class Brain {
             seq.add(new Skills.Later("Tas legen", () -> storeIn(Minecraft.getInstance(), what, () -> stashTask(Minecraft.getInstance(), what, true))));
             return new Skills.Optional(new Skills.Seq(seq), "Tas legen voor het minen");
         };
+        Resources.netherBag = (item, block) -> netherBag(Minecraft.getInstance(), item, block);
         Resources.food = () -> fetchFood(Minecraft.getInstance(), 1500);
         Resources.supply = (id, n) -> make(Minecraft.getInstance(), new Plan.Maak(id, n));
         if (st instanceof Plan.Maak) return new Skills.Replan(() -> build(Minecraft.getInstance(), st), 3);

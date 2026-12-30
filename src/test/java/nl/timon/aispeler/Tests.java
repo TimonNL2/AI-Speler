@@ -1427,6 +1427,8 @@ public class Tests {
         ok(Gear.betterArmor(6, 4, 5, 4) && !Gear.betterArmor(5, 4, 5, 4) && !Gear.betterArmor(6, 0, 5, 4) && !Gear.betterArmor(6, 4, -1, 0), "Alleen beter armor wisselen, elytra blijft aan");
         ok(Reconnect.lost("Connection Lost Internal Exception: java.net.SocketException: Connection reset") && Reconnect.lost("x [disconnect.timeout]") && !Reconnect.lost("Connection Lost You are banned: timed out")
             && !Reconnect.lost("[multiplayer.disconnect.duplicate_login]") && !Reconnect.lost("Connection Lost Kicked by an operator") && Reconnect.pause(0) == 20 && Reconnect.pause(9) == 300, "Alleen opnieuw verbinden als de verbinding wegviel");
+        ok(Brain.netherJunk("minecraft:cobblestone", true, 2, 2) && !Brain.netherJunk("minecraft:cobblestone", true, 1, 1) && Brain.netherJunk("minecraft:cobblestone", false, 1, 1) && !Brain.netherJunk("minecraft:cobblestone", false, 0, 0)
+            && !Brain.netherJunk("minecraft:redstone_torch", true, 5, 1) && Brain.netherJunk("minecraft:redstone_torch", false, 0, 0) && !Brain.netherJunk("minecraft:water_bucket", false, 3, 3), "Rommel blijft thuis voor de nether, bouwblokken en lijstspullen gaan mee");
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
         try {
             var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;

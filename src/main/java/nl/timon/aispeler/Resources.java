@@ -535,10 +535,12 @@ final class Resources {
     /** Door het portaal naar de nether, daar afgraven, en door hetzelfde portaal terug. */
     /** Eten halen uit een kist die ik ken, of null (gezet door Brain). */
     static volatile java.util.function.Supplier<Skills.Task> food;
+    /** Rommel thuis wegleggen voor een reis naar de nether (item en blok waarvoor ik ga), of null als dat niet nodig is (gezet door Brain). */
+    static volatile java.util.function.BiFunction<String, String, Skills.Task> netherBag;
     /** Terug uit de nether: te weinig levens, of niets te eten terwijl ik niet meer vanzelf genees. */
     static boolean leaveNether(float hp, int level, boolean hasFood) { return hp < 14 || !hasFood && level < 18; }
     static final class Nether implements Skills.Task {
-        private int foodTries; private Skills.Task meal;
+        private int foodTries; private Skills.Task meal; private boolean tidied;
         final String item, block; final int goal; final List<BlockPos> base; java.util.function.Supplier<Skills.Task> work; String what; Boolean roof;
         private Skills.Task stepOut; private long portalT, stepOutT;
         private int phase; private Skills.Task sub; private long waitT; private BlockPos home, arrival, portalN; private String result = "";
@@ -717,6 +719,11 @@ final class Resources {
                 case 0 -> { // naar het portaal
                     // Nooit zonder eten de nether in (30-12: quartz halen met honger 16 en niets te eten, van 15 naar 1 leven).
                     if (meal != null) { var ms = meal.tick(c, h); if (ms.state() == Skills.State.BEZIG) return ms; meal = null; return Skills.Status.BUSY; }
+                    // Met een lege tas gaan (30-12: 394 cobblestone en 3 oude diamond armor mee, daardoor te snel vol en terug).
+                    if (sub == null && !tidied && dim(c).equals("minecraft:overworld")) {
+                        tidied = true;
+                        if (netherBag != null) { meal = netherBag.apply(item, block); if (meal != null) { Log.d("NETHER", "eerst rommel wegleggen"); return Skills.Status.BUSY; } }
+                    }
                     if (sub == null && !dim(c).equals("minecraft:the_nether") && Skills.count(c, Skills::food) < 8) {
                         if (foodTries++ < 3 && food != null) { meal = food.get(); if (meal != null) { Log.d("NETHER", "eerst eten meenemen"); return Skills.Status.BUSY; } }
                         if (Skills.count(c, Skills::food) == 0) return Skills.Status.fail("Ik heb geen eten en ga zo niet de nether in.");
