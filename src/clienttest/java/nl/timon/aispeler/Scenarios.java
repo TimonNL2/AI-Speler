@@ -22,8 +22,36 @@ final class Scenarios {
         if (only.contains("muur")) walls(ctx, sp);
         if (only.contains("nis")) niche(ctx, sp);
         if (only.contains("draai")) turnAround(ctx, sp);
+        if (only.contains("verdwaald")) lost(ctx, sp);
     }
 
+    /** Midden in een stap voor de overworld ongemerkt in de nether, met "ik verwacht een wissel" nog aan (30-12: 5 minuten birch zoeken in
+     * de nether). Hij moet de stap stoppen, door het portaal terug en de lijst afmaken. */
+    static void lost(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 800; String net = "execute in minecraft:the_nether run ";
+        area(ctx, sp, X, 0, 48); clear(sp, X - 40, -40, X + 40, 40);
+        chestWith(sp, X + 30, -61, 0, "birch_log 64", "white_shulker_box"); chestWith(sp, X - 30, -61, 0, "iron_ingot 64"); chestWith(sp, X, -61, 30);
+        for (int[] q : new int[][] { { X + 30, 0 }, { X - 30, 0 }, { X, 30 } }) { tp(ctx, sp, q[0] + .5, -61, q[1] - 1.5); open(ctx, q[0], -61, q[1]); }
+        try { memory().label(OW, X, -61, 30, "ver"); } catch (Exception e) { throw new RuntimeException(e); }
+        cmd(sp, net + "forceload add 80 -20 120 20"); ctx.waitTicks(100);
+        cmd(sp, net + "fill 82 59 -18 118 59 18 netherrack"); cmd(sp, net + "fill 82 60 -18 118 72 18 air");
+        cmd(sp, net + "fill 99 59 0 102 63 0 obsidian"); cmd(sp, net + "fill 100 60 0 101 62 0 nether_portal[axis=x]");
+        tp(ctx, sp, X + .5, -61, .5); cmd(sp, "give " + player(ctx) + " cooked_beef 32");
+        var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:birch_log", 40); want.put("minecraft:iron_ingot", 40);
+        ClientMods.testMaterials = new ClientMods.Materials("ver", want, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam ver stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag ver");
+        ctx.waitTicks(40); say(ctx, "@ai ja");
+        ctx.waitFor(c -> { try { var f = Gather.class.getDeclaredField("batch"); f.setAccessible(true); return Gather.current != null && f.get(Gather.current) != null && c.player.getX() > 805; } catch (Exception e) { throw new RuntimeException(e); } }, 1200);
+        ctx.runOnClient(c -> Resources.Nether.expectT = System.currentTimeMillis());
+        cmd(sp, net + "tp " + player(ctx) + " 101 60 0.5"); ctx.waitTicks(15); cmd(sp, net + "tp " + player(ctx) + " 101 60 4.5");
+        ctx.waitTicks(20); check(ctx.computeOnClient(c -> c.level.dimension().identifier().toString()).endsWith("the_nether"), "verdwaald: staat in de nether");
+        boolean back = true; try { ctx.waitFor(c -> c.level != null && c.level.dimension().identifier().toString().equals(OW), 1200); } catch (AssertionError e) { back = false; ctx.takeScreenshot("verdwaald"); }
+        check(back, "verdwaald: zelf terug naar de overworld");
+        untilIdle(ctx, 20 * 240);
+        var box = contents(sp, X, -61, 30);
+        check(box.getOrDefault("minecraft:birch_log@shulker", 0) + box.getOrDefault("minecraft:birch_log", 0) >= 40 && box.getOrDefault("minecraft:iron_ingot@shulker", 0) + box.getOrDefault("minecraft:iron_ingot", 0) >= 40, "verdwaald: lijst daarna af: " + box);
+        ClientMods.testMaterials = null;
+    }
     /** Eén reis naar x y z; meet hoe lang hij ergens binnen 1,5 blok bleef hangen. */
     static void trip(ClientGameTestContext ctx, String name, int x, int y, int z, int maxTicks, Skills.Task first) {
         say(ctx, "@ai ga naar " + x + " " + y + " " + z);

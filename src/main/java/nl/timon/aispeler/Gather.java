@@ -244,7 +244,7 @@ final class Gather implements Skills.Task {
     /** Staat dit op een lijst die nog loopt? */
     /** Staat zelf op de lijst (niet: grondstof). Voor puin weggooien: cobblestone voor stone bricks mag dan toch weg. */
     // Overgeslagen items tellen niet: die mogen weg (27-12: 448 gravel en 394 cobblestone voor overgeslagen items bleven in de tas, geen plek voor lava buckets).
-    private int astray;
+    private int astray, strays;
     /** Tikken achter elkaar in de verkeerde wereld zonder dat een netherreis bezig is. */
     static int astray(int n, boolean wrongDim, boolean tripBusy) { return wrongDim && !tripBusy ? n + 1 : 0; }
     static boolean listed(String id) { var g = current; return g != null && !g.finished && g.wants(id) && !g.skip.contains(id); }
@@ -591,7 +591,13 @@ final class Gather implements Skills.Task {
             // Een stap voor de overworld terwijl ik in de nether sta (30-12: 5 minuten birch zoeken, 2850 blokken van het portaal): na 2 s
             // stoppen; daarna gaat hij hierboven eerst terug. Een netherreis zelf telt niet, ook niet in een Seq of Optional.
             astray = s.state() != Skills.State.BEZIG && s.state() != Skills.State.OPSLAG_NODIG ? 0 : astray(astray, !c.level.dimension().identifier().toString().equals(dim), Resources.Nether.ticks != trips);
-            if (astray > 40) { astray = 0; stuck = "ik sta in een andere wereld dan waar deze stap hoort"; Log.d("GATHER", stuck + ": " + batch.titel()); }
+            if (astray > 40) {
+                astray = 0; String why = "ik sta in een andere wereld dan waar deze stap hoort"; Log.d("GATHER", why + ": " + batch.titel());
+                Skills.Walk.stop(c, h); Hands.closeScreen(c); h.releaseAll(c);
+                // De stap zelf deed niets fout: opnieuw plannen, geen kist of item overslaan. Na drie keer wel, dan ligt het aan de stap.
+                if (++strays > 3) stuck = why; else { batch = null; batchItem = null; fetching = false; craftingShulker = false; obtainBefore = -1; }
+                return Skills.Status.BUSY;
+            }
             if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
             batch = null;
             // "Ik kom niet door de gang" kost alleen dit item, niet de hele lijst (gezien 26-12: loom mislukte en de andere zes begon hij niet).

@@ -6,7 +6,7 @@ Het bovenste bericht is het meest recente.
 
 - Gezien op .170: portaal na 20 s opgegeven, daarna toch erdoor; 5 minuten birch zoeken in de nether, 2850 blokken van het portaal; daarna een onbereikbaar portaal gekozen.
 - Veranderd: Resources.Nether (leaving, arrived, portalOrder, nextPortal, ownWay, expectT op 0 na een mislukking), Gather.astray, Brain.dimChanged.
-- Getest: Build.java. Niet getest in het spel en nog niet op de laptop gezet.
+- Getest: Build.java (800 controles) en de clienttest "verdwaald" (nieuw): midden in een stap in de nether gezet, stap gestopt, door het portaal terug, lijst af. Niet getest: portaal dat te laat werkt, terug langs een spoor van meer dan 300 blokken, het volgende portaal proberen. Nog niet op de laptop gezet.
 
 ## 2026-12-30, 0.15.65.171
 
