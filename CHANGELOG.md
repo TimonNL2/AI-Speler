@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.181
+
+- Heeft hij alleen een silk touch pickaxe, dan hakt hij stone daarmee en niet meer met de shovel. Voor cobblestone maakt hij eerst een gewone pickaxe.
+- "je gear zijn van jou" vult de lijst van zijn eigen gear aan in plaats van hem te vervangen.
+
 ## 0.15.65.180
 
 - Veel stone, deepslate, andesite, diorite, granite, tuff, netherrack en ander steen haalt hij nu met een gang van 3 breed en 3 hoog, zoals een speler. De spullen gaan vanzelf mee en tijdens de vaste pauze na elk blok draait hij al naar het volgende.

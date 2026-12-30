@@ -121,7 +121,7 @@ final class Skills {
     /** Met nood (ik stik onder zand of gravel) mag alles, anders nooit zijn netherite. */
     static int bestTool(Minecraft c, BlockState state, boolean nood) {
         var inv = c.player.getInventory();
-        int best = -1; double bestScore = 1.0001;
+        int best = -1, nood2 = -1; double bestScore = 1.0001, snelst = 1.0001;
         for (int i = 0; i < 36; i++) {
             var s = inv.getItem(i);
             if (s.isEmpty() || !nood && (mine(s) || GearSet.reserved(c, s))) continue;
@@ -154,8 +154,10 @@ final class Skills {
             // Mijn laatste iron pickaxe bijna op: gewone steen met een stone pickaxe, de iron bewaren voor de ore.
             if (right && Resources.Kit.saveForOre(s) && !World.id(state).endsWith("_ore")) score -= 3;
             if (right && score > bestScore) { bestScore = score; best = i; }
+            if (right && state.requiresCorrectToolForDrops() && speed > snelst) { snelst = speed; nood2 = i; }
         }
-        return best;
+        // Alleen een pickaxe die ik liever niet gebruik (silk touch op stone): altijd nog beter dan een shovel of mijn hand (30-12: 4 minuten stone met de shovel).
+        return best >= 0 ? best : nood2;
     }
     /** Silk Touch tool die ik mag lenen: nooit netherite (timon: zijn netherite tools blijven van hem). */
     static boolean lendSilk(ItemStack s) { return silk(s) && !mine(s); }

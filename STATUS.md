@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.181
+
+- Met alleen een silk touch pickaxe hakte hij stone met de shovel (bestTool gaf niets terug): nu altijd de juiste soort tool.
+- Dig.noPick kijkt daarom zelf naar silk touch: voor cobblestone maakt hij nog steeds eerst een andere pickaxe.
+- "je gear zijn van jou" vult eigenGear aan in plaats van te vervangen.
+- Getest: Build.java en de clienttests "eigengear", "zijdezacht" (nieuw) en "bulk".
+
 ## 2026-12-30, 0.15.65.180
 
 - Nieuw: Galerij.java, gebruikt in Resources.Dig vanaf 96 blokken steen zonder box. Lukt het niet, dan de oude manier (Skills.Mine); 25 blokken verderop probeert hij het opnieuw. BreekAccess leest alleen de pauze na een blok.

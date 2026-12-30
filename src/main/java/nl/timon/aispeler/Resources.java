@@ -1220,7 +1220,9 @@ final class Resources {
             var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(block));
             var st = b.defaultBlockState();
             if (!st.requiresCorrectToolForDrops() || !st.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) return false;
-            return Skills.bestTool(c, st) < 0;
+            int t = Skills.bestTool(c, st); if (t < 0) return true;
+            // bestTool geeft bij alleen een silk touch pickaxe toch die: goed om te hakken, maar er komt geen cobblestone uit.
+            return block.matches("minecraft:(stone|deepslate|blackstone)") && Skills.silk(c.player.getInventory().getItem(t)) && !wantRaw(block);
         }
         private Skills.Task shears; private int shearsTries, pickTries;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */

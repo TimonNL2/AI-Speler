@@ -33,6 +33,7 @@ final class Scenarios {
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
+        if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulklava")) bulkLava(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
@@ -58,6 +59,14 @@ final class Scenarios {
         if (!dak) { cmd(sp, "kill @e[type=phantom]"); ctx.waitTicks(200); check(ctx.computeOnClient(c -> c.player.getZ() < -5), "weer uit het gat en onderweg: " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); }
         ctx.takeScreenshot("phantoms-" + (dak ? "dak" : "gat")); check(!dood && t < 20 * 100, "phantoms " + hoe + ": " + (dood ? "dood" : "hersteld") + " na " + t / 20 + " s, laagste hp " + laagst);
         cmd(sp, "kill @e[type=phantom]"); cmd(sp, "difficulty peaceful"); cmd(sp, "time set day"); say(ctx, "@ai stop"); ctx.waitTicks(100);
+    }
+    /** Alleen een silk touch pickaxe en een shovel: stone gaat met de pickaxe, maar voor cobblestone is er een andere nodig. */
+    static void silkOnly(ClientGameTestContext ctx, TestServerContext sp) {
+        String me = player(ctx); cmd(sp, "clear " + me); cmd(sp, "give " + me + " diamond_shovel"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5}]"); ctx.waitTicks(20);
+        var r = ctx.computeOnClient(c -> { var old = Resources.rawWanted; try {
+            Resources.rawWanted = "minecraft:cobblestone"; boolean kei = Resources.Dig.noPick(c, "minecraft:stone"); int t = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            Resources.rawWanted = "minecraft:stone"; return kei + " " + Resources.Dig.noPick(c, "minecraft:stone") + " " + (t < 0 ? "niets" : Workbench.id(c.player.getInventory().getItem(t))); } finally { Resources.rawWanted = old; } });
+        check(r.equals("true false minecraft:diamond_pickaxe"), "alleen silk touch: " + r);
     }
     /** Lava die de client pas ziet als hij er vlakbij is (zoals een server die ore en lava verbergt): elke keer dat hij in een gang staat komt er
      * lava in het blok naast of voor hem. Hij moet dat dichtmaken of weggaan, zonder schade, en daarna verder minen. */
@@ -202,6 +211,10 @@ final class Scenarios {
         String got = ctx.computeOnClient(c -> Owned.gearAll(c).toString()); check(got.contains("fortune") && !got.contains("silk"), "eigen gear terug: " + got);
         say(ctx, "@ai pak je eigen gear terug uit " + (X + 6) + " -61 0"); ctx.waitTicks(20 * 8);
         got = ctx.computeOnClient(c -> Owned.gearAll(c).toString()); check(!got.contains("silk"), "die van een ander blijft liggen: " + got);
+        cmd(sp, "clear " + me); cmd(sp, "give " + me + " netherite_shovel"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5}]"); ctx.waitTicks(20);
+        say(ctx, "@ai je gear zijn van jou"); ctx.waitTicks(40);
+        String own = ctx.computeOnClient(c -> { try { return memory().ownGear(Owned.player(c)).toString(); } catch (Exception e) { return e.toString(); } }); check(own.contains("silk_touch") && own.contains("fortune"), "eigen gear aangevuld, niet vervangen: " + own);
+        String tool = ctx.computeOnClient(c -> { int i = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); return i < 0 ? "hand" : Workbench.id(c.player.getInventory().getItem(i)); }); check(tool.equals("minecraft:diamond_pickaxe"), "stone met de silk touch pickaxe: " + tool);
     }
     /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */
     static void farAway(ClientGameTestContext ctx, TestServerContext sp) {
