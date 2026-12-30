@@ -1415,6 +1415,10 @@ public class Tests {
             var s3 = new DigOut.Search(0, 10, 0, (x, y, z) -> pit.at(x, y, z) == 1 ? -1 : pit.at(x, y, z)); int r3; do r3 = s3.step(1000); while (r3 == 0);
             ok(r3 == -1, "nergens veilig te hakken: niets doen");
             var s4 = new DigOut.Search(0, 30, 0, pit); ok(s4.step(1000) == 1 && s4.path.size() == 1, "al buiten: niets te doen");
+            // Naar een vaste plek: een gang van 120 lang waar halverwege lava staat (met één vak eromheen verboden): erlangs hakken en de gang weer in.
+            DigOut.Grid gang = (x, y, z) -> Math.abs(x - 60) <= 2 && Math.abs(y - 10) <= 3 && Math.abs(z) <= 2 ? -1 : z == 0 && (y == 10 || y == 11) && x >= 0 && x <= 120 ? 0 : 1;
+            var s9 = new DigOut.Search(0, 10, 0, gang, new int[] { 120, 10, 0 }, 600_000); int r9; do r9 = s9.step(1000); while (r9 == 0);
+            ok(r9 == 1 && s9.path.stream().noneMatch(q -> gang.at(q[0], q[1], q[2]) < 0) && s9.path.stream().filter(q -> gang.at(q[0], q[1], q[2]) == 1).count() < 20 && s9.path.size() < 140, "om nieuwe lava heen terug naar het portaal: " + s9.path.size() + " stappen");
             // Diep in een grote grot: naar boven tot de grond op y 64, om lava recht boven mij heen.
             DigOut.Grid cave = (x, y, z) -> y >= 64 ? 0 : y >= 8 && y <= 12 && Math.abs(x) < 30 && Math.abs(z) < 30 ? 0 : y >= 30 && y <= 33 && Math.abs(x) < 4 && Math.abs(z) < 4 ? -1 : 1;
             var s5 = new DigOut.Search(0, 8, 0, cave, (x, y, z) -> y >= 64 ? 1 : 0, 64); int r5; do r5 = s5.step(400); while (r5 == 0);

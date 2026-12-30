@@ -25,6 +25,8 @@ final class Scenarios {
         if (only.contains("verdwaald")) lost(ctx, sp);
         if (only.contains("buckets")) fullBuckets(ctx, sp);
         if (only.contains("ingesloten")) walledIn(ctx, sp);
+        if (only.contains("omleiding")) detour(ctx, sp, false);
+        if (only.contains("omweg")) detour(ctx, sp, true);
         if (only.contains("phantoms")) phantoms(ctx, sp, 2200, true);
         if (only.contains("schuilgat")) phantoms(ctx, sp, 2600, false);
         if (only.contains("spullen")) lostGear(ctx, sp);
@@ -127,6 +129,24 @@ final class Scenarios {
         var box = contents(sp, X, -61, 30);
         check(box.getOrDefault("minecraft:birch_log@shulker", 0) + box.getOrDefault("minecraft:birch_log", 0) >= 40 && box.getOrDefault("minecraft:iron_ingot@shulker", 0) + box.getOrDefault("minecraft:iron_ingot", 0) >= 40, "verdwaald: lijst daarna af: " + box);
         ClientMods.testMaterials = null;
+    }
+    /** Nieuwe lava midden in mijn eigen gang terug naar het portaal in de nether (30-12: dezelfde route geprobeerd en gestopt). */
+    static void detour(ClientGameTestContext ctx, TestServerContext sp, boolean direct) {
+        String net = "execute in minecraft:the_nether run ", me = player(ctx); area(ctx, sp, 800, 0, 16);
+        cmd(sp, net + "forceload add 90 -20 200 20"); ctx.waitTicks(100);
+        for (int x = 96; x < 192; x += 24) cmd(sp, net + "fill " + x + " 50 -14 " + (x + 23) + " 76 14 netherrack");
+        cmd(sp, net + "fill 98 60 -4 108 66 4 air"); cmd(sp, net + "fill 99 59 0 102 63 0 obsidian"); cmd(sp, net + "fill 100 60 0 101 62 0 nether_portal[axis=x]");
+        cmd(sp, net + "fill 108 60 2 180 61 2 air"); cmd(sp, net + "fill 178 60 0 183 63 5 air");
+        cmd(sp, "give " + me + " diamond_pickaxe"); cmd(sp, "give " + me + " cooked_beef 32");
+        cmd(sp, net + "tp " + me + " 180 60 2.5"); ctx.waitTicks(60);
+        cmd(sp, net + "setblock 145 62 2 lava"); ctx.waitTicks(100);
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); }); ctx.waitTicks(20);
+        ctx.runOnClient(c -> { Resources.Nether.cameAt = new BlockPos(100, 60, 0); Resources.Nether.cameDim = "minecraft:the_nether"; });
+        say(ctx, "@ai ga naar 180 60 4"); ctx.waitTicks(5);
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(direct ? DigOut.naar(new BlockPos(100, 60, 1)) : Resources.Nether.back(c)); } catch (Exception e) { throw new RuntimeException(e); } });
+        boolean ok = true; int t = 0; for (; t < 20 * 150; t += 20) { ctx.waitTicks(20); if (direct && ctx.computeOnClient(c -> c.player.blockPosition().distSqr(new BlockPos(100, 60, 1)) < 9) || ctx.computeOnClient(c -> c.level != null && c.level.dimension().identifier().toString().equals(OW))) break; }
+        ok = t < 20 * 150; ctx.takeScreenshot("omleiding");
+        check(ok, "om nieuwe lava heen terug naar de overworld in " + t / 20 + " s, hp " + ctx.computeOnClient(c -> c.player.getHealth())); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Eén reis naar x y z; meet hoe lang hij ergens binnen 1,5 blok bleef hangen. */
     static void trip(ClientGameTestContext ctx, String name, int x, int y, int z, int maxTicks, Skills.Task first) {

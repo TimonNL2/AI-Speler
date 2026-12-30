@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.177
+
+- Gezien op .176: nieuwe lava op zijn eigen weg terug in de nether; dezelfde route steeds opnieuw, geen gang mogelijk omdat hij zweefde, daarna gestopt. Ook koos hij een portaal boven het bedrock.
+- Nieuw: DigOut.naar (zoekt over de geladen wereld en WorldMap, vliegt en hakt, nooit langs lava, vlak bij lava stap voor stap), gebruikt in Nether.home na het eigen spoor. Nether.back neemt een portaal aan de andere kant van het bedrock alleen met een spoor erheen. Brain.lavaEscape: boven land en niet vliegend laat hij zich zakken.
+- Getest: Build.java (809 controles) en de clienttests "omleiding" en "omweg" (nieuw, allebei zonder schade door lava) en "verdwaald". Niet getest: over 300 blokken of door stukken die niet geladen zijn; dat moet in het spel blijken.
+- Nog open: bij het graven naar debris zonder veilige beginplek probeert hij te lang nieuwe plekken.
+
 ## 2026-12-30, 0.15.65.176
 
 - Gezien op .174: dood door phantoms. Hij vluchtte 3 minuten omhoog, at niet (gebruiktoets ingedrukt, eten bleef gelijk) en zocht zijn spullen daarna op de hoogte waar hij doodging, niet op de grond eronder.

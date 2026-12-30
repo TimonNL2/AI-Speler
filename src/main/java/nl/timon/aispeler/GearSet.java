@@ -140,6 +140,9 @@ final class GearSet implements Skills.Task {
         // Wat er in de kisten ligt, zodat je meteen weet waar het op vastloopt.
         var pcs = pcs(); int left = st.aantal - st.klaar, n = pcs.size() * left;
         int dia = 0; for (var p : pcs) dia += left * diamonds(p);
+        if (left == 1) { // wat ik al heb telt mee
+            n = todo(c); dia = 0; var got = Gear.assign(c, pcs, only()); for (int k = 0; k < got.length; k++) if (got[k] == null) dia += diamonds(pcs.get(k));
+        }
         if (st.diamond) n = 0; // geen netherite: geen templates, scrap of gold nodig
         int scrap = scrapAll(c), tmpl = stock(c, TEMPLATE);
         int dup = tmpl > 0 && n > 0 ? Math.max(0, n + 1 - tmpl) : 0;

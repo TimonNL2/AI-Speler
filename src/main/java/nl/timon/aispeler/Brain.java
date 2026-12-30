@@ -207,6 +207,8 @@ public final class Brain {
         double hd = Math.hypot(at.x - p.getX(), at.z - p.getZ());
         boolean fly = Skills.Fly.canFly(c), flying = Skills.Fly.flying(c);
         if (hd < .4 && Math.abs(at.y - p.getY()) < 1.2 && shoreI < shore.size() - 1) { shoreI++; return true; }
+        // Ik ben boven het land en vlieg niet meer: laten zakken. Anders zette hij het vliegen steeds weer aan en stond hij nooit (clienttest 30-12: eindeloos in een lage gang).
+        if (!flying && !p.isInLava() && !shore.isEmpty() && shoreI == shore.size() - 1 && hd < .7 && Math.abs(at.y - p.getY()) < 1.5) { escape = null; hands.releaseAll(c); return true; }
         if (fly) {
             // Een nieuw doel pas als vliegen aanstaat: een nieuwe Fly drukt de vliegtoets opnieuw in en zet het dan juist weer uit.
             if (escape == null || flying && !to.equals(escapeTo)) { escapeTo = to; var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit de lava vliegen").precise(.3); f.escaping = true; escape = f; }

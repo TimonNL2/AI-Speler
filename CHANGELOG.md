@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.177
+
+- Staat er in de nether nieuwe lava op zijn weg terug, dan zoekt hij over zijn hele kaart een andere weg naar het portaal en hakt daarvoor zo nodig een paar blokken weg.
+- Hij kiest geen portaal meer op het dak van de nether als hij eronder zit, en andersom.
+- Uit de lava gekomen in een lage gang gaat hij weer verder in plaats van te blijven zweven.
+- De lijst "nodig" bij gear telt mee wat hij al heeft.
+
 ## 0.15.65.176
 
 - Phantoms: bij 14 levens of minder gaat hij omlaag en onder een dak of boom, en blijft daar eten tot hij weer heel is. Is er geen dak, dan graaft hij een gat met een blok erop en klimt daar later weer uit.

@@ -3,6 +3,7 @@ package nl.timon.aispeler;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.Vec3;
 
 /** Uit een gat of dichte holte komen (timon 24-12: "hij mag ook naar buiten minen als het niet in of bij gebouwen is"). Zoekt vanaf mijn
@@ -25,6 +26,10 @@ final class DigOut implements Skills.Task {
         Search(int x, int y, int z, Grid grid, Grid top, int surface) { this(x, y, z, grid); this.top = top; this.surface = surface; }
         /** Alleen door open ruimte (mijn eigen trap, een grot): niets hakken. */
         boolean openOnly;
+        /** Naar een vaste plek: hoe ver hoogstens zoeken, en de schatting stuurt erheen (twee keer zo zwaar: sneller klaar, weg iets langer). */
+        private int[] doel; private int max = MAX;
+        Search(int x, int y, int z, Grid grid, int[] doel, int max) { this(x, y, z, grid); this.doel = doel; this.max = max; top = (a, b, d) -> Math.abs(a - doel[0]) + Math.abs(b - doel[1]) + Math.abs(d - doel[2]) <= 2 ? 1 : 0; }
+        private double guess(int[] n) { return doel == null ? guess(n[1]) : 2 * (Math.abs(n[0] - doel[0]) + Math.abs(n[1] - doel[1]) + Math.abs(n[2] - doel[2])); }
         private double guess(int y) { return top == null ? 0 : openOnly ? Math.max(0, surface - y) : 5.2 * Math.max(0, surface - y); }
         Search(int x, int y, int z, Grid grid) { this.grid = grid; start = new int[] { x, y, z }; best.put(key(start), new double[] { 0 }); open.add(new double[] { 0, x, y, z }); }
         private static long key(int[] p) { return ((long) (p[0] & 0x3ffffff) << 38) | ((long) (p[2] & 0x3ffffff) << 12) | (p[1] & 0xfff); }
@@ -45,7 +50,7 @@ final class DigOut implements Skills.Task {
         /** 1 = gevonden, 0 = nog bezig, -1 = geen weg. */
         int step(int budget) {
             while (budget-- > 0) {
-                var a0 = open.poll(); if (a0 == null || seen > MAX) return -1;
+                var a0 = open.poll(); if (a0 == null || seen > max) return -1;
                 var p = new int[] { (int) a0[1], (int) a0[2], (int) a0[3] };
                 if (!done.add(key(p))) continue;
                 seen++;
@@ -61,7 +66,7 @@ final class DigOut implements Skills.Task {
                     // Liever omhoog of opzij dan omlaag; elk blok hakken telt als twee vakjes extra vliegen.
                     double cost = best.get(key(p))[0] + 1 + 2 * (feet + head) + (d[1] < 0 ? .5 : 0);
                     var b = best.get(key(n));
-                    if (b == null || cost < b[0]) { best.put(key(n), new double[] { cost }); prev.put(key(n), p); open.add(new double[] { cost + guess(n[1]), n[0], n[1], n[2] }); }
+                    if (b == null || cost < b[0]) { best.put(key(n), new double[] { cost }); prev.put(key(n), p); open.add(new double[] { cost + guess(n), n[0], n[1], n[2] }); }
                 }
             }
             return 0;
@@ -82,6 +87,16 @@ final class DigOut implements Skills.Task {
     private DigOut(boolean up) { this.up = up; }
     /** Zit ik diep onder de grond: dan helemaal naar boven, anders gewoon uit het gat. */
     static DigOut best(Minecraft c) { return new DigOut(deep(c)); }
+    /** Naar een bekende plek (het portaal) over mijn hele kaart, vliegend door wat vrij is en hakkend waar het dicht zit, nooit langs lava
+     * (30-12: nieuwe lava op mijn eigen weg terug in de nether, een minuut dezelfde route geprobeerd en toen gestopt). */
+    static DigOut naar(BlockPos to) { var d = new DigOut(false); d.doel = to; return d; }
+    private BlockPos doel, start0;
+    /** Een vakje dat nu niet geladen is, uit de kaart: 0 = vrij, 1 = dicht (hakken; vlakbij kijk ik nog eens echt), -1 = onbekend, water of lava ernaast. */
+    static int kaart(String dim, int x, int y, int z) {
+        var so = WorldMap.solid(dim, x, y, z); if (so == null || WorldMap.water(dim, x, y, z)) return -1;
+        for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 1; oy++) for (int oz = -1; oz <= 1; oz++) if (WorldMap.danger(dim, x + ox, y + oy, z + oz)) return -1;
+        return so ? 1 : 0;
+    }
     static DigOut toSurface() { return new DigOut(true); }
     boolean surfacing() { return up; }
     /** Hoogte van de grond. In mijn eigen schacht (één blok breed, open naar boven) is dat de rand eromheen en niet de bodem. */
@@ -98,7 +113,7 @@ final class DigOut implements Skills.Task {
     static boolean first(BlockPos me, BlockPos to) { return first(to.getY() - me.getY(), Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()), to.getY()); }
     private Search search; private List<BlockPos> path; private int i = 1, tries, dug, trails; private boolean noOpen, noStairs, stairs; private Skills.Task sub; private boolean mining;
     private final Map<Long, Integer> memo = new HashMap<>(); private final Set<BlockPos> bad = new HashSet<>();
-    public String titel() { return up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
+    public String titel() { return doel != null ? "Een andere weg naar " + doel.toShortString() : up ? "Naar boven, de grond uit" : "Uit het gat komen"; }
     public String doing() { return stairs && sub != null ? sub.doing() : path == null ? "weg naar buiten zoeken" : (mining ? "uitgang hakken" : "naar buiten") + " (" + i + "/" + (path.size() - 1) + ")"; }
     public void reset() { if (stairs) sub.reset(); else sub = null; }
 
@@ -106,10 +121,15 @@ final class DigOut implements Skills.Task {
     /** Vrije plekken waar een stap niet lukte: niet meer als vrij tellen. */
     private final java.util.Set<BlockPos> blocked = new java.util.HashSet<>();
     private int look(Minecraft c, BlockPos q) {
-        var l = c.level; if (!World.has(l, q)) return -1;
+        var l = c.level; if (!World.has(l, q)) return doel == null || blocked.contains(q) || bad.contains(q) ? -1 : kaart(l.dimension().identifier().toString(), q.getX(), q.getY(), q.getZ());
         var st = l.getBlockState(q);
         if (blocked.contains(q)) return -1;
         if (up && st.getCollisionShape(l, q).isEmpty() && st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return Resources.Dig.hotNear(l, q, 1) ? -1 : 0;
+        // Vlak bij het begin mag een vrij vakje schuin naast lava: daar hang ik al, en anders kom ik nooit weg.
+        if (doel != null && start0 != null && q.distSqr(start0) <= 5 * 5 && st.getCollisionShape(l, q).isEmpty() && st.getFluidState().isEmpty() && !World.danger(st)) {
+            for (var d : Direction.values()) if (World.lava(l.getBlockState(q.relative(d)))) return -1;
+            return 0;
+        }
         if (st.getCollisionShape(l, q).isEmpty()) return st.getFluidState().isEmpty() && !Resources.Dig.hotNear(l, q, 1) && !World.danger(st) ? 0 : -1;
         return bad.contains(q) || !may(c, q) ? -1 : 1;
     }
@@ -164,7 +184,7 @@ final class DigOut implements Skills.Task {
             if (out != null) { Log.d("UITGANG", "onder een dak: te voet naar buiten bij " + out.toShortString()); h.releaseAll(c); stairs = true; sub = new Skills.Walk(out, .8, "buiten"); return Skills.Status.BUSY; }
         }
         if (path == null) {
-            if (tries > 3) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
+            if (tries > (doel != null ? 12 : 3)) return Skills.Status.fail("Ik kom niet uit het gat bij " + me.toShortString() + ".");
             // Mijn eigen weg omlaag terug, als die er nog is.
             if (up && trails < 2 && search == null) {
                 trails++; var back = Crumbs.out(c);
@@ -175,14 +195,15 @@ final class DigOut implements Skills.Task {
                 if (back != null) { trail = true; path = back; i = 1; h.releaseAll(c); Log.d("UITGANG", "langs mijn eigen weg terug: " + back.size() + " stappen naar " + back.getLast().toShortString()); return Skills.Status.BUSY; }
             }
             if (search == null) {
-                h.releaseAll(c);
-                search = new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))),
+                h.releaseAll(c); start0 = me;
+                search = doel != null ? new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))), new int[] { doel.getX(), doel.getY(), doel.getZ() }, 600_000)
+                    : new Search(me.getX(), me.getY(), me.getZ(), (x, y, z) -> memo.computeIfAbsent(new BlockPos(x, y, z).asLong(), k -> look(c, new BlockPos(x, y, z))),
                     up ? (x, y, z) -> y >= ground(c, x, z) ? 1 : 0 : null, up ? ground(c, me.getX(), me.getZ()) : 0);
                 // Eerst kijken of er al een open weg is: mijn eigen trap of een grot (gezien 24-12: hij hakte recht omhoog tot zijn pickaxe
                 // brak, terwijl zijn trap nog open lag).
                 search.openOnly = up && !noOpen;
             }
-            int r = search.step(400);
+            int r = search.step(doel != null ? 3000 : 400);
             if (r == 0) return Skills.Status.BUSY;
             if (r < 0 && search.openOnly) {
                 noOpen = true; search = null;
@@ -224,7 +245,7 @@ final class DigOut implements Skills.Task {
                 }
             }
             if (s.state() == Skills.State.MISLUKT) { again(was ? "hakken lukte niet" : "stap lukte niet (" + s.info() + ")"); return Skills.Status.BUSY; }
-            if (!was) i++; else if (++dug > (up ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
+            if (!was) i++; else if (++dug > (up || doel != null ? 300 : 80)) return Skills.Status.fail("Ik ben te lang aan het hakken om uit het gat te komen.");
             return Skills.Status.BUSY;
         }
         if (i >= path.size()) {
@@ -267,10 +288,17 @@ final class DigOut implements Skills.Task {
             if (ox * ox + oz * oz > .15 * .15) { centred = true; var cf = Skills.Fly.to(c, p0.getX(), c.player.getBlockY(), p0.getZ(), "Midden in de schacht").precise(.1); cf.raw = true; sub = cf; i--; return Skills.Status.BUSY; }
         }
         centred = false;
-        while (last + 1 < path.size() && path.get(last + 1).subtract(path.get(last)).equals(d) && !solid(c, path.get(last + 1)) && !solid(c, path.get(last + 1).above())) last++;
+        while (last + 1 < path.size() && path.get(last + 1).subtract(path.get(last)).equals(d) && !solid(c, path.get(last + 1)) && !solid(c, path.get(last + 1).above())
+            && (doel == null || last - i < 24 && !heet(c, path.get(last)))) last++; // vlak bij lava stap voor stap: na een lang stuk glijdt hij door
         i = last; var to = path.get(last);
         var f = Skills.Fly.to(c, to.getX(), to.getY(), to.getZ(), "Uit het gat komen").precise(.2); f.raw = true; sub = f;
         return Skills.Status.BUSY;
+    }
+    /** Lava of vuur binnen 7 blokken opzij of 3 hoger of lager. */
+    private static boolean heet(Minecraft c, BlockPos q) {
+        String dim = c.level.dimension().identifier().toString();
+        for (int x = -7; x <= 7; x++) for (int y = -3; y <= 3; y++) for (int z = -7; z <= 7; z++) if (WorldMap.danger(dim, q.getX() + x, q.getY() + y, q.getZ() + z)) return true;
+        return false;
     }
     private static boolean solid(Minecraft c, BlockPos q) { return !c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
 }

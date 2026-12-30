@@ -560,7 +560,8 @@ final class Resources {
                 boolean from = q.fromDim().equals("minecraft:the_nether"), to = q.toDim().equals("minecraft:the_nether");
                 if (!from && !to) continue;
                 var p = from ? new BlockPos(q.fx(), q.fy(), q.fz()) : new BlockPos(q.tx(), q.ty(), q.tz());
-                if (pass == 1 || (p.getY() >= 128) == onRoof) found.add(p);
+                // Aan de andere kant van het bedrock kom ik nooit, behalve langs mijn eigen spoor (30-12: portaal op het dak gekozen vanuit een grot).
+                if (pass == 0 ? (p.getY() >= 128) == onRoof : trailTo(c, p) != null) found.add(p);
             }
             // Het portaal waar ik net door kwam gaat voor elk onthouden portaal (gezien: hij koos er een op y 23, midden in het gesteente).
             // Maar alleen als daar echt een portaal staat (26-12: na inloggen in de nether gold de inlogplek als portaal).
@@ -606,10 +607,18 @@ final class Resources {
                 return new Skills.Seq(List.of(new Skills.Follow(Routes.thin(way), "het portaal"), new Skills.Later("het portaal terug", () -> new Skills.Go(portal, "het portaal terug"))));
             });
         }
+        /** Over de kaart om nieuwe lava heen, met zo nodig een paar blokken hakken. Alleen als ik kan vliegen en het portaal aan mijn kant van het bedrock zit. */
+        private static Skills.Task omweg(BlockPos portal) {
+            return new Skills.Later("Een andere weg naar het portaal", () -> {
+                var c = Minecraft.getInstance(); var me = c.player.blockPosition();
+                if (!Skills.Fly.canFly(c) || me.distSqr(portal) > 500 * 500 || (me.getY() >= 128) != (portal.getY() >= 128)) return new Skills.Fail("te ver of niet te vliegen");
+                return new Skills.Seq(List.of(DigOut.naar(portal), new Skills.Go(portal, "het portaal terug")));
+            });
+        }
         /** Terug naar het portaal: gewoon vliegen, anders langs mijn eigen spoor vanaf het portaal, anders door een gang (gezien 25-12:
          * "geen vrije weg" en daarna bleef hij in de nether, terwijl de weg waarlangs hij kwam gewoon open lag). */
         static Skills.Task home(Skills.Task first, BlockPos portal) {
-            return new Skills.Else(first, () -> new Skills.Else(ownWay(portal), () -> new Skills.Else(cruise(portal, "het portaal terug"), () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(portal), cruise(portal, "het portaal terug")))))));
+            return new Skills.Else(first, () -> new Skills.Else(ownWay(portal), () -> new Skills.Else(omweg(portal), () -> new Skills.Else(cruise(portal, "het portaal terug"), () -> new Skills.Seq(new ArrayList<>(List.of(new TunnelTo(portal), cruise(portal, "het portaal terug"))))))));
         }
         public String titel() { return "Nether: " + what + (sub != null ? " · " + sub.titel() : ""); }
         public void reset() { if (sub != null) sub.reset(); }
