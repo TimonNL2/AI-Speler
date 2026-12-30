@@ -275,7 +275,9 @@ public final class Brain {
     /** Een andere wereld dan waar deze stap hoort: eerst terug, voordat er ook maar iets anders beweegt (gezien 24-12: tijdens
      * het wegleggen per ongeluk door het portaal, en toen 3000 blokken door de nether naar de coördinaten van een kist thuis). */
     private String workDim = ""; private int undone; private long undoneT;
+    private BlockPos lastAt;
     private void dimChanged(Minecraft c, String now) {
+        if (now.equals("minecraft:the_nether")) Resources.Nether.arrived(lastAt);
         if (c.player != null) { Resources.Nether.cameAt = c.player.blockPosition(); Resources.Nether.cameDim = now; }
         if (Resources.Nether.expecting() || workDim.isEmpty() || plan == null || step < plan.steps().size() && plan.steps().get(step) instanceof Plan.GaNaar) workDim = now;
     }
@@ -718,6 +720,7 @@ public final class Brain {
     private long lastRespawnClick; private boolean lootChecked;
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
+        if (c.player != null) lastAt = c.player.blockPosition();
         if (respawn(c)) return;
         if (Stations.MachineSmelt.clearOut == null) Stations.MachineSmelt.clearOut = (pos, want) -> {
             if (memory == null) return null;

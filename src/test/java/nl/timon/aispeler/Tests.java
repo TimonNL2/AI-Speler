@@ -1429,6 +1429,13 @@ public class Tests {
             && !Reconnect.lost("[multiplayer.disconnect.duplicate_login]") && !Reconnect.lost("Connection Lost Kicked by an operator") && Reconnect.pause(0) == 20 && Reconnect.pause(9) == 300, "Alleen opnieuw verbinden als de verbinding wegviel");
         ok(Brain.netherJunk("minecraft:cobblestone", true, 2, 2) && !Brain.netherJunk("minecraft:cobblestone", true, 1, 1) && Brain.netherJunk("minecraft:cobblestone", false, 1, 1) && !Brain.netherJunk("minecraft:cobblestone", false, 0, 0)
             && !Brain.netherJunk("minecraft:redstone_torch", true, 5, 1) && Brain.netherJunk("minecraft:redstone_torch", false, 0, 0) && !Brain.netherJunk("minecraft:water_bucket", false, 3, 3), "Rommel blijft thuis voor de nether, bouwblokken en lijstspullen gaan mee");
+        {
+            int[] me = { 0, 80, 0 }, came = { 2850, 80, 0 }, near = { 500, 23, 0 }, mid = { 900, 80, 0 };
+            ok(Resources.Nether.portalOrder(me, came, true, List.of(mid, near, new int[] { 2852, 80, 0 })).equals(List.of(came, near, mid)), "Met eigen spoor eerst het portaal waar ik uit kwam, hoe ver ook, daarna de andere");
+            ok(Resources.Nether.portalOrder(me, came, false, List.of(mid, near)).equals(List.of(near, mid, came)) && Resources.Nether.portalOrder(me, null, false, List.of()).isEmpty(), "Zonder spoor eerst het dichtstbijzijnde portaal");
+            int n = 0; for (int i = 0; i < 41; i++) n = Gather.astray(n, true, false);
+            ok(n == 41 && Gather.astray(n, true, true) == 0 && Gather.astray(n, false, false) == 0, "Verkeerde wereld tijdens een stap telt, een netherreis niet");
+        }
         ok(Resources.leaveNether(13, 20, true) && Resources.leaveNether(20, 16, false) && !Resources.leaveNether(20, 16, true) && !Resources.leaveNether(18, 19, false), "Op tijd terug uit de nether");
         try {
             var gf = java.nio.file.Files.createTempFile("gevaar", ".txt"); long tot = System.currentTimeMillis() + 60_000;

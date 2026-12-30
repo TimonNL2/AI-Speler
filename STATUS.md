@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.172
+
+- Gezien op .170: portaal na 20 s opgegeven, daarna toch erdoor; 5 minuten birch zoeken in de nether, 2850 blokken van het portaal; daarna een onbereikbaar portaal gekozen.
+- Veranderd: Resources.Nether (leaving, arrived, portalOrder, nextPortal, ownWay, expectT op 0 na een mislukking), Gather.astray, Brain.dimChanged.
+- Getest: Build.java. Niet getest in het spel en nog niet op de laptop gezet.
+
 ## 2026-12-30, 0.15.65.171
 
 - Gezien op .170: met 394 cobblestone en 3 oude diamond armor de nether in, tas te snel vol.

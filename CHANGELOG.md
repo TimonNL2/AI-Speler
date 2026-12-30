@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.172
+
+- Belandt hij tijdens een stap voor de overworld toch in de nether, dan stopt hij na 2 seconden met die stap en gaat hij eerst terug. Eerst zocht hij daar minutenlang verder en raakte hij ver van zijn portaal.
+- Doet een portaal er te lang over, dan stapt hij er eerst uit voordat hij opgeeft. Komt hij er toch doorheen, dan mag dat portaal weer gebruikt worden en gaat hij terug.
+- Terug uit de nether kiest hij het portaal waar hij uit kwam als hij zijn eigen spoor nog heeft, hoe ver het ook is. Lukt een portaal niet, dan probeert hij het volgende.
+
 ## 0.15.65.171
 
 - Voor een reis naar de nether legt hij eerst rommel thuis weg (te veel cobblestone, oud armor, losse spullen), zodat zijn tas daar niet te snel vol is. Eén stapel bouwblokken en wat de lijst nodig heeft gaan mee.
