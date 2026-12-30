@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.169";
+    static final String VERSION = "0.15.65.170";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -666,7 +666,7 @@ public final class AiSpeler implements ClientModInitializer {
                         if (cont != null) cont.nonEmptyItemCopyStream().forEach(x -> { if (Owned.enchanted(x)) ench.add("@" + Owned.text(x)); });
                         if (cont != null && !Memory.packetItem(slot.getItem())) cont.nonEmptyItemCopyStream().forEach(x -> items.merge(BuiltInRegistries.ITEM.getKey(x.getItem()).toString() + "@shulker", x.getCount(), Integer::sum));
                         // Shulkers met een eigen naam (aambeeld) zijn jouw labels: "shulker#pumpkin".
-                        if (Skills.shulker(slot.getItem()) && Gather.empty(slot.getItem())) items.merge("shulker:leeg", 1, Integer::sum);
+                        if (Skills.shulker(slot.getItem()) && Gather.empty(slot.getItem())) { items.merge("shulker:leeg", 1, Integer::sum); items.merge(BuiltInRegistries.ITEM.getKey(slot.getItem().getItem()) + "@leeg", 1, Integer::sum); }
                         if (Skills.lendSilk(slot.getItem())) items.merge("tool:silk_touch", 1, Integer::sum); // voor ice/grass: zelf ophalen
                         if (Skills.shulker(slot.getItem()) && !Skills.shulkerLabel(slot.getItem(), memory).isBlank()) items.merge("shulker#" + Skills.shulkerLabel(slot.getItem(), memory), 1, Integer::sum);
                     }

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.170
+
+- Lege shulkers in de kist van de lijst: ook van een kleur die op de lijst staat gebruikt hij wat er over is. Hij onthoudt nu per kleur hoeveel er leeg zijn.
+- Een gekleurde shulker box op de lijst telt mee als hij al leeg in de doelkist ligt.
+
 ## 0.15.65.169
 
 - Lege shulkers in de kist van de lijst zelf (zoals "stone farm") gebruikt hij nu ook, behalve de kleur die op de lijst staat. Eerst zag hij die niet en craftte hij steeds nieuwe.

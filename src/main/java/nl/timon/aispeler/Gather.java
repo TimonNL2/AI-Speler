@@ -378,7 +378,7 @@ final class Gather implements Skills.Task {
             if (!ch.dim().equals(dim)) continue;
             boolean sh = ch.type().endsWith("shulker_box");
             ch.items().forEach((k, v) -> {
-                if (k.contains("#") || k.contains(":leeg")) return;
+                if (k.contains("#") || k.contains(":leeg") || k.endsWith("@leeg")) return;
                 if (k.endsWith("@shulker")) world.computeIfAbsent(k.substring(0, k.length() - 8), x -> new int[2])[1] += v;
                 else world.computeIfAbsent(k, x -> new int[2])[sh ? 1 : 0] += v;
             });
@@ -475,21 +475,40 @@ final class Gather implements Skills.Task {
         if (lb != null && !lb.isBlank() && !Memory.labelIn(lb, storeIn) && memory.targets().contains(lb.strip().toLowerCase(java.util.Locale.ROOT))) return false;
         // Uit mijn eigen doelkist geen "lege" shulker als er shulker boxes op de lijst staan: dat zijn dan afgeleverde materialen
         // (gezien 25-12: een van de 7 gray shulker boxes uit test7 gehaald om te vullen).
-        // Alleen de kleuren van de lijst blijven liggen; andere lege mag ik vullen (30-12: "ik ken er 0 lege" met 96 lege in "stone farm").
-        if (lb != null && Memory.labelIn(lb, storeIn) && spareEmpty(ch.items(), orig.keySet()) <= 0) return false;
+        // Wat de lijst zelf vraagt blijft liggen; andere lege mag ik vullen (30-12: "ik ken er 0 lege" met 96 lege in "stone farm").
+        if (lb != null && Memory.labelIn(lb, storeIn) && spareEmpty(ch.items(), overEmpty()) <= 0) return false;
         String r = Memory.role(lb);
         return !r.equals("invoer") && !r.equals("niet aanraken");
     }
-    /** Hoeveel lege shulkers in deze kist zeker geen materiaal van de lijst zijn: alle lege, min alle shulkers van een kleur op de lijst. */
-    static int spareEmpty(Map<String, Integer> chest, Set<String> wanted) {
-        int n = chest.getOrDefault("shulker:leeg", 0);
-        for (var id : wanted) if (id.endsWith("shulker_box")) n -= chest.getOrDefault(id, 0);
-        return Math.max(0, n);
+    /** Hoeveel lege shulkers van deze kleur er zeker in de kist liggen. Per kleur onthouden (sinds .170, sleutel "<id>@leeg"); van een
+     * oudere blik in de kist alleen het zekere deel: alle lege, min alle shulkers van een andere kleur. */
+    static int sureEmpty(Map<String, Integer> chest, String id) {
+        int n = chest.getOrDefault("shulker:leeg", 0); if (n <= 0) return 0;
+        if (chest.keySet().stream().anyMatch(k -> k.endsWith("@leeg"))) return chest.getOrDefault(id + "@leeg", 0);
+        for (var e : chest.entrySet()) if (e.getKey().endsWith("shulker_box") && !e.getKey().equals(id)) n -= e.getValue();
+        return Math.max(0, Math.min(n, chest.getOrDefault(id, 0)));
     }
-    /** Mag ik deze shulker uit die kist pakken? Uit mijn doelkist nooit een kleur die zelf op de lijst staat. */
+    /** Hoeveel lege shulkers ik uit deze doelkist mag vullen: wat geen kleur van de lijst is, plus van zo'n kleur wat er over is (over). */
+    static int spareEmpty(Map<String, Integer> chest, Map<String, Integer> over) {
+        int n = chest.getOrDefault("shulker:leeg", 0), more = 0; if (n <= 0) return 0;
+        boolean exact = chest.keySet().stream().anyMatch(k -> k.endsWith("@leeg"));
+        for (var o : over.entrySet()) { int sure = sureEmpty(chest, o.getKey()); n -= exact ? sure : chest.getOrDefault(o.getKey(), 0); more += Math.min(sure, Math.max(0, o.getValue())); }
+        return Math.max(0, n) + more;
+    }
+    private boolean ownTarget(Memory.Chest ch) { return ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn); }
+    /** Per shulker-kleur op de lijst: hoeveel lege er in de doelkisten meer liggen dan de lijst vraagt. Twee extra blijven liggen, want er gaan er
+     * soms twee tegelijk mee (30-12: 96 vooral witte lege in "stone farm", terwijl hij steeds nieuwe craftte). */
+    private Map<String, Integer> overEmpty() {
+        var out = new HashMap<String, Integer>();
+        for (var e : orig.entrySet()) if (e.getKey().endsWith("shulker_box")) {
+            int n = -e.getValue() - 2; for (var ch : memory.chests()) if (ownTarget(ch)) n += sureEmpty(ch.items(), e.getKey());
+            out.put(e.getKey(), Math.max(0, n));
+        }
+        return out;
+    }
+    /** Mag ik deze shulker uit die kist pakken? Uit mijn doelkist geen kleur die de lijst zelf nog nodig heeft. */
     boolean mayFill(Memory.Chest ch, ItemStack st) {
-        String lb = memory.label(ch.dim(), ch.x(), ch.y(), ch.z());
-        return lb == null || !Memory.labelIn(lb, storeIn) || !orig.containsKey(Workbench.id(st));
+        return !ownTarget(ch) || !orig.containsKey(Workbench.id(st)) || overEmpty().getOrDefault(Workbench.id(st), 0) > 0;
     }
     static final int FAR = 2000;
     /** Een kist in deze wereld, verder dan RANGE van het begin (timon 23-12: 12.600 oak logs bij zijn tree farm op 750 blokken). */
@@ -515,7 +534,7 @@ final class Gather implements Skills.Task {
             // Ook wat in shulkers in je kisten zit (die haalt hij er dan uit, zie Skills.fromShulker).
             ch.items().forEach((k, v) -> {
                 // Goedkoop te craften uit wat hier ligt: daar niet ver voor vliegen (gezien 25-12: 700 blokken voor 3 sticks, en vast).
-                if (farCh && CHEAP.contains(k.replace("@shulker", ""))) return;
+                if (k.endsWith("@leeg") || farCh && CHEAP.contains(k.replace("@shulker", ""))) return;
                 // Een lege shulker die zelf op de lijst staat (shulker_box als materiaal) telt wel mee.
                 if (k.endsWith(":leeg") && wants(k.substring(0, k.length() - 5))) { m.merge(k.substring(0, k.length() - 5), v, Integer::sum); return; }
                 // Een shulker in een kist is geen grondstof: die kan vol zitten (shulker 77 met ijzerblokken werd zo "1x shulker_box").
@@ -1774,7 +1793,7 @@ final class Gather implements Skills.Task {
         if (shulkers && label.isEmpty()) {
             int empties = 0;
             for (var st : c.player.getInventory().getNonEquipmentItems()) if (!st.isEmpty() && usable(st)) empties += st.getCount();
-            for (var ch : memory.chests()) if (emptySource(ch)) empties += Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn) ? spareEmpty(ch.items(), orig.keySet()) : ch.items().getOrDefault("shulker:leeg", 0);
+            for (var ch : memory.chests()) if (emptySource(ch)) empties += ownTarget(ch) ? spareEmpty(ch.items(), overEmpty()) : ch.items().getOrDefault("shulker:leeg", 0);
             int need = shulkersNeeded();
             say.accept("Daar zijn ongeveer " + need + " shulkers voor nodig. Ik ken er " + empties + " lege" + (empties < need ? "; de rest maak ik als het kan, anders zeg ik hoeveel er nog missen." : "."));
         }
@@ -1866,14 +1885,14 @@ final class Gather implements Skills.Task {
         // Losse lege shulker boxes die al in de doelkist liggen (een shulker_box als materiaal gaat los in die kist):
         // meetellen, anders maakt hij er bij elke start weer bij (gezien: 4 te veel).
         if (!storeIn.isEmpty()) {
-            int loose = 0;
-            for (var ch : memory.chests()) if (ch.dim().equals(dim) && Memory.labelIn(memory.label(ch.dim(), ch.x(), ch.y(), ch.z()), storeIn)) loose += ch.items().getOrDefault("shulker:leeg", 0);
-            for (int i = 0; i < items.size() && loose > 0; i++) {
-                var e = items.get(i);
-                if (!e.getKey().equals("minecraft:shulker_box")) continue;
-                int got = Math.min(e.getValue(), loose);
+            for (int i = 0; i < items.size(); i++) {
+                var e = items.get(i); if (!e.getKey().endsWith("shulker_box")) continue;
+                // Elke kleur (30-12: white_shulker_box telde nooit mee); de gewone uit een oude blik in de kist zoals altijd: alle lege.
+                int loose = 0;
+                for (var ch : memory.chests()) if (ownTarget(ch)) loose += e.getKey().equals("minecraft:shulker_box") && ch.items().keySet().stream().noneMatch(k -> k.endsWith("@leeg")) ? ch.items().getOrDefault("shulker:leeg", 0) : sureEmpty(ch.items(), e.getKey());
+                int got = Math.min(e.getValue(), loose); if (got <= 0) continue;
                 already.merge(e.getKey(), got, Integer::sum); items.set(i, Map.entry(e.getKey(), e.getValue() - got));
-                Log.d("GATHER", got + " lege shulker boxes liggen al in de doelkist");
+                Log.d("GATHER", got + "x " + e.getKey() + " (leeg) ligt al in de doelkist");
             }
         }
         items.removeIf(e -> e.getValue() <= 0);

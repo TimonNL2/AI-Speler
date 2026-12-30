@@ -741,7 +741,7 @@ final class Memory {
                 sb.append("\n- ").append(c.x()).append(' ').append(c.y()).append(' ').append(c.z());
                 String lb = label(c.dim(), c.x(), c.y(), c.z());
                 sb.append(lb.equals("opslag") ? "" : " [label: " + lb + "]").append(": ");
-                var top = c.items().entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
+                var top = c.items().entrySet().stream().filter(e -> !e.getKey().endsWith("@leeg")).sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(6)
                     .map(e -> e.getValue() + "x " + e.getKey().replace("minecraft:", "").replace("@shulker", " (in shulker)")).toList();
                 sb.append(top.isEmpty() ? "leeg" : String.join(", ", top));
             }

@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.170
+
+- Gezien op .169: nog steeds "Ik ken er 0 lege"; de lege in "stone farm" zijn vooral white, en die kleur staat zelf op de lijst.
+- Veranderd: Gather (sureEmpty, spareEmpty, overEmpty, mayFill; "ligt al in de doelkist" voor elke kleur), AiSpeler (geheugensleutel "<id>@leeg" naast "shulker:leeg").
+- Getest: Build.java (796 controles). Niet getest in het spel.
+
 ## 2026-12-30, 0.15.65.169
 
 - In het spel gezien op .168: met 1,6 levens uit de nether naar huis gevlogen, gegeten en hersteld, alle gear nog. Stone farm b loopt weer.

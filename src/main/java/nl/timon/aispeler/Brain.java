@@ -2544,7 +2544,7 @@ public final class Brain {
                     all = new HashMap<>(inv);
                     for (var ch : memory.chests()) {
                         if (!ch.dim().equals(dim) || !takeOk(ch) || new BlockPos(ch.x(), ch.y(), ch.z()).distSqr(me0) > (double) r * r) continue; // ook je tree farm (750 blokken; gezien: sticks van bamboo)
-                        for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
+                        for (var it : ch.items().entrySet()) { String k = it.getKey().endsWith("@shulker") ? it.getKey().substring(0, it.getKey().length() - 8) : it.getKey(); if (k.contains(":") && !k.contains("@") && !k.contains("#") && !k.equals(id)) all.merge(k, it.getValue(), Integer::sum); }
                     }
                     pl = Crafting.plan(Map.of(id, mk.aantal()), all, Recipes.all(c)); reach = r;
                     if (pl.missing().isEmpty()) break;

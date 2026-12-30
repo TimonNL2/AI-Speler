@@ -175,7 +175,7 @@ final class Tidy {
             if (ch == null) return 27;
             int n = 0;
             for (var e : ch.items().entrySet()) {
-                String k = e.getKey(); if (k.contains("#") || k.contains(":leeg") || k.endsWith("@shulker") || k.startsWith("shulker")) continue;
+                String k = e.getKey(); if (k.contains("#") || k.contains(":leeg") || k.contains("@") || k.startsWith("shulker")) continue;
                 n += k.endsWith("shulker_box") ? e.getValue() : (e.getValue() + 63) / 64;
             }
             return Math.min(27, n);
