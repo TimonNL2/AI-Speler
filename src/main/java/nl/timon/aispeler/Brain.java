@@ -501,7 +501,7 @@ public final class Brain {
         lastYaw = p.getYRot();
         if (spinFrom == null) spinFrom = p.position();
         if (++spinTicks >= 200) {
-            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3) { spinning = inv == spinInv; note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing())); }
+            if (spinYaw > 720 && p.position().distanceTo(spinFrom) < 3 && inv == spinInv) { spinning = true; note("Draait rondjes zonder op te schieten (" + (int) spinYaw + " graden in 10 s): " + run.titel() + (run.doing().isEmpty() ? "" : " / " + run.doing())); }
             spinInv = inv; spinTicks = 0; spinYaw = 0; spinFrom = p.position();
         }
         lastPos = p.position(); lastInv = inv; lastTitle = title;

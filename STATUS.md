@@ -5,6 +5,7 @@ Het bovenste bericht is het meest recente.
 ## 2026-12-30, na .181 (nog geen versie; gaat mee in de volgende)
 
 - Clay, glowstone en snow niet met silk touch: hij kreeg blokken en telde clay_ball op 0 (cyan_terracotta van stone farm b).
+- "Draait rondjes" komt niet meer in de log als er in die 10 s wel iets bijkwam (hakken in de gang van 3x3). Alleen Build.java gedraaid.
 - Getest: Build.java en de clienttest "eigengear".
 
 ## 2026-12-30, 0.15.65.181
