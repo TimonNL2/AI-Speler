@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-30, 0.15.65.179
+
+- Gezien op .177/.178: beide eigen netherite pickaxes lagen in kisten (één als "dubbel gereedschap", één door een plan van het taalmodel) en hij mocht ze niet terugpakken.
+- Owned.blijft (niet wegleggen), Owned.terug en Chest.eigen (alleen exact gelijke eigen gear terug), Plan.EigenGear met een kist.
+- Getest: Build.java en de clienttest "eigengear" (nieuw).
+
 ## 2026-12-30, 0.15.65.178
 
 - De laatste netherite upgrade template thuis blijft liggen (Brain.templatesHome; een template ver weg telt niet mee). "craft netherite_upgrade_smithing_template" gebruikt nu GearSet.DupTemplate.

@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.179
+
+- Zijn eigen gear met enchants legt hij niet meer weg als "dubbel gereedschap" of omdat een plan dat bedenkt.
+- Nieuw: "@ai pak je eigen gear terug uit x y z". Hij pakt alleen wat precies gelijk is aan zijn eigen gear die hij mist; netherite tools van jou blijven liggen.
+
 ## 0.15.65.178
 
 - De laatste netherite upgrade template thuis blijft altijd liggen; een template in een kist ver weg telt niet meer mee.

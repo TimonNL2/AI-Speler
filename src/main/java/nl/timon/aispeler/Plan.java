@@ -298,8 +298,11 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     /** De eigen opslag van de bot bij de base. kijk: alleen zeggen waar hij komt. */
     record EigenOpslag(int aantal, boolean kijk, Pos plek) implements Step { public String titel() { return kijk ? "Plek zoeken voor mijn eigen opslag" : "Eigen opslag bouwen: " + aantal + " dubbele kisten"; } }
     /** Jij zegt dat de diamond gear die de bot bij zich heeft van hem is: dan mag hij die verder enchanten en telt hij die mee. */
-    record EigenGear() implements Step { public String titel() { return "Onthouden dat deze gear van mij is"; } }
+    record EigenGear(Pos uit) implements Step { EigenGear() { this(null); } public String titel() { return uit == null ? "Onthouden dat deze gear van mij is" : "Mijn eigen gear terugpakken"; } }
+    private static final java.util.regex.Pattern GEAR_TERUG = java.util.regex.Pattern.compile("pak (?:je|jouw) (?:eigen )?gear terug uit (?:de kist (?:bij|op) )?(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)");
     static EigenGear ownGearOrder(String text) {
+        var gt = GEAR_TERUG.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("^@ai ", ""));
+        if (gt.matches()) return new EigenGear(coords(gt.group(1) + " " + gt.group(2) + " " + gt.group(3)));
         return text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("(deze|die|je|jouw) (diamond )?(tools|gear|spullen)( die je bij je hebt)? zijn van (jou|jezelf)") ? new EigenGear() : null;
     }
     /** "bouw eigen opslag", "bouw eigen opslag van 14 dubbele kisten op x y z", "waar komt je eigen opslag", of null. */
