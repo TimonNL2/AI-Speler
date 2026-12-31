@@ -43,7 +43,10 @@ final class Opknappen implements Skills.Task {
             sub = null; return Skills.Status.BUSY;
         }
         if (done) return Skills.Status.done("Mijn silk touch pickaxe is weer heel.");
-        var p = pick(c); if (p == null) return mis("Ik heb geen eigen silk touch pickaxe van diamond bij me die gerepareerd moet worden.");
+        var p = pick(c);
+        // Al vanzelf gedaan vlak voor deze opdracht: klaar, geen fout.
+        if (p == null && Resources.silkPick()) return Skills.Status.done("Mijn silk touch pickaxe is al heel.");
+        if (p == null) return mis("Ik heb geen eigen silk touch pickaxe van diamond bij me die gerepareerd moet worden.");
         int n = diamonds(p.getMaxDamage(), p.getDamageValue()), lv = levels(straf(p), n);
         if (lv >= 40) return mis("Mijn silk touch pickaxe is te vaak op het anvil geweest, die kan ik niet meer repareren.");
         int have = Skills.count(c, Skills.item(DIAMOND));
