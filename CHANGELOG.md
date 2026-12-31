@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.189
+
+- Geen kistenexplosie meer: met een volle tas legt hij nu ook dubbel gereedschap en eten in de nieuwe chest. Eerst bleef die leeg, bleef de tas vol en zette hij er steeds weer een bij.
+- Hij gebruikt eerst een chest die hij eerder bijzette, en zet er hooguit 8 per etmaal bij.
+- Hij onthoudt welke chests hij zelf neerzette (aispeler/eigen-kisten.txt).
+- Nieuw: "ruim je kisten op". Hij haalt alleen zijn eigen chests weg: inhoud eerst naar een andere kist, nog eens kijken, en pas breken als hij leeg is. Chests met een eigen label en die van jou blijven staan.
+
 ## 0.15.65.188
 
 - Kan de silk touch pickaxe niet meer op het anvil, dan maakt hij zelf een nieuwe (silk touch, efficiency 5, unbreaking 3) en gaat daarna verder. Lukt dat niet, dan probeert hij het drie uur later opnieuw en smelt hij zolang cobblestone.

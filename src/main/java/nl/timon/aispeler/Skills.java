@@ -1723,6 +1723,8 @@ final class Skills {
         final java.util.function.Supplier<Task> fallback;
         /** Het label van een kist (knop in het kistmenu): opslag, invoer, uitvoer, niet aanraken, of een eigen label. */
         java.util.function.Function<BlockPos, String> labelOf = p -> "opslag";
+        /** Hier nooit iets in leggen (chests die ik juist opruim). */
+        Predicate<BlockPos> skip = p -> false;
         private final Set<BlockPos> full = new HashSet<>(), visited = new HashSet<>(); private final Map<String, Boolean> elseCache = new HashMap<>();
         private BlockPos box; private Open open; private Task reserve; private int phase = 1, opened = -1, stored, sameClicks, lastSlot = -1, lastCount = -1, trips; private boolean direct;
         Store(Predicate<ItemStack> what, int radius, java.util.function.Function<BlockPos, Map<String, Integer>> known, java.util.function.Supplier<Task> fallback) {
@@ -1756,7 +1758,7 @@ final class Skills {
                     if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                     if (be instanceof net.minecraft.world.level.block.entity.EnderChestBlockEntity) continue;
                     var pos = be.getBlockPos();
-                    if (full.contains(pos) || phase == 1 && visited.contains(pos)) continue;
+                    if (full.contains(pos) || phase == 1 && visited.contains(pos) || skip.test(pos)) continue;
                     // Nooit een kist met lava of vuur ernaast (gezien op Stonehaven: wegleggen in de kist van je iron farm,
                     // en hij belandde in de lava).
                     if (Open.UNREACHABLE.contains(pos) || World.hot(c.level, pos)) { full.add(pos.immutable()); continue; }
@@ -3268,7 +3270,9 @@ final class Skills {
         public void reset() { t = 0; fetch = null; move = null; }
         public Status tick(Minecraft c, Hands h) {
             var s0 = tick0(c, h);
-            if (s0.state() == State.KLAAR) { var q = elsewhere != null ? elsewhere : at; if (BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(q).getBlock()).getPath().endsWith("shulker_box")) OwnShulkers.add(q, name); }
+            if (s0.state() == State.KLAAR) { var q = elsewhere != null ? elsewhere : at; if (BuiltInRegistries.BLOCK.getKey(c.level.getBlockState(q).getBlock()).getPath().endsWith("shulker_box")) OwnShulkers.add(q, name);
+                // Alleen wat ik echt zelf neerzette, niet een chest die er al stond.
+                else if (held == net.minecraft.world.item.Items.CHEST && OwnChests.chest(c, q)) OwnChests.add(q, c.level.dimension().identifier().toString(), name); }
             return s0;
         }
         private Status tick0(Minecraft c, Hands h) {

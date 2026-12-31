@@ -38,6 +38,7 @@ final class Scenarios {
         if (only.contains("opknappen")) fixPick(ctx, sp);
         if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
+        if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulkwater")) bulkWater(ctx, sp);
@@ -45,6 +46,34 @@ final class Scenarios {
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
 
+    /** 29-12: tas vol dubbel gereedschap, en elke ronde een nieuwe lege chest. Nu: het gaat erin, en daarna ruimt hij alleen zijn eigen chests op. */
+    static void chestFlood(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7000; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        cmd(sp, "give " + me + " diamond_axe[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " chest 40"); cmd(sp, "give " + me + " iron_shovel 33");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60); int vrij = ctx.computeOnClient(Skills::free);
+        java.util.function.IntSupplier eigen = () -> ctx.computeOnClient(c -> OwnChests.all().size());
+        for (int ronde = 0; ronde < 3; ronde++) {
+            say(ctx, "@ai ga naar " + (X + (ronde % 2 == 0 ? 12 : -12)) + " -60 12"); ctx.waitTicks(3);
+            ctx.runOnClient(c -> { try { var m = Brain.class.getDeclaredMethod("fullBag", net.minecraft.client.Minecraft.class, String.class); m.setAccessible(true); m.invoke(brain(), c, "test"); } catch (Exception e) { throw new RuntimeException(e); } });
+            ctx.waitTicks(20 * 25); log("ronde " + ronde + ": vrij " + ctx.computeOnClient(Skills::free) + ", eigen chests " + eigen.getAsInt() + ", tas " + ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:iron_shovel"))) + " shovels"); say(ctx, "@ai stop"); ctx.waitTicks(10);
+            cmd(sp, "clear " + me + " iron_shovel"); cmd(sp, "kill @e[type=item]"); cmd(sp, "give " + me + " iron_shovel 33"); ctx.waitTicks(10);
+        }
+        int n = eigen.getAsInt(); ctx.takeScreenshot("kistenvloed1"); check(vrij == 0 && n >= 1 && n <= OwnChests.DAG, "drie keer een volle tas: " + n + " chests bijgezet (vrij was " + vrij + ")");
+        // Opruimen: twee chests van timon (een met spullen), een van mij met een label, en een van mij met inhoud.
+        cmd(sp, "clear " + me + " iron_shovel"); cmd(sp, "kill @e[type=item]"); if (Boolean.getBoolean("aispeler.kort")) return; var op1 = chests(sp, X - 26, -60, 20, List.of()); var op2 = chests(sp, X - 32, -60, 20, List.of()); var jouw = chests(sp, X - 20, -60, 20, List.of("diamond 5")); var leeg = chests(sp, X - 14, -60, 20, List.of());
+        var vol = chests(sp, X + 14, -60, 20, List.of("cobblestone 64", "oak_log 32")); var lijst = chests(sp, X + 20, -60, 20, List.of("stone 64"));
+        for (var q : List.of(jouw, leeg, vol, lijst)) know(ctx, sp, q);
+        ctx.runOnClient(c -> { for (var q : List.of(vol.getFirst(), lijst.getFirst())) OwnChests.add(q, OW, OwnChests.VOL); }); label(lijst.getFirst(), "farm");
+        tp(ctx, sp, X + .5, -60, 8.5); ctx.waitTicks(40); say(ctx, "@ai ruim je kisten op");
+        int t = 0; for (; t < 20 * 150 && eigen.getAsInt() > 1; t += 20) ctx.waitTicks(20);
+        ctx.waitTicks(20 * 15); ctx.takeScreenshot("kistenvloed2");
+        var in = inLabelled(sp, List.of(jouw.getFirst(), leeg.getFirst(), op1.getFirst(), op2.getFirst()));
+        boolean blijft = ctx.computeOnClient(c -> OwnChests.chest(c, jouw.getFirst()) && OwnChests.chest(c, leeg.getFirst()) && OwnChests.chest(c, lijst.getFirst()) && !OwnChests.chest(c, vol.getFirst()));
+        check(eigen.getAsInt() == 1 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
+            "alleen eigen chests weg, inhoud bewaard: nog " + eigen.getAsInt() + " op de lijst, anderen blijven " + blijft + ", inhoud " + in + " in " + t / 20 + " s");
+        say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
     /** Stone met de silk touch pickaxe heel hakken, ook met een snellere fortune pickaxe erbij; bijna op: stoppen. */
     static void wholeStone(ClientGameTestContext ctx, TestServerContext sp) {
         int X = 6600; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);

@@ -9,7 +9,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static final int MAX_STEPS = 8;
     static final Set<String> LATER = Set.of("bouw_schematic");
 
-    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, TestOpruimen, Terughalen, Aantrekken, Farm, Verplaats {
+    sealed interface Step permits MendingOp, Bij, Aanpassen, EigenGear, GaNaar, Graaf, Hak, Pak, Leg, Eet, Onthoud, Vraag, Wacht, Beweeg, Toets, Repareer, Opruimen, Verwerk, GebruikFarm, Materialen, Breek, Plaats, Maak, GebruikBlok, Wegleggen, Uitrusting, Netherite, Gang, Boeken, Verkoop, Koop, GearSet, Mijn, Lijst, EigenOpslag, BaseOpruimen, TestOpruimen, KistenOpruimen, Terughalen, Aantrekken, Farm, Verplaats {
         String titel();
         default boolean risico() { return false; }
     }
@@ -427,6 +427,9 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     record Terughalen(Pos plek) implements Step { public String titel() { return "Mijn spullen ophalen bij " + plek; } }
     record Aantrekken() implements Step { public String titel() { return "Armor aantrekken"; } }
     record TestOpruimen() implements Step { public String titel() { return "Testkisten opruimen in kist test spullen"; } }
+    /** "ruim je kisten op": alleen de chests die ik zelf neerzette (timon 31-12). */
+    record KistenOpruimen() implements Step { public String titel() { return "Mijn zelf geplaatste chests opruimen"; } }
+    static boolean chestsOrder(String text) { return text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("(ruim|haal) (al )?(je|jouw) (eigen |zelf geplaatste |geplaatste )?(kisten|chests)( die je (zelf )?(hebt )?geplaatst( hebt)?)? (op|weg)"); }
     record BaseOpruimen(List<String> ids) implements Step {
         public String titel() { return "Mijn shulkers bij de base opruimen"; }
     }

@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.188";
+    static final String VERSION = "0.15.65.189";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -1230,6 +1230,7 @@ public final class AiSpeler implements ClientModInitializer {
             if (text.toLowerCase(java.util.Locale.ROOT).strip().replaceAll("[.!?]+$", "").matches("ruim (?:de |je |mijn |alle )?(?:test ?kisten|test ?spullen|testkisten)(?: op)?|(?:test ?kisten|test ?spullen) opruimen")) {
                 start(c, new Plan(List.of(new Plan.TestOpruimen()), "", null)); return true;
             }
+            if (Plan.chestsOrder(text)) { start(c, new Plan(List.of(new Plan.KistenOpruimen()), "", null)); return true; }
             var tidy = java.util.regex.Pattern.compile("ruim (?:de |je |mijn )?(?:base1?|basis|spullen|shulkers?|rommel)( [0-9][0-9 ,en]*)?(?: bij de base1?)? op( [0-9][0-9 ,en]*)?|base1? opruimen|opruimen base1?").matcher(text.toLowerCase(java.util.Locale.ROOT).strip());
             if (tidy.matches()) {
                 var ids = new ArrayList<String>(); for (int gi = 1; gi <= 2; gi++) if (tidy.group(gi) != null) for (var m = java.util.regex.Pattern.compile("\\d+").matcher(tidy.group(gi)); m.find(); ) ids.add(m.group());

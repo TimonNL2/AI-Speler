@@ -1606,6 +1606,9 @@ public final class Brain {
     Skills.Task stashTask(Minecraft c) { return stashTask(c, this::goods, false); }
     /** Met build mag hij ook buiten je basis zelf kisten maken: beter een kist in het veld dan stilstaan. */
     private Skills.Task stashTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> keep, boolean build) { return stashTask(c, keep, build, false); }
+    /** Alles wat "keep" kiest, ook dubbel gereedschap en eten: met Integer.MAX_VALUE laat Skills.Chest die zitten, en dan bleef de nieuwe
+     * chest leeg en de tas vol. */
+    private static final int ALL = Integer.MAX_VALUE - 1; private long capT;
     private Skills.Task stashTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> keep, boolean build, boolean fetched) {
         var p = c.player; var inv = p.getInventory();
         var spot = Skills.freeSpot(c, Set.of(), 16);
@@ -1619,6 +1622,16 @@ public final class Brain {
             if (itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel")) hasChest = true;
         }
         if (packed) hasShulker = false; // een shulker past niet in een shulker
+        // Eerst een chest die ik eerder bijzette, en nooit eindeloos nieuwe (29-12: 395 plekken in één nacht).
+        if (!hasShulker && !fetched) {
+            var old = OwnChests.withRoom(c, dim, q -> label(c, q).equals("opslag"));
+            if (old != null) { Log.d("KIST", "geen nieuwe kist: ik gebruik die van mij op " + old.toShortString()); return new Skills.Chest(old, false, keep, ALL, "In mijn eerdere kist leggen"); }
+            if (!OwnChests.mayAdd(OwnChests.all(), java.time.LocalDateTime.now())) {
+                Log.d("KIST", "geen nieuwe kist: ik zette er vandaag al " + OwnChests.DAG + " bij");
+                if (System.currentTimeMillis() - capT > 3_600_000) { capT = System.currentTimeMillis(); say.accept("Mijn tas is vol, maar ik heb vandaag al genoeg chests bijgezet. Maak plek in een kist, dan ga ik verder."); }
+                return null;
+            }
+        }
         // Bij je basis zonder ruimte (timon: dan mag hij extra dubbelkisten bijbouwen bij de base): een dubbelkist zetten,
         // en zelf de kisten maken als ik er geen twee heb.
         if (!hasShulker && (build || Resources.nearBases(p.blockPosition(), 64))) {
@@ -1641,7 +1654,7 @@ public final class Brain {
                 var isChest = (java.util.function.Predicate<net.minecraft.world.item.ItemStack>) st -> itemId(st).equals("minecraft:chest");
                 tasks.add(new Skills.PlaceAt(spot, isChest, "kist"));
                 if (side != null) tasks.add(new Skills.Optional(new Skills.PlaceAt(side, isChest, "tweede kist (dubbelkist)"), "Tweede kist"));
-                tasks.add(new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe dubbelkist leggen"));
+                tasks.add(new Skills.Chest(spot, false, keep, ALL, "In de nieuwe dubbelkist leggen"));
                 say.accept("Geen kist met ruimte in de buurt: ik zet een " + (side == null ? "kist" : "dubbelkist") + " neer bij " + spot.toShortString() + ".");
                 Log.d("KIST", "nieuwe kist: " + spot.toShortString() + (side == null ? "" : " + " + side.toShortString()));
                 return new Skills.Seq(tasks);
@@ -1651,13 +1664,13 @@ public final class Brain {
         if (hasShulker) {
             say.accept("Geen kist met ruimte in de buurt: ik stop alles in een shulker en neem hem weer mee.");
             return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> Skills.shulker(s) && Skills.shulkerRoom(s) > 0, "shulker"),
-                new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de shulker leggen"),
+                new Skills.Chest(spot, false, keep, ALL, "In de shulker leggen"),
                 // Weer oppakken: kapotmaken en het item oprapen.
                 Skills.pickUpShulker(spot, "Shulker weer oppakken")));
         }
         say.accept("Geen kist met ruimte in de buurt: ik zet er een neer bij " + spot.toShortString() + " en leg alles erin.");
         return new Skills.Seq(List.of(new Skills.PlaceAt(spot, s -> itemId(s).equals("minecraft:chest") || itemId(s).equals("minecraft:barrel"), "kist"),
-            new Skills.Chest(spot, false, keep, Integer.MAX_VALUE, "In de nieuwe kist leggen")));
+            new Skills.Chest(spot, false, keep, ALL, "In de nieuwe kist leggen")));
     }
     /** Een vrij buurvak voor de tweede helft van een dubbelkist (zelfde hoogte, vaste grond, geen andere kist ernaast). */
     private BlockPos doubleSide(Minecraft c, BlockPos spot) {
@@ -1831,7 +1844,7 @@ public final class Brain {
     Skills.Task storeTask(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> also) {
         return storeIn(c, s -> goods(s) && !(OwnStore.book(s) && Owned.made(Owned.sig(s)) > 0) && also.test(s), () -> stashTask(c));
     }
-    private Skills.Task storeIn(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> what, java.util.function.Supplier<Skills.Task> fallback) {
+    private Skills.Store storeIn(Minecraft c, java.util.function.Predicate<net.minecraft.world.item.ItemStack> what, java.util.function.Supplier<Skills.Task> fallback) {
         var st = new Skills.Store(what, 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
@@ -2824,6 +2837,7 @@ public final class Brain {
                 new Skills.Seq(List.of(Skills.travel(c, home(), "je base"), new Skills.Later("Base opruimen", () -> tidyBase(Minecraft.getInstance(), o.ids()))));
             case Plan.BaseOpruimen o -> tidyBase(c, o.ids());
             case Plan.TestOpruimen o -> tidyTests(c);
+            case Plan.KistenOpruimen o -> new OwnChests.Sweep(dim, q -> label(c, q).equals("opslag") && !memory.forbidden(dim, q.getX(), q.getY(), q.getZ()), what -> storeIn(c, what, () -> null), say, home());
             case Plan.Terughalen t -> { var at = new BlockPos(t.plek().x(), t.plek().y(), t.plek().z());
                 // Ze vallen: niet zoeken waar ik doodging maar op de grond eronder (30-12: 30 blokken te hoog gezocht, 5 minuten later waren ze weg).
                 var steps = new ArrayList<Skills.Task>(); steps.add(new Skills.Optional(Skills.travel(c, Raap.onder(c, at).above(), "naar mijn spullen"), "Naar mijn spullen"));

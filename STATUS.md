@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-31, versie 0.15.65.189
+
+- Kistenexplosie (nacht van 28 op 29-12, 395 plekken): Brain.stashTask legde met Integer.MAX_VALUE weg, en dan laat Skills.Chest gereedschap en eten zitten. Met een tas vol dubbel gereedschap bleef elke nieuwe chest leeg. Nagespeeld met de oude code in de clienttest ("geklikt 0" in een nieuwe lege dubbelkist).
+- OwnChests.java: lijst van zelf geplaatste chests, hooguit 8 per etmaal, eerst een eigen chest met plek, en de opdracht "ruim je kisten op" (Sweep).
+- Getest: Build.java en clienttest "kistenvloed". Nog in het spel te zien: opruimen tussen honderden dicht op elkaar staande chests.
+
 ## 2026-12-31, versie 0.15.65.188
 
 - NieuwePick.java: nieuwe silk touch pickaxe als de oude niet meer op het anvil kan, midden in een lijst (die staat zolang opzij), hooguit 75 minuten. Gestart vanuit Brain.repair, alleen in de overworld.
