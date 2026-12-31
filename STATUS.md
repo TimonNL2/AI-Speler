@@ -6,6 +6,7 @@ Het bovenste bericht is het meest recente.
 
 - Kistenexplosie (nacht van 28 op 29-12, 395 plekken): Brain.stashTask legde met Integer.MAX_VALUE weg, en dan laat Skills.Chest gereedschap en eten zitten. Met een tas vol dubbel gereedschap bleef elke nieuwe chest leeg. Nagespeeld met de oude code in de clienttest ("geklikt 0" in een nieuwe lege dubbelkist).
 - OwnChests.java: lijst van zelf geplaatste chests, hooguit 8 per etmaal, eerst een eigen chest met plek, en de opdracht "ruim je kisten op" (Sweep).
+- Voor de volgende versie: Hands slaat nooit op een iron golem in het richtkruis (1-1 doodgegaan bij het opruimen; dat hij hem raakte is een vermoeden). Alleen gebouwd.
 - Getest: Build.java en clienttest "kistenvloed". Nog in het spel te zien: opruimen tussen honderden dicht op elkaar staande chests.
 
 ## 2026-12-31, versie 0.15.65.188

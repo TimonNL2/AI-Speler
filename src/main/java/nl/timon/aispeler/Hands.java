@@ -45,7 +45,12 @@ public final class Hands {
     static InputConstants.Key key(KeyMapping m) { return InputConstants.getKey(m.saveString()); }
 
     /** Houdt een toets vast of laat hem los, net als de toetsenbordafhandeling van Minecraft. */
+    /** Nooit een iron golem raken (1-1: hij sloeg de bot dood tijdens het breken van chests): staat hij in het richtkruis, dan niet slaan. */
+    private static boolean golem(Minecraft c, Key k) {
+        return k == Key.AANVAL && c.hitResult instanceof net.minecraft.world.phys.EntityHitResult e && World.golem(e.getEntity());
+    }
     void hold(Minecraft c, Key k, boolean down) {
+        if (down && golem(c, k)) down = false;
         boolean was = held.getOrDefault(k, false);
         var m = mapping(c, k);
         // Al zo, tenzij Minecraft de toets intussen losliet (menu, ander venster): dan opnieuw indrukken.
@@ -73,6 +78,7 @@ public final class Hands {
                 && (c.level.getBlockEntity(b.getBlockPos()) != null || World.usable(c.level.getBlockState(b.getBlockPos())))) {
             hold(c, Key.SNEAK, false); return;
         }
+        if (golem(c, k)) return;
         var key = key(mapping(c, k));
         if (key.equals(InputConstants.UNKNOWN)) return;
         KeyMapping.click(key);

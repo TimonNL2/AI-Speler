@@ -33,6 +33,7 @@ final class World implements Pathfinder.Grid {
             && s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN);
     }
     /** Blokken die iets doen bij rechtsklikken (menu, deur, knop, hendel, composter): daar zet je niets op neer. */
+    static boolean golem(net.minecraft.world.entity.Entity e) { return net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals("minecraft:iron_golem"); }
     static boolean usable(BlockState s) {
         var b = s.getBlock();
         return door(s) || s.hasBlockEntity() || b instanceof net.minecraft.world.level.block.CraftingTableBlock
