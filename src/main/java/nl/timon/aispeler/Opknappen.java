@@ -31,6 +31,8 @@ final class Opknappen implements Skills.Task {
     /** Kan dit nu vanzelf (bijna op, en nog niet te duur)? */
     static boolean nodig(ItemStack s) { return System.currentTimeMillis() > later && geschikt(s) && Skills.worn(s.getMaxDamage(), s.getDamageValue()) && levels(straf(s), diamonds(s.getMaxDamage(), s.getDamageValue())) < 40; }
 
+    /** Bijna op en te vaak op het anvil geweest (de prijs verdubbelt elke keer): dan is een nieuwe nodig. */
+    static boolean teDuur(ItemStack s) { return geschikt(s) && Skills.worn(s.getMaxDamage(), s.getDamageValue()) && levels(straf(s), diamonds(s.getMaxDamage(), s.getDamageValue())) >= 40; }
     private Skills.Status mis(String why) { later = System.currentTimeMillis() + 60 * 60_000; return Skills.Status.fail(why); }
     private void start(String k, Skills.Task t) { key = k; sub = t; fails.merge(k, 1, Integer::sum); Log.d("OPKNAPPEN", k); }
     private int f(String k) { return fails.getOrDefault(k, 0); }

@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-31, na .187 (nog geen versie; gaat mee in de volgende)
+
+- Silk touch pickaxe op: stone hakken stopt meteen (Resources.MetSilk) in plaats van alle plekken af te vliegen. Na 5 reparaties is het anvil te duur; dat meldt hij nu ("Ik heb een nieuwe nodig").
+- "repareer je silk touch pickaxe" geeft geen fout als hij al heel is. Alleen Build.java en clienttest "heelsteen".
+
 ## 2026-12-31, versie 0.15.65.187
 
 - Opknappen.java: silk touch pickaxe zonder Mending repareren met diamonds op het anvil, vanzelf bij 15% over. "zonder mending" bij een los stuk gear.

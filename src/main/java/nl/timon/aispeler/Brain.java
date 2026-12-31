@@ -1245,6 +1245,7 @@ public final class Brain {
                     extra.push(new Skills.Optional(new Opknappen(this), "Silk touch pickaxe repareren"));
                     say.accept("Mijn silk touch pickaxe is bijna op. Ik maak hem heel met diamonds en ga daarna verder."); return true;
                 }
+                if (Opknappen.teDuur(s)) { if (warnedWorn.add("silk " + s.getDamageValue() / 200)) say.accept("Mijn silk touch pickaxe kan niet meer op het anvil. Ik heb een nieuwe nodig."); continue; }
                 if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren.");
                 continue;
             }

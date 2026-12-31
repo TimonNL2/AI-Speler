@@ -239,7 +239,22 @@ final class Resources {
         java.util.function.Supplier<Skills.Task> mk = () -> new Dig(item, block, (left.getAsInt() + per(item) - 1) / per(item), base);
         var t = Seek.of(item, block, seen.apply(mk), seen.apply(mk));
         var all = wide ? roam(item, block, EXPLORE, t, mk) : t;
+        if (block.equals("minecraft:stone") && needsSilk(item)) return new MetSilk(all);
         return block.endsWith("_leaves") ? new Skills.Seq(List.of(Wide.needShears("leaves"), all)) : all;
+    }
+    /** Stone heel hakken kan alleen met een goede silk touch pickaxe. Is die op, dan meteen stoppen en niet langs alle plekken vliegen (31-12). */
+    static final class MetSilk implements Skills.Task {
+        private final Skills.Task t; MetSilk(Skills.Task t) { this.t = t; }
+        public String titel() { return t.titel(); }
+        public String doing() { return t.doing(); }
+        public void reset() { t.reset(); }
+        @Override public boolean unstick(String why) { return t.unstick(why); }
+        @Override public int gained(Minecraft c) { return t.gained(c); }
+        public Skills.Status tick(Minecraft c, Hands h) {
+            if (silkPick()) return t.tick(c, h);
+            stoneHeel = false; Skills.Mine.release(c, h); Skills.Walk.stop(c, h);
+            return Skills.Status.fail("Mijn silk touch pickaxe is bijna op, dus stone smelt ik weer uit cobblestone.");
+        }
     }
     /** Graven in de nether: eerst dichtbij, dan alles wat geladen is (gezien 25-12: korte reis zonder quartz, want rond het portaal was het op). */
     private static Skills.Task netherDig(String item, String block, int blocks, Collection<BlockPos> base) {
