@@ -2,6 +2,14 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.188
+
+- Kan de silk touch pickaxe niet meer op het anvil, dan maakt hij zelf een nieuwe (silk touch, efficiency 5, unbreaking 3) en gaat daarna verder. Lukt dat niet, dan probeert hij het drie uur later opnieuw en smelt hij zolang cobblestone.
+- Is die pickaxe op, dan stopt stone hakken meteen in plaats van rond te blijven vliegen.
+- Een opdracht met "zonder mending" start nu echt de vaste opdracht.
+- Geen plek voor een crafting table terwijl hij zweeft: hij landt eerst op vaste grond in de buurt.
+- Zonder bruikbare pickaxe begint hij met een wooden pickaxe, in plaats van eindeloos om cobblestone te vragen.
+
 ## 0.15.65.187
 
 - Is zijn eigen silk touch pickaxe van diamond bijna op, dan maakt hij hem zelf heel met hooguit 4 diamonds op het anvil en gaat daarna verder. Ook als opdracht: "repareer je silk touch pickaxe met diamonds".

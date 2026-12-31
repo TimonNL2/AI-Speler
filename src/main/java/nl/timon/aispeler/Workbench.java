@@ -45,6 +45,19 @@ final class Workbench {
     /** Een recept een aantal keer craften. Opent zelf de werkbank (of je inventaris als 2x2 genoeg is). */
     /** Klikken per tik in het craftraster. Meer dan één tegelijk liet items in het verkeerde vak belanden (getest in een echte client). */
     static int CLICKS = Integer.getInteger("aispeler.craftClicks", 1);
+    /** Vaste grond met twee vrij erboven, hooguit 12 opzij en 40 lager dan ik; de dichtstbijzijnde. Nooit in of vlak bij water, lava of vuur. */
+    static BlockPos schuin(Minecraft c) {
+        var me = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int d = 1; d < 40; d++) {
+            var q = me.offset(x, -d, z); var st = c.level.getBlockState(q);
+            if (st.isAir()) continue;
+            if (st.getFluidState().isEmpty() && st.isFaceSturdy(c.level, q, net.minecraft.core.Direction.UP) && c.level.getBlockState(q.above()).isAir() && c.level.getBlockState(q.above(2)).isAir() && !World.hot(c.level, q.above())) {
+                double r = q.distSqr(me); if (r < bd) { bd = r; best = q.above(); }
+            }
+            break;
+        }
+        return best;
+    }
     static final class Craft implements Skills.Task {
         final Crafting.Recipe r; final List<String> chosen; private boolean some; private int zeroes, left, batch, wait, idle, wrong, check = -1, checkT, lastSeen, stable, made, dbg, dbgClick, lastState = -1, quiet, settleT; private boolean clicked, madeTable, askedTable, dugNiche; private int downs; private Skills.Task sub; private int approach;
         private net.minecraft.core.BlockPos toTable, spotWas; private int misses;
@@ -122,6 +135,11 @@ final class Workbench {
                             return Skills.Status.BUSY;
                         }
                     }
+                }
+                // Recht onder mij niets (31-12: zwevend boven huis): de dichtstbijzijnde vaste grond schuin onder mij.
+                if (spot == null && downs < 3 && !c.player.onGround()) {
+                    var grond = schuin(c);
+                    if (grond != null) { downs++; Log.d("CRAFT", "geen plek voor de werkbank: ik land op " + grond.toShortString()); sub = new Skills.Optional(new Skills.Seq(List.of(new Skills.Go(grond, "de grond"), new Skills.Optional(new Skills.Land(), "Landen"))), "Naar de grond"); return Skills.Status.BUSY; }
                 }
                 if (spot == null) return Skills.Status.fail("Geen plek voor een werkbank.");
                 Log.d("CRAFT", "ik zet mijn eigen werkbank neer op " + spot.toShortString());

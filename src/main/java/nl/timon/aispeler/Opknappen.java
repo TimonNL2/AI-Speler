@@ -24,8 +24,12 @@ final class Opknappen implements Skills.Task {
     static int levels(int straf, int diamonds) { return straf + diamonds; }
     static boolean geschikt(ItemStack s) { return Gear.id(s).equals("minecraft:diamond_pickaxe") && Skills.silk(s) && !Skills.mending(s) && s.getDamageValue() > 0 && Owned.ownTool(s); }
     private static ItemStack pick(Minecraft c) {
-        ItemStack best = null; for (var s : c.player.getInventory().getNonEquipmentItems()) if (geschikt(s) && (best == null || s.getDamageValue() > best.getDamageValue())) best = s;
+        ItemStack best = null; for (var s : c.player.getInventory().getNonEquipmentItems()) if (geschikt(s) && !teDuur(s) && (best == null || s.getDamageValue() > best.getDamageValue())) best = s;
         return best;
+    }
+    static boolean heel(Minecraft c) {
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (Resources.goodSilk(s) && !Skills.worn(s.getMaxDamage(), s.getDamageValue())) return true;
+        return false;
     }
     private static int straf(ItemStack s) { return s.getOrDefault(net.minecraft.core.component.DataComponents.REPAIR_COST, 0); }
     /** Kan dit nu vanzelf (bijna op, en nog niet te duur)? */
@@ -47,7 +51,7 @@ final class Opknappen implements Skills.Task {
         if (done) return Skills.Status.done("Mijn silk touch pickaxe is weer heel.");
         var p = pick(c);
         // Al vanzelf gedaan vlak voor deze opdracht: klaar, geen fout.
-        if (p == null && Resources.silkPick()) return Skills.Status.done("Mijn silk touch pickaxe is al heel.");
+        if (p == null && heel(c)) return Skills.Status.done("Mijn silk touch pickaxe is al heel.");
         if (p == null) return mis("Ik heb geen eigen silk touch pickaxe van diamond bij me die gerepareerd moet worden.");
         int n = diamonds(p.getMaxDamage(), p.getDamageValue()), lv = levels(straf(p), n);
         if (lv >= 40) return mis("Mijn silk touch pickaxe is te vaak op het anvil geweest, die kan ik niet meer repareren.");

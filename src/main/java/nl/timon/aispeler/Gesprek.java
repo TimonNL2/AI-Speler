@@ -234,7 +234,7 @@ final class Gesprek {
     /** Is dit een gesprek (bijsturen, meer dan één ding, een vraag) en geen losse duidelijke opdracht? Dan nooit via de snelle
      * herkenning, want die pakt er één stukje uit en laat de rest vallen. */
     static boolean praat(String tekst) {
-        String t = tekst.strip();
+        String t = tekst.strip().replaceAll("(?i) zonder mending\\b", ""); // hoort bij een vaste opdracht (31-12: de opdracht ging naar het taalmodel)
         return t.contains("?") || OVEN.matcher(t.toLowerCase(Locale.ROOT)).find() || t.matches("(?s).*[.!;\\n]\\s+\\S.*") || t.split("\\s+").length > 28 || PRAAT.matcher(t).find();
     }
 }

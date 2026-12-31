@@ -331,13 +331,14 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
      * precies deze enchants (Mending komt er altijd bij). Null = geen zo'n opdracht; een fout in de enchants geeft een melding. */
     static GearSet pieceOrder(String text) {
         if (PICKS.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " ")).matches()) return new GearSet(1, false, true, false, false, true, "minecraft:diamond_pickaxe", null, null);
-        var m = PIECE.matcher(text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " "));
+        String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " "); boolean zelf = t.endsWith(" voor jezelf");
+        var m = PIECE.matcher(t.replaceAll(" voor jezelf$", ""));
         if (!m.matches()) return null;
         String kind = m.group(1), plek = m.group(3);
         if (plek != null) { var at = java.util.regex.Pattern.compile("(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)$").matcher(plek); if (at.find()) plek = at.group(1) + " " + at.group(2) + " " + at.group(3); }
         var wens = wishes(kind, m.group(2));
         boolean armor = Set.of("helmet", "chestplate", "leggings", "boots").contains(kind);
-        return new GearSet(1, armor, !armor, true, false, true, "minecraft:diamond_" + kind, wens, plek);
+        return new GearSet(1, armor, !armor, !zelf, false, true, "minecraft:diamond_" + kind, wens, plek);
     }
     private static int distance(String a, String b) { int s = ClientMods.score(a, b); return s == 0 ? 0 : s == 1 ? Math.abs(a.length() - b.length()) : s - 2; }
     /** Enchants uit gewone taal, ook zonder komma's en met een typefout ("efficency 5 unbresking 3"). */

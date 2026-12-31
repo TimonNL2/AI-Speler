@@ -1253,7 +1253,7 @@ final class Resources {
             // bestTool geeft bij alleen een silk touch pickaxe toch die: goed om te hakken, maar er komt geen cobblestone uit.
             return block.matches("minecraft:(stone|deepslate|blackstone)") && Skills.silk(c.player.getInventory().getItem(t)) && !wantRaw(block);
         }
-        private Skills.Task shears; private int shearsTries, pickTries;
+        private Skills.Task shears; private int shearsTries, pickTries; private static int pickNest;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
@@ -1317,7 +1317,8 @@ final class Resources {
                 // Genoeg voor wat er nog moet, in één keer (27-12: steeds na 131 blokken 5 minuten pickaxe maken, wachten op een oven voor iron).
                 // Stone pickaxes: geen oven nodig. Zo'n 120 blokken per stuk, hooguit 6.
                 int rest = goal * per(item) - (start < 0 ? 0 : have(c) - start), n = Math.max(1, Math.min(6, rest / 120 + 1));
-                if (supply != null) craft = supply.apply("stone_pickaxe", n);
+                // Dit is al de cobblestone voor een nieuwe pickaxe: dan van hout, anders vraagt de ene taak eindeloos om de andere (31-12, in de test).
+                if (supply != null) craft = pickNest > 0 ? supply.apply("wooden_pickaxe", 1) : supply.apply("stone_pickaxe", n);
                 if (craft == null) craft = Kit.here(c, List.of("minecraft:stone_pickaxe", "minecraft:iron_pickaxe"));
                 if (craft == null && supply != null) craft = supply.apply("iron_pickaxe", 1);
                 if (craft == null) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert en ik kan er geen maken.");
@@ -1337,7 +1338,8 @@ final class Resources {
             }
             // Pickaxe (bijna) op in een diepe gang: hier een nieuwe craften. Kan dat niet en is er niets meer: stoppen, dan gaat hij omhoog.
             if (craft != null) {
-                var cs = craft.tick(c, h); if (cs.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
+                Skills.Status cs; pickNest++; try { cs = craft.tick(c, h); } finally { pickNest--; }
+                if (cs.state() == Skills.State.BEZIG) return Skills.Status.BUSY;
                 Hands.closeScreen(c); craft = null; Skills.Mine.release(c, h);
                 if (upgrading) { upgrading = false; if (Skills.count(c, Skills.item("minecraft:diamond_pickaxe")) > 0) Kit.spent += 3; }
                 if (cs.state() == Skills.State.MISLUKT) { craftWait = System.currentTimeMillis() + 60_000; Log.d("GEREEDSCHAP", "craften lukte niet: " + cs.info()); }

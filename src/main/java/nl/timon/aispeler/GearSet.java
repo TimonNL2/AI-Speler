@@ -49,6 +49,8 @@ final class GearSet implements Skills.Task {
             return s == null || !where.equals(s.server) || s.klaar >= s.aantal || System.currentTimeMillis() - s.gewijzigd > 48 * 3_600_000L ? null : s;
         } catch (Exception e) { Log.d("GEARSET", "stand lezen lukte niet: " + e); return null; }
     }
+    /** Deze opdracht niet meer hervatten na opnieuw starten. */
+    void vergeet() { var f = file(); try { if (f != null) Files.deleteIfExists(f); } catch (Exception ignored) { } }
     private void save() {
         try {
             var f = file(); if (f == null || st == null) return;
@@ -509,7 +511,7 @@ final class GearSet implements Skills.Task {
         save();
         if (st.klaar < st.aantal) return Skills.Status.BUSY;
         Owned.changed = null; Gear.wish = null; Resources.Kit.diamondPick = false;
-        var f = file(); try { if (f != null) Files.deleteIfExists(f); } catch (Exception ignored) { }
+        vergeet();
         var times = new ArrayList<String>(); st.tijd.forEach((k, v) -> { if (v >= 30_000) times.add(k + " " + minutes(v)); });
         for (var s : st.sets) Log.d("GEARSET", s);
         return Skills.Status.done(st.aantal + (st.aantal == 1 ? " set" : " sets") + " gemaakt in " + minutes(System.currentTimeMillis() - st.begin) + (times.isEmpty() ? "" : " (" + String.join(", ", times) + ")") + ".");

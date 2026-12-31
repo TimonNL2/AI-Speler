@@ -36,6 +36,7 @@ final class Scenarios {
         if (only.contains("heelsteen")) wholeStone(ctx, sp);
         if (only.contains("linkerhand")) leftHandFood(ctx, sp);
         if (only.contains("opknappen")) fixPick(ctx, sp);
+        if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
@@ -80,6 +81,21 @@ final class Scenarios {
         say(ctx, "@ai ga naar " + (X - 20) + " -60 -20"); int t = 0; String nu = "";
         for (; t < 20 * 60; t += 10) { ctx.waitTicks(10); nu = ctx.computeOnClient(c -> { for (var s : c.player.getInventory().getNonEquipmentItems()) if (Skills.silk(s)) return s.getDamageValue() + " " + s.getEnchantments().size() + " " + Skills.count(c, Skills.item("minecraft:diamond")) + " " + Owned.ownTool(s) + " " + (c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -60, -19.5)) < 3); return "weg"; }); if (nu.startsWith("0 ") && nu.endsWith("true true")) break; }
         ctx.takeScreenshot("opknappen"); check(nu.equals("0 3 5 true true"), "silk touch pickaxe heel gemaakt en weer verder (slijtage, enchants, diamonds over, van hem, aangekomen): " + nu + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** De oude silk touch pickaxe kan niet meer op het anvil: midden in zijn werk zelf een nieuwe maken, zonder mending. */
+    static void newPick(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7800; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        cmd(sp, "fill " + (X + 6) + " -60 6 " + (X + 10) + " -59 10 bookshelf"); cmd(sp, "fill " + (X + 7) + " -60 6 " + (X + 9) + " -59 9 air"); cmd(sp, "setblock " + (X + 8) + " -60 8 enchanting_table");
+        cmd(sp, "setblock " + (X + 3) + " -60 5 anvil"); cmd(sp, "setblock " + (X + 1) + " -60 5 grindstone[face=floor]"); cmd(sp, "setblock " + (X - 1) + " -60 5 crafting_table");
+        String[] boeken = { "silk_touch\":1", "efficiency\":5", "unbreaking\":3" };
+        for (int i = 0; i < 3; i++) cmd(sp, "summon villager " + (X - 6 - 2 * i) + ".5 -60 6.5 {NoAI:1b,VillagerData:{profession:\"librarian\",level:5,type:\"plains\"},Offers:{Recipes:[{buy:{id:\"emerald\",count:9},buyB:{id:\"book\",count:1},sell:{id:\"enchanted_book\",count:1,components:{\"stored_enchantments\":{\"minecraft:" + boeken[i] + "}}},maxUses:99,rewardExp:0b}]}}");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5,unbreaking:3},damage=1490,repair_cost=63]"); cmd(sp, "give " + me + " netherite_pickaxe[enchantments={fortune:3,efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " netherite_sword"); cmd(sp, "give " + me + " oak_log 16"); cmd(sp, "give " + me + " cooked_beef 64");
+        cmd(sp, "give " + me + " diamond 20"); cmd(sp, "give " + me + " stick 16"); cmd(sp, "give " + me + " lapis_lazuli 64"); cmd(sp, "give " + me + " emerald 128"); cmd(sp, "give " + me + " book 16"); cmd(sp, "xp add " + me + " 120 levels");
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60);
+        ctx.runOnClient(c -> { try { var m = memory(); m.ownGear(Owned.player(c), Owned.gearAll(c)); m.remember("villagers", "minecraft:overworld", X - 8, -60, 4, System.currentTimeMillis()); m.remember("xp farm", "minecraft:overworld", X + 5, -60, 3, System.currentTimeMillis()); } catch (Exception e) { throw new RuntimeException(e); } });
+        say(ctx, "@ai ga naar " + (X - 20) + " -60 -20"); int t = 0; String nu = "";
+        for (; t < 20 * 420; t += 20) { ctx.waitTicks(20); nu = ctx.computeOnClient(c -> { int nieuw = 0, eigen = 0; for (var s : c.player.getInventory().getNonEquipmentItems()) if (Resources.goodSilk(s) && s.getDamageValue() < 50 && Stations.level(s, "minecraft:efficiency") >= 5 && Stations.level(s, "minecraft:unbreaking") >= 3) { nieuw++; if (Owned.ownTool(s)) eigen++; } return nieuw + " " + eigen + " " + (c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -60, -19.5)) < 3); }); if (nu.equals("1 1 true")) break; }
+        ctx.takeScreenshot("nieuwepick"); check(nu.equals("1 1 true"), "nieuwe silk touch pickaxe en weer verder (nieuw, van hem, aangekomen): " + nu + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Met een volle tas in een dichte grot: toch naar buiten hakken (30-12: "Naar boven" stopte meteen omdat de tas vol was). */
     static void fullInCave(ClientGameTestContext ctx, TestServerContext sp) {

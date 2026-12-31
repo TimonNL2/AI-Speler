@@ -1245,7 +1245,12 @@ public final class Brain {
                     extra.push(new Skills.Optional(new Opknappen(this), "Silk touch pickaxe repareren"));
                     say.accept("Mijn silk touch pickaxe is bijna op. Ik maak hem heel met diamonds en ga daarna verder."); return true;
                 }
-                if (Opknappen.teDuur(s)) { if (warnedWorn.add("silk " + s.getDamageValue() / 200)) say.accept("Mijn silk touch pickaxe kan niet meer op het anvil. Ik heb een nieuwe nodig."); continue; }
+                if (!asked && dim.equals("minecraft:overworld") && NieuwePick.nodig(c)) {
+                    hands.releaseAll(c); if (!Quarry.active()) extra.push(Skills.travel(c, c.player.blockPosition(), "terug naar het werk"));
+                    extra.push(new Skills.Optional(new NieuwePick(this, Plan.pieceOrder(NieuwePick.OPDRACHT)), "Nieuwe silk touch pickaxe maken"));
+                    say.accept("Mijn silk touch pickaxe kan niet meer op het anvil. Ik maak eerst een nieuwe en ga daarna verder."); return true;
+                }
+                if (Opknappen.teDuur(s)) { if (!Opknappen.heel(c) && warnedWorn.add("silk " + s.getDamageValue() / 200)) say.accept("Mijn silk touch pickaxe kan niet meer op het anvil. Ik heb een nieuwe nodig."); continue; }
                 if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren.");
                 continue;
             }
@@ -2806,6 +2811,7 @@ public final class Brain {
             case Plan.EigenOpslag eo -> new OwnStore(this, eo.aantal(), eo.kijk(), eo.plek() == null ? null : new BlockPos(eo.plek().x(), eo.plek().y(), eo.plek().z()));
             case Plan.Netherite u -> new Gear.Netherite(this);
             case Plan.Mijn mj -> { var t = mineTask(mj.item(), mj.aantal()); yield t != null ? t : Skills.failing("Ores minen kan alleen in de overworld."); }
+            case Plan.GearSet gs when gs.stuk() != null && gs.wens() != null && !gs.extra() -> new NieuwePick(this, gs);
             case Plan.GearSet gs -> new GearSet(this, gs);
             case Plan.Boeken bk -> new Gear.Books(this, bk.alleenOpZetten());
             case Plan.Verkoop vk -> new Stations.Sell(vk.item(), vk.emeralds(), placeLike("villager", "librarian", "trading", "handel"));

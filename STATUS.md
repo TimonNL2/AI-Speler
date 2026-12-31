@@ -2,10 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2026-12-31, na .187 (nog geen versie; gaat mee in de volgende)
+## 2026-12-31, versie 0.15.65.188
 
-- Silk touch pickaxe op: stone hakken stopt meteen (Resources.MetSilk) in plaats van alle plekken af te vliegen. Na 5 reparaties is het anvil te duur; dat meldt hij nu ("Ik heb een nieuwe nodig").
-- "repareer je silk touch pickaxe" geeft geen fout als hij al heel is. Alleen Build.java en clienttest "heelsteen".
+- NieuwePick.java: nieuwe silk touch pickaxe als de oude niet meer op het anvil kan, midden in een lijst (die staat zolang opzij), hooguit 75 minuten. Gestart vanuit Brain.repair, alleen in de overworld.
+- Resources.MetSilk: stone hakken stopt als de silk touch pickaxe op is. Gesprek.praat negeert "zonder mending". Workbench.schuin: landen voor een crafting table. Resources: wooden pickaxe als er niets anders is (een eindeloze lus, in de test gevonden).
+- Getest: Build.java en clienttests nieuwepick (22 s), heelsteen, opknappen, eigengear. In het spel nog te zien: NieuwePick midden in een lijst, en landen voor een crafting table (niet apart getest).
 
 ## 2026-12-31, versie 0.15.65.187
 

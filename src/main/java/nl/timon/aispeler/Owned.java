@@ -34,7 +34,7 @@ final class Owned {
     static boolean ownTool(ItemStack s) {
         var c = Minecraft.getInstance(); if (c == null || c.player == null || s.isEmpty()) return false;
         String k = sig(s); int n = made(k);
-        if (n == 0 && Memory.current != null) n = Memory.current.ownGear(player(c)).getOrDefault(k, 0);
+        if (Memory.current != null) n = Math.max(n, Memory.current.ownGear(player(c)).getOrDefault(k, 0));
         return n > 0 && carriedNow(c, k) <= n;
     }
     /** Mijn eigen gear met enchants: die leg ik niet weg als "dubbel gereedschap" of omdat een plan dat bedacht (30-12: allebei zijn netherite pickaxes). */
