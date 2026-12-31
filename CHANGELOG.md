@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.190
+
+- Hij slaat nooit meer op een iron golem die toevallig voor hem staat (hij werd er bij het opruimen door doodgeslagen).
+- "ruim je kisten op": een grote chest telt niet meer als "niet leeg te krijgen" omdat hij er vaker voor moest lopen.
+
 ## 0.15.65.189
 
 - Geen kistenexplosie meer: met een volle tas legt hij nu ook dubbel gereedschap en eten in de nieuwe chest. Eerst bleef die leeg, bleef de tas vol en zette hij er steeds weer een bij.

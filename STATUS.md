@@ -2,11 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.190
+
+- Hands slaat nooit op een iron golem in het richtkruis (dat hij hem raakte is een vermoeden). Sweep: pogingen tellen opnieuw na wegleggen.
+- In het spel gezien op .189: "ruim je kisten op" haalde ruim 380 losse chests weg; geen verlies van inhoud gevonden.
+- Getest: Build.java en clienttest "kistenvloed". De golem is niet apart getest. Open: een boze iron golem telt nog niet als gevaar; Sweep logt bij een volle tas niet wat er uit de chest ging.
+
 ## 2026-12-31, versie 0.15.65.189
 
 - Kistenexplosie (nacht van 28 op 29-12, 395 plekken): Brain.stashTask legde met Integer.MAX_VALUE weg, en dan laat Skills.Chest gereedschap en eten zitten. Met een tas vol dubbel gereedschap bleef elke nieuwe chest leeg. Nagespeeld met de oude code in de clienttest ("geklikt 0" in een nieuwe lege dubbelkist).
 - OwnChests.java: lijst van zelf geplaatste chests, hooguit 8 per etmaal, eerst een eigen chest met plek, en de opdracht "ruim je kisten op" (Sweep).
-- Voor de volgende versie: Hands slaat nooit op een iron golem in het richtkruis (1-1 doodgegaan bij het opruimen; dat hij hem raakte is een vermoeden). Alleen gebouwd.
 - Getest: Build.java en clienttest "kistenvloed". Nog in het spel te zien: opruimen tussen honderden dicht op elkaar staande chests.
 
 ## 2026-12-31, versie 0.15.65.188

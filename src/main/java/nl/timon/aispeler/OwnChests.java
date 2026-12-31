@@ -133,7 +133,7 @@ final class OwnChests {
                         if (weg) { at = other = null; if (broken % 100 < 2 && broken >= 100) Log.d("KISTENWEG", broken + " chests weg"); }
                         else if (++tries >= 4) retry("breken lukte niet: " + r.info());
                     }
-                    case "wegleggen" -> { if (fail || Skills.free(c) < 6 && ++stores >= 3) return Skills.Status.fail("Ik kan de inhoud van mijn chests nergens meer kwijt (" + r.info() + "). " + broken + " chests zijn weg, de rest staat er nog."); if (Skills.free(c) >= 6) stores = 0; }
+                    case "wegleggen" -> { if (fail || Skills.free(c) < 6 && ++stores >= 3) return Skills.Status.fail("Ik kan de inhoud van mijn chests nergens meer kwijt (" + r.info() + "). " + broken + " chests zijn weg, de rest staat er nog."); if (Skills.free(c) >= 6) { stores = 0; tries = 0; } }
                     default -> { if (fail && ++tries >= 3) retry("ik kom er niet: " + r.info()); }
                 }
                 return Skills.Status.BUSY;
