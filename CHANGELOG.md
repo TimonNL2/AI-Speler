@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.186
+
+- Eten in de linkerhand telt nu echt mee: hij eet het op als er verder niets is.
+- Lukt eten niet, dan gaat hij eerst verder met zijn werk in plaats van het eindeloos opnieuw te proberen.
+
 ## 0.15.65.185
 
 - Stone hakt hij met een silk touch pickaxe meteen heel, zonder smelter. Is die pickaxe bijna op, dan smelt hij weer cobblestone.

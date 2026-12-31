@@ -1901,17 +1901,28 @@ final class Skills {
             return id.matches(".*(door|trapdoor|gate|_bed|button|lever|anvil|crafting|table|loom|stonecutter|grindstone|bell|note_block|repeater|comparator|daylight|cake|composter|respawn_anchor|lectern|cauldron|redstone_ore|sweet_berry|cave_vines|flower_pot|jukebox|campfire|candle|beehive|bee_nest|bookshelf|decorated_pot|sign|jigsaw|command|structure).*");
         }
         public void reset() { ticks = 0; fetch = null; aim = null; }
+        /** Lukt het niet, om welke reden ook: even wachten met een nieuwe poging (30-12: 9001 keer "Geen eten bij me" en verder niets meer). */
         public Status tick(Minecraft c, Hands h) {
+            var s = eet(c, h); if (s.state() == State.MISLUKT) { h.hold(c, Hands.Key.GEBRUIK, false); failT = System.currentTimeMillis(); } return s;
+        }
+        /** Eten in de linkerhand gaat vanzelf mee als er rechts iets zit dat niets doet met rechtsklikken. */
+        static boolean stil(ItemStack st) { return st.isEmpty() || BuiltInRegistries.ITEM.getKey(st.getItem()).getPath().matches(".*_(pickaxe|sword)"); }
+        private Status eet(Minecraft c, Hands h) {
             var p = c.player;
             if (startFood < 0) startFood = p.getFoodData().getFoodLevel();
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
-            if (!food(p.getMainHandItem())) {
+            boolean links = food(p.getOffhandItem()) && stil(p.getMainHandItem()) && java.util.stream.IntStream.range(0, 36).noneMatch(i -> food(p.getInventory().getItem(i)));
+            if (!links && !food(p.getMainHandItem())) {
                 h.hold(c, Hands.Key.GEBRUIK, false);
                 var inv = p.getInventory();
                 // Het beste eten eerst (gezien: potatoes terwijl er cooked porkchop was).
                 int bi = -1, bn = -1;
                 for (int i = 0; i < 36; i++) if (food(inv.getItem(i))) { var fp = inv.getItem(i).get(DataComponents.FOOD); int n = fp == null ? 0 : fp.nutrition(); if (n > bn) { bn = n; bi = i; } }
                 if (bi >= 0) { if (bi < 9) h.hotbar(c, bi); else fetch = new ToHotbar(bi); return Status.BUSY; }
+                if (food(p.getOffhandItem())) {
+                    for (int i = 0; i < 9; i++) if (stil(inv.getItem(i))) { h.hotbar(c, i); return Status.BUSY; }
+                    for (int i = 9; i < 36; i++) if (!inv.getItem(i).isEmpty() && stil(inv.getItem(i))) { fetch = new ToHotbar(i); return Status.BUSY; }
+                }
                 return Status.fail("Geen eten bij me.");
             }
             // Niet naar een kist, deur of ander blok kijken dat opengaat: dan opent rechtsklikken dat in plaats van eten

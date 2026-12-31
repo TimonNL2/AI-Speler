@@ -34,6 +34,7 @@ final class Scenarios {
         if (only.contains("spullen")) lostGear(ctx, sp);
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
         if (only.contains("heelsteen")) wholeStone(ctx, sp);
+        if (only.contains("linkerhand")) leftHandFood(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
@@ -59,6 +60,15 @@ final class Scenarios {
             check(klaar && kei < 10 && (op ? over >= 50 && over <= 61 : n >= 200), (op ? "bijna op: " : "stone heel: ") + n + " stone, " + kei + " cobblestone, pickaxe nog " + over + ", " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
         }
         ctx.takeScreenshot("heelsteen");
+    }
+    /** Honger en alleen eten in de linkerhand: dat opeten en gewoon doorgaan (30-12: 9001 keer "Geen eten bij me"). */
+    static void leftHandFood(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7000; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me); cmd(sp, "difficulty normal");
+        cmd(sp, "give " + me + " diamond_shovel"); cmd(sp, "give " + me + " cobblestone 20"); cmd(sp, "give " + me + " diamond_pickaxe"); cmd(sp, "item replace entity " + me + " weapon.offhand with cod 60");
+        tp(ctx, sp, X + .5, -60, .5); cmd(sp, "effect give " + me + " hunger 7 255 true"); ctx.waitTicks(150); cmd(sp, "effect clear " + me); int van = ctx.computeOnClient(c -> c.player.getFoodData().getFoodLevel());
+        say(ctx, "@ai ga naar " + (X + 25) + " -60 20"); int t = 0, tot = 0; double ver = 99;
+        for (; t < 20 * 60 && (tot < 15 || ver > 3); t += 10) { ctx.waitTicks(10); tot = ctx.computeOnClient(c -> c.player.getFoodData().getFoodLevel()); ver = ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X + 25.5, -60, 20.5))); }
+        ctx.takeScreenshot("linkerhand"); check(van <= 14 && tot >= 15 && ver <= 3, "eten uit de linkerhand: honger " + van + " naar " + tot + ", nog " + (int) ver + " blokken, " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20); cmd(sp, "difficulty peaceful");
     }
     /** Met een volle tas in een dichte grot: toch naar buiten hakken (30-12: "Naar boven" stopte meteen omdat de tas vol was). */
     static void fullInCave(ClientGameTestContext ctx, TestServerContext sp) {

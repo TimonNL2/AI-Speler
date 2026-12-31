@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-31, versie 0.15.65.186
+
+- Hij stond stil met honger: eten in de linkerhand telde als eten bij zich, maar Skills.Eat vond het niet. Nu eet hij het op, en elke mislukte poging krijgt een pauze.
+- Getest: Build.java en clienttest "linkerhand".
+
 ## 2026-12-30, versie 0.15.65.185
 
 - Stone met silk touch heel hakken (Resources.stoneHeel, silkPick), eerst maken wat al in de tas zit, juiste kist overslaan (Gather.plekIn).
