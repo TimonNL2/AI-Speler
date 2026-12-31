@@ -167,7 +167,7 @@ final class GearSet implements Skills.Task {
             String n = Gear.nice(pcs.get(k));
             if (got[k] == null) { out.add(n + " (nog maken)"); continue; }
             if (Gear.id(got[k]).contains("netherite") || picks()) continue; // al afgemaakt, of alleen Fortune en Silk Touch gevraagd
-            var l = Gear.lacks(got[k]); if (!Skills.mending(got[k])) l.add("mending");
+            var l = Gear.lacks(got[k]); if (!Gear.mendingOk(got[k])) l.add("mending");
             if (!l.isEmpty()) out.add(n + ": " + String.join(", ", l));
         }
         // Twee pickaxes: één met Fortune 3, één met Silk Touch.
@@ -180,7 +180,7 @@ final class GearSet implements Skills.Task {
     }
     private boolean part; private int bestNeth;
     /** Alle gevraagde enchants en Mending, nog geen netherite. */
-    private static boolean complete(ItemStack s) { return Gear.id(s).contains("netherite") || Gear.lacks(s).isEmpty() && Skills.mending(s); }
+    private static boolean complete(ItemStack s) { return Gear.id(s).contains("netherite") || Gear.lacks(s).isEmpty() && Gear.mendingOk(s); }
     /** Hoeveel diamond stukken van de set al alles hebben. */
     private int ready(Minecraft c) { int n = 0; for (var s : Gear.assign(c, pcs(), only())) if (s != null && !Gear.id(s).contains("netherite") && complete(s)) n++; return n; }
     /** Na een ronde zonder winst alvast door met wat klaar is; nooit bij een set voor jou, die blijft heel. */

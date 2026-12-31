@@ -35,6 +35,7 @@ final class Scenarios {
         if (only.contains("bulk")) bulk(ctx, sp, "minecraft:cobblestone", "minecraft:stone", "stone", 320);
         if (only.contains("heelsteen")) wholeStone(ctx, sp);
         if (only.contains("linkerhand")) leftHandFood(ctx, sp);
+        if (only.contains("opknappen")) fixPick(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
@@ -69,6 +70,16 @@ final class Scenarios {
         say(ctx, "@ai ga naar " + (X + 25) + " -60 20"); int t = 0, tot = 0; double ver = 99;
         for (; t < 20 * 60 && (tot < 15 || ver > 3); t += 10) { ctx.waitTicks(10); tot = ctx.computeOnClient(c -> c.player.getFoodData().getFoodLevel()); ver = ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X + 25.5, -60, 20.5))); }
         ctx.takeScreenshot("linkerhand"); check(van <= 14 && tot >= 15 && ver <= 3, "eten uit de linkerhand: honger " + van + " naar " + tot + ", nog " + (int) ver + " blokken, " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20); cmd(sp, "difficulty peaceful");
+    }
+    /** De eigen silk touch pickaxe is bijna op: hij maakt hem zelf heel met 4 diamonds op het anvil en gaat daarna verder. */
+    static void fixPick(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7400; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        cmd(sp, "setblock " + (X + 5) + " -60 5 anvil"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={silk_touch:1,efficiency:5,unbreaking:3},damage=1471,repair_cost=7]"); cmd(sp, "give " + me + " diamond 9"); cmd(sp, "give " + me + " cooked_beef 32");
+        cmd(sp, "xp set " + me + " 0 levels"); cmd(sp, "xp add " + me + " 20 levels"); tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(40);
+        ctx.runOnClient(c -> { try { memory().ownGear(Owned.player(c), Owned.gearAll(c)); } catch (Exception e) { throw new RuntimeException(e); } });
+        say(ctx, "@ai ga naar " + (X - 20) + " -60 -20"); int t = 0; String nu = "";
+        for (; t < 20 * 60; t += 10) { ctx.waitTicks(10); nu = ctx.computeOnClient(c -> { for (var s : c.player.getInventory().getNonEquipmentItems()) if (Skills.silk(s)) return s.getDamageValue() + " " + s.getEnchantments().size() + " " + Skills.count(c, Skills.item("minecraft:diamond")) + " " + Owned.ownTool(s) + " " + (c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -60, -19.5)) < 3); return "weg"; }); if (nu.startsWith("0 ") && nu.endsWith("true true")) break; }
+        ctx.takeScreenshot("opknappen"); check(nu.equals("0 3 5 true true"), "silk touch pickaxe heel gemaakt en weer verder (slijtage, enchants, diamonds over, van hem, aangekomen): " + nu + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Met een volle tas in een dichte grot: toch naar buiten hakken (30-12: "Naar boven" stopte meteen omdat de tas vol was). */
     static void fullInCave(ClientGameTestContext ctx, TestServerContext sp) {

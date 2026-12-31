@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2026-12-31, versie 0.15.65.187
+
+- Opknappen.java: silk touch pickaxe zonder Mending repareren met diamonds op het anvil, vanzelf bij 15% over. "zonder mending" bij een los stuk gear.
+- Getest: Build.java en clienttest "opknappen" (diamonds bij zich, anvil dichtbij). Diamonds uit een kist halen, levels halen en de reis naar het anvil moeten nog in het spel blijken.
+
 ## 2026-12-31, versie 0.15.65.186
 
 - Hij stond stil met honger: eten in de linkerhand telde als eten bij zich, maar Skills.Eat vond het niet. Nu eet hij het op, en elke mislukte poging krijgt een pauze.

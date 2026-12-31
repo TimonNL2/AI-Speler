@@ -1240,6 +1240,11 @@ public final class Brain {
             boolean need = asked ? !Skills.repaired(s.getMaxDamage(), s.getDamageValue()) : Skills.worn(s.getMaxDamage(), s.getDamageValue());
             if (!need) continue;
             if (!Skills.mending(s)) {
+                if (!asked && dim.equals("minecraft:overworld") && Opknappen.nodig(s)) {
+                    hands.releaseAll(c); if (!Quarry.active()) extra.push(Skills.travel(c, c.player.blockPosition(), "terug naar het werk"));
+                    extra.push(new Skills.Optional(new Opknappen(this), "Silk touch pickaxe repareren"));
+                    say.accept("Mijn silk touch pickaxe is bijna op. Ik maak hem heel met diamonds en ga daarna verder."); return true;
+                }
                 if (warnedWorn.add(itemId(s))) say.accept(s.getHoverName().getString() + " is bijna kapot en heeft geen Mending; dat kan ik in de xp-farm niet repareren.");
                 continue;
             }
@@ -2783,6 +2788,7 @@ public final class Brain {
                     : new Skills.Chest(new BlockPos(link.ox(), link.oy(), link.oz()), true, s -> products.contains(itemId(s)), v.aantal(), "Uit de uitvoer: " + outName).strict());
                 yield new Skills.Seq(vt);
             }
+            case Plan.Repareer r when r.diamonds() -> new Opknappen(this);
             case Plan.Repareer r -> new MendTools(this, true);
             case Plan.MendingOp m -> new MendTools(this, false);
             case Plan.Uitrusting u -> new GearSet(this, new Plan.GearSet(1, true, true, false, false, true));

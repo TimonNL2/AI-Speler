@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.187
+
+- Is zijn eigen silk touch pickaxe van diamond bijna op, dan maakt hij hem zelf heel met hooguit 4 diamonds op het anvil en gaat daarna verder. Ook als opdracht: "repareer je silk touch pickaxe met diamonds".
+- "maak een diamond pickaxe met silk touch, efficiency 5 en unbreaking 3 zonder mending": dan koopt hij geen mending, en een bijna versleten pickaxe telt niet als de nieuwe.
+
 ## 0.15.65.186
 
 - Eten in de linkerhand telt nu echt mee: hij eet het op als er verder niets is.

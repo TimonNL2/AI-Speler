@@ -737,6 +737,8 @@ final class Stations {
         final java.util.function.Predicate<ItemStack> what, book; final String nice; int waited; int maxCost = 40;
         /** Jij vroeg om books op je eigen gear: dan mag het stuk links van jou zijn. Wat opgaat (rechts) is altijd van mij. */
         boolean yourGear;
+        /** Rechts ligt materiaal (diamonds) om het stuk heel te maken: er komt geen enchant bij. */
+        boolean materiaal;
         Anvil(java.util.function.Predicate<ItemStack> what, java.util.function.Predicate<ItemStack> book, String nice) { super("minecraft:anvil", "anvil"); this.what = what; this.book = book; this.nice = nice; }
         public String titel() { return "Anvil: " + nice; }
         public Skills.Status tick(Minecraft c, Hands h) {
@@ -748,7 +750,7 @@ final class Stations {
             var a = m.slots.get(0); var b = m.slots.get(1); var out = m.slots.get(2);
             if (!m.getCarried().isEmpty()) { putBack(c, m); return Skills.Status.BUSY; }
             if (a.getItem().isEmpty()) { var f = invMatch(c, s, x -> what.test(x) && (yourGear && !x.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) || Owned.owns(c, x))); if (f == null) { Hands.closeScreen(c); return Skills.Status.fail("Geen " + nice + " bij me die ik zelf maakte."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
-            if (b.getItem().isEmpty()) { var f = invMatch(c, s, x -> book.test(x) && Owned.owns(c, x)); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
+            if (b.getItem().isEmpty()) { var f = invMatch(c, s, x -> book.test(x) && (materiaal || Owned.owns(c, x))); if (f == null) { Hands.click(c, a, true); Hands.closeScreen(c); return Skills.Status.fail("Geen boek voor " + nice + "."); } Hands.click(c, f, true); return Skills.Status.BUSY; }
             int cost = m.getCost();
             if (out.getItem().isEmpty() || cost <= 0) {
                 if (++waited > 15) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil geeft niets voor " + nice + "."); }
@@ -757,12 +759,12 @@ final class Stations {
             // Raakt het resultaat iets kwijt wat het stuk al had (bv. een conflicterende enchant)? Dan niet.
             var before = enchantsOf(a.getItem()); var after = enchantsOf(out.getItem());
             for (var e : before.entrySet()) if (after.getOrDefault(e.getKey(), 0) < e.getValue()) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil zou " + e.getKey().replace("minecraft:", "") + " weghalen."); }
-            if (!after.entrySet().stream().anyMatch(e -> before.getOrDefault(e.getKey(), 0) < e.getValue()) && !a.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil voegt niets toe."); }
+            if (!(materiaal && out.getItem().getDamageValue() < a.getItem().getDamageValue()) && !after.entrySet().stream().anyMatch(e -> before.getOrDefault(e.getKey(), 0) < e.getValue()) && !a.getItem().is(net.minecraft.world.item.Items.ENCHANTED_BOOK)) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Het anvil voegt niets toe."); }
             if (cost >= maxCost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te duur op het anvil (" + cost + ")."); }
             if (c.player.experienceLevel < cost) { Hands.click(c, a, true); Hands.click(c, b, true); Hands.closeScreen(c); return Skills.Status.fail("Te weinig levels voor het anvil (" + c.player.experienceLevel + " van " + cost + ")."); }
             String got = enchants(out.getItem());
             Log.d("GEAR", "anvil " + Owned.text(a.getItem()) + " + " + Owned.text(b.getItem()) + " → " + Owned.text(out.getItem()));
-            Owned.used(Owned.sig(b.getItem())); Owned.replace(Owned.sig(a.getItem()), Owned.sig(out.getItem()));
+            if (!materiaal) Owned.used(Owned.sig(b.getItem())); Owned.replace(Owned.sig(a.getItem()), Owned.sig(out.getItem()));
             Hands.click(c, out, true);
             Hands.closeScreen(c);
             if (at != null) GOOD.put(at.immutable(), c.player.position());

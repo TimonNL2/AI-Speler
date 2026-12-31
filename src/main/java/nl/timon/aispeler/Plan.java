@@ -67,10 +67,12 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     static Step mendOrder(String text) {
         String t = text.toLowerCase(Locale.ROOT).strip().replaceAll("[.!?]+$", "").replaceAll("\\s+", " ");
         if (t.matches("(?:kan je |kun je |wil je )?(?:zet|doe|maak) (?:nu |eerst )?mending op (?:je|jouw|al je|alle) (?:eigen )?(?:tools|gereedschap|spullen)(?:,? (?:zetten )?en (?:daarna )?(?:repareer|repareren)(?: ze| alles)?)?")) return new MendingOp();
+        if (t.matches("repareer (?:je|jouw) silk touch pickaxe(?: met diamonds)?")) return new Repareer(true);
         if (t.matches("(?:kan je |kun je |wil je |ga )?(?:nu |eerst )?(?:repareer|repareren)(?: (?:al |alle )?(?:je|jouw)?(?: eigen)? ?(?:tools|gereedschap|spullen|gear))?(?: (?:bij|in) de xp[ -]?farm)?")) return new Repareer();
         return null;
     }
-    record Repareer() implements Step {
+    record Repareer(boolean diamonds) implements Step {
+        Repareer() { this(false); }
         public String titel() { return "Gereedschap repareren in de xp-farm"; }
     }
     record Verwerk(String item, int aantal) implements Step {
@@ -340,6 +342,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
     private static int distance(String a, String b) { int s = ClientMods.score(a, b); return s == 0 ? 0 : s == 1 ? Math.abs(a.length() - b.length()) : s - 2; }
     /** Enchants uit gewone taal, ook zonder komma's en met een typefout ("efficency 5 unbresking 3"). */
     static Map<String, Integer> wishes(String kind, String text) {
+        boolean zonder = text.matches("(?s).*\\bzonder mending\\b.*"); text = text.replaceAll("(en |, ?)?\\bzonder mending\\b", " ");
         var words = text.replaceAll("[^a-z0-9 ]", " ").strip().split(" +"); var out = new LinkedHashMap<String, Integer>();
         for (int i = 0; i < words.length; ) {
             if (words[i].equals("en") || words[i].equals("met")) { i++; continue; }
@@ -357,7 +360,7 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
             if (Gear.Books.conflicts(out, hit)) throw new IllegalArgumentException("De enchant " + nice + " gaat niet samen met de andere enchants die je noemt.");
             out.put(hit, lv);
         }
-        out.remove("minecraft:mending"); out.put("minecraft:mending", 1); // als laatste, en altijd
+        out.remove("minecraft:mending"); if (!zonder) out.put("minecraft:mending", 1); // als laatste, en altijd tenzij je "zonder mending" zegt
         return out;
     }
     static GearSet gearOrder(String text) {

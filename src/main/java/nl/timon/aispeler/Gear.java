@@ -70,7 +70,7 @@ final class Gear implements Skills.Task {
     }
     static List<String> lacks(ItemStack s) { return lacks(kind(s), Stations.enchantsOf(s)); }
     /** Te vaak op het anvil geweest om nog af te komen: dan maak ik een nieuw stuk. */
-    static boolean hopeless(ItemStack s) { return WANT.containsKey(id(s)) && s.isEnchanted() && (penalty(s) >= FULL && !lacks(s).isEmpty() || penalty(s) > FULL && !Skills.mending(s)); }
+    static boolean hopeless(ItemStack s) { return WANT.containsKey(id(s)) && s.isEnchanted() && (penalty(s) >= FULL && !lacks(s).isEmpty() || penalty(s) > FULL && !mendingOk(s)); }
     /** Maakt dit reservestuk minstens één gevraagde enchant helemaal af? */
     static boolean completes(Map<String, Integer> have, Map<String, Integer> add, Map<String, Integer> need) {
         for (var e : need.entrySet()) { int cur = have.getOrDefault(e.getKey(), 0), lv = add.getOrDefault(e.getKey(), 0); if (lv > 0 && (lv == cur ? cur + 1 : lv) >= e.getValue()) return true; }
@@ -109,7 +109,7 @@ final class Gear implements Skills.Task {
     static List<ItemStack> mine(Minecraft c, java.util.function.Predicate<ItemStack> only) {
         if (only == null) { var a = all(c); a.removeIf(Gear::hopeless); return a; }
         var out = new ArrayList<ItemStack>();
-        for (var s : all(c)) if (only.test(s) && !hopeless(s)) out.add(s);
+        for (var s : all(c)) if (only.test(s) && !hopeless(s) && !opgebruikt(s)) out.add(s);
         return out;
     }
     /** Welk stuk hoort bij welke plek in de lijst (twee pickaxes: twee verschillende), null = heb ik niet. Beste eerst. */
@@ -206,8 +206,14 @@ final class Gear implements Skills.Task {
         var w = wish; if (w != null && Owned.active() && w.containsKey(piece)) return w.get(piece);
         return WANT.getOrDefault(piece, List.of());
     }
+    /** Je vroeg om een stuk zonder Mending. */
+    static volatile boolean zonderMending;
+    static boolean mendingOk(ItemStack s) { return Skills.mending(s) || zonderMending && wish != null && Owned.active(); }
+    /** Een bijna versleten stuk zonder Mending is niet het stuk waar je om vroeg (31-12: de oude pickaxe telde als de nieuwe). */
+    private static boolean opgebruikt(ItemStack s) { return zonderMending && wish != null && !Skills.mending(s) && s.isDamageableItem() && Skills.worn(s.getMaxDamage(), s.getDamageValue()); }
     static void wish(String piece, Map<String, Integer> enchants) {
-        if (piece == null || enchants == null) { wish = null; return; }
+        if (piece == null || enchants == null) { wish = null; zonderMending = false; return; }
+        zonderMending = !enchants.containsKey(MENDING);
         var l = new ArrayList<Object[]>(); enchants.forEach((k, v) -> { if (!k.equals(MENDING)) l.add(new Object[] { k, v }); });
         wish = Map.of(piece, l);
     }
@@ -237,7 +243,7 @@ final class Gear implements Skills.Task {
             String kind = base(id(s));
             if (kind.equals("minecraft:diamond_pickaxe")) picks.add(s);
             if (this.picks) continue;
-            if (!Skills.mending(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));
+            if (!mendingOk(s) && penalty(s) <= FULL) out.add(new Extra(s, MENDING, 1));
             if (penalty(s) >= FULL) continue;
             for (var w : want(kind)) {
                 String e = (String) w[0];
