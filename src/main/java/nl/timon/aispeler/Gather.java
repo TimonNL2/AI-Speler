@@ -286,7 +286,11 @@ final class Gather implements Skills.Task {
     private Set<String> ingredients = Set.of(); private long ingredientsT;
     /** Al helemaal afgeleverd (27-12: cactus en white carpet bleven als lijstspullen in de tas en de porties chests krompen). */
     boolean doneItem(String id) { for (var en : items) if (en.getKey().equals(id)) return en.getValue() - delivered.getOrDefault(id, 0) <= 0 && !revisit.contains(id); return false; }
+    /** Hiervan maakt hij nu net een lege shulker box: niet wegleggen (31-12: shells gepakt, tas vol, weggelegd, en daarna "0 shells" en gestopt). */
+    static boolean voorShulker(boolean bezig, String id) { return bezig && (id.equals("minecraft:shulker_shell") || id.equals("minecraft:chest")); }
+    static boolean voorShulker(String id) { var g = current; return g != null && !g.finished && voorShulker(g.craftingShulker, id); }
     boolean ingredient(String id) {
+        if (voorShulker(craftingShulker, id)) return true;
         if (recipes == null) return false;
         if (System.currentTimeMillis() - ingredientsT > 10_000) {
             ingredientsT = System.currentTimeMillis();
@@ -640,7 +644,7 @@ final class Gather implements Skills.Task {
                 if (total() <= 0) { finished = true; return Skills.Status.fail(s.info()); }
                 say.accept(s.info()); return Skills.Status.done(summary());
             }
-            if (craftingShulker) { craftingShulker = false; if (s.state() == Skills.State.MISLUKT) { shulkerFail = s.info(); shulkerCraftFails++; Log.d("GATHER", "shulker maken mislukt (" + shulkerCraftFails + "x): " + s.info()); } }
+            if (craftingShulker) { craftingShulker = false; if (s.state() == Skills.State.KLAAR) { shulkerCraftFails = 0; shulkerFail = null; } if (s.state() == Skills.State.MISLUKT) { shulkerFail = s.info(); shulkerCraftFails++; Log.d("GATHER", "shulker maken mislukt (" + shulkerCraftFails + "x): " + s.info()); } }
             if (obtainBefore >= 0) {
                 // De reis leverde iets op: dan mag een volgende (bv. omdat mijn inventaris vol was).
                 // Lava/water buckets: een lege bucket wordt een volle, het totaal blijft gelijk (gezien 25-12: na 2 lava buckets werd

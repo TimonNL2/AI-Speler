@@ -1598,6 +1598,7 @@ public class Tests {
         ok(Plan.pieceOrder("maak een diamond pickaxe met silk touch, efficiency 5 en unbreaking 3 zonder mending").wens().equals(Map.of("minecraft:silk_touch", 1, "minecraft:efficiency", 5, "minecraft:unbreaking", 3)), "een pickaxe zonder mending");
         ok(!Gesprek.praat("maak een diamond pickaxe met silk touch, efficiency 5 en unbreaking 3 zonder mending") && !Gesprek.praat(NieuwePick.OPDRACHT) && Gesprek.praat("maak een kist zonder label"), "zonder mending is een vaste opdracht");
         ok(!Plan.pieceOrder(NieuwePick.OPDRACHT).extra() && Plan.pieceOrder(NieuwePick.OPDRACHT).wens().size() == 3 && Plan.pieceOrder("maak een diamond pickaxe met efficiency 5").extra(), "een stuk voor de bot zelf");
+        ok(Gather.voorShulker(true, "minecraft:shulker_shell") && !Gather.voorShulker(false, "minecraft:shulker_shell") && !Gather.voorShulker(true, "minecraft:stone"), "shells voor een shulker box blijven in de tas");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
         var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");

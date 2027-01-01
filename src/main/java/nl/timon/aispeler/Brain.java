@@ -1538,7 +1538,7 @@ public final class Brain {
     /** Spullen die in een opslagkist mogen: geen gereedschap, eten, shulkers of mijn reservekisten. */
     private boolean goods(net.minecraft.world.item.ItemStack s) {
         if (dim.equals("minecraft:the_nether") && itemId(s).matches("minecraft:(ancient_debris|netherite_.*)")) return false; // nooit achterlaten in de nether
-        return !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && !reserve(itemId(s), s.getCount());
+        return !Skills.tool(s) && !Skills.food(s) && !Skills.shulker(s) && !reserve(itemId(s), s.getCount()) && !Gather.voorShulker(itemId(s));
     }
     /** Een paar chests blijven altijd bij me: daarmee kan ik overal een volle tas legen. */
     static boolean reserve(String id, int count) { return id.equals("minecraft:chest") && count <= 4; }
