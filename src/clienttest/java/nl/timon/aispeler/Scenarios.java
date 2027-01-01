@@ -38,6 +38,7 @@ final class Scenarios {
         if (only.contains("opknappen")) fixPick(ctx, sp);
         if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("heks")) witch(ctx, sp);
+        if (only.contains("zwaardweg")) swordInBag(ctx, sp);
         if (only.contains("geenshulker")) makeBoxes(ctx, sp);
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
@@ -159,6 +160,19 @@ final class Scenarios {
         say(ctx, "@ai ga naar " + (X + 35) + " -60 -35"); ctx.waitTicks(20); cmd(sp, "kill " + me);
         boolean ok = true; try { ctx.waitFor(c -> c.player != null && c.player.isAlive() && inHand(c) >= 6 && c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X + 35.5, -60, -34.5)) < 3, 20 * 90); } catch (AssertionError e) { ok = false; }
         check(ok, "na doodgaan vanzelf verder: " + ctx.computeOnClient(Scenarios::inHand) + " soorten, plek " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); say(ctx, "@ai stop"); ctx.waitTicks(40);
+    }
+    /** 1-1: drie zombies en een witch in een grot, het sword in de tas en bows in de hotbar. */
+    static void swordInBag(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8600; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me); cmd(sp, "gamemode survival " + me);
+        cmd(sp, "fill " + (X - 9) + " -60 -9 " + (X + 9) + " -54 9 stone"); cmd(sp, "fill " + (X - 8) + " -60 -8 " + (X + 8) + " -57 8 air"); cmd(sp, "fill " + (X - 9) + " -60 -1 " + (X - 9) + " -58 1 air");
+        for (var a : new String[][] { { "head", "helmet" }, { "chest", "chestplate" }, { "legs", "leggings" }, { "feet", "boots" } }) cmd(sp, "item replace entity " + me + " armor." + a[0] + " with diamond_" + a[1]);
+        for (int i = 0; i < 9; i++) cmd(sp, "item replace entity " + me + " hotbar." + i + " with " + (i == 1 ? "diamond_pickaxe" : i == 7 ? "cooked_beef 32" : "bow"));
+        cmd(sp, "item replace entity " + me + " inventory.15 with diamond_sword"); cmd(sp, "difficulty hard"); tp(ctx, sp, X - 3.5, -60, .5); cmd(sp, "effect give " + me + " instant_health 1 5"); ctx.waitTicks(30);
+        for (int z = -3; z <= 3; z += 3) cmd(sp, "summon zombie " + (X + 1) + " -60 " + z + " {PersistenceRequired:1b}"); cmd(sp, "summon witch " + (X + 6) + " -60 0 {PersistenceRequired:1b}");
+        say(ctx, "@ai ga naar " + (X - 30) + " -60 20"); float laagst = 20; int t = 0; boolean zwaard = false;
+        for (; t < 20 * 60 && laagst > 0; t += 5) { ctx.waitTicks(5); laagst = Math.min(laagst, ctx.computeOnClient(c -> c.player.getHealth())); zwaard |= ctx.computeOnClient(c -> c.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            if (ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 29.5, -60, 20.5)) < 3)) break; }
+        check(zwaard && laagst > 4 && t < 20 * 60, "sword uit de tas in een grot met mobs: gepakt " + zwaard + ", laagste hp " + laagst + ", klaar na " + t / 20 + " s"); say(ctx, "@ai stop"); cmd(sp, "kill @e[type=witch]"); cmd(sp, "kill @e[type=zombie]"); ctx.waitTicks(40);
     }
     /** De oude silk touch pickaxe kan niet meer op het anvil: midden in zijn werk zelf een nieuwe maken, zonder mending. */
     static void newPick(ClientGameTestContext ctx, TestServerContext sp) {

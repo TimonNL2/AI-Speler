@@ -187,8 +187,10 @@ final class Skills {
 
     /** Haalt een item uit de inventaris naar de hotbar: E, shift-klik, E. */
     static final class ToHotbar {
-        private final int from; private int wait, closes;
+        private final int from; private int wait, closes; private boolean wapen;
         ToHotbar(int from) { this.from = from; }
+        /** Het wapen, op de plek van een bow als er niets leeg is (1-1: tien bows en geen sword in de hotbar). */
+        static ToHotbar wapen(int from) { var t = new ToHotbar(from); t.wapen = true; return t; }
         Status tick(Minecraft c, Hands h) {
             if (c.gui.screen() == null) {
                 if (wait++ == 0) h.tap(c, Hands.Key.INVENTARIS);
@@ -201,6 +203,7 @@ final class Skills {
                 // en dan bleef hij eindeloos proberen, gezien met 80 slime blocks in een volle inventaris).
                 var inv = c.player.getInventory(); int to = -1;
                 for (int i = 0; i < 9 && to < 0; i++) if (inv.getItem(i).isEmpty()) to = i;
+                for (int i = 8; i >= 0 && to < 0 && wapen; i--) if (inv.getItem(i).is(net.minecraft.world.item.Items.BOW)) to = i;
                 for (int i = 8; i >= 0 && to < 0; i--) if (!tool(inv.getItem(i)) && !food(inv.getItem(i)) && !shulker(inv.getItem(i))) to = i;
                 if (to < 0) to = inv.getSelectedSlot();
                 Hands.swap(c, slot, to);
@@ -3790,7 +3793,9 @@ final class Skills {
     /** Een witch gooit tot 10 blokken ver en maakt mij ook op de vlucht dood (1-1: van 19 naar 0 terwijl hij ernaast at). Met een paar klappen is ze dood,
      * dus altijd erop af zolang ik een wapen heb en haar zie. De dichtstbijzijnde, of null. */
     static LivingEntity witch(Minecraft c, double r) {
-        if (weapon(c) < 0) return null; var p = c.player; LivingEntity best = null;
+        if (weapon(c, 36) < 0) return null; var p = c.player; LivingEntity best = null;
+        // Gewond met ook nog andere mobs om mij heen: dan is weggaan beter.
+        if (p.getHealth() < 10 && threats(c, 6).stream().filter(e -> !(e instanceof net.minecraft.world.entity.monster.Witch)).count() >= 2) return null;
         // Hoog in de lucht onderweg: gewoon doorvliegen, niet naar beneden vallen.
         boolean grond = p.onGround(); for (int i = 1; i <= 3 && !grond; i++) { var q = p.blockPosition().below(i); grond = !c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
         if (!grond) return null;
@@ -3798,6 +3803,8 @@ final class Skills {
             if (best == null || w.distanceToSqr(p) < best.distanceToSqr(p)) best = w;
         return best;
     }
+    /** Onder een dak: eerder weg dan bij 8 levens. Onder de 10 vecht ik niet meer, en met drie of meer mobs of zonder wapen is 12 al laag genoeg (1-1). */
+    static boolean binnenWeg(float hp, int near, boolean wapen) { return hp < 10 || hp <= 12 && (near >= 3 || near > 0 && !wapen); }
     static boolean openUp(Minecraft c) { return Fly.canFly(c) && c.level.canSeeSky(c.player.blockPosition().above()) && Unstuck.headroom(c, c.player.blockPosition()) >= 6; }
     /** Weg van de mobs: recht omhoog buiten bereik, daar eten en wachten tot ik weer genoeg levens heb. Kan dat niet (onder de
      * grond), dan blijf ik staan en eet ik, en vecht ik zodra er iets dichtbij komt. */
@@ -3854,9 +3861,11 @@ final class Skills {
         }
     }
     /** Beste wapen in de hotbar: zwaard, anders bijl, anders wat ik vasthoud. */
-    static int weapon(Minecraft c) {
+    static int weapon(Minecraft c) { return weapon(c, 9); }
+    /** Ook in de rest van de tas (36): zit het sword daar, dan pak ik het eerst. Met de bow slaan doet bijna niets (1-1: 1,9 levens over). */
+    static int weapon(Minecraft c, int slots) {
         var inv = c.player.getInventory(); int best = -1; double bs = 0;
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < slots; i++) {
             var s = inv.getItem(i); if (s.isEmpty() || mine(s)) continue;
             String id = BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
             double sc = id.endsWith("_sword") ? 10 : id.endsWith("_axe") ? 8 : id.equals("trident") || id.equals("mace") ? 9 : 0;
@@ -3869,7 +3878,7 @@ final class Skills {
     /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
      * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
     static final class Defend implements Task {
-        private int ticks, calm, far, switched = -1, heksT; private Walk naar; private BlockPos naarPlek;
+        private int ticks, calm, far, switched = -1, heksT, pakT; private ToHotbar pak; private Walk naar; private BlockPos naarPlek;
         /** Tot dan geen witch meer achterna: ik kwam er 15 s niet bij, dus dan is vluchten beter. */
         static volatile long heksWeg;
         /** Wanneer het laatste gevecht klaar was. */
@@ -3886,16 +3895,20 @@ final class Skills {
             if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); tired = System.currentTimeMillis() + 30_000; Log.d("VEILIG", "na 90 s vechten komen er nog steeds mobs: ik ga door met mijn werk"); return Status.done(""); }
             // Weinig levens: niet doorvechten, dan kan vluchten en eten weer (27-12: van 16 naar 2,7 tussen vier guardians).
             var heks = witch(c, 14);
-            if (heks == null && p.getHealth() < 10) { if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
+            if (heks == null && p.getHealth() < 10 && Flee.again(false)) { pak = null; if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
+            // Het wapen zit niet in de hotbar: eerst pakken, daarna pas slaan. Hooguit drie keer.
+            if (pak != null) { if (pak.tick(c, h).state() == State.BEZIG) return Status.BUSY; pak = null; }
+            if (weapon(c) < 0 && pakT < 3) { int ver = weapon(c, 36); if (ver >= 9) { pakT++; h.hold(c, Hands.Key.GEBRUIK, false); h.hold(c, Hands.Key.VOORUIT, false); if (naar != null) { naar = null; Walk.stop(c, h); } Log.d("VEILIG", "mijn wapen zit in de tas: eerst pakken"); pak = ToHotbar.wapen(ver); return Status.BUSY; } }
             LivingEntity best = null; double bd = 1e9;
             for (var e : threats(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
-            if (heks != null) { best = heks; bd = heks.distanceToSqr(p.getEyePosition()); }
+            // Een mob die tegen mij aan staat eerst; anders de witch.
+            if (heks != null && (best == null || bd > 3 * 3)) { best = heks; bd = heks.distanceToSqr(p.getEyePosition()); }
             if (best == null) { if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
             // Naar de witch toe lopen, ook om een hoek of een trapje op.
-            if (heks != null && bd > 3.2 * 3.2) {
+            if (heks != null && best == heks && bd > 3.2 * 3.2) {
                 if (++heksT > 20 * 15) { heksWeg = System.currentTimeMillis() + 20_000; naar = null; Walk.stop(c, h); Log.d("VEILIG", "ik kom niet bij de witch"); return Status.done(""); }
                 if (Fly.flying(c)) Fly.stop(c, h);
                 var q = heks.blockPosition();

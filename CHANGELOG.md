@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.196
+
+- Zit zijn sword of axe niet in de hotbar, dan pakt hij die eerst uit zijn tas als hij aangevallen wordt. Hij vocht met een bow en kwam op 1,9 levens.
+- In een grot gaat hij eerder weg: onder 10 levens, en met drie of meer mobs al bij 12.
+- Mobs die tegen hem aan staan slaat hij eerst, daarna pas een witch verderop.
+- Kan hij niet vluchten, dan vecht hij ook met weinig levens door in plaats van stil te staan.
+
 ## 0.15.65.195
 
 - Een chest die hij zelf in een mijn neerzette houdt het hakken eromheen niet meer tegen. Daardoor vond hij geen deepslate meer.

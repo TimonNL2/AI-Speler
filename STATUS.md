@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.196
+
+- Bijna dood in een grot (drie zombies en een witch): Skills.weapon keek alleen in de hotbar, en daar zaten bows. Defend haalt het wapen nu met ToHotbar.wapen uit de tas. Skills.binnenWeg bepaalt wanneer hij onder een dak vlucht.
+- Getest: Build.java en clienttests zwaardweg en heks.
+
 ## 2027-01-01, versie 0.15.65.195
 
 - Deepslate lukte niet meer sinds hij zelf een chest in de mijn zette: Resources.nearBases en Gather.baseSpots houden 80 blokken rond elke bekende kist vrij. Eigen chests (OwnChests, met de andere helft) tellen daar niet meer voor; een base blijft beschermd door de andere chests, labels en plekken.

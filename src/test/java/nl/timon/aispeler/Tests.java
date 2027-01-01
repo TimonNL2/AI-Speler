@@ -1605,6 +1605,7 @@ public class Tests {
           vm.remember("spruce_log vindplaats", "minecraft:overworld", 1, 2, 3, 99); ok(vm.places().size() == Memory.MAX_PLACES && vm.vindplaats("spruce_log vindplaats").y() == 2, "onthoud een vindplaats met een volle lijst");
           ok(Memory.fromJson("{}").vindplaats("stone") == null, "oud geheugen zonder vindplaatsen"); }
         ok(OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 6, -27, 5) && OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 5, -27, 5) && !OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 7, -27, 5) && !OwnChests.eigen(List.of(), 5, -27, 5), "eigen chest in het veld beschermt de mijn niet");
+        ok(Skills.binnenWeg(9.5f, 1, true) && Skills.binnenWeg(12, 3, true) && Skills.binnenWeg(12, 1, false) && !Skills.binnenWeg(12, 2, true) && !Skills.binnenWeg(13, 5, false), "in een grot op tijd weg van de mobs");
         ok(Gather.goedeReis(704) && !Gather.goedeReis(12), "goede ritten tellen niet voor de grens");
         ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
