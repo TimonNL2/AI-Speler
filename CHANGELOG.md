@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.193
+
+- Is een plek voor stone, deepslate, andesite of ander steen leeg gehakt, dan graaft hij zelf 44 blokken verder (in vier richtingen) en onthoudt de nieuwe plek, in plaats van de soort over te slaan.
+- Vindplaatsen die hij zelf onthoudt staan los van jouw plekken. Een volle plekkenlijst breekt geen klus meer af.
+- Ligt er lava bij een chest, dan slaat hij alleen die chest over en niet een andere uit dezelfde ronde.
+
 ## 0.15.65.192
 
 - Zijn de lege shulker boxes op, dan gaat hij eerst uit de grot en naar huis en maakt er meteen 4, met een eigen crafting table als er geen staat. Eerst stopte de hele lijst.

@@ -1599,6 +1599,11 @@ public class Tests {
         ok(!Gesprek.praat("maak een diamond pickaxe met silk touch, efficiency 5 en unbreaking 3 zonder mending") && !Gesprek.praat(NieuwePick.OPDRACHT) && Gesprek.praat("maak een kist zonder label"), "zonder mending is een vaste opdracht");
         ok(!Plan.pieceOrder(NieuwePick.OPDRACHT).extra() && Plan.pieceOrder(NieuwePick.OPDRACHT).wens().size() == 3 && Plan.pieceOrder("maak een diamond pickaxe met efficiency 5").extra(), "een stuk voor de bot zelf");
         ok(Gather.voorShulker(true, "minecraft:shulker_shell") && !Gather.voorShulker(false, "minecraft:shulker_shell") && !Gather.voorShulker(true, "minecraft:stone"), "shells voor een shulker box blijven in de tas");
+        { var vm = new Memory(); for (int i = 0; i < Memory.MAX_PLACES; i++) vm.remember("plek" + i, "minecraft:overworld", i, 0, 0, i);
+          for (int i = 0; i < 70; i++) vm.vindplaats("soort" + i, new Memory.Place("minecraft:overworld", i, 0, 0, i)); vm = Memory.fromJson(vm.toJson());
+          ok(vm.places().size() == Memory.MAX_PLACES && vm.vindplaats("soort69") != null && vm.vindplaats("soort0") == null, "een volle plekkenlijst houdt geen vindplaats tegen");
+          ok(Memory.fromJson("{}").vindplaats("stone") == null, "oud geheugen zonder vindplaatsen"); }
+        ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
         var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");

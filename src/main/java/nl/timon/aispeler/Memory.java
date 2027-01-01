@@ -21,6 +21,8 @@ final class Memory {
     static final class Data {
         int versie = 1;
         Map<String, Place> plekken = new TreeMap<>();
+        /** Vindplaatsen die de bot zelf onthield (stone, deepslate, ...): los van jouw plekken, zodat die lijst niet volloopt (1-1: 46 ritten afgebroken). */
+        Map<String, Place> vindplaatsen = new TreeMap<>();
         Map<String, Chest> kisten = new LinkedHashMap<>();
         /** Per kist wat er met enchants in ligt: "diamond_shovel [unbreaking 3]", met @ ervoor als het in een shulker zit. */
         Map<String, List<String>> enchants = new TreeMap<>();
@@ -264,10 +266,18 @@ final class Memory {
     boolean forget(String name) {
         dirty = true;
         data.thuis.values().removeIf(name::equals);
-        boolean any = data.spots.remove(name) != null | data.paden.remove(name) != null | data.doelen.remove(name) != null;
+        boolean any = data.spots.remove(name) != null | data.paden.remove(name) != null | data.doelen.remove(name) != null | data.vindplaatsen.remove(name) != null;
         return data.plekken.remove(name) != null || any;
     }
     Place place(String name) { return data.plekken.get(name); }
+    /** Waar dit te vinden is: een plek die jij noemde, anders wat ik zelf vond. */
+    Place vindplaats(String name) { var p = data.plekken.get(name); var z = data.vindplaatsen.get(name); return p == null || z != null && z.saved() > p.saved() ? z : p; } // de nieuwste: de oude kan op zijn
+    /** Zelf gevonden. Gooit nooit een fout: is de lijst vol, dan gaat de oudste eruit. */
+    void vindplaats(String name, Place p) {
+        data.vindplaatsen.put(name, p); dirty = true;
+        while (data.vindplaatsen.size() > MAX_PLACES) data.vindplaatsen.remove(data.vindplaatsen.entrySet().stream().min(java.util.Comparator.comparingLong(e -> e.getValue().saved())).get().getKey());
+    }
+
 
     // --- base ---
     private static final List<String> BASES = List.of("base1", "base", "basis", "thuis", "home");
@@ -664,6 +674,7 @@ final class Memory {
             Data d = JSON.fromJson(json, Data.class);
             if (d != null && d.versie == 1) {
                 if (d.plekken != null) m.data.plekken.putAll(d.plekken);
+                if (d.vindplaatsen != null) m.data.vindplaatsen.putAll(d.vindplaatsen);
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
                 if (d.labels != null) m.data.labels.putAll(d.labels);
                 if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);

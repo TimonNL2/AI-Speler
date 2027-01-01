@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.193
+
+- Deepslate bricks werd overgeslagen: onthouden plek leeg, 10 keer verkennen, klaar. Resources.Seek graaft nu met TunnelTo 44 blokken verder (Seek.verderop, hooguit 4 kanten, niet bij een base) en vervangt de vindplaats.
+- Memory.vindplaatsen los van plekken (46 ritten braken af op "Maximaal 64 plekken"). De nieuwste van de twee wint, dus oude zelf gevonden plekken in de plekkenlijst worden vanzelf ingehaald.
+- De melding over lava bij een kist noemt nu de plek, zodat Gather de goede kist overslaat.
+- Getest: Build.java (850) en clienttest leegplek. In het spel nog te zien bij deepslate.
+
 ## 2027-01-01, versie 0.15.65.192
 
 - Stone farm b stopte twee keer op shulker boxes (menu open na het slapen; in een grot geen route naar de shells). Gather: eerst DigOut.toSurface en naar de base, dan 4 tegelijk met crafting table erbij; grens van 30 per lijst is nu 200. Skills.Chest en Skills.Store sluiten een ander menu eerst, hooguit 3 keer.

@@ -108,7 +108,7 @@ final class Wide {
         private static boolean near(Memory.Place p, BlockPos me, int r) { return Math.hypot(p.x() - me.getX(), p.z() - me.getZ()) < r; }
         private void remember(Minecraft c) {
             if (Memory.current == null) return;
-            try { Memory.current.remember(spotName(), c.level.dimension().identifier().toString(), target.getX(), target.getY(), target.getZ(), System.currentTimeMillis()); Log.d("ZOEKEN", "vindplaats van " + name + " onthouden"); }
+            try { Memory.current.vindplaats(spotName(), new Memory.Place(c.level.dimension().identifier().toString(), target.getX(), target.getY(), target.getZ(), System.currentTimeMillis())); Log.d("ZOEKEN", "vindplaats van " + name + " onthouden"); }
             catch (IllegalArgumentException full) { Log.d("ZOEKEN", "geen ruimte om de vindplaats te onthouden"); }
         }
         private void leave() { var me = Minecraft.getInstance().player.blockPosition(); been.add(target != null && !moving ? target : me); cur = null; target = null; moving = false; scan = null; }
@@ -143,7 +143,7 @@ final class Wide {
             // Eerst naar waar het de vorige keer lag (gezien 25-12: een bekende lavaplas vergeten en 6 rondes verkennen).
             var m = Memory.current; String here = c.level.dimension().identifier().toString();
             if (!hinted && hops > 0 && m != null) {
-                hinted = true; var pl = m.place(spotName()); var me = c.player.blockPosition();
+                hinted = true; var pl = m.vindplaats(spotName()); var me = c.player.blockPosition();
                 if (pl != null && pl.dim().equals(here) && !near(pl, me, 48) && near(pl, me, 3000) && Skills.Fly.canFly(c)) {
                     Log.d("ZOEKEN", name + ": naar de vorige vindplaats"); moving = true; travelled = true;
                     cur = Skills.travel(c, new BlockPos(pl.x(), Math.max(pl.y() + 20, 100), pl.z()), "vindplaats van " + name); return Skills.Status.BUSY;

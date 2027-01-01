@@ -16,6 +16,7 @@ final class Galerij {
     static final int LANG = 32;
     private static final Set<String> STEEN = Set.of("minecraft:stone", "minecraft:deepslate", "minecraft:andesite", "minecraft:diorite", "minecraft:granite", "minecraft:tuff", "minecraft:netherrack", "minecraft:blackstone", "minecraft:sandstone", "minecraft:calcite");
     /** Alleen steen dat in grote stukken voorkomt, en pas bij grote hoeveelheden. */
+    static boolean steen(String block) { return STEEN.contains(block); }
     static boolean loont(String block, int nog) { return STEEN.contains(block) && nog >= 96; }
 
     private final Predicate<String> want; private final Predicate<BlockPos> verboden;

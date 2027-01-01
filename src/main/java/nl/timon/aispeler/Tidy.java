@@ -20,7 +20,7 @@ final class Tidy {
         var c = Minecraft.getInstance();
         var found = findRow(c, home);
         if (found != null) {
-            mem.remember(mem.rowName(), dim, found.getX(), found.getY(), found.getZ(), System.currentTimeMillis());
+            try { mem.remember(mem.rowName(), dim, found.getX(), found.getY(), found.getZ(), System.currentTimeMillis()); } catch (IllegalArgumentException e) { Log.d("KIST", "kistenrij niet onthouden: " + e.getMessage()); } // een volle lijst stopt nooit een klus
             Log.d("OPRUIMEN", "kistenrij gekozen op " + found.toShortString());
             return found;
         }

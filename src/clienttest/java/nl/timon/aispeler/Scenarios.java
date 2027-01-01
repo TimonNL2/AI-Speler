@@ -39,6 +39,7 @@ final class Scenarios {
         if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("heks")) witch(ctx, sp);
         if (only.contains("geenshulker")) makeBoxes(ctx, sp);
+        if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
@@ -123,6 +124,20 @@ final class Scenarios {
         say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Doosjes stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag doosjes"); ctx.waitTicks(60); say(ctx, "@ai ja");
         untilIdle(ctx, 20 * 240); ClientMods.testMaterials = null; var beide = new ArrayList<BlockPos>(); for (int d = -1; d <= 1; d++) beide.add(target.getFirst().offset(d, 0, 0)); var in = inLabelled(sp, beide); // hij maakt er een dubbele chest van
         check(want.entrySet().stream().allMatch(e -> in.getOrDefault(e.getKey() + "@shulker", 0) >= e.getValue()), "zelf shulkers gemaakt en de lijst afgemaakt: " + in); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** De onthouden plek voor deepslate is leeg: hij graaft zelf verder en onthoudt de nieuwe plek. */
+    static void emptySpot(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9600; String me = player(ctx); area(ctx, sp, X, 0, 90); clear(sp, X - 32, -32, X + 90, 32); cmd(sp, "clear " + me);
+        for (int x = -32; x < 80; x += 16) for (int z = -32; z < 32; z += 16) cmd(sp, "fill " + (X + x) + " -60 " + z + " " + (X + x + 15) + " -46 " + (z + 15) + " " + (x >= 32 ? "deepslate" : "dirt"));
+        cmd(sp, "fill " + (X - 2) + " -50 -2 " + (X + 2) + " -44 2 air"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " diamond_shovel[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); }); tp(ctx, sp, X + .5, -50, .5); ctx.waitTicks(60);
+        ctx.runOnClient(c -> { try { memory().remember("deepslate", "minecraft:overworld", X, -50, 0, 1); } catch (Exception e) { throw new RuntimeException(e); } });
+        say(ctx, "@ai ga naar " + (X - 20) + " -44 25"); ctx.waitTicks(3); int[] keer = { 0 };
+        ctx.runOnClient(c -> { try { java.util.function.Supplier<Skills.Task> mk = () -> keer[0]++ < 2 ? Skills.failing("Geen vrijliggend deepslate gevonden.") : new Resources.Dig("minecraft:cobbled_deepslate", "minecraft:deepslate", 128, List.of());
+            var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(Resources.Seek.of("minecraft:cobbled_deepslate", "minecraft:deepslate", () -> Skills.failing("hier niet"), mk)); } catch (Exception e) { throw new RuntimeException(e); } });
+        int t = 0, n = 0; for (; t < 20 * 150 && n < 128; t += 10) { ctx.waitTicks(10); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:cobbled_deepslate"))); }
+        int px = ctx.computeOnClient(c -> { try { return memory().vindplaats("deepslate").x(); } catch (Exception e) { throw new RuntimeException(e); } });
+        check(n >= 128 && px > X + 20, "lege vindplaats: " + n + " deepslate op een nieuwe plek, " + (px - X) + " blokken verder, in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** 1-1: een witch in een grot maakte hem dood terwijl hij ernaast at, en daarna was zijn opdracht weg. */
     static void witch(ClientGameTestContext ctx, TestServerContext sp) {

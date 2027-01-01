@@ -1457,7 +1457,7 @@ final class Skills {
                 Open.UNREACHABLE.add(box.immutable());
                 if (Memory.current != null) Memory.current.hotAt(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ());
                 Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");
-                return Status.fail("Bij die kist is lava of vuur; ik pak het ergens anders.");
+                return Status.fail("Bij de kist op " + box.toShortString() + " is lava of vuur; ik pak het ergens anders.");
             }
             // Pakken met een volle tas: niet eerst heen, openen en klikken (28-12: 8x 28 klikken op shulker shells, "echt 0"), maar meteen ruimte maken.
             if (take && opened < 0 && screen == null && !fits(c, what)) { open = null; return new Status(State.OPSLAG_NODIG, "Inventaris vol."); }

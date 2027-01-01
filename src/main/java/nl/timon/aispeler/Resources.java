@@ -290,6 +290,15 @@ final class Resources {
         final java.util.function.Supplier<Skills.Task> make; Memory.Place hint; final String what; Skills.Task cur; int phase;
         /** Nog meer bekende plekken, voor als het op de eerste niet lukt. */
         private final Deque<Memory.Place> more = new ArrayDeque<>();
+        /** Soorten waarvan de onthouden plek leeg was: de volgende goede plek komt ervoor in de plaats. */
+        static final Set<String> LEEG = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private int kanten;
+        /** 44 blokken opzij, op een hoogte waar deze steen ligt. */
+        static int[] verderop(int x, int y, int z, int kant, String what) {
+            int d = 44, ny = what.equals("deepslate") ? Math.max(-48, Math.min(-12, y)) : y;
+            return new int[] { x + (kant == 0 ? d : kant == 1 ? -d : 0), ny, z + (kant == 2 ? d : kant == 3 ? -d : 0) };
+        }
+        private static BlockPos verderop(BlockPos p, int kant, String what) { var r = verderop(p.getX(), p.getY(), p.getZ(), kant, what); return new BlockPos(r[0], r[1], r[2]); }
         /** Heeft deze bodem dit blok? Grasblokken geven dirt (24-12: 1889 dirt overgeslagen, want hij zocht alleen kale dirt). */
         static boolean grows(String ground, String block) { return block.equals(ground) || block.equals("dirt") && "grass_block".equals(ground); }
         /** Hoe duur een stuk is: ver weg, met bomen of met water kost tijd. */
@@ -301,7 +310,7 @@ final class Resources {
             String here = c.level.dimension().identifier().toString();
             String kind = block.replace("minecraft:", "").replace("_log", "").replace("_stem", "");
             for (var n : List.of(kind, item.replace("minecraft:", ""), kind + " bos", kind + " forest", kind + " biome")) {
-                var p = m.place(n);
+                var p = m.vindplaats(n);
                 if (p != null && p.dim().equals(here)) return new Seek(first, make, p, kind);
             }
             // Geen genoemde plek: een chunk die ik zag met dit als bodem (sand, dirt, ...) of als erts, de dichtstbijzijnde die
@@ -348,6 +357,15 @@ final class Resources {
             }
             // Op deze plek niets (meer): de volgende bekende plek.
             if (s.state() == Skills.State.MISLUKT && phase == 2 && !more.isEmpty()) { hint = more.poll(); Log.d("ZELF", "ook hier geen " + what + " (" + s.info() + "), ik ga naar de volgende plek " + hint.x() + " " + hint.z()); phase = 1; cur = new Skills.Go(new BlockPos(hint.x(), hint.y(), hint.z()), what); return Skills.Status.BUSY; }
+            // Steen ligt overal in de buurt: is de oude plek leeg gehakt, dan 44 blokken verder door de grond (1-1: 5.787 deepslate bricks overgeslagen).
+            if (s.state() == Skills.State.MISLUKT && phase == 0 && Galerij.steen("minecraft:" + what) && to.distSqr(c.player.blockPosition()) < 48 * 48) phase = 2; // ik ben er al
+            if (s.state() == Skills.State.MISLUKT && phase == 2 && kanten < 4 && Galerij.steen("minecraft:" + what)) {
+                BlockPos q = null; while (q == null && kanten < 4) { q = verderop(new BlockPos(hint.x(), hint.y(), hint.z()), kanten++, what); if (nearBases(q, 80)) q = null; }
+                if (q != null) {
+                    LEEG.add(what); Log.d("ZELF", "hier is geen " + what + " meer (" + s.info() + "): door een gang naar een nieuwe plek " + q.toShortString());
+                    phase = 1; cur = new Skills.Seq(new ArrayList<>(List.of(new Skills.Optional(new Skills.Go(to, what), "Naar de oude plek"), new Skills.Optional(new Skills.Land(), "Landen"), new TunnelTo(q)))); return Skills.Status.BUSY;
+                }
+            }
             // Ook op de bekende plek niets (meer): dan de juiste biome zoeken.
             if (s.state() == Skills.State.MISLUKT && phase == 2 && !(cur instanceof Find) && Biomes.ready() && Biomes.knows(what)) { phase = 3; cur = Find.of(what, make); return Skills.Status.BUSY; }
             if (s.state() != Skills.State.MISLUKT || phase >= 2 || to.distSqr(c.player.blockPosition()) < 48 * 48) return s;
@@ -1331,8 +1349,8 @@ final class Resources {
             // Goede vindplaats: onthouden, zodat hij er de volgende keer meteen heen gaat (Seek). Een plek die jij noemde blijft staan.
             if (!noted && got >= 32 && area == null && Memory.current != null && c.level.dimension().identifier().toString().equals("minecraft:overworld")) {
                 noted = true; String kind = block.replace("minecraft:", "");
-                if (Memory.current.place(kind) == null) {
-                    var at = c.player.blockPosition(); Memory.current.remember(kind, "minecraft:overworld", at.getX(), at.getY(), at.getZ(), System.currentTimeMillis());
+                if (Memory.current.vindplaats(kind) == null | Seek.LEEG.remove(kind)) {
+                    var at = c.player.blockPosition(); Memory.current.vindplaats(kind, new Memory.Place("minecraft:overworld", at.getX(), at.getY(), at.getZ(), System.currentTimeMillis()));
                     Log.d("GRAVEN", "vindplaats van " + kind + " onthouden");
                 }
             }
