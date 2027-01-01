@@ -38,6 +38,7 @@ final class Scenarios {
         if (only.contains("opknappen")) fixPick(ctx, sp);
         if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("heks")) witch(ctx, sp);
+        if (only.contains("geenshulker")) makeBoxes(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
@@ -111,6 +112,17 @@ final class Scenarios {
         say(ctx, "@ai ga naar " + (X - 20) + " -60 -20"); int t = 0; String nu = "";
         for (; t < 20 * 60; t += 10) { ctx.waitTicks(10); nu = ctx.computeOnClient(c -> { for (var s : c.player.getInventory().getNonEquipmentItems()) if (Skills.silk(s)) return s.getDamageValue() + " " + s.getEnchantments().size() + " " + Skills.count(c, Skills.item("minecraft:diamond")) + " " + Owned.ownTool(s) + " " + (c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -60, -19.5)) < 3); return "weg"; }); if (nu.startsWith("0 ") && nu.endsWith("true true")) break; }
         ctx.takeScreenshot("opknappen"); check(nu.equals("0 3 5 true true"), "silk touch pickaxe heel gemaakt en weer verder (slijtage, enchants, diamonds over, van hem, aangekomen): " + nu + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** Geen lege shulkers, wel shells en chests in een kist: hij maakt er zelf een paar en de lijst loopt door (1-1: de hele lijst stopte). */
+    static void makeBoxes(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9000; area(ctx, sp, X, 0, 60); clear(sp, X - 40, -40, X + 40, 40); String me = player(ctx); cmd(sp, "clear " + me);
+        var want = new LinkedHashMap<String, Integer>(); want.put("minecraft:dirt", 64 * 27); want.put("minecraft:granite", 64 * 27); want.put("minecraft:diorite", 64 * 10);
+        var all = new ArrayList<>(chests(sp, X - 12, -60, -8, stacks(want))); all.addAll(chests(sp, X + 8, -60, -8, List.of("shulker_shell 20", "chest 12", "crafting_table 1")));
+        var target = chests(sp, X + 5, -60, 10, List.of()); all.addAll(target); know(ctx, sp, all); label(target.getFirst(), "doosjes"); cmd(sp, "give " + me + " cooked_beef 16"); tp(ctx, sp, X + .5, -60, .5);
+        ClientMods.testMaterials = new ClientMods.Materials("Doosjes", want, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Doosjes stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag doosjes"); ctx.waitTicks(60); say(ctx, "@ai ja");
+        untilIdle(ctx, 20 * 240); ClientMods.testMaterials = null; var beide = new ArrayList<BlockPos>(); for (int d = -1; d <= 1; d++) beide.add(target.getFirst().offset(d, 0, 0)); var in = inLabelled(sp, beide); // hij maakt er een dubbele chest van
+        check(want.entrySet().stream().allMatch(e -> in.getOrDefault(e.getKey() + "@shulker", 0) >= e.getValue()), "zelf shulkers gemaakt en de lijst afgemaakt: " + in); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** 1-1: een witch in een grot maakte hem dood terwijl hij ernaast at, en daarna was zijn opdracht weg. */
     static void witch(ClientGameTestContext ctx, TestServerContext sp) {

@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.192
+
+- Stone farm b stopte twee keer op shulker boxes (menu open na het slapen; in een grot geen route naar de shells). Gather: eerst DigOut.toSurface en naar de base, dan 4 tegelijk met crafting table erbij; grens van 30 per lijst is nu 200. Skills.Chest en Skills.Store sluiten een ander menu eerst, hooguit 3 keer.
+- Getest: Build.java en clienttest geenshulker (dichtbij huis). Het stuk uit de grot en het menu na het slapen zijn nog niet apart getest. Gezien in de test: een tweede shulker naast de vorige neerzetten kost soms 4 s ("geen mikpunt"), daarna lukt een andere plek.
+
 ## 2027-01-01, versie 0.15.65.191
 
 - Dood door een witch in een grot (1-1 05:55). Skills.witch plus Defend: erop af lopen en slaan, gaat voor vluchten, eten en herstellen; na 15 s niet bereikt 20 s vluchten. Hoog in de lucht niet.

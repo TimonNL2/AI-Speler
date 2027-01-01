@@ -1401,6 +1401,7 @@ final class Skills {
     // ------------------------------------------------------------------ kisten
     /** Loopt naar een kist, opent hem met de gebruiktoets en verplaatst items met shift-klikken. */
     static final class Chest implements Task {
+        private int menus;
         final BlockPos box; final boolean take; final Predicate<ItemStack> what; final int amount; final String titel;
         private Open open; private int opened = -1, moved, clicks, lastSlot = -1, lastCount, dead, base = -1; private boolean direct, strict, rescanned, redone; private int settle;
         Chest(BlockPos box, boolean take, Predicate<ItemStack> what, int amount, String titel) {
@@ -1547,6 +1548,8 @@ final class Skills {
                 if (real == 0 && strict) return Status.fail(take ? "Er lag niets om te pakken in de kist (" + titel + ")." : "Ik had niets om weg te leggen (" + titel + ").");
                 return Status.done(real == 0 ? (take ? "Niets gepakt." : "Niets weggelegd.") : (take ? "Gepakt: " : "Weggelegd: ") + real + " items.");
             }
+            // Bijvoorbeeld nog het bed of een kist (1-1: na het slapen; daardoor stopte de hele lijst): eerst dichtdoen.
+            if (screen != null && menus++ < 3) { Hands.closeScreen(c); return Status.BUSY; }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
             if (opened >= 0) return Status.fail("Kist ging dicht voordat ik klaar was.");
             if (open == null) open = new Open(box);
@@ -1719,6 +1722,7 @@ final class Skills {
      * waar het item al in zit, dan lege of nog onbekende kisten (openen en kijken), pas daarna een kist met ruimte maar
      * andere spullen. Een volle kist slaat hij over. Is er nergens ruimte: de reserve (shulker of nieuwe kist neerzetten). */
     static final class Store implements Task {
+        private int menus;
         final Predicate<ItemStack> what; final int radius; final java.util.function.Function<BlockPos, Map<String, Integer>> known;
         final java.util.function.Supplier<Task> fallback;
         /** Het label van een kist (knop in het kistmenu): opslag, invoer, uitvoer, niet aanraken, of een eigen label. */
@@ -1871,6 +1875,8 @@ final class Skills {
                 box = null; open = null; opened = -1; lastSlot = -1; sameClicks = 0; elseCache.clear();
                 return Status.BUSY;
             }
+            // Bijvoorbeeld nog het bed of een kist (1-1: na het slapen; daardoor stopte de hele lijst): eerst dichtdoen.
+            if (screen != null && menus++ < 3) { Hands.closeScreen(c); return Status.BUSY; }
             if (screen != null) return Status.fail("Er staat een ander menu open.");
             if (ours.isEmpty()) return Status.done(stored > 0 ? "Weggelegd in kisten." : "Niets om weg te leggen.");
             if (box == null) {

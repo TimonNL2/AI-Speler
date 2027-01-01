@@ -39,7 +39,7 @@ final class Gather implements Skills.Task {
     private final String storeIn;
     private int storeFails, storeRounds;
     private boolean storing; private final Map<BlockPos, Integer> planned = new HashMap<>(); private final List<String> stored = new ArrayList<>();
-    private int shulkerCrafts;
+    private int shulkerCrafts; private boolean shulkerThuis;
     /** Shulkers die je al bij je had toen de opdracht begon (bv. met wither roses): die zijn niet van deze opdracht. */
     private final Set<String> mineAtStart = new HashSet<>();
     Gather(String name, Map<String, Integer> want, Memory memory, String dim, Consumer<String> say) { this(name, want, memory, dim, say, false, ""); }
@@ -287,7 +287,7 @@ final class Gather implements Skills.Task {
     /** Al helemaal afgeleverd (27-12: cactus en white carpet bleven als lijstspullen in de tas en de porties chests krompen). */
     boolean doneItem(String id) { for (var en : items) if (en.getKey().equals(id)) return en.getValue() - delivered.getOrDefault(id, 0) <= 0 && !revisit.contains(id); return false; }
     /** Hiervan maakt hij nu net een lege shulker box: niet wegleggen (31-12: shells gepakt, tas vol, weggelegd, en daarna "0 shells" en gestopt). */
-    static boolean voorShulker(boolean bezig, String id) { return bezig && (id.equals("minecraft:shulker_shell") || id.equals("minecraft:chest")); }
+    static boolean voorShulker(boolean bezig, String id) { return bezig && (id.equals("minecraft:shulker_shell") || id.equals("minecraft:crafting_table") || id.equals("minecraft:chest")); }
     static boolean voorShulker(String id) { var g = current; return g != null && !g.finished && voorShulker(g.craftingShulker, id); }
     boolean ingredient(String id) {
         if (voorShulker(craftingShulker, id)) return true;
@@ -1176,11 +1176,24 @@ final class Gather implements Skills.Task {
             var from = memory.chests().stream().filter(ch -> (label.isEmpty() ? emptySource(ch) : source(ch))
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
-            if (from == null && label.isEmpty() && shulkerCrafts < 30 && shulkerCraftFails < 4) {
+            if (from == null && label.isEmpty() && shulkerCrafts < 200 && shulkerCraftFails < 4) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
+                // Eerst uit de grot en naar huis: daar liggen de shells (1-1: in een grot geen route naar die kisten, en de hele lijst stopte).
+                if (base != null && dim.equals("minecraft:overworld") && !shulkerThuis && (DigOut.deep(c) || base.distSqr(c.player.blockPosition()) > 64 * 64)) {
+                    shulkerThuis = true; Log.d("GATHER", "geen lege shulker meer: eerst naar huis om er te maken"); var weg = new ArrayList<Skills.Task>();
+                    if (DigOut.deep(c)) weg.add(new Skills.Optional(DigOut.toSurface(), "Uit de grot"));
+                    weg.add(new Skills.Optional(Skills.travel(c, base, "terug naar de base"), "Naar huis")); batch = new Skills.Seq(weg); batchItem = null; fetching = false; return Skills.Status.BUSY;
+                }
+                shulkerThuis = false;
                 infra = true;
                 var noBoxes = new HashMap<>(available(c, false)); noBoxes.keySet().removeIf(k -> k.endsWith("shulker_box"));
-                var sp = Crafting.plan(Map.of("minecraft:shulker_box", 1), noBoxes, recipes);
+                // Met genoeg plek meteen een paar op voorraad, na een mislukte keer gewoon een.
+                int stuks = shulkerCraftFails == 0 && Skills.free(c) >= 10 ? 4 : 1;
+                // Ook een crafting table als er hier geen staat en ik er geen bij me heb (gezien in de test: 4 keer mislukt en gestopt).
+                var doel = new LinkedHashMap<String, Integer>(); doel.put("minecraft:shulker_box", stuks);
+                if (Workbench.Craft.findTable(c, 24) == null && Skills.count(c, Skills.item("crafting_table")) == 0) doel.put("minecraft:crafting_table", 1);
+                var sp = Crafting.plan(doel, noBoxes, recipes);
+                if (stuks > 1 && !sp.missing().isEmpty()) { doel.put("minecraft:shulker_box", 1); sp = Crafting.plan(doel, noBoxes, recipes); }
                 infra = false;
                 var wood = sp.missing().isEmpty() ? null : woodFor(c, sp.missing());
                 if (wood != null) { batch = wood; batchItem = null; fetching = false; return Skills.Status.BUSY; }

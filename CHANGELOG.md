@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.192
+
+- Zijn de lege shulker boxes op, dan gaat hij eerst uit de grot en naar huis en maakt er meteen 4, met een eigen crafting table als er geen staat. Eerst stopte de hele lijst.
+- Een lijst mag nu meer dan 30 shulker boxes maken.
+- Staat er nog een ander menu open (bijvoorbeeld na het slapen), dan sluit hij dat eerst in plaats van te stoppen.
+
 ## 0.15.65.191
 
 - Een witch binnen 10 blokken slaat hij meteen dood, ook met weinig levens, in plaats van ernaast te gaan eten.
