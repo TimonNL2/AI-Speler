@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.195
+
+- Een chest die hij zelf in een mijn neerzette houdt het hakken eromheen niet meer tegen. Daardoor vond hij geen deepslate meer.
+- Haalt hij anderhalve minuut geen steen op een plek, dan zoekt hij een nieuwe plek in plaats van een half uur te blijven proberen.
+- Slaat hij tijdens het hakken een soort over, dan gaat de rest van de lijst gewoon door.
+- Vindplaatsen tellen nooit mee voor de 64 plekken, ook niet bij "onthoud".
+
 ## 0.15.65.194
 
 - Een grote hoeveelheid slaat hij niet meer over na 12 goede ritten; alleen ritten die bijna niets opleveren tellen nog mee.

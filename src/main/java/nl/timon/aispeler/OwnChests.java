@@ -47,6 +47,14 @@ final class OwnChests {
     }
     static synchronized void remove(BlockPos p, String dim) { var l = all(); if (l.removeIf(o -> o.at().equals(p) && o.dim().equals(dim))) write(l); }
 
+    /** Mijn eigen chest in het veld (of de andere helft ervan): die beschermt geen 80 blokken om zich heen (1-1: zijn eigen chest in de mijn hield al het
+     * deepslate eromheen tegen). Bij een base staan er altijd andere chests, labels of plekken die dat wel doen. */
+    static boolean eigen(Collection<int[]> own, int x, int y, int z) { for (var o : own) if (o[1] == y && Math.abs(o[0] - x) + Math.abs(o[2] - z) <= 1) return true; return false; }
+    private static List<int[]> plekken = List.of(); private static String plekkenDim = ""; private static long plekkenT;
+    static synchronized List<int[]> plekken(String dim) { // hooguit eens per 10 s het bestand lezen
+        long nu = System.currentTimeMillis(); if (nu - plekkenT > 10_000 || !dim.equals(plekkenDim)) { plekken = lees(dim); plekkenDim = dim; plekkenT = nu; } return plekken;
+    }
+    private static List<int[]> lees(String dim) { return all().stream().filter(o -> o.dim().equals(dim)).map(o -> new int[] { o.at().getX(), o.at().getY(), o.at().getZ() }).toList(); }
     static boolean chest(Minecraft c, BlockPos p) { return World.id(c.level.getBlockState(p)).equals("minecraft:chest"); }
     /** De andere helft van een dubbele chest, of null. */
     static BlockPos half(Minecraft c, BlockPos p) {

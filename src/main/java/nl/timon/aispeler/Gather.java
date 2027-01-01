@@ -324,8 +324,10 @@ final class Gather implements Skills.Task {
     }
     @Override public int gained(Minecraft c) { return batch == null ? -1 : batch.gained(c); }
     @Override public boolean defer(String why) {
-        if (batch == null || batchItem == null) return false;
-        Log.d("GATHER", batchItem + " laat ik zitten: " + why); stuck = why; return true;
+        if (batch == null) return false;
+        // Tijdens zelf halen is er nog geen batchItem: dan dit item laten zitten, niet de hele lijst laten mislukken (1-1).
+        if (batchItem == null && (obtainBefore < 0 || idx >= items.size())) return false;
+        Log.d("GATHER", (batchItem == null ? items.get(idx).getKey() : batchItem) + " laat ik zitten: " + why); stuck = why; return true;
     }
     private volatile boolean finished;
 
@@ -1588,7 +1590,8 @@ final class Gather implements Skills.Task {
     /** Plekken die bij je basis horen (kisten en labels die ik ken, en waar je de opdracht gaf): daar graaf ik niet. */
     private List<BlockPos> baseSpots() {
         var out = new ArrayList<BlockPos>(); out.add(base);
-        for (var ch : memory.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+        var own = OwnChests.plekken(dim);
+        for (var ch : memory.chests()) if (ch.dim().equals(dim) && !OwnChests.eigen(own, ch.x(), ch.y(), ch.z())) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
         for (var xyz : memory.labelledSpots(dim)) out.add(new BlockPos(xyz[0], xyz[1], xyz[2]));
         return out;
     }

@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.195
+
+- Deepslate lukte niet meer sinds hij zelf een chest in de mijn zette: Resources.nearBases en Gather.baseSpots houden 80 blokken rond elke bekende kist vrij. Eigen chests (OwnChests, met de andere helft) tellen daar niet meer voor; een base blijft beschermd door de andere chests, labels en plekken.
+- Resources.Dig stopt bij steen na 90 s zonder winst zodra er geen gang meer is, zodat Seek verder graaft. Gather.defer werkt ook tijdens zelf halen.
+- Getest: Build.java en clienttests leegplek en bulkdiep. Een eigen chest midden in de mijn is alleen met een losse controle getest.
+- Namen die op " vindplaats" eindigen gaan altijd naar Memory.vindplaatsen (ook bij "onthoud" en bij het laden), dus ze tellen niet mee voor de 64 plekken. Alleen Build.java.
+
 ## 2027-01-01, versie 0.15.65.194
 
 - Gather.obtainTrips telde alle ritten van de hele opdracht en stopte na 12 (deepslate bricks en polished deepslate overgeslagen). Gather.goedeReis: vanaf 96 stuks telt een rit niet mee.

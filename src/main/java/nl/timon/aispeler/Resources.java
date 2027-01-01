@@ -512,7 +512,8 @@ final class Resources {
         // Hooguit eens per seconde verzamelen: dit wordt per zoekbeurt duizenden keren gevraagd.
         if (now - spotsAt > 1000 || !dim.equals(spotsDim) || m != spotsOf) {
             var out = new ArrayList<BlockPos>();
-            for (var ch : m.chests()) if (ch.dim().equals(dim)) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
+            var own = OwnChests.plekken(dim);
+            for (var ch : m.chests()) if (ch.dim().equals(dim) && !OwnChests.eigen(own, ch.x(), ch.y(), ch.z())) out.add(new BlockPos(ch.x(), ch.y(), ch.z()));
             for (var q : m.labelledSpots(dim)) out.add(new BlockPos(q[0], q[1], q[2]));
             for (var p : m.places().entrySet()) if (baseName(p.getKey()) && p.getValue().dim().equals(dim)) out.add(new BlockPos(p.getValue().x(), p.getValue().y(), p.getValue().z()));
             spots = out; spotsAt = now; spotsDim = dim; spotsOf = m;
@@ -1276,7 +1277,7 @@ final class Resources {
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
         /** Veel steen: een gang van 3 breed in plaats van losse plekken (zie Galerij). Lukt dat hier niet, dan zoals altijd. */
-        private Galerij gang; private int gangFails, gangGot, gangT; private BlockPos gangBij;
+        private int steenT, steenGot; private Galerij gang; private int gangFails, gangGot, gangT; private BlockPos gangBij;
         private void gangWeg(Minecraft c, Hands h, String why) { Log.d("GALERIJ", "gestopt na " + gang.gangen + " gangen: " + why); gang = null; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); }
         private Skills.Task craft; private long craftWait;
         public String doing() { return craft == null && gang != null ? gang.doing() : craft != null ? craft.doing() : steps != null ? steps.doing() : route != null ? "route zoeken" : mine == null ? "plek zoeken" : mine.doing(); }
@@ -1414,6 +1415,9 @@ final class Resources {
             if (gang == null && gangFails < 6 && (gangBij == null || gangBij.distSqr(c.player.blockPosition()) > 24 * 24) && area == null && !wet && (mine == null || mine.empty()) && Galerij.loont(block, goal * per(item) - got)) {
                 gang = new Galerij(this::is, q -> nearBase(q) || built(c.level, q) || avoid(q)); gangT = 0; gangGot = got;
             }
+            // Steen zonder goede gang en anderhalve minuut niets erbij: deze plek is op, dan zoekt Seek een nieuwe (1-1: een half uur naar blokken waar hij niet bij kon).
+            if (got > steenGot || got < steenGot - 8) { steenGot = got; steenT = 0; }
+            if (gang == null && gangFails > 0 && area == null && Galerij.loont(block, goal * per(item) - got) && ++steenT > 20 * 90) { steenT = 0; Skills.Mine.release(c, h); Skills.Walk.stop(c, h); return Skills.Status.fail("Geen vrijliggend " + block.replace("minecraft:", "") + " gevonden waar ik bij kan. " + got + " gehaald."); }
             if (gang != null) {
                 // Alleen tikken dat ik echt hak: na het wegleggen (30-12: 9 minuten weg) leek het anders meteen "te weinig erbij in 60 s".
                 if (gang.hakt()) gangT++; if (got < gangGot) gangGot = got;

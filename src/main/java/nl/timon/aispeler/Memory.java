@@ -259,6 +259,7 @@ final class Memory {
 
     // --- plekken ---
     void remember(String name, String dim, int x, int y, int z, long now) {
+        if (name.endsWith(" vindplaats")) { vindplaats(name, new Place(dim, x, y, z, now)); return; } // telt niet mee voor de 64
         if (!data.plekken.containsKey(name) && data.plekken.size() >= MAX_PLACES) throw new IllegalArgumentException("Maximaal " + MAX_PLACES + " plekken. Vergeet er eerst een.");
         data.plekken.put(name, new Place(dim, x, y, z, now));
         dirty = true;
@@ -675,6 +676,7 @@ final class Memory {
             if (d != null && d.versie == 1) {
                 if (d.plekken != null) m.data.plekken.putAll(d.plekken);
                 if (d.vindplaatsen != null) m.data.vindplaatsen.putAll(d.vindplaatsen);
+                m.data.plekken.entrySet().removeIf(e -> { if (!e.getKey().endsWith(" vindplaats")) return false; m.data.vindplaatsen.putIfAbsent(e.getKey(), e.getValue()); return true; });
                 if (d.kisten != null) m.data.kisten.putAll(d.kisten);
                 if (d.labels != null) m.data.labels.putAll(d.labels);
                 if (d.shulkerLabels != null) m.data.shulkerLabels.putAll(d.shulkerLabels);
