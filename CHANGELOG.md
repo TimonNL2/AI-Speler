@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.191
+
+- Een witch binnen 10 blokken slaat hij meteen dood, ook met weinig levens, in plaats van ernaast te gaan eten.
+- Na doodgaan haalt hij zijn spullen op en gaat daarna vanzelf verder met zijn opdracht. Gaat hij drie keer dood in een half uur, dan stopt hij met de opdracht.
+- Shulker shells en chests blijven in de tas zolang hij er een shulker box van maakt.
+- Een lijst stopt pas na vier mislukte shulker boxes op rij, niet meer na vier over alle dagen samen.
+
 ## 0.15.65.190
 
 - Hij slaat nooit meer op een iron golem die toevallig voor hem staat (hij werd er bij het opruimen door doodgeslagen).

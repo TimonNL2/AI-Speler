@@ -3779,6 +3779,17 @@ final class Skills {
     }
     /** Moet ik weg in plaats van vechten? Weinig levens, of een creeper die gaat ontploffen. */
     static boolean mustFlee(float hp, int near, boolean creeper) { return creeper || near > 0 && hp <= 12 || near >= 4 && hp <= 16 || hp <= 6; }
+    /** Een witch gooit tot 10 blokken ver en maakt mij ook op de vlucht dood (1-1: van 19 naar 0 terwijl hij ernaast at). Met een paar klappen is ze dood,
+     * dus altijd erop af zolang ik een wapen heb en haar zie. De dichtstbijzijnde, of null. */
+    static LivingEntity witch(Minecraft c, double r) {
+        if (weapon(c) < 0) return null; var p = c.player; LivingEntity best = null;
+        // Hoog in de lucht onderweg: gewoon doorvliegen, niet naar beneden vallen.
+        boolean grond = p.onGround(); for (int i = 1; i <= 3 && !grond; i++) { var q = p.blockPosition().below(i); grond = !c.level.getBlockState(q).getCollisionShape(c.level, q).isEmpty(); }
+        if (!grond) return null;
+        for (var w : c.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Witch.class, p.getBoundingBox().inflate(r), e -> e.isAlive() && !e.hasCustomName() && e.distanceTo(p) <= r && p.hasLineOfSight(e) && System.currentTimeMillis() > Defend.heksWeg))
+            if (best == null || w.distanceToSqr(p) < best.distanceToSqr(p)) best = w;
+        return best;
+    }
     static boolean openUp(Minecraft c) { return Fly.canFly(c) && c.level.canSeeSky(c.player.blockPosition().above()) && Unstuck.headroom(c, c.player.blockPosition()) >= 6; }
     /** Weg van de mobs: recht omhoog buiten bereik, daar eten en wachten tot ik weer genoeg levens heb. Kan dat niet (onder de
      * grond), dan blijf ik staan en eet ik, en vecht ik zodra er iets dichtbij komt. */
@@ -3850,7 +3861,9 @@ final class Skills {
     /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
      * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
     static final class Defend implements Task {
-        private int ticks, calm, far, switched = -1;
+        private int ticks, calm, far, switched = -1, heksT; private Walk naar; private BlockPos naarPlek;
+        /** Tot dan geen witch meer achterna: ik kwam er 15 s niet bij, dus dan is vluchten beter. */
+        static volatile long heksWeg;
         /** Wanneer het laatste gevecht klaar was. */
         static volatile long ended;
         /** Net gestopt omdat ik er niet bij kon (een skeleton op afstand): even gewoon doorwerken. */
@@ -3864,13 +3877,25 @@ final class Skills {
             var p = c.player;
             if (++ticks > 20 * 90) { h.hold(c, Hands.Key.AANVAL, false); tired = System.currentTimeMillis() + 30_000; Log.d("VEILIG", "na 90 s vechten komen er nog steeds mobs: ik ga door met mijn werk"); return Status.done(""); }
             // Weinig levens: niet doorvechten, dan kan vluchten en eten weer (27-12: van 16 naar 2,7 tussen vier guardians).
-            if (p.getHealth() < 10) { h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
+            var heks = witch(c, 14);
+            if (heks == null && p.getHealth() < 10) { if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.AANVAL, false); h.hold(c, Hands.Key.VOORUIT, false); Log.d("VEILIG", "nog " + (int) p.getHealth() + " levens: stoppen met vechten"); return Status.fail("Te weinig levens om door te vechten."); }
             LivingEntity best = null; double bd = 1e9;
             for (var e : threats(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
-            if (best == null) { h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
+            if (heks != null) { best = heks; bd = heks.distanceToSqr(p.getEyePosition()); }
+            if (best == null) { if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
             calm = 0;
             int w = weapon(c);
             if (w >= 0 && p.getInventory().getSelectedSlot() != w && (w != switched || ticks % 10 == 0)) { h.hold(c, Hands.Key.GEBRUIK, false); h.hotbar(c, w); switched = w; return Status.BUSY; } // opnieuw als het wapen niet in de hand kwam (gezien: hij vocht met een porkchop)
+            // Naar de witch toe lopen, ook om een hoek of een trapje op.
+            if (heks != null && bd > 3.2 * 3.2) {
+                if (++heksT > 20 * 15) { heksWeg = System.currentTimeMillis() + 20_000; naar = null; Walk.stop(c, h); Log.d("VEILIG", "ik kom niet bij de witch"); return Status.done(""); }
+                if (Fly.flying(c)) Fly.stop(c, h);
+                var q = heks.blockPosition();
+                if (naar == null || naarPlek.distSqr(q) > 4) { if (naar == null) Log.d("VEILIG", "op de witch af (" + (int) Math.sqrt(bd) + " blokken, " + (int) p.getHealth() + " levens)"); naar = new Walk(q, 1.5, "de witch"); naar.quick = true; naarPlek = q; }
+                if (naar.tick(c, h).state() != State.BEZIG) naar = null;
+                return Status.BUSY;
+            }
+            if (naar != null) { naar = null; Walk.stop(c, h); }
             look(c, best.getBoundingBox().getCenter(), 4);
             // Heb ik hem in het vizier, dan is hij binnen bereik: meteen slaan. Een creeper gaat binnen 3 blokken sissen, dus niet wachten tot hij
             // tegen mij aan staat; elke klap duwt hem weer weg.

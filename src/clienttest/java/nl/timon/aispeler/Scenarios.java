@@ -37,6 +37,7 @@ final class Scenarios {
         if (only.contains("linkerhand")) leftHandFood(ctx, sp);
         if (only.contains("opknappen")) fixPick(ctx, sp);
         if (only.contains("nieuwepick")) newPick(ctx, sp);
+        if (only.contains("heks")) witch(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
@@ -110,6 +111,27 @@ final class Scenarios {
         say(ctx, "@ai ga naar " + (X - 20) + " -60 -20"); int t = 0; String nu = "";
         for (; t < 20 * 60; t += 10) { ctx.waitTicks(10); nu = ctx.computeOnClient(c -> { for (var s : c.player.getInventory().getNonEquipmentItems()) if (Skills.silk(s)) return s.getDamageValue() + " " + s.getEnchantments().size() + " " + Skills.count(c, Skills.item("minecraft:diamond")) + " " + Owned.ownTool(s) + " " + (c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 19.5, -60, -19.5)) < 3); return "weg"; }); if (nu.startsWith("0 ") && nu.endsWith("true true")) break; }
         ctx.takeScreenshot("opknappen"); check(nu.equals("0 3 5 true true"), "silk touch pickaxe heel gemaakt en weer verder (slijtage, enchants, diamonds over, van hem, aangekomen): " + nu + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 1-1: een witch in een grot maakte hem dood terwijl hij ernaast at, en daarna was zijn opdracht weg. */
+    static void witch(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8200; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me); cmd(sp, "gamemode survival " + me);
+        for (int vol = 0; vol < 2; vol++) {
+            cmd(sp, "fill " + (X - 9) + " -60 -9 " + (X + 9) + " -54 9 stone"); cmd(sp, "fill " + (X - 8) + " -60 -8 " + (X + 8) + " -57 8 air"); cmd(sp, "fill " + (X - 9) + " -60 -1 " + (X - 9) + " -58 1 air"); cmd(sp, "fill " + (X + 4) + " -60 -8 " + (X + 8) + " -60 8 stone");
+            cmd(sp, "clear " + me); for (var a : new String[][] { { "head", "helmet" }, { "chest", "chestplate" }, { "legs", "leggings" }, { "feet", "boots" } }) cmd(sp, "item replace entity " + me + " armor." + a[0] + " with diamond_" + a[1]);
+            cmd(sp, "give " + me + " diamond_pickaxe"); cmd(sp, "give " + me + " diamond_sword"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "difficulty hard"); tp(ctx, sp, X - 5.5, -60, .5); cmd(sp, "effect give " + me + " instant_health 1 5"); ctx.waitTicks(30);
+            if (vol == 1) cmd(sp, "damage " + me + " 11 generic"); // al gewond: toch vechten, niet ernaast eten
+            say(ctx, "@ai ga naar " + (X - 30) + " -60 20"); cmd(sp, "summon witch " + (X + 2) + " -60 3 {PersistenceRequired:1b}"); if (vol == 0) cmd(sp, "summon witch " + (X + 5) + " -59 -4 {PersistenceRequired:1b}");
+            float laagst = 20; int t = 0, n = 9; boolean dood = false;
+            for (; t < 20 * 60 && !dood; t += 5) { ctx.waitTicks(5); float hp = ctx.computeOnClient(c -> c.player.getHealth()); laagst = Math.min(laagst, hp); dood = hp <= 0;
+                n = ctx.computeOnClient(c -> c.level.getEntitiesOfClass(net.minecraft.world.entity.monster.Witch.class, c.player.getBoundingBox().inflate(60), e -> e.isAlive()).size());
+                if (ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 29.5, -60, 20.5)) < 3)) break; }
+            check(!dood && t < 20 * 60, "witch overleefd" + (vol == 1 ? " met weinig levens" : "") + ": laagste hp " + laagst + ", nog " + n + " witches, aangekomen na " + t / 20 + " s"); say(ctx, "@ai stop"); cmd(sp, "kill @e[type=witch]"); ctx.waitTicks(40);
+        }
+        // Dood midden in een opdracht: spullen halen en daarna vanzelf verder.
+        clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "difficulty peaceful"); cmd(sp, "spawnpoint " + me + " " + X + " -60 30"); tp(ctx, sp, X - 30.5, -60, -20.5); ctx.waitTicks(30);
+        say(ctx, "@ai ga naar " + (X + 35) + " -60 -35"); ctx.waitTicks(20); cmd(sp, "kill " + me);
+        boolean ok = true; try { ctx.waitFor(c -> c.player != null && c.player.isAlive() && inHand(c) >= 6 && c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X + 35.5, -60, -34.5)) < 3, 20 * 90); } catch (AssertionError e) { ok = false; }
+        check(ok, "na doodgaan vanzelf verder: " + ctx.computeOnClient(Scenarios::inHand) + " soorten, plek " + ctx.computeOnClient(c -> c.player.blockPosition().toShortString())); say(ctx, "@ai stop"); ctx.waitTicks(40);
     }
     /** De oude silk touch pickaxe kan niet meer op het anvil: midden in zijn werk zelf een nieuwe maken, zonder mending. */
     static void newPick(ClientGameTestContext ctx, TestServerContext sp) {

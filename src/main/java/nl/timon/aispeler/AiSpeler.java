@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.190";
+    static final String VERSION = "0.15.65.191";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -324,7 +324,7 @@ public final class AiSpeler implements ClientModInitializer {
         recordWanted = cfg.opnameStandaardAan;
         litematica = FabricLoader.getInstance().isModLoaded("litematica");
         minihud = FabricLoader.getInstance().isModLoaded("minihud");
-        brain = new Brain(this::tell);
+        brain = new Brain(this::tell); brain.eerst = x -> begin(Minecraft.getInstance(), x);
         brain.coachFile = dataDir.resolve("meekijken.json"); brain.coach.load(brain.coachFile);
         brain.adviser = q -> planner.once(cfg, Coach.SYSTEM, q);
         brain.describe = () -> situation(Minecraft.getInstance());

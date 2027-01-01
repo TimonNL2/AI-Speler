@@ -2,8 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2027-01-01, na .190 (nog geen versie; gaat mee in de volgende)
+## 2027-01-01, versie 0.15.65.191
 
+- Dood door een witch in een grot (1-1 05:55). Skills.witch plus Defend: erop af lopen en slaan, gaat voor vluchten, eten en herstellen; na 15 s niet bereikt 20 s vluchten. Hoog in de lucht niet.
+- Na de dood: Brain.eerst zet de opdracht via de wachtrij opzij en haalt eerst de spullen. De opdracht stopt ook niet meer in de tikken voor het doodsscherm.
+- Getest: Build.java en clienttests heks (3 controles), spullen en phantoms. Nog te zien in het spel: een Gather-lijst die na doodgaan verdergaat.
 - Stone farm b stopte 31-12 13:43 met "geen nieuwe shulkerbox": shells gepakt, tas vol, shells weggelegd. Gather.voorShulker houdt shells en chests in de tas zolang hij een shulker box maakt; alleen mislukte pogingen op rij tellen nog (eerst stopte de hele lijst na 4 over alle dagen). Alleen Build.java; in het spel nog te zien.
 
 ## 2027-01-01, versie 0.15.65.190

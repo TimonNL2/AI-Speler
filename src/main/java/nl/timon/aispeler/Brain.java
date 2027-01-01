@@ -655,7 +655,8 @@ public final class Brain {
             var near = Skills.threats(c, 10);
             boolean hiss = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
             Skills.Task next = null; String why = "";
-            if (!flee && !p.isUnderWater() && Skills.Flee.again(false) && Schuil.moet(c)) { next = new Skills.Flee(); why = "schuilen voor phantoms"; }
+            if (Skills.witch(c, 10) != null && !hiss && !p.isUnderWater()) { if (!(guardTask instanceof Skills.Defend)) { next = new Skills.Defend(); why = "een witch"; } }
+            else if (!flee && !p.isUnderWater() && Skills.Flee.again(false) && Schuil.moet(c)) { next = new Skills.Flee(); why = "schuilen voor phantoms"; }
             else if (!flee && (!lure || ((Creepers.Away) guardTask).fighting()) && Skills.Flee.again(hiss) && !p.isUnderWater() && Skills.mustFlee(p.getHealth(), near.size(), hiss)
                 && (hiss || !near.isEmpty() || p.getHealth() > 6 || Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20) // zonder mobs en eten helpt vluchten niet (30-12: elke 35 s opnieuw)
                 && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0 && p.getFoodData().getFoodLevel() < 20)) { next = new Skills.Flee(); why = "weg van de mobs"; } // < 8: ook binnen (27-12: 2,7 levens tussen de guardians van de xp farm)
@@ -684,7 +685,9 @@ public final class Brain {
     void tick(Minecraft c, Memory m, String dimension) { step(c, m, dimension); if (plan != null && !paused && !waitingHelp || guardTask != null || moving()) { safeMove(c); lavaFloor(c); } }
     /** Dood: zelf op Respawn klikken (met de muis in het scherm) en daarna eerst mijn spullen ophalen (27-12: verdronken, daarna
      * "de speler is er niet meer" en niemand die op Respawn klikte). */
-    private long deadT; private BlockPos deadAt; private String deadDim;
+    private long deadT; private BlockPos deadAt; private String deadDim; private final ArrayList<Long> doden = new ArrayList<>();
+    /** Dit plan eerst, en wat nu loopt daarna verder (de wachtrij van de mod). */
+    java.util.function.Consumer<Plan> eerst;
     private boolean respawn(Minecraft c) {
         var p = c.player;
         if (!mag) return false; // alleen op toegestane servers
@@ -694,7 +697,12 @@ public final class Brain {
                 if (d.equals(dim)) {
                     Log.d("DOOD", "terug naar mijn spullen bij " + at.toShortString());
                     say.accept("Ik ben weer terug. Eerst haal ik mijn spullen op bij " + at.toShortString() + ".");
-                    start(new Plan(List.of(new Plan.Terughalen(new Plan.Pos(at.getX(), at.getY(), at.getZ()))), "", null), memory);
+                    var halen = new Plan(List.of(new Plan.Terughalen(new Plan.Pos(at.getX(), at.getY(), at.getZ()))), "", null);
+                    // De opdracht gaat even opzij en komt daarna terug (1-1: na een witch stond hij stil). Gaat het drie keer in een half uur mis, dan niet.
+                    long nu = System.currentTimeMillis(); doden.add(nu); doden.removeIf(x -> nu - x > 30 * 60_000);
+                    boolean alBezig = plan != null && step < plan.steps().size() && plan.steps().get(step) instanceof Plan.Terughalen;
+                    if (plan != null && !alBezig && eerst != null && doden.size() < 3) { paused = false; eerst.accept(halen); }
+                    else { if (plan != null && !alBezig) say.accept("Ik ging nu " + doden.size() + " keer dood in een half uur. Ik stop met de opdracht en haal alleen mijn spullen op."); start(halen, memory); }
                 }
             }
             // Ingelogd met een lege tas vlak bij mijn doodsplek (27-12: spel dicht en weer open, de spullen liggen er nog): meteen ophalen.
@@ -720,7 +728,7 @@ public final class Brain {
         }
         return true;
     }
-    private long lastRespawnClick; private boolean lootChecked;
+    private long lastRespawnClick; private boolean lootChecked; private int doodTicks, heksNo;
     private void step(Minecraft c, Memory m, String dimension) {
         memory = m; if (!dimension.equals(dim)) dimChanged(c, dimension); dim = dimension;
         if (c.player != null) lastAt = c.player.blockPosition();
@@ -819,10 +827,18 @@ public final class Brain {
         var p = c.player;
         // Een titelscherm bovenop een wereld waar ik gewoon in zit (gezien na een popup van een mod: 65 s stil): weg ermee.
         if (p != null && c.gui.screen() instanceof net.minecraft.client.gui.screens.TitleScreen) { c.gui.setScreen(null); return; }
+        if (mag && p != null && !p.isAlive() && ++doodTicks < 20 * 30) { hands.releaseAll(c); return; } // het doodsscherm komt zo; de opdracht blijft bewaard
+        if (p != null && p.isAlive()) doodTicks = 0;
         if (p == null || !p.isAlive()) { stop("Ik ben gestopt: de speler is er niet meer."); return; }
         // Veiligheid eerst.
         // Weinig levens of een creeper: weg van de mobs, eten en daarna verder. Alleen stoppen als dat net niet hielp.
         boolean fleeing = extra.peek() instanceof Skills.Flee;
+        // Een witch: meteen doodslaan, ook tijdens het vluchten, eten of herstellen. Ernaast blijven staan is dodelijk.
+        if (!(extra.peek() instanceof Skills.Defend) && !(extra.peek() instanceof Creepers.Away) && p.isAlive() && !p.isInLava() && !p.isUnderWater() && ++heksNo % 5 == 0 && Skills.witch(c, 10) != null && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
+            Log.d("VEILIG", "een witch: eerst doodslaan (" + (int) p.getHealth() + " levens)"); hands.releaseAll(c); shut(c);
+            if (fleeing) { extra.pop(); fleeing = false; }
+            extra.push(new Skills.Defend());
+        }
         if (p.hurtTime > 0 && gevaarNo++ % 5 == 0 && dim.endsWith("the_nether")) for (var mob : Skills.threats(c, 16)) Gevaar.meld(dim, mob.getBlockX(), mob.getBlockY(), mob.getBlockZ());
         // Een creeper bij iets gebouwds: niet afwachten maar hem er weglokken (25-12: de helft van je smelter opgeblazen). Ook als ik daar
         // hang te wachten, met een kist open of al aan het vechten ben.
@@ -840,18 +856,20 @@ public final class Brain {
         }
         if ((!luring || extra.peek() instanceof Creepers.Away aw && aw.fighting()) && !fleeing && !p.isInLava() && (!p.isOnFire() || onlyBurning(c)) && !p.isUnderWater() && (c.gui.screen() == null || c.gui.screen() instanceof AbstractContainerScreen<?>)) {
             var near = Skills.threats(c, 10); boolean creeper = near.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0 && e.distanceTo(p) < 5);
-            if (Skills.Flee.again(creeper) && Schuil.moet(c) || Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (creeper || !near.isEmpty() || p.getHealth() > 6) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
+            boolean heks = !creeper && Skills.witch(c, 12) != null;
+            if (!heks && Skills.Flee.again(creeper) && Schuil.moet(c) || !heks && Skills.Flee.again(creeper) && Skills.mustFlee(p.getHealth(), near.size(), creeper) && (creeper || !near.isEmpty() || p.getHealth() > 6) && (Skills.openUp(c) || p.getHealth() < 8 || near.isEmpty() && Skills.count(c, Skills::food) > 0)) {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
         // Weinig levens: niet de opdracht afbreken en blijven hangen (30-12: 1,6 levens boven de lava in de nether, zonder eten), maar naar huis en eten.
         var top = extra.peek();
-        if (!fleeing && !(top instanceof Herstel) && !(top instanceof DigOut) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty()) && rescues < 3) {
+        boolean vecht = top instanceof Skills.Defend && Skills.witch(c, 14) != null;
+        if (!fleeing && !vecht && !(top instanceof Herstel) && !(top instanceof DigOut) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty()) && rescues < 3) {
             if (System.currentTimeMillis() - rescueAt > 20 * 60_000) rescues = 0;
             rescues++; rescueAt = System.currentTimeMillis(); hands.releaseAll(c); shut(c); extra.clear();
             Log.d("VEILIG", "weinig levens (" + (int) p.getHealth() + "): eerst in veiligheid en eten, poging " + rescues); say.accept("Ik heb weinig levens. Eerst breng ik mezelf in veiligheid en eet ik."); extra.push(new Herstel()); return;
         }
-        if (!fleeing && !(top instanceof Herstel) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
+        if (!fleeing && !vecht && !(top instanceof Herstel) && p.getHealth() <= 6 && (p.getHealth() <= 2 || Skills.threats(c, 8).isEmpty())) { stop("Noodstop: weinig levens (" + (int) p.getHealth() + "). Neem het over."); return; }
 
         // Mijn eigen netherite in de tas terwijl ik diamond draag: aantrekken, zodra het even rustig is.
         if (!fleeing && !luring && extra.isEmpty() && !(task instanceof GearSet) && c.gui.screen() == null && p.onGround() && !p.isOnFire() && !p.isInLava() && !p.isInWater()
