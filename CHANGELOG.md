@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.194
+
+- Een grote hoeveelheid slaat hij niet meer over na 12 goede ritten; alleen ritten die bijna niets opleveren tellen nog mee.
+- Eten is klaar zodra hij gegeten heeft en duurt nooit langer dan 12 seconden. Eerst kon hij er tien minuten in blijven hangen.
+
 ## 0.15.65.193
 
 - Is een plek voor stone, deepslate, andesite of ander steen leeg gehakt, dan graaft hij zelf 44 blokken verder (in vier richtingen) en onthoudt de nieuwe plek, in plaats van de soort over te slaan.

@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-01, versie 0.15.65.194
+
+- Gather.obtainTrips telde alle ritten van de hele opdracht en stopte na 12 (deepslate bricks en polished deepslate overgeslagen). Gather.goedeReis: vanaf 96 stuks telt een rit niet mee.
+- Skills.Eat: eerst kijken of er gegeten is, en een harde grens van 240 tikken over alle takken heen.
+- Getest: Build.java en clienttests linkerhand en phantoms (eten). Het niet meer overslaan moet in het spel blijken.
+
 ## 2027-01-01, versie 0.15.65.193
 
 - Deepslate bricks werd overgeslagen: onthouden plek leeg, 10 keer verkennen, klaar. Resources.Seek graaft nu met TunnelTo 44 blokken verder (Seek.verderop, hooguit 4 kanten, niet bij een base) en vervangt de vindplaats.

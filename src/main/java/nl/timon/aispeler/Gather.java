@@ -309,6 +309,8 @@ final class Gather implements Skills.Task {
         }
         return ingredients.contains(id);
     }
+    /** Een reis die echt wat opleverde telt niet mee voor de grens van 12 (1-1: polished deepslate na 12 goede ritten overgeslagen, met nog 42.375 te gaan). */
+    static boolean goedeReis(int erbij) { return erbij >= 96; }
     boolean skipped(String id) { return skip.contains(id); }
     boolean wants(String id) { for (var e : items) if (e.getKey().equals(id)) return true; return false; }
     /** Alle shulkers/kisten die ik voor deze opdracht neerzette (ook als ze daarna weggelegd zijn). */
@@ -653,7 +655,8 @@ final class Gather implements Skills.Task {
                 for (var e : obtainCounts.entrySet()) if (inv.getOrDefault(e.getKey(), 0) > e.getValue()) { gained = true; obtainTries.remove(e.getKey()); }
                 // Niet stapelbaar (buckets): 481 stuks vraagt tientallen reizen, die tellen niet mee voor de grens.
                 boolean single = batchItem == null && idx < items.size() && stackSize(items.get(idx).getKey()) == 1 && inv.getOrDefault(items.get(idx).getKey(), 0) > obtainCounts.getOrDefault(items.get(idx).getKey(), 0);
-                if (single) obtainTries.clear();
+                int meer = invTotal(c) - obtainBefore; for (var e : obtainCounts.entrySet()) meer = Math.max(meer, inv.getOrDefault(e.getKey(), 0) - e.getValue());
+                if (single || goedeReis(meer)) obtainTries.clear();
                 else if ((invTotal(c) > obtainBefore + 8 || gained) && ++obtainTrips < 12) obtainTries.clear();
                 obtainBefore = -1; obtainCounts.clear();
             }

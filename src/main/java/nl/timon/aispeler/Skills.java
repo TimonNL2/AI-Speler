@@ -1898,7 +1898,7 @@ final class Skills {
 
     // ------------------------------------------------------------------ eten
     static final class Eat implements Task {
-        private int ticks, startFood = -1, dodge, aimT; private ToHotbar fetch; private Vec3 aim;
+        private int ticks, startFood = -1, dodge, aimT, alle; private ToHotbar fetch; private Vec3 aim;
         /** Wanneer eten het laatst mislukte: dan even niet opnieuw (behalve bij echte honger). */
         static volatile long failT;
         public String titel() { return "Eten"; }
@@ -1917,7 +1917,9 @@ final class Skills {
         static boolean stil(ItemStack st) { return st.isEmpty() || BuiltInRegistries.ITEM.getKey(st.getItem()).getPath().matches(".*_(pickaxe|sword)"); }
         private Status eet(Minecraft c, Hands h) {
             var p = c.player;
-            if (startFood < 0) startFood = p.getFoodData().getFoodLevel();
+            int nu = p.getFoodData().getFoodLevel(); if (startFood < 0) startFood = nu;
+            // Gegeten is klaar, ook als ik intussen naar een crafting table kijk; en nooit langer dan 12 s (1-1: tien minuten wegkijken met een volle maag).
+            if (nu > startFood || nu >= 20 || ++alle > 240) { h.hold(c, Hands.Key.GEBRUIK, false); return nu > startFood || nu >= 20 ? Status.done("Gegeten.") : Status.fail("Eten lukte niet."); }
             if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == State.BEZIG) return s; fetch = null; if (s.state() == State.MISLUKT) return s; }
             boolean links = food(p.getOffhandItem()) && stil(p.getMainHandItem()) && java.util.stream.IntStream.range(0, 36).noneMatch(i -> food(p.getInventory().getItem(i)));
             if (!links && !food(p.getMainHandItem())) {

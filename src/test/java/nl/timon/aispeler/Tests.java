@@ -1603,6 +1603,7 @@ public class Tests {
           for (int i = 0; i < 70; i++) vm.vindplaats("soort" + i, new Memory.Place("minecraft:overworld", i, 0, 0, i)); vm = Memory.fromJson(vm.toJson());
           ok(vm.places().size() == Memory.MAX_PLACES && vm.vindplaats("soort69") != null && vm.vindplaats("soort0") == null, "een volle plekkenlijst houdt geen vindplaats tegen");
           ok(Memory.fromJson("{}").vindplaats("stone") == null, "oud geheugen zonder vindplaatsen"); }
+        ok(Gather.goedeReis(704) && !Gather.goedeReis(12), "goede ritten tellen niet voor de grens");
         ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
