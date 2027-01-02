@@ -48,6 +48,7 @@ final class Scenarios {
         if (only.contains("concrete")) concrete(ctx, sp);
         if (only.contains("concreteveel")) concreteSeries(ctx, sp);
         if (only.contains("grasje")) grass(ctx, sp);
+        if (only.contains("schep")) shovel(ctx, sp);
         if (only.contains("grotuit")) caveMouth(ctx, sp);
         if (only.contains("shulkerdicht")) stuckBox(ctx, sp);
         if (only.contains("kistgrens")) chestLimit(ctx, sp);
@@ -74,15 +75,15 @@ final class Scenarios {
         int n = eigen.getAsInt(); ctx.takeScreenshot("kistenvloed1"); check(vrij == 0 && n >= 1 && n <= OwnChests.DAG, "drie keer een volle tas: " + n + " chests bijgezet (vrij was " + vrij + ")");
         // Opruimen: twee chests van timon (een met spullen), een van mij met een label, en een van mij met inhoud.
         cmd(sp, "clear " + me + " iron_shovel"); cmd(sp, "kill @e[type=item]"); if (Boolean.getBoolean("aispeler.kort")) return; var op1 = chests(sp, X - 26, -60, 20, List.of()); var op2 = chests(sp, X - 32, -60, 20, List.of()); var jouw = chests(sp, X - 20, -60, 20, List.of("diamond 5")); var leeg = chests(sp, X - 14, -60, 20, List.of());
-        var vol = chests(sp, X + 14, -60, 20, List.of("cobblestone 64", "oak_log 32")); var lijst = chests(sp, X + 20, -60, 20, List.of("stone 64"));
-        for (var q : List.of(jouw, leeg, vol, lijst)) know(ctx, sp, q);
-        ctx.runOnClient(c -> { for (var q : List.of(vol.getFirst(), lijst.getFirst())) OwnChests.add(q, OW, OwnChests.VOL); }); label(lijst.getFirst(), "farm");
+        var vol = chests(sp, X + 14, -60, 20, List.of("cobblestone 64", "oak_log 32")); var los = chests(sp, X + 8, -60, 26, List.of()); var lijst = chests(sp, X + 20, -60, 20, List.of("stone 64"));
+        for (var q : List.of(jouw, leeg, vol, los, lijst)) know(ctx, sp, q);
+        ctx.runOnClient(c -> { for (var q : List.of(vol.getFirst(), lijst.getFirst())) OwnChests.add(q, OW, OwnChests.VOL); OwnChests.add(jouw.getFirst(), OW, OwnChests.LEEG); OwnChests.add(los.getFirst(), OW, OwnChests.LEEG); }); label(lijst.getFirst(), "farm");
         tp(ctx, sp, X + .5, -60, 8.5); ctx.waitTicks(40); say(ctx, "@ai ruim je kisten op");
-        int t = 0; for (; t < 20 * 150 && eigen.getAsInt() > 1; t += 20) ctx.waitTicks(20);
+        int t = 0; for (; t < 20 * 150 && eigen.getAsInt() > 2; t += 20) ctx.waitTicks(20);
         ctx.waitTicks(20 * 15); ctx.takeScreenshot("kistenvloed2");
         var in = inLabelled(sp, List.of(jouw.getFirst(), leeg.getFirst(), op1.getFirst(), op2.getFirst()));
-        boolean blijft = ctx.computeOnClient(c -> OwnChests.chest(c, jouw.getFirst()) && OwnChests.chest(c, leeg.getFirst()) && OwnChests.chest(c, lijst.getFirst()) && !OwnChests.chest(c, vol.getFirst()));
-        check(eigen.getAsInt() == 1 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
+        boolean blijft = ctx.computeOnClient(c -> OwnChests.chest(c, jouw.getFirst()) && OwnChests.chest(c, leeg.getFirst()) && OwnChests.chest(c, lijst.getFirst()) && !OwnChests.chest(c, vol.getFirst()) && !OwnChests.chest(c, los.getFirst()));
+        check(eigen.getAsInt() == 2 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
             "alleen eigen chests weg, inhoud bewaard: nog " + eigen.getAsInt() + " op de lijst, anderen blijven " + blijft + ", inhoud " + in + " in " + t / 20 + " s");
         say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
@@ -539,6 +540,20 @@ final class Scenarios {
         cmd(sp, "give " + me + " diamond_shovel[enchantments={silk_touch:1}]"); cmd(sp, "clear " + me + " netherite_shovel"); ctx.waitTicks(10);
         check(ctx.computeOnClient(c -> Skills.bestTool(c, net.minecraft.world.level.block.Blocks.CLAY.defaultBlockState())) < 0, "clay niet met silk touch");
         String tool = ctx.computeOnClient(c -> { int i = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); return i < 0 ? "hand" : Workbench.id(c.player.getInventory().getItem(i)); }); check(tool.equals("minecraft:diamond_pickaxe"), "stone met de silk touch pickaxe: " + tool);
+    }
+    /** Clay met een water bucket in de hand en geen shovel (2-1): hij maakt er eerst een en hakt daarmee. */
+    static void shovel(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 4700; String me = player(ctx); area(ctx, sp, X, 0, 48); cmd(sp, "clear " + me);
+        cmd(sp, "fill " + (X + 24) + " -61 -6 " + (X + 35) + " -61 5 clay");
+        tp(ctx, sp, X + .5, -60, .5);
+        for (var i : List.of("water_bucket", "iron_ingot 4", "stick 16", "crafting_table", "cooked_beef 16")) cmd(sp, "give " + me + " " + i);
+        ctx.waitTicks(40); say(ctx, "@ai verzamel 400 clay_ball"); int t = 0, n = 0, bucket = 0, schep = 0;
+        for (; t < 20 * 150 && n < 400; t += 5) {
+            ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:clay_ball")));
+            String hand = ctx.computeOnClient(c -> c.options.keyAttack.isDown() && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && World.id(c.level.getBlockState(b.getBlockPos())).equals("minecraft:clay") ? Workbench.id(c.player.getMainHandItem()) : "");
+            if (hand.endsWith("bucket")) bucket++; if (hand.endsWith("_shovel")) schep++;
+        }
+        ctx.takeScreenshot("schep"); check(n >= 400 && bucket == 0 && schep > 0, "clay met een shovel: " + n + "/400 in " + t / 20 + " s, met shovel " + schep + "x, met bucket " + bucket + "x"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */
     static void farAway(ClientGameTestContext ctx, TestServerContext sp) {

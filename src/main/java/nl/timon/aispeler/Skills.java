@@ -118,6 +118,13 @@ final class Skills {
     /** Kiest het beste gereedschap. Staat het in de hotbar, dan drukt hij de cijfertoets. Zo niet, dan geeft hij de
      * inventarisplek terug zodat {@link ToHotbar} het eerst naar de hotbar haalt. Sloopt geen bijna kapot gereedschap. */
     static boolean stukjes(String id) { return id.matches("minecraft:(clay|glowstone|snow_block)"); }
+    /** Hotbarplek om zonder gereedschap te hakken: de huidige als die al goed is, anders een lege, anders een met gewone blokken. -1 = geen. */
+    static int handSlot(Minecraft c) {
+        var inv = c.player.getInventory(); int cur = inv.getSelectedSlot(), blok = -1, leeg = -1;
+        for (int i = 8; i >= 0; i--) { var s = inv.getItem(i); if (s.isEmpty()) leeg = i; else if (s.getItem() instanceof net.minecraft.world.item.BlockItem) blok = i; }
+        var s = inv.getItem(cur);
+        return s.isEmpty() || leeg < 0 && s.getItem() instanceof net.minecraft.world.item.BlockItem ? cur : leeg >= 0 ? leeg : blok;
+    }
     static int bestTool(Minecraft c, BlockState state) { return bestTool(c, state, false); }
     /** Met nood (ik stik onder zand of gravel) mag alles, anders nooit zijn netherite. */
     static int bestTool(Minecraft c, BlockState state, boolean nood) {
@@ -690,6 +697,8 @@ final class Skills {
             if (tool < 0 && needsTool(state) && !hand) { skipped++; note("geen gereedschap voor " + World.id(state)); current = null; release(c, h); return Status.BUSY; }
             if (tool >= 9) { release(c, h); fetch = new ToHotbar(tool); return Status.BUSY; }
             if (tool >= 0 && c.player.getInventory().getSelectedSlot() != tool) { h.hotbar(c, tool); return Status.BUSY; }
+            // Met de hand: dan ook echt met een lege hand, niet met een bucket, food of een sword dat ervan slijt.
+            if (tool < 0) { int leeg = handSlot(c); if (leeg >= 0 && c.player.getInventory().getSelectedSlot() != leeg) { h.hotbar(c, leeg); return Status.BUSY; } }
             // Draaien en meteen slaan zodra het blok in het vizier zit, zoals jij: niet eerst stilstaan tot je precies mikt.
             boolean onTarget = c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK && b.getBlockPos().equals(current);
             if (!onTarget && c.hitResult instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK) {
