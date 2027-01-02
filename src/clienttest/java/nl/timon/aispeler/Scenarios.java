@@ -58,6 +58,9 @@ final class Scenarios {
         if (only.contains("bulklava")) bulkLava(ctx, sp);
         if (only.contains("helling")) digHill(ctx, sp);
         if (only.contains("groterit")) bigTrip(ctx, sp);
+        if (only.contains("portie")) portions(ctx, sp);
+        if (only.contains("heelijs")) packedIce(ctx, sp);
+        if (only.contains("smelterbij")) smeltAside(ctx, sp);
         if (only.contains("klei")) digClay(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
@@ -437,8 +440,52 @@ final class Scenarios {
             boolean nu = (double) r[0] > F - 60; if (nu && !weg) ritten++; if (nu || (double) r[0] < X + 60) weg = nu; meeste = Math.max(meeste, (int) r[1]); if (t > 400 && (boolean) r[2]) break;
         }
         ClientMods.testMaterials = null; var got = inLabelled(sp, doel); ctx.takeScreenshot("groterit");
-        check(ritten == 1 && got.getOrDefault("minecraft:clay", 0) >= 260, "grote rit: " + got + " in " + ritten + " ritten en " + t / 20 + " s, hooguit " + meeste + " clay balls bij me"); log("laatste: " + lastSaid(ctx, 6));
+        check(ritten == 1 && got.getOrDefault("minecraft:clay@shulker", 0) >= 260, "grote rit: " + got + " in " + ritten + " ritten en " + t / 20 + " s, hooguit " + meeste + " clay balls bij me"); log("laatste: " + lastSaid(ctx, 6));
         say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    private static int lijst(ClientGameTestContext ctx, String naam, String id, int n, int sec) {
+        var order = new LinkedHashMap<String, Integer>(); order.put(id, n); ClientMods.testMaterials = new ClientMods.Materials(naam, order, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam " + naam + " stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag lijstdoel"); ctx.waitTicks(60); say(ctx, "@ai ja");
+        int t = 0; for (; t < 20 * sec; t += 10) { ctx.waitTicks(10); if (t > 400 && ctx.computeOnClient(ClientTests::idle)) break; }
+        ClientMods.testMaterials = null; return t / 20;
+    }
+    private static List<BlockPos> lijstPlek(ClientGameTestContext ctx, TestServerContext sp, int X, List<String> voorraad) {
+        String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me); cmd(sp, "gamerule spawn_mobs false");
+        var all = new ArrayList<>(chests(sp, X - 12, -60, -8, voorraad)); all.addAll(chests(sp, X - 12, -60, 4, List.of("white_shulker_box", "white_shulker_box", "white_shulker_box"))); var doel = chests(sp, X + 10, -60, 8, List.of()); all.addAll(doel);
+        cmd(sp, "setblock " + X + " -60 12 crafting_table"); cmd(sp, "give " + me + " cooked_beef 64");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        know(ctx, sp, all); label(doel.getFirst(), "lijstdoel"); Memory.current.remember("base1", "minecraft:overworld", X, -60, 0, System.currentTimeMillis()); Memory.current.chooseHome("base1");
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(40); return doel;
+    }
+    /** Hoeveel gaat er per keer mee: 3.000 stone_bricks uit 47 stapels stone hoort in 2 porties te kunnen, niet in 4 of meer. */
+    static void portions(ClientGameTestContext ctx, TestServerContext sp) {
+        var doel = lijstPlek(ctx, sp, 8000, java.util.Collections.nCopies(48, "stone 64")); int s = lijst(ctx, "Portie", "minecraft:stone_bricks", 3000, 240); var got = inLabelled(sp, doel);
+        check(got.getOrDefault("minecraft:stone_bricks@shulker", 0) >= 3000, "porties: " + got + " in " + s + " s"); log("laatste: " + lastSaid(ctx, 5)); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** Terwijl de smelter 1.000 cobblestone naar smooth stone smelt (twee keer door de smelter) maakt hij vlakbij vast de stone bricks. */
+    static void smeltAside(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8800; var doel = lijstPlek(ctx, sp, X, java.util.stream.Stream.concat(java.util.Collections.nCopies(20, "cobblestone 64").stream(), java.util.Collections.nCopies(12, "deepslate_bricks 64").stream()).toList());
+        var in = chests(sp, X + 14, -60, -10, List.of()).getFirst(); var uit = chests(sp, X + 14, -60, -4, List.of()).getFirst(); cmd(sp, "setblock " + (X + 18) + " -60 -7 furnace"); cmd(sp, "setblock " + (X + 18) + " -60 -6 furnace"); know(ctx, sp, List.of(in, uit)); label(in, "smelter invoer"); label(uit, "smelter uitvoer");
+        var order = new LinkedHashMap<String, Integer>(); order.put("minecraft:smooth_stone", 1000); order.put("minecraft:deepslate_tiles", 700); ClientMods.testMaterials = new ClientMods.Materials("Smelt", order, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Smelt stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag lijstdoel"); ctx.waitTicks(60); say(ctx, "@ai ja"); int t = 0;
+        for (; t < 20 * 330; t += 10) { ctx.waitTicks(10);
+            sp.runOnServer(s -> { var l = s.overworld(); var a = (net.minecraft.world.Container) l.getBlockEntity(in); var b = (net.minecraft.world.Container) l.getBlockEntity(uit); int n = 5;
+                for (int i = 0; i < a.getContainerSize() && n > 0; i++) { var st = a.getItem(i); boolean cob = st.is(net.minecraft.world.item.Items.COBBLESTONE); if (!cob && !st.is(net.minecraft.world.item.Items.STONE)) continue;
+                    int k = Math.min(n, st.getCount()); var w = new net.minecraft.world.item.ItemStack(cob ? net.minecraft.world.item.Items.STONE : net.minecraft.world.item.Items.SMOOTH_STONE, k);
+                    for (int j = 0; j < b.getContainerSize() && !w.isEmpty(); j++) { var q = b.getItem(j); if (q.isEmpty()) { b.setItem(j, w.copy()); w.setCount(0); } else if (q.is(w.getItem()) && q.getCount() < 64) { int m = Math.min(64 - q.getCount(), w.getCount()); q.grow(m); w.shrink(m); } }
+                    int weg = k - w.getCount(); st.shrink(weg); n -= weg; a.setChanged(); b.setChanged(); } });
+            if (t > 400 && ctx.computeOnClient(ClientTests::idle)) break; }
+        ClientMods.testMaterials = null; var got = inLabelled(sp, doel);
+        check(got.getOrDefault("minecraft:smooth_stone@shulker", 0) >= 1000 && got.getOrDefault("minecraft:deepslate_tiles@shulker", 0) >= 700, "smelter met werk tussendoor: " + got + " in " + t / 20 + " s"); log("laatste: " + lastSaid(ctx, 5)); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** Packed ice dat gewoon te hakken is, hoeft niet uit 9 keer zoveel ice. */
+    static void packedIce(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8400, F = X + 120; var doel = lijstPlek(ctx, sp, X, List.of("dirt 64")); cmd(sp, "forceload add " + (F - 20) + " -20 " + (F + 20) + " 20"); ctx.waitTicks(40);
+        cmd(sp, "fill " + (F - 8) + " -62 -8 " + (F + 8) + " -60 8 packed_ice"); cmd(sp, "give " + player(ctx) + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3,silk_touch:1}]"); ctx.waitTicks(40);
+        Memory.current.vindplaats("packed_ice", new Memory.Place("minecraft:overworld", F, -59, 0, System.currentTimeMillis()));
+        Gather.packed = java.util.concurrent.CompletableFuture.completedFuture(new Biomes.Spot(F, -59, 0, "ice_spikes"));
+        int s = lijst(ctx, "IJs", "minecraft:packed_ice", 300, 240); var got = inLabelled(sp, doel); ctx.takeScreenshot("heelijs");
+        check(got.getOrDefault("minecraft:packed_ice@shulker", 0) >= 300, "packed ice heel gehakt: " + got + " in " + s + " s"); log("laatste: " + lastSaid(ctx, 5)); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Gravel op een steile, hobbelige helling (zoals windswept gravelly hills): hoe snel, en waar blijft de tijd? */
     static void digHill(ClientGameTestContext ctx, TestServerContext sp) {

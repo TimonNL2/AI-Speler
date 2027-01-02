@@ -1662,7 +1662,7 @@ final class Skills {
             var st = tick0(c, h);
             // Niet kunnen mikken is vaak een kwestie van opnieuw proberen: pas na 3 keer telt de kist als onbereikbaar (gezien: blue_ice
             // overgeslagen omdat de kist met packed_ice één keer niet in het vizier kwam).
-            if (st.state() == State.MISLUKT) { int n = FAILS.merge(box.immutable(), 1, Integer::sum); if (n >= 3 || !st.info().contains("vizier")) UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info() + deksel(c)); }
+            if (st.state() == State.MISLUKT) { int n = FAILS.merge(box.immutable(), 1, Integer::sum); if (n >= 3 || !st.info().matches("(?s).*(vizier|Vliegen ging niet aan).*")) UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info() + deksel(c)); }
             return st;
         }
         /** Een shulker die niet opengaat: welke kant het deksel op wijst en wat ervoor staat. */
@@ -2113,7 +2113,7 @@ final class Skills {
                     if (toggle == 1) { String err = Hands.pressRaw(c, key, true); if (!err.isEmpty()) return Status.fail(err); }
                     if (toggle == 3) Hands.pressRaw(c, key, false);
                 } else if (p.getAbilities().mayfly) {
-                    h.hold(c, Hands.Key.SPRING, toggle == 1 || toggle == 5);
+                    h.hold(c, Hands.Key.SPRING, toggle % 14 == 1 || toggle % 14 == 5); // lukt het net na het landen niet, dan nog een keer
                 } else return Status.fail("Ik kan vliegen niet aanzetten: ik ken je vliegtoets niet. Zet Flight één keer zelf aan met je toets, dan onthoud ik hem.");
                 if (toggle > 40 && ++flightFails >= 3) { flightFails = 0; noFlightUntil = System.currentTimeMillis() + 60_000; Log.d("VLIEGROUTE", "de vliegtoets doet niets (" + (c.gui.screen() == null ? "geen menu open" : c.gui.screen().getClass().getSimpleName()) + "): een minuut lopen"); }
                 if (toggle > 40) return Status.fail("Vliegen ging niet aan" + (key != null ? " met toets " + key.toUpperCase(Locale.ROOT) : "") + ".");

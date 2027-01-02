@@ -1671,7 +1671,8 @@ public final class AiSpeler implements ClientModInitializer {
             }
             tell("Ik kan dat plan niet uitvoeren: " + e.getMessage()); return;
         }
-        if (thinkingFor != null) p = Plan.withDestination(p, thinkingFor);
+        if (thinkingFor != null) p = Plan.withDestination(Plan.zoalsGezegd(p, thinkingFor), thinkingFor);
+        if (p.steps().isEmpty() && p.vraag() == null) { tell("Ik weet niet hoe ik dat moet doen. Zeg het anders, of leg uit hoe het moet."); return; }
         start(c, p);
     }
     /** Antwoord van het taalmodel op een mislukte stap. */
@@ -1679,6 +1680,7 @@ public final class AiSpeler implements ClientModInitializer {
         Plan p;
         try { p = Plan.parse(f.getNow(null), context(c)); }
         catch (CompletionException | CancellationException | IllegalArgumentException e) { brain.unhelped("(Ik kon zelf geen andere aanpak bedenken.)"); return; }
+        p = Plan.zoalsGezegd(p, ""); if (p.steps().isEmpty() && p.vraag() == null) { brain.unhelped("(Ik kon zelf geen andere aanpak bedenken.)"); return; }
         if (p.vraag() != null) { lastQuestion = p.vraag(); brain.unhelped(p.vraag() + " (antwoord met \"" + prefix() + " <antwoord>\")"); return; }
         // Breekt het nieuwe plan dingen terwijl de taak dat niet deed, dan eerst vragen.
         if (p.risico() && brain.plan() != null && !brain.plan().risico()) { brain.unhelped("Mijn idee (" + p.uitleg() + ") breekt blokken; geef het als opdracht als dat mag."); return; }

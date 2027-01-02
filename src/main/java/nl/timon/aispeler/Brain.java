@@ -27,7 +27,7 @@ public final class Brain {
     private String info = "";
     private Memory memory;
     private String dim = "";
-    private int idle;
+    private int idle; private double menuMuis;
 
     Brain(Consumer<String> say) { this.say = s -> { Log.d("ZEGT", s); say.accept(s); }; }
 
@@ -935,7 +935,9 @@ public final class Brain {
             // Chat of pauzemenu open: niets doen tot het weer dicht is.
             hands.releaseAll(c); playing = false; Recorder.botActive = false;
             if (screen instanceof ChatScreen) return;
-            if (++idle > 20 * 60) { Hands.closeScreen(c); idle = 0; Log.d("BRAIN", "menu stond een minuut open, ik sluit het en ga door"); }
+            // Een menu van een andere mod dat vanzelf openging (2-1: Essential, alles stond stil): na 5 s zonder muisbeweging dicht. Een gewoon menu na een minuut.
+            double mx = c.mouseHandler.xpos() + c.mouseHandler.ypos(); boolean vreemd = !screen.getClass().getName().startsWith("net.minecraft."); if (vreemd && mx != menuMuis) idle = 0; menuMuis = mx;
+            if (++idle > 20 * (vreemd ? 5 : 60)) { Hands.closeScreen(c); idle = 0; Log.d("BRAIN", "menu " + screen.getClass().getSimpleName() + " stond open, ik sluit het en ga door"); }
             return;
         }
         idle = 0;

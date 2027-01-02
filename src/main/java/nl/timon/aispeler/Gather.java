@@ -99,8 +99,9 @@ final class Gather implements Skills.Task {
     private final Set<BlockPos> badSpots = new HashSet<>();
     private String stuck;
     /** Items die in de smelter zitten: eerst de rest van de lijst, dan ophalen en afmaken. */
-    private final Map<String, Stations.MachineSmelt> smelting = new HashMap<>();
     private Stations.MachineSmelt filling;
+    /** Wat er na het smelten nog moet (ophalen, volgende stappen, wegleggen), wanneer het klaar is, en het werk voor tussendoor. */
+    private List<Skills.Task> smeltNa, smeltRest = List.of(); private long smeltKlaar; private int smeltIdx, bij = -1; private final Set<String> bijFout = new HashSet<>();
     private int obtainBefore = -1, obtainTrips; private final Map<String, Integer> obtainCounts = new HashMap<>();
     /** Items die kort geleden mislukten (ook bij een vorige opdracht in deze sessie): die komen achteraan, zodat hij niet
      * bij elke nieuwe start eerst 4 minuten aan hetzelfde vastloopt. */
@@ -484,6 +485,7 @@ final class Gather implements Skills.Task {
     static final int RANGE = Integer.getInteger("aispeler.bereik", 300);
     private boolean source(Memory.Chest ch) {
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
+        if (teVer(p) || !ch.dim().equals(dim) && (bij >= 0 || dichtbij != null)) return false;
         // Je kisten in de nether tellen ook mee, als ik een portaal ken (timon 23-12: nether bricks uit zijn kisten daar).
         if (netherSource(ch)) return memory.mayTake(ch) && !Skills.Open.UNREACHABLE.contains(p);
         if (!ch.dim().equals(dim) || ours.contains(p) || !memory.mayTake(ch)) return false;
@@ -520,7 +522,7 @@ final class Gather implements Skills.Task {
     boolean emptySource(Memory.Chest ch) {
         if (source(ch)) return true;
         var p = new BlockPos(ch.x(), ch.y(), ch.z());
-        if (!ch.dim().equals(dim) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p) || memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
+        if (!ch.dim().equals(dim) || teVer(p) || ours.contains(p) || Skills.Open.UNREACHABLE.contains(p) || World.hot(Minecraft.getInstance().level, p) || memory.forbidden(ch.dim(), ch.x(), ch.y(), ch.z())) return false;
         String lb = memory.label(ch.dim(), ch.x(), ch.y(), ch.z());
         // De doelkist van een andere lijst blijft heel, ook de lege shulkers erin (gezien 25-12: 9 lege white shulker boxes
         // uit "slime farm" gebruikt, terwijl die zelf op die lijst stonden).
@@ -673,10 +675,11 @@ final class Gather implements Skills.Task {
             }
             if (batchItem == null) return Skills.Status.BUSY; // kist bekeken
             if (filling != null && filling.deferred) {
-                smelting.put(batchItem, filling); filling = null;
-                Log.d("GATHER", "item " + batchItem + " zit in de smelter; intussen het volgende item");
-                if (!revisit.contains(batchItem)) revisit.add(batchItem);
-                idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
+                // Gevuld: tijdens het smelten ander werk vlak bij de smelter, en op tijd terug (zie kanBij).
+                smeltNa = new ArrayList<>(); smeltNa.add(Stations.MachineSmelt.collect(filling)); smeltNa.addAll(smeltRest); smeltKlaar = System.currentTimeMillis() + Stations.MachineSmelt.duur(filling.want());
+                filling = null; smeltIdx = idx; bijFout.clear(); bij = bijZaak(c); if (bij >= 0) idx = bij;
+                Log.d("GATHER", "item " + batchItem + " zit in de smelter, ongeveer " + (smeltKlaar - System.currentTimeMillis()) / 1000 + " s; intussen " + (bij < 0 ? "niets te doen vlakbij" : items.get(bij).getKey()));
+                noProgress = 0; makeFails = 0; fetchFails = 0; return Skills.Status.BUSY;
             }
             filling = null;
             if (fetching) {
@@ -830,10 +833,16 @@ final class Gather implements Skills.Task {
             for (var k : new ArrayList<>(missing.keySet())) if (!skip.contains(k) && indexOf(k) >= 0) { revisit.add(k); missing.remove(k); problems.removeIf(x -> x.startsWith(k.replace("minecraft:", "") + ":")); }
             if (!revisit.isEmpty()) { Log.d("GATHER", "ronde " + passes + " voor overgeslagen items: " + revisit); say.accept("Nog een ronde (" + passes + " van 3) voor wat niet lukte: " + String.join(", ", revisit.stream().map(x -> x.replace("minecraft:", "")).toList()) + "."); }
         }
-        if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
-        if (idx < items.size() && smelting.containsKey(items.get(idx).getKey())) {
-            batch = Stations.MachineSmelt.collect(smelting.remove(items.get(idx).getKey())); batchItem = null; fetching = false; return Skills.Status.BUSY;
+        if (smeltNa != null) {
+            long nu = System.currentTimeMillis();
+            if (bij >= 0 && (idx != bij || !kanBij(c, bij))) { if (want(items.get(bij).getKey()) - delivered.getOrDefault(items.get(bij).getKey(), 0) > 0) bijFout.add(items.get(bij).getKey()); bij = nu < smeltKlaar ? bijZaak(c) : -1; if (bij >= 0) { idx = bij; noProgress = 0; makeFails = 0; fetchFails = 0; Log.d("GATHER", "tijdens het smelten: " + items.get(bij).getKey()); } }
+            if (bij < 0 || nu >= smeltKlaar) {
+                idx = smeltIdx; bij = -1; var l = smeltNa; smeltNa = null; noProgress = 0; makeFails = 0; fetchFails = 0;
+                String it = items.get(idx).getKey(); Log.d("GATHER", "terug naar de smelter voor " + it);
+                batch = metSmelter(c, l); batchItem = it; deliveredBefore = delivered.getOrDefault(it, 0); fetching = false; return Skills.Status.BUSY;
+            }
         }
+        if (idx >= items.size() && !revisit.isEmpty()) { int i = indexOf(revisit.poll()); if (i >= 0) { idx = i; noProgress = 0; fetchFails = 0; makeFails = 0; } return Skills.Status.BUSY; }
         if (idx >= items.size() && silkFrom != null && !silkReturned) {
             // Klaar: geleende Silk Touch pickaxe terug in de kist waar hij uit kwam.
             silkReturned = true;
@@ -1001,9 +1010,14 @@ final class Gather implements Skills.Task {
             var eigen = planFor(c, item, bij, needChest, have);
             if (eigen.missing().isEmpty()) { inpakken = true; n = bij; plan = eigen; Log.d("GATHER", "tas vol met " + item + ": eerst " + n + " inpakken (vrij " + free + ")"); }
         }
+        // Tussendoor-werk: nooit iets verzamelen, en niet meer dan er in de shulker past (de tas moet straks leeg zijn voor de smelter).
+        if (bij >= 0) {
+            if (shulkers) { int vol = 27 * stackSize(item), in = out == null ? 0 : delivered.getOrDefault(item, 0) % vol; if (n > vol - in) { n = vol - in; plan = planFor(c, item, n, needChest, have); } }
+            if (n <= 0 || plan == null || !plan.missing().isEmpty()) { bijFout.add(item); return Skills.Status.BUSY; }
+        }
         int fitN = n; var fitPlan = plan;
         // Niet stapelbaar (lava buckets): dan toch eerst wegleggen wat er is, anders blijft de tas vol (27-12: 17 buckets bij me, 2 vrij).
-        if (!inpakken && !(free < 8 && n >= 128) && n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
+        if (!inpakken && bij < 0 && !(free < 8 && n >= 128) && n > 0 && n < rest && n <= Math.max(1, rest / 2) && stackSize(item) > 1) {
             var full = planFor(c, item, rest, needChest, have);
             if (!full.missing().isEmpty() && toObtain(full, obtainTries.keySet()).keySet().stream().anyMatch(k -> obtainTries.getOrDefault(k, 0) == 0)) {
                 Log.d("GATHER", "item " + item + ": portie " + n + " van " + rest + " is te klein, eerst zelf halen: " + Log.items(full.missing()));
@@ -1232,6 +1246,12 @@ final class Gather implements Skills.Task {
             var from = memory.chests().stream().filter(ch -> (label.isEmpty() ? emptySource(ch) : source(ch))
                     && ch.items().entrySet().stream().anyMatch(en -> (label.isEmpty() ? en.getKey().equals("shulker:leeg") : en.getKey().startsWith("shulker#") && Memory.labelIn(en.getKey().substring(8), label)) && en.getValue() > 0))
                 .min(Comparator.comparingDouble(ch -> c.player.blockPosition().distSqr(new BlockPos(ch.x(), ch.y(), ch.z())))).orElse(null);
+            // Ze liggen er wel, maar die kist ging een keer niet open (test 2-1: de hele lijst stopte met 4 lege shulkers op 10 blokken): nog een keer proberen.
+            if (from == null && label.isEmpty() && System.currentTimeMillis() - opnieuwT > 600_000) {
+                opnieuwT = System.currentTimeMillis(); int weer = 0;
+                for (var ch : memory.chests()) { var q = new BlockPos(ch.x(), ch.y(), ch.z()); if (ch.dim().equals(dim) && ch.items().getOrDefault("shulker:leeg", 0) > 0 && Skills.Open.FAILS.getOrDefault(q, 0) < 6 && Skills.Open.UNREACHABLE.remove(q)) { if (emptySource(ch)) weer++; else Skills.Open.UNREACHABLE.add(q); } }
+                if (weer > 0) { Log.d("GATHER", weer + " kisten met lege shulkers gingen eerder niet open: nog een keer proberen"); return Skills.Status.BUSY; }
+            }
             if (from == null && label.isEmpty() && shulkerCrafts < 200 && shulkerCraftFails < 4) {
                 // Geen lege shulker meer: maken als dat kan (shulker shells en een kist).
                 // Eerst uit de grot en naar huis: daar liggen de shells (1-1: in een grot geen route naar die kisten, en de hele lijst stopte).
@@ -1285,12 +1305,8 @@ final class Gather implements Skills.Task {
             return Skills.Status.BUSY;
         }
         // 2. Alles is er: craften / smelten / zagen, dan wegleggen.
-        // Zijn er nog andere items te doen, dan wacht hij niet bij de smelter.
-        boolean more = false; for (int i = idx + 1; i < items.size(); i++) if (!skip.contains(items.get(i).getKey()) && !smelting.containsKey(items.get(i).getKey())) more = true;
-        for (var q : revisit) if (!q.equals(item)) more = true;
-        filling = null;
         for (var st : plan.steps())
-            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) && !Stations.MachineSmelt.slow(mach, st.chosen().getFirst()) ? smelt(st, mach, more) : Stations.step(st));
+            tasks.add(mach != null && st.recipe().kind().equals(Recipes.SMELT) && mach.smelts(st.chosen().getFirst()) && !Stations.MachineSmelt.slow(mach, st.chosen().getFirst()) ? new Stations.MachineSmelt(st, mach) : Stations.step(st));
         if (out == null) {
             // Ver van het beginpunt (de wereld daar is dan niet geladen bij mij): eerst terug, dan een plek kiezen.
             if (base.distSqr(c.player.blockPosition()) > 40 * 40) {
@@ -1308,16 +1324,35 @@ final class Gather implements Skills.Task {
                 : new Skills.PlaceAt(out, Skills.item("chest"), "kist voor " + item.replace("minecraft:", "")));
         }
         tasks.add(new Deposit(item, out));
-        batch = new Skills.Seq(tasks); batchItem = item; fetching = false; deliveredBefore = delivered.getOrDefault(item, 0);
+        batch = metSmelter(c, tasks); batchItem = item; fetching = false; deliveredBefore = delivered.getOrDefault(item, 0);
         return Skills.Status.BUSY;
     }
-    private Stations.MachineSmelt smelt(Crafting.Step st, Stations.Machine mach, boolean more) {
-        var t = new Stations.MachineSmelt(st, mach);
-        // Niet meer weggaan terwijl de smelter bezig is (timon 25-12: "als hij spullen erin doet moet hij in de buurt blijven
-        // anders dan breken de dupers"). Hij wacht dus bij de smelter tot het klaar is.
-        if (false && more && filling == null) { t.defer = true; filling = t; }
-        return t;
+    /** Zo ver mag hij van de smelter af terwijl die bezig is (timon 25-12: "als hij spullen erin doet moet hij in de buurt blijven anders dan breken de dupers"). */
+    private static final int BIJ = 64;
+    /** Duurt het smelten lang en is er vlakbij ander werk, dan stopt deze reeks na het vullen; de rest volgt na dat werk (2-1: 47.000 items smelten is uren stilstaan). */
+    private Skills.Seq metSmelter(Minecraft c, List<Skills.Task> tasks) {
+        filling = null; smeltRest = List.of();
+        for (int i = 0; i < tasks.size(); i++) if (tasks.get(i) instanceof Stations.MachineSmelt t && !t.collects()) {
+            if (t.want() < 256 || bij >= 0 || bijZaak(c) < 0) continue;
+            t.defer = true; filling = t; smeltRest = new ArrayList<>(tasks.subList(i + 1, tasks.size())); return new Skills.Seq(tasks.subList(0, i + 1));
+        }
+        return new Skills.Seq(tasks);
     }
+    private int bijZaak(Minecraft c) { for (int i = 0; i < items.size(); i++) if (i != (smeltNa == null ? idx : smeltIdx) && kanBij(c, i)) return i; return -1; }
+    /** Kan dit tijdens het smelten: alleen craften of zagen, met alles (ook een plek om het in te doen) binnen 64 blokken van de smelter. */
+    private boolean kanBij(Minecraft c, int i) {
+        String id = items.get(i).getKey(); int rest = items.get(i).getValue() - delivered.getOrDefault(id, 0); var mach = machine(c);
+        if (rest <= 0 || mach == null || base == null || base.distSqr(mach.in()) > BIJ * BIJ || skip.contains(id) || missing.containsKey(id) || bijFout.contains(id) || id.endsWith("shulker_box") || Skills.free(c) < 12) return false;
+        dichtbij = mach.in();
+        try {
+            if (shulkers && !outChest.containsKey(fill() ? "*" : id) && !hasUsableShulker(c) && memory.chests().stream().noneMatch(ch -> ch.items().getOrDefault("shulker:leeg", 0) > 0 && emptySource(ch))) return false;
+            var p = planFor(c, id, Math.min(rest, 64), false, available(c, false));
+            return p.missing().isEmpty() && p.steps().stream().allMatch(s -> s.recipe().kind().equals(Recipes.CRAFT) || s.recipe().kind().equals(Recipes.CUT));
+        } finally { dichtbij = null; }
+    }
+    /** Alleen kisten hier vlakbij tellen mee (tijdens het smelten). */
+    private BlockPos dichtbij;
+    private boolean teVer(BlockPos p) { var d = dichtbij != null ? dichtbij : bij >= 0 && machine != null ? machine.in() : null; return d != null && d.distSqr(p) > BIJ * BIJ; }
     /** Bows nooit zelf maken: altijd ruilen bij de fletcher (timon 25-12: "als hij string nodig heeft voor bows moet hij gewoon traden"). */
     static Map<String, List<Crafting.Recipe>> noBow(Map<String, List<Crafting.Recipe>> recipes) {
         if (!recipes.containsKey("minecraft:bow")) return recipes;
@@ -1363,7 +1398,7 @@ final class Gather implements Skills.Task {
     // terracotta: gezien 24-12, 163 s zoekvlucht naar badlands voor cyan terracotta terwijl clay bij de base ligt.
     static final Set<String> RARE = Set.of("minecraft:blue_ice", "minecraft:packed_ice", "minecraft:terracotta");
     /** Packed ice heel hakken waar het volgens de seed gewoon aan de oppervlakte ligt (ice spikes, frozen peaks): 9 keer minder blokken dan ice. */
-    private static java.util.concurrent.CompletableFuture<Biomes.Spot> packed; private static long packedT;
+    static java.util.concurrent.CompletableFuture<Biomes.Spot> packed; private static long packedT;
     static boolean heel(String id, int n) {
         if (!id.equals("minecraft:packed_ice") || n < 64 || packed == null || !packed.isDone()) return false;
         try { return packed.getNow(null) != null; } catch (RuntimeException e) { return false; }
@@ -2181,12 +2216,12 @@ final class Gather implements Skills.Task {
         return cont != null && cont.nonEmptyItemCopyStream().findAny().isPresent() && cont.nonEmptyItemCopyStream().allMatch(x -> ids.contains(Workbench.id(x)));
     }
     /** Grondstof voor de lijst die zelf niet op de lijst staat: die mag onderweg in een shulker. */
-    static boolean bulk(String id) { var g = current; return g != null && !g.finished && !g.wants(id) && g.ingredient(id); }
+    static boolean bulk(String id) { var g = current; return g != null && !g.finished && !g.wants(id) && (g.ingredient(id) || Resources.log(id) && g.ingredients.stream().anyMatch(Resources::log)); } // elke soort log is goed voor planks
     /** Een shulker die ik onderweg met grondstoffen vulde (geen eigen naam, hooguit een volgnummer, en minstens één soort die niet zelf op de lijst staat). */
     static boolean veld(ItemStack s) {
         if (!Skills.shulker(s) || empty(s) || !Skills.shulkerLabel(s, Memory.current).matches("\\s*|\\d+") || Memory.current != null && Memory.current.shulkerOff(Skills.shulkerLabel(s, Memory.current))) return false; // een volgnummer geeft hij er zelf aan
         var in = s.get(net.minecraft.core.component.DataComponents.CONTAINER).nonEmptyItemCopyStream().map(Workbench::id).toList();
-        return in.stream().allMatch(Gather::wanted) && in.stream().anyMatch(Gather::bulk);
+        return in.stream().allMatch(i -> wanted(i) || bulk(i)) && in.stream().anyMatch(Gather::bulk);
     }
     /** Een shulker waar onderweg nog grondstoffen in mogen. */
     static boolean veldRuimte(ItemStack s) { return Skills.shulker(s) && Skills.shulkerRoom(s) >= 4 && (empty(s) && Skills.shulkerLabel(s, Memory.current).isBlank() && !(current != null && current.wants(Workbench.id(s))) || veld(s)); }
@@ -2208,7 +2243,7 @@ final class Gather implements Skills.Task {
     }
     /** Lege shulkers uit een kist (gezet door Brain), de stapels die thuis kunnen blijven, en gevulde shulkers van onderweg wegleggen. */
     java.util.function.IntFunction<Skills.Task> legeShulkers; java.util.function.IntSupplier kanWeg; java.util.function.Supplier<Skills.Task> veldWeg;
-    private long leegT, veldT; private String leegVoor = ""; private String shulkersItem = "";
+    private long opnieuwT, leegT, veldT; private String leegVoor = ""; private String shulkersItem = "";
     static boolean empty(ItemStack s) {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
         return cont == null || cont.nonEmptyItemCopyStream().findAny().isEmpty();

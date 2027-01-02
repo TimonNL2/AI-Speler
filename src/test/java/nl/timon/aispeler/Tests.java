@@ -1630,6 +1630,14 @@ public class Tests {
             double f = 1.62 / 2.62; ok(m != null && Math.floor(.5 + (m[0] - .5) * f) == k[0] && Math.floor(.5 + (m[2] - .5) * f) == k[1] && Math.floor(m[0]) == k[0] && Math.floor(m[2]) == k[1], "mikpunt kuiltje"); }
         ok(Concrete.mikpunt(.5, 65.62, .5, 3, 63, 0) == null, "kuiltje te ver om van boven te raken");
         ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
+        var verzin = new Plan(List.of(new Plan.Toets("g"), new Plan.Leg("cobblestone", "-1746 64 -2949", 0)), "", null);
+        ok(Plan.zoalsGezegd(verzin, "Leg cobblestone in de kist op -10 69 -20").steps().equals(List.of(new Plan.Leg("cobblestone", "-10 69 -20", 0))), "verzonnen toets eruit, genoemde kist blijft");
+        ok(Plan.zoalsGezegd(new Plan(List.of(new Plan.Toets("v")), "", null), "druk op v").steps().size() == 1 && Plan.zoalsGezegd(new Plan(List.of(new Plan.Toets("v")), "", null), "zet flight aan").steps().size() == 1, "een toets die je noemt mag");
+        var steen = new Crafting.Recipe("minecraft:stone", 1, 1, 1, List.of(List.of("minecraft:cobblestone")), Recipes.SMELT); var glad = new Crafting.Recipe("minecraft:smooth_stone", 1, 1, 1, List.of(List.of("minecraft:stone")), Recipes.SMELT);
+        var smelten = new Crafting.Result(List.of(new Crafting.Step(steen, 1700, List.of("minecraft:cobblestone")), new Crafting.Step(glad, 1700, List.of("minecraft:stone"))), Map.of("minecraft:cobblestone", 1700), Map.of());
+        ok(Gather.piek(smelten, x -> 64) == 29, "portie: cobblestone en smooth stone liggen niet samen in de tas: " + Gather.piek(smelten, x -> 64));
+        var blok = new Crafting.Recipe("minecraft:slime_block", 1, 3, 3, java.util.Collections.nCopies(9, List.of("minecraft:slime_ball")), Recipes.CRAFT);
+        ok(Gather.piek(new Crafting.Result(List.of(new Crafting.Step(blok, 200, java.util.Collections.nCopies(9, "minecraft:slime_ball"))), Map.of("minecraft:slime_ball", 1800), Map.of()), x -> 64) == 29, "portie: 200 slime blocks past in 29 vakken");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
         var vk = Galerij.vakken(1, 0); ok(vk.length == 9 && java.util.Arrays.stream(vk).allMatch(v -> v[0] == 0 && Math.abs(v[2]) <= 1 && v[1] >= 0 && v[1] <= 2) && vk[0][2] == 0 && vk[1][2] == 0, "eerst het midden van de plak, dan de zijkanten");

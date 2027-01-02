@@ -218,6 +218,20 @@ record Plan(List<Step> steps, String uitleg, String vraag) {
         return new Wegleggen(Map.of(), sh, label, kist);
     }
     /** Hangt de bestemming uit de opdracht achter het plan, met de items die het plan maakt of haalt. */
+    /** Wat het taalmodel er zelf bij verzon, eruit: toetsen die je niet noemde (2-1: "Druk op G" opende een menu en alles stond stil), en
+     *  een kist die je met coördinaten noemde en die hij anders overschreef. */
+    static Plan zoalsGezegd(Plan p, String text) {
+        if (p.vraag() != null) return p;
+        String t = " " + text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9-]+", " ") + " ";
+        var steps = new ArrayList<Step>(); long legs = p.steps().stream().filter(x -> x instanceof Leg).count();
+        var m = java.util.regex.Pattern.compile("(?<= )(-?\\d+) (-?\\d+) (-?\\d+)(?= )").matcher(t); String pos = m.find() ? m.group() : null; if (pos != null && m.find()) pos = null;
+        boolean naarKist = t.matches(".* (kist|chest|barrel|ton) (op|bij|at)? ?-?\\d+ -?\\d+ -?\\d+ .*") && !t.matches(".* (uit|van|from) (de |het |een |the )?(kist|chest|barrel|ton) .*");
+        for (var x : p.steps()) {
+            if (x instanceof Toets k && !t.contains(" " + k.toets().toLowerCase(Locale.ROOT) + " ") && !t.matches(".* (flight|vlieg|vliegen) .*")) continue;
+            steps.add(x instanceof Leg l && legs == 1 && pos != null && naarKist && !pos.equals(l.plek()) ? new Leg(l.item(), pos, l.aantal()) : x);
+        }
+        return steps.equals(p.steps()) ? p : new Plan(steps, p.uitleg(), null);
+    }
     static Plan withDestination(Plan p, String text) {
         var d = destination(text);
         if (d == null || p.vraag() != null || p.steps().stream().anyMatch(x -> x instanceof Wegleggen || x instanceof Materialen || x instanceof Leg)) return p;

@@ -472,7 +472,7 @@ final class Stations {
         }
     }
     /** Hoeveel extra ik erin doe: jouw smelter houdt soms items vast (in trechters en ovens), dus precies genoeg is te weinig. */
-    static int margin(int n) { return n <= 0 ? 0 : Math.max(2, (int) Math.ceil(n * .1)); }
+    static int margin(int n) { return n <= 0 ? 0 : Math.min(96, Math.max(2, (int) Math.ceil(n * .1))); }
 
     /** Smelten met jouw machine: invoer in de invoerkist (met marge), dan bij de uitvoerkist steeds het resultaat ophalen
      * en echt tellen. Komt er te weinig uit en heb ik nog invoer: bijvullen. Komt er lang niets meer: melden hoeveel het werd. */
@@ -517,12 +517,15 @@ final class Stations {
             int have = Skills.count(c, Skills.item("cobblestone"));
             var steps = new ArrayList<Skills.Task>();
             if (have < 320) {
+                // Binnen 80 blokken (anders breken de dupers), en liefst een kist met genoeg (2-1: met 86 doorgespoeld, dat was te weinig; 5 stacks is goed).
                 Memory.Chest best = null; double bd = Double.MAX_VALUE;
                 for (var ch : mem.chests()) {
                     if (!ch.dim().equals(dim) || ch.items().getOrDefault("minecraft:cobblestone", 0) < 64 || !mem.mayTake(ch)) continue;
                     var q = new net.minecraft.core.BlockPos(ch.x(), ch.y(), ch.z());
                     if (q.equals(m.in()) || q.equals(m.out()) || World.hot(c.level, q)) continue;
-                    double d = q.distSqr(me); if (d < bd) { bd = d; best = ch; }
+                    double d = q.distSqr(me); if (q.distSqr(m.in()) > 80 * 80) continue;
+                    if (ch.items().getOrDefault("minecraft:cobblestone", 0) < 320 - have) d += 1e6;
+                    if (d < bd) { bd = d; best = ch; }
                 }
                 if (best == null && have == 0) return null;
                 if (best != null) steps.add(new Skills.Chest(new net.minecraft.core.BlockPos(best.x(), best.y(), best.z()), true, Skills.item("cobblestone"), 320 - have, "Keien halen om de smelter door te spoelen"));
@@ -537,7 +540,12 @@ final class Stations {
         boolean defer, deferred;
         int want() { return want; }
         /** Alleen ophalen wat ik er eerder in deed. */
-        static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; return t; }
+        boolean collects() { return collecting; }
+        /** Hoe lang een item in deze smelter duurt (ms), gemeten tijdens het wachten. */
+        private static volatile double msPer = 260; private long vulT;
+        static long duur(int n) { return 10_000 + (long) (n * msPer); }
+        private void meet() { if (want < 256 || vulT == 0 || got < want) return; double v = (double) (System.currentTimeMillis() - vulT) / got; msPer = polls >= 2 ? Math.max(40, Math.min(5000, v)) : Math.min(msPer, v) * .9; Log.d("SMELTER", "tempo " + (int) msPer + " ms per item"); }
+        static MachineSmelt collect(MachineSmelt from) { var t = new MachineSmelt(from.m, from.in, from.out, from.want); t.put = t.collecting = true; t.vulT = from.vulT; t.putTotal = from.putTotal; return t; }
         private boolean collecting, stalled, probed; private int putTotal, probeGot; private Skills.Task probe;
         /** De smelter bewaakt zelf hoe lang het duurt (en gaat na 150 s naar een furnace): meekijken blijft er dan af. */
         private static volatile long activeT;
@@ -592,7 +600,7 @@ final class Stations {
                 if (putting) {
                     putting = false;
                     int done = invBefore - Skills.count(c, Skills.item(in));
-                    if (done > 0) putTotal += done;
+                    if (done > 0) { putTotal += done; if (vulT == 0) vulT = System.currentTimeMillis(); }
                     if (done > 0) PENDING.merge(m.out(), new long[] { done, System.currentTimeMillis() }, (a, b) -> new long[] { a[0] + b[0], b[1] });
                     if (done <= 0) {
                         put = false;
@@ -613,7 +621,7 @@ final class Stations {
                 return Skills.Status.BUSY;
             }
             // Alles binnen: wat er nu nog in zit is mijn marge, geen stilstand (29-12: 39 cobblestone over van 449, smelter 2 uur overgeslagen).
-            if (got >= want) { PENDING.remove(m.out()); Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
+            if (got >= want) { meet(); PENDING.remove(m.out()); Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
             int inInv = Skills.count(c, Skills.item(in));
             if (!put) {
                 // Eerste keer: wat nodig is plus de marge erin (wat ik heb).
