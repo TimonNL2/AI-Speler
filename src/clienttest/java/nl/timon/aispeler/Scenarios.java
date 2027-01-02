@@ -47,6 +47,7 @@ final class Scenarios {
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("concrete")) concrete(ctx, sp);
         if (only.contains("grasje")) grass(ctx, sp);
+        if (only.contains("schep")) shovel(ctx, sp);
         if (only.contains("grotuit")) caveMouth(ctx, sp);
         if (only.contains("shulkerdicht")) stuckBox(ctx, sp);
         if (only.contains("kistgrens")) chestLimit(ctx, sp);
@@ -521,6 +522,20 @@ final class Scenarios {
         cmd(sp, "give " + me + " diamond_shovel[enchantments={silk_touch:1}]"); cmd(sp, "clear " + me + " netherite_shovel"); ctx.waitTicks(10);
         check(ctx.computeOnClient(c -> Skills.bestTool(c, net.minecraft.world.level.block.Blocks.CLAY.defaultBlockState())) < 0, "clay niet met silk touch");
         String tool = ctx.computeOnClient(c -> { int i = Skills.bestTool(c, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); return i < 0 ? "hand" : Workbench.id(c.player.getInventory().getItem(i)); }); check(tool.equals("minecraft:diamond_pickaxe"), "stone met de silk touch pickaxe: " + tool);
+    }
+    /** Clay met een water bucket in de hand en geen shovel (2-1): hij maakt er eerst een en hakt daarmee. */
+    static void shovel(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 4700; String me = player(ctx); area(ctx, sp, X, 0, 48); cmd(sp, "clear " + me);
+        cmd(sp, "fill " + (X + 24) + " -61 -6 " + (X + 35) + " -61 5 clay");
+        tp(ctx, sp, X + .5, -60, .5);
+        for (var i : List.of("water_bucket", "iron_ingot 4", "stick 16", "crafting_table", "cooked_beef 16")) cmd(sp, "give " + me + " " + i);
+        ctx.waitTicks(40); say(ctx, "@ai verzamel 400 clay_ball"); int t = 0, n = 0, bucket = 0, schep = 0;
+        for (; t < 20 * 150 && n < 400; t += 5) {
+            ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:clay_ball")));
+            String hand = ctx.computeOnClient(c -> c.options.keyAttack.isDown() && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && World.id(c.level.getBlockState(b.getBlockPos())).equals("minecraft:clay") ? Workbench.id(c.player.getMainHandItem()) : "");
+            if (hand.endsWith("bucket")) bucket++; if (hand.endsWith("_shovel")) schep++;
+        }
+        ctx.takeScreenshot("schep"); check(n >= 400 && bucket == 0 && schep > 0, "clay met een shovel: " + n + "/400 in " + t / 20 + " s, met shovel " + schep + "x, met bucket " + bucket + "x"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Wheat verbouwen terwijl er binnen 40 blokken geen gras is (30-12: midden in de opslag). */
     static void farAway(ClientGameTestContext ctx, TestServerContext sp) {

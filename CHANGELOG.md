@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.203
+
+- Voor clay, sand, gravel, dirt en mud maakt hij eerst shovels als hij er geen heeft, ook als ze halverwege opraken. Eerder hakte hij door met wat hij toevallig vasthield, zoals een water bucket.
+- Moet iets echt met de hand, dan pakt hij een lege plek in de hotbar in plaats van een bucket, food of een sword.
+
 ## 0.15.65.202
 
 - Liggen er maar een paar copper ores of iron ores in de kisten, dan mijnt hij de rest als raw copper of raw iron. Eerder sloeg hij het hele item over.

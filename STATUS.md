@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.203
+
+- timon zag hem clay hakken met een water bucket in de hand. Nergens haalde of maakte hij een shovel: Skills.bestTool gaf -1 en Mine hield de hand zoals die was. Resources.noShovel/makeShovels, vooraf in Gather en halverwege in Dig; Skills.handSlot kiest een lege hand.
+- Clienttest "schep". In het spel nog te zien.
+
 ## 2027-01-02, versie 0.15.65.202
 
 - cut_copper bleef op .201 overgeslagen ("ik mis 122x copper_ore"): 22 ores in de kist trokken het recept naar ores. Crafting.plan rekent nu zonder te kleine orevoorraad als hij dan raw mist.
