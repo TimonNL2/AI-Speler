@@ -165,6 +165,7 @@ final class Gather implements Skills.Task {
         for (int i : spareIndex(kinds, spec)) out.add(tools.get(i));
         return out;
     }
+    private long shovelT; // laatste keer shovels gemaakt
     static String toolKind(String id) { for (var k : List.of("_pickaxe", "_axe", "_shovel", "_hoe", "_sword", ":bow", ":crossbow")) if (id.endsWith(k)) return k; return null; }
     private static int tier(String id) { return id.contains("netherite") ? 6 : id.contains("diamond") ? 5 : id.contains("iron") ? 3 : id.contains("copper") || id.contains("stone") ? 2 : 1; }
     static List<Integer> spareIndex(List<String> kinds, List<int[]> spec) {
@@ -1066,6 +1067,12 @@ final class Gather implements Skills.Task {
                 if (nbk != null && !Resources.hasPickaxe() && Resources.pickaxe != null && pickaxes++ < 2) {
                     var mk = Resources.pickaxe.get();
                     if (mk != null) { Log.d("GATHER", "geen pickaxe die ik mag gebruiken: ik maak een iron pickaxe"); say.accept("Ik heb geen pickaxe die ik mag gebruiken, dus ik maak eerst een iron pickaxe."); get.add(new Skills.Optional(mk, "Iron pickaxe maken")); continue; }
+                }
+                // Clay, sand, gravel en dirt: eerst een shovel (zie Resources.noShovel). Lukt het niet, dan gaat hij toch graven.
+                if (nbk != null && System.currentTimeMillis() - shovelT > 600_000 && Resources.noShovel(c, nbk)) {
+                    int ns = Resources.shovels(amount / Resources.per(m.getKey()));
+                    var ms = ns > 0 ? Resources.makeShovels(ns, false) : null;
+                    if (ms != null) { shovelT = System.currentTimeMillis(); Log.d("GEREEDSCHAP", "geen shovel voor " + nbk + ": ik maak er eerst " + ns); get.add(new Skills.Optional(ms, "Shovel maken")); }
                 }
                 if (nbk != null && Resources.needsSilk(m.getKey()) && !Resources.hasSilk()) {
                     var sb = silkChest(c);

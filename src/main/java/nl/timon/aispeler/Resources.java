@@ -163,6 +163,22 @@ final class Resources {
         for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); if (Workbench.id(s).endsWith("_pickaxe") && !Skills.mine(s) && s.getMaxDamage() - s.getDamageValue() > 40) return true; }
         return false;
     }
+    /** Hoort dit blok met een shovel en heb ik er geen die ik mag gebruiken? (2-1: clay en gravel met een water bucket in de hand,
+     * want een shovel haalde of maakte hij nooit; 210 gravel duurde zo bijna een half uur.) */
+    static boolean noShovel(Minecraft c, String block) {
+        var st = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.parse(block)).defaultBlockState();
+        if (!st.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL)) return false;
+        int t = Skills.bestTool(c, st);
+        return t < 0 || !Workbench.id(c.player.getInventory().getItem(t)).endsWith("_shovel");
+    }
+    /** Zoveel iron shovels voor zoveel blokken: 250 keer hakken per stuk, hooguit 4. Voor een paar blokken is het de moeite niet. */
+    static int shovels(int blocks) { return blocks < 24 ? 0 : Math.min(4, blocks / 240 + 1); }
+    /** Shovels maken: van iron, en anders van cobblestone. Null als het niet kan. */
+    static Skills.Task makeShovels(int n, boolean stone) {
+        if (supply == null) return null;
+        var t = stone ? null : supply.apply("iron_shovel", n);
+        return t != null ? t : supply.apply("stone_shovel", n);
+    }
     /** Heb ik nu een silk touch pickaxe om stone heel te hakken? Bijgewerkt bij elk item van een lijst. */
     static volatile boolean stoneHeel;
     /** Een silk touch pickaxe die ik mag gebruiken en die nog lang niet op is. */
@@ -1274,7 +1290,7 @@ final class Resources {
             // bestTool geeft bij alleen een silk touch pickaxe toch die: goed om te hakken, maar er komt geen cobblestone uit.
             return block.matches("minecraft:(stone|deepslate|blackstone)") && Skills.silk(c.player.getInventory().getItem(t)) && !wantRaw(block);
         }
-        private Skills.Task shears; private int shearsTries, pickTries; private static int pickNest;
+        private Skills.Task shears; private int shearsTries, pickTries, shovelTries; private static int pickNest;
         /** Dit blok levert het op. Dirt: ook grasblokken (die geven dirt zonder zijdezacht; in je box ligt de dirt onder gras). */
         boolean is(String id) { return id.equals(block) || DEEP.contains(block) && id.equals(block.replace("minecraft:", "minecraft:deepslate_")) || block.equals("minecraft:dirt") && id.equals("minecraft:grass_block"); }
         public String titel() { return "Afgraven: " + block.replace("minecraft:", "") + " (" + Math.max(0, have(Minecraft.getInstance()) - Math.max(0, start)) + "/" + goal * per(item) + ")"; }
@@ -1344,6 +1360,14 @@ final class Resources {
                 if (craft == null && supply != null) craft = supply.apply("iron_pickaxe", 1);
                 if (craft == null) return Skills.Status.fail("Ik heb geen pickaxe die " + block.replace("minecraft:", "") + " oplevert en ik kan er geen maken.");
                 Log.d("GEREEDSCHAP", "geen goede pickaxe voor " + block.replace("minecraft:", "") + ": eerst een nieuwe maken");
+            }
+            // Shovel op (of nooit gehad) en nog veel te gaan: eerst nieuwe, hooguit 2 keer per klus. Lukt dat niet, dan met de hand verder.
+            if (craft == null && shovelTries < 2 && c.gui.screen() == null && System.currentTimeMillis() > craftWait && c.player.onGround()) {
+                int rest = goal - (start < 0 ? 0 : have(c) - start) / per(item), n = rest < 48 ? 0 : shovels(rest);
+                if (n > 0 && noShovel(c, block)) {
+                    var ms = makeShovels(n, ++shovelTries > 1); // iron lukte net niet: dan stone
+                    if (ms != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null; craft = new Skills.Optional(ms, "Shovel maken"); Log.d("GEREEDSCHAP", "geen shovel voor " + block.replace("minecraft:", "") + ", nog " + rest + " blokken: ik maak er " + n); }
+                }
             }
             { int nu = haveOf(c, item, block); weg += weggelegd(vorige, nu); vorige = nu; }
             if (start < 0) { start = have(c); spent0 = Kit.spent; }

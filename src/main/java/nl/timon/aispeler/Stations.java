@@ -18,7 +18,8 @@ final class Stations {
         return switch (s.recipe().kind()) {
             case Recipes.SMELT -> new Smelt(s);
             case Recipes.CUT -> new Cut(s);
-            case Recipes.STRIP, Recipes.WET -> new Strip(s);
+            case Recipes.STRIP -> new Strip(s);
+            case Recipes.WET -> new Concrete(s);
             default -> new Workbench.Craft(s);
         };
     }
@@ -290,7 +291,8 @@ final class Stations {
             return slot;
         }
         /** Een volle bucket regelen: uit een kist, zelf maken, en dan vullen. */
-        private Skills.Status vullen(net.minecraft.client.Minecraft c) {
+        Skills.Task neem() { var t = sub; sub = null; side = false; return t; }
+        Skills.Status vullen(net.minecraft.client.Minecraft c) {
             if (slotOf(c, "minecraft:bucket") < 0) {
                 // Een bucket uit een kist halen (gezien 25-12: 49 buckets in een kist, toch opgegeven).
                 if (bucketTries++ < 2 && fetchItem != null) {

@@ -2,6 +2,20 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.205
+
+- Zonder passend gereedschap hakt hij nu echt met een lege hand. Eerder won een bucket of zijn netherite pickaxe, omdat die in de hotbar stond, en die pickaxe sleet daarvan.
+- Lukt het maken van iron shovels niet, dan maakt hij stone shovels.
+
+## 0.15.65.204
+
+- Concrete maakt hij nu in serie vanaf één vaste plek: water in een kuiltje, powder ernaast, hakken en meteen de volgende. Dat kost ongeveer 0,6 s per blok in plaats van 7,6 s. Daarna maakt hij de kuiltjes weer dicht en neemt hij het water mee.
+
+## 0.15.65.203
+
+- Voor clay, sand, gravel, dirt en mud maakt hij eerst shovels als hij er geen heeft, ook als ze halverwege opraken. Eerder hakte hij door met wat hij toevallig vasthield, zoals een water bucket.
+- Moet iets echt met de hand, dan pakt hij een lege plek in de hotbar in plaats van een bucket, food of een sword.
+
 ## 0.15.65.202
 
 - Liggen er maar een paar copper ores of iron ores in de kisten, dan mijnt hij de rest als raw copper of raw iron. Eerder sloeg hij het hele item over.
