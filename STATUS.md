@@ -2,6 +2,16 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.209
+
+- Porties: `Gather.piek` rekent uit hoeveel vakken er tegelijk nodig zijn, daarna opzoeken wat past (eerst halveren). Tussendoor-werk tijdens het smelten: `metSmelter`, `kanBij`, `bijZaak`; alleen craften of zagen met kisten binnen 64 blokken van de smelter.
+- Grote ritten: `legeShulkers`, `kanWeg`, `veldShulker`, `veldWeg`. Een shulker van onderweg krijgt een volgnummer; `Gather.veld` herkent hem daarmee.
+- Packed ice: `Gather.heel` als de seed ice spikes of frozen peaks binnen bereik geeft; anders ice.
+- Smelter zonder uitvoer: niet bijvullen, invoer terughalen, melden, en na de pauze eerst met 64 proberen.
+- Nieuw: `tools/traag/Traag.java` vat de log samen (waar gaat de tijd heen).
+- Getest: Build.java (877) en clienttests helling, klei, groterit, portie, heelijs, smelterbij, smelterstil. In het spel nog te zien: alles hierboven. .207 (netherite) zit hier niet in.
+- Open: farm zelf aan- en uitzetten (lever), creepers weglokken terwijl de smelter loopt.
+
 ## 2027-01-02, versie 0.15.65.208
 
 - .206 in het spel: 402 gray_concrete in ongeveer 6,5 minuut vanaf een vaste plek, maar 2 en 8 blokken niet teruggezien nadat hij van zijn plek weg was. Concrete raapt nu op bij terugkomst en na het dichtmaken, en een mislukt pad naar de plek telt pas na 8 pogingen.

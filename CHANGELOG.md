@@ -2,6 +2,18 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.209
+
+- Hij neemt per keer zoveel mee als er echt in de tas past. Eerst rekende hij ruimte voor de grondstoffen en het resultaat tegelijk, en halveerde hij tot het paste.
+- Grote ritten: eerst de tas leeg, lege shulkers mee, onderweg vullen als de tas vol is, en thuis wegleggen.
+- Packed ice hakt hij meteen waar het ligt (ice spikes, frozen peaks), in plaats van 9 keer zoveel ice. Is het nergens te vinden, dan gewoon ice.
+- Smelter: tijdens lang smelten craft hij ander werk van de lijst, binnen 64 blokken van de smelter. Doorspoelen doet hij met een kist waar genoeg cobblestone in zit.
+- Komt er niets meer uit de smelter, dan stopt hij met bijvullen, haalt hij terug wat nog in de invoerkist ligt en meldt hij het. Later probeert hij eerst 64.
+- Planks: hij kiest de houtsoort waarvan het minst ontbreekt, in plaats van te gaan hakken.
+- Shovels: meer reserve voor grote ritten, en hij maakt onderweg een nieuwe van wat hij bij zich heeft.
+- Gaat een kist met lege shulkers een keer niet open, dan probeert hij die opnieuw in plaats van de hele lijst te stoppen.
+- Een menu van een andere mod sluit hij na 5 seconden. Toetsen die jij niet noemde drukt hij niet meer in. Noem je een kist met coördinaten, dan gaat het in die kist.
+
 ## 0.15.65.208
 
 - Concrete: gaat hij halverwege van zijn vaste plek weg (slapen, vluchten of spullen wegleggen), dan raapt hij bij terugkomst eerst de blokken op die er nog liggen. Na het dichtmaken van de kuiltjes kijkt hij nog een keer. Kan hij zijn plek even niet bereiken, dan probeert hij het opnieuw in plaats van de plek op te geven.

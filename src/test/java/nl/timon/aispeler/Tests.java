@@ -1633,6 +1633,11 @@ public class Tests {
         var verzin = new Plan(List.of(new Plan.Toets("g"), new Plan.Leg("cobblestone", "-1746 64 -2949", 0)), "", null);
         ok(Plan.zoalsGezegd(verzin, "Leg cobblestone in de kist op -10 69 -20").steps().equals(List.of(new Plan.Leg("cobblestone", "-10 69 -20", 0))), "verzonnen toets eruit, genoemde kist blijft");
         ok(Plan.zoalsGezegd(new Plan(List.of(new Plan.Toets("v")), "", null), "druk op v").steps().size() == 1 && Plan.zoalsGezegd(new Plan(List.of(new Plan.Toets("v")), "", null), "zet flight aan").steps().size() == 1, "een toets die je noemt mag");
+        var hout = new HashMap<String, List<Crafting.Recipe>>(); var soorten = List.of("minecraft:birch_planks", "minecraft:oak_planks");
+        for (var q : soorten) hout.put(q, List.of(new Crafting.Recipe(q, 4, 1, 1, List.of(List.of(q.replace("planks", "log"))))));
+        hout.put("minecraft:note_block", List.of(new Crafting.Recipe("minecraft:note_block", 1, 3, 3, java.util.Collections.nCopies(8, soorten))));
+        var noot = Crafting.plan(Map.of("minecraft:note_block", 527), new HashMap<>(Map.of("minecraft:oak_log", 1000, "minecraft:birch_log", 200, "minecraft:birch_planks", 30)), hout);
+        ok(noot.missing().equals(Map.of("minecraft:oak_log", 54)), "houtsoort met het minste tekort: " + noot.missing());
         var steen = new Crafting.Recipe("minecraft:stone", 1, 1, 1, List.of(List.of("minecraft:cobblestone")), Recipes.SMELT); var glad = new Crafting.Recipe("minecraft:smooth_stone", 1, 1, 1, List.of(List.of("minecraft:stone")), Recipes.SMELT);
         var smelten = new Crafting.Result(List.of(new Crafting.Step(steen, 1700, List.of("minecraft:cobblestone")), new Crafting.Step(glad, 1700, List.of("minecraft:stone"))), Map.of("minecraft:cobblestone", 1700), Map.of());
         ok(Gather.piek(smelten, x -> 64) == 29, "portie: cobblestone en smooth stone liggen niet samen in de tas: " + Gather.piek(smelten, x -> 64));

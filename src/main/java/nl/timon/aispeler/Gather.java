@@ -681,6 +681,8 @@ final class Gather implements Skills.Task {
                 Log.d("GATHER", "item " + batchItem + " zit in de smelter, ongeveer " + (smeltKlaar - System.currentTimeMillis()) / 1000 + " s; intussen " + (bij < 0 ? "niets te doen vlakbij" : items.get(bij).getKey()));
                 noProgress = 0; makeFails = 0; fetchFails = 0; return Skills.Status.BUSY;
             }
+            // Toch bij de smelter gebleven (eerst een proefje): dan nu de rest van de reeks.
+            if (filling != null && s.state() == Skills.State.KLAAR && !smeltRest.isEmpty()) { var l = smeltRest; filling = null; batch = metSmelter(c, l); return Skills.Status.BUSY; }
             filling = null;
             if (fetching) {
                 // Ophalen: kwam er echt iets bij? Twee keer niets: dit item lukt niet, door naar het volgende.
@@ -1005,10 +1007,10 @@ final class Gather implements Skills.Task {
         // Past alleen een klein deel omdat er iets ontbreekt dat ik zelf kan halen (hout voor sticks): eerst dat halen, dan de
         // rest in één keer (gezien 25-12: item frames per stuk, met voor elke frame een netherreis voor 1 leather).
         // De tas zit vol met het item zelf: eerst dat inpakken, anders volgen er ritten van 64 (30-12: 1117 van 6003 cobblestone bij me, ruimte 64).
-        int bij = Math.min(rest, Skills.count(c, Skills.item(item))); boolean inpakken = false;
-        if (volMetZelf(bij, free) && free >= (needShulker ? 2 : 1)) {
-            var eigen = planFor(c, item, bij, needChest, have);
-            if (eigen.missing().isEmpty()) { inpakken = true; n = bij; plan = eigen; Log.d("GATHER", "tas vol met " + item + ": eerst " + n + " inpakken (vrij " + free + ")"); }
+        int alBij = Math.min(rest, Skills.count(c, Skills.item(item))); boolean inpakken = false;
+        if (volMetZelf(alBij, free) && free >= (needShulker ? 2 : 1)) {
+            var eigen = planFor(c, item, alBij, needChest, have);
+            if (eigen.missing().isEmpty()) { inpakken = true; n = alBij; plan = eigen; Log.d("GATHER", "tas vol met " + item + ": eerst " + n + " inpakken (vrij " + free + ")"); }
         }
         // Tussendoor-werk: nooit iets verzamelen, en niet meer dan er in de shulker past (de tas moet straks leeg zijn voor de smelter).
         if (bij >= 0) {
@@ -1731,10 +1733,12 @@ final class Gather implements Skills.Task {
     }
 
     /** Het craftplan voor n stuks, met brandstof en een oven of steenzaag erbij als die nodig zijn en er geen is. */
+    private long tafelT; private boolean tafel; private BlockPos tafelAt;
+    private boolean tafel(Minecraft c) { long nu = System.currentTimeMillis(); var me = c.player.blockPosition(); if (nu - tafelT > 1000 || !me.equals(tafelAt)) { tafel = Workbench.Craft.findTable(c, 24) != null; tafelT = System.currentTimeMillis(); tafelAt = me; } return tafel; }
     private Crafting.Result planFor(Minecraft c, String item, int n, boolean needChest, Map<String, Integer> have) {
-        boolean tableNear = Workbench.Craft.findTable(c, 24) != null || Skills.count(c, Skills.item("crafting_table")) > 0;
-        boolean furnaceNear = Stations.find(c, "minecraft:furnace", 24) != null || Skills.count(c, Skills.item("furnace")) > 0 || machine(c) != null;
-        boolean cutterNear = Stations.find(c, "minecraft:stonecutter", 24) != null || Skills.count(c, Skills.item("stonecutter")) > 0;
+        boolean tableNear = Skills.count(c, Skills.item("crafting_table")) > 0 || tafel(c);
+        boolean furnaceNear = Stations.findKort(c, "minecraft:furnace", 24) != null || Skills.count(c, Skills.item("furnace")) > 0 || machine(c) != null;
+        boolean cutterNear = Stations.findKort(c, "minecraft:stonecutter", 24) != null || Skills.count(c, Skills.item("stonecutter")) > 0;
         return planWith(item, n, needChest, have, recipes, tableNear, furnaceNear, cutterNear, machine(c) != null);
     }
     /** Jouw smeltmachine: kisten met labels als "smelter invoer" en "smelter uitvoer", anders een die ik zag dat jij

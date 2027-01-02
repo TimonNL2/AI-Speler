@@ -74,6 +74,13 @@ final class Stations {
     /** Werkplekken waar ik net niet bij kon, met het moment; na 20 minuten mag het weer. */
     private static final Map<BlockPos, Long> BLOCKED = new java.util.concurrent.ConcurrentHashMap<>();
     private static boolean blocked(BlockPos p) { Long t = BLOCKED.get(p); return t != null && System.currentTimeMillis() - t < 20 * 60_000; }
+    /** Zoeken kost 31.000 blokken per keer, en het rekenen aan porties vraagt het tientallen keren achter elkaar (test 2-1: het spel liep op een halve beeld per seconde): een seconde onthouden. */
+    private static final Map<String, Object[]> GEVONDEN = new java.util.concurrent.ConcurrentHashMap<>();
+    static BlockPos findKort(Minecraft c, String block, int r) {
+        String k = block + r + c.player.blockPosition(); var v = GEVONDEN.get(k); long nu = System.currentTimeMillis();
+        if (v != null && nu - (long) v[0] < 1000) return (BlockPos) v[1];
+        if (GEVONDEN.size() > 64) GEVONDEN.clear(); var q = find(c, block, r); GEVONDEN.put(k, new Object[] { System.currentTimeMillis(), q }); return q;
+    }
     static BlockPos find(Minecraft c, String block, int r) {
         var p = c.player.blockPosition(); BlockPos best = null; double bd = Double.MAX_VALUE;
         var m = new BlockPos.MutableBlockPos();
@@ -489,7 +496,8 @@ final class Stations {
             try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("smelter-stil.txt"); } catch (Throwable t) { return null; } }
         private static volatile boolean slowLoaded;
         static void markSlow(Machine m, String in) {
-            SLOW.put(m.out() + "|" + in, System.currentTimeMillis());
+            SLOW.put(m.out() + "|" + in, System.currentTimeMillis()); PROEF.add(m.out());
+            Brain.note("De smelter geeft niets meer terug. Is de brandstof op?");
             var f = slowFile(); if (f == null) return;
             try { var sb = new StringBuilder(); for (var e : SLOW.entrySet()) sb.append(e.getValue()).append(' ').append(e.getKey()).append('\n');
                 java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, sb); } catch (Exception e) { Log.d("SMELTER", "stilstand niet bewaard: " + e); }
@@ -499,14 +507,15 @@ final class Stations {
             try { if (java.nio.file.Files.exists(f)) for (String l : java.nio.file.Files.readAllLines(f)) { int i = l.indexOf(' '); if (i > 0) SLOW.putIfAbsent(l.substring(i + 1), Long.parseLong(l.substring(0, i))); } } catch (Exception ignored) {}
         }
         /** "smelter aan": hij doet het weer, dus alles vergeten wat ik over stilstand wist. */
-        static void clearSlow() { loadSlow(); SLOW.clear(); PENDING.clear(); var f = slowFile(); try { if (f != null) java.nio.file.Files.deleteIfExists(f); } catch (Exception ignored) {} }
+        static void clearSlow() { loadSlow(); SLOW.clear(); PENDING.clear(); PROEF.clear(); var f = slowFile(); try { if (f != null) java.nio.file.Files.deleteIfExists(f); } catch (Exception ignored) {} }
         static boolean slow(Machine m, String in) {
             loadSlow();
             // Stil voor het ene, dan ook voor het andere (gezien 25-12: stil met sand, daarna toch gevuld met quartz ore).
             long now = System.currentTimeMillis(); String pre = m.out() + "|";
             for (var e : SLOW.entrySet()) if (e.getKey().startsWith(pre) && now - e.getValue() < 30 * 60_000L) { Log.d("SMELTER", "smelter " + m.out().toShortString() + " overgeslagen: stil gezien om " + java.time.Instant.ofEpochMilli(e.getValue()) + " (" + e.getKey() + "); '@ai smelter aan' wist dat"); return true; }
             return false; } // 30 minuten: een vals oordeel kost dan niet de hele avond (29-12)
-        private long lastGain; private int flushes;
+        private long lastGain; private int flushes; private boolean proef;
+        private static final java.util.Set<net.minecraft.core.BlockPos> PROEF = java.util.concurrent.ConcurrentHashMap.newKeySet();
         /** Leeghaal-taak voor een (bijna) volle uitvoerkist, of null (gezet door Brain). Tweede argument: wat ik er nu uit wil. */
         static volatile java.util.function.BiFunction<net.minecraft.core.BlockPos, String, Skills.Task> clearOut;
         /** Iets dat smelt om vastzittende items door de smelter te spoelen (timon 23-12: "5 stacks cobblestone erin, dat spoelt
@@ -606,7 +615,7 @@ final class Stations {
                         put = false;
                         Log.d("SMELTER", "invoer lukte niet: " + s.info());
                         if (++putFails >= 2) return Skills.Status.fail("Ik kreeg het " + in.replace("minecraft:", "") + " niet in de smelter: " + s.info());
-                    } else if (defer) { deferred = true; return Skills.Status.fail("de smelter is bezig met " + out.replace("minecraft:", "")); }
+                    } else if (defer && !proef) { deferred = true; return Skills.Status.fail("de smelter is bezig met " + out.replace("minecraft:", "")); }
                     return Skills.Status.BUSY;
                 }
                 if (s.state() == Skills.State.MISLUKT && !(s.info() != null && s.info().startsWith("Niets"))) {
@@ -623,10 +632,14 @@ final class Stations {
             // Alles binnen: wat er nu nog in zit is mijn marge, geen stilstand (29-12: 39 cobblestone over van 449, smelter 2 uur overgeslagen).
             if (got >= want) { meet(); PENDING.remove(m.out()); Log.d("SMELTER", "klaar: " + got + "/" + want + " " + out); return Skills.Status.done(""); }
             int inInv = Skills.count(c, Skills.item(in));
+            if (got > 0) PROEF.remove(m.out());
+            if (proef && got > 0 && inInv > 0) { proef = false; put = false; puts = 0; Log.d("SMELTER", "de proef lukte: nu de rest"); }
             if (!put) {
                 // Eerste keer: wat nodig is plus de marge erin (wat ik heb).
                 put = true; puts++;
                 int n = Math.min(inInv, want - got + margin(want - got));
+                // Stond hij net stil, dan eerst een stapel als proef, niet meteen alles.
+                proef = PROEF.contains(m.out()); if (proef) n = Math.min(n, 64);
                 var pend = PENDING.get(m.out()); if (pend != null) n = Math.max(0, n - (int) pend[0]);
                 if (n <= 0 && pend != null) { Log.d("SMELTER", "er zit al " + pend[0] + "x in de smelter"); return Skills.Status.BUSY; }
                 if (n <= 0) return Skills.Status.fail("Ik heb geen " + in.replace("minecraft:", "") + " om te smelten.");
@@ -647,7 +660,8 @@ final class Stations {
                 if (f != null) { flushes++; lastGain = now; Log.d("SMELTER", "uitvoer blijft hangen (" + got + "/" + want + "): ik spoel de smelter door met keien"); sub = f; return Skills.Status.BUSY; }
             }
             if (now - lastGain > (got > 0 ? 60_000 : 120_000)) {
-                if (got == 0 && inInv > 0 && puts < 2 && outFails == 0) {
+                // Er ging veel in en er kwam niets uit: niet bijvullen, want dan raakt er nog meer zoek (2-1: 2.850 erin en 8 minuten niets, de brandstof was op).
+                if (got == 0 && inInv > 0 && puts < 2 && outFails == 0 && putTotal < 64) {
                     lastGain = now;
                     int n = Math.min(inInv, want - got + margin(want - got));
                     puts++; idle = 0;

@@ -138,6 +138,7 @@ final class Crafting {
         for (var i : cell) { int a = avail.getOrDefault(i, 0); if (a >= qty) return i; if (a > most) { most = a; best = i; } }
         // Elke kleur wool is goed: de kleur die er het meest is, anders white (nooit verven; zie choose).
         if (cell.size() > 4 && cell.stream().allMatch(i -> i.endsWith("_wool"))) return best != null ? best : cell.contains("minecraft:white_wool") ? "minecraft:white_wool" : cell.getFirst();
+        String minst = null; int tekort = Integer.MAX_VALUE;
         if (cell.size() > 1 && depth < 4) {
             for (var i : cell) {
                 if (stack.contains(i) || !recipes.containsKey(i)) continue;
@@ -145,7 +146,10 @@ final class Crafting {
                 var miss = new LinkedHashMap<String, Integer>();
                 need(i, qty, copy, recipes, new ArrayList<>(), new LinkedHashMap<>(), miss, st, depth + 2);
                 if (miss.isEmpty()) return i;
+                int m = miss.values().stream().mapToInt(Integer::intValue).sum(); if (m < tekort) { tekort = m; minst = i; }
             }
+            // Planks: de houtsoort waarvan het minst ontbreekt (2-1: 766 birch_log hakken voor note blocks, met 1.000 oak_log in de kisten).
+            if (minst != null && cell.stream().allMatch(i -> i.endsWith("_planks"))) return minst;
         }
         if (best != null) return best;
         // Niets er en niets helemaal te maken: liefst iets wat ik zelf kan halen (berkenstam hakken), niet berkenhout

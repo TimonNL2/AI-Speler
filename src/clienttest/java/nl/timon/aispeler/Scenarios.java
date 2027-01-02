@@ -60,7 +60,8 @@ final class Scenarios {
         if (only.contains("groterit")) bigTrip(ctx, sp);
         if (only.contains("portie")) portions(ctx, sp);
         if (only.contains("heelijs")) packedIce(ctx, sp);
-        if (only.contains("smelterbij")) smeltAside(ctx, sp);
+        if (only.contains("smelterbij")) smeltAside(ctx, sp, false);
+        if (only.contains("smelterstil")) smeltAside(ctx, sp, true);
         if (only.contains("klei")) digClay(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
@@ -464,12 +465,13 @@ final class Scenarios {
         check(got.getOrDefault("minecraft:stone_bricks@shulker", 0) >= 3000, "porties: " + got + " in " + s + " s"); log("laatste: " + lastSaid(ctx, 5)); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Terwijl de smelter 1.000 cobblestone naar smooth stone smelt (twee keer door de smelter) maakt hij vlakbij vast de stone bricks. */
-    static void smeltAside(ClientGameTestContext ctx, TestServerContext sp) {
+    static void smeltAside(ClientGameTestContext ctx, TestServerContext sp, boolean stil) {
         int X = 8800; var doel = lijstPlek(ctx, sp, X, java.util.stream.Stream.concat(java.util.Collections.nCopies(20, "cobblestone 64").stream(), java.util.Collections.nCopies(12, "deepslate_bricks 64").stream()).toList());
         var in = chests(sp, X + 14, -60, -10, List.of()).getFirst(); var uit = chests(sp, X + 14, -60, -4, List.of()).getFirst(); cmd(sp, "setblock " + (X + 18) + " -60 -7 furnace"); cmd(sp, "setblock " + (X + 18) + " -60 -6 furnace"); know(ctx, sp, List.of(in, uit)); label(in, "smelter invoer"); label(uit, "smelter uitvoer");
         var order = new LinkedHashMap<String, Integer>(); order.put("minecraft:smooth_stone", 1000); order.put("minecraft:deepslate_tiles", 700); ClientMods.testMaterials = new ClientMods.Materials("Smelt", order, false);
-        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Smelt stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag lijstdoel"); ctx.waitTicks(60); say(ctx, "@ai ja"); int t = 0;
-        for (; t < 20 * 330; t += 10) { ctx.waitTicks(10);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Smelt stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag lijstdoel"); ctx.waitTicks(60); say(ctx, "@ai ja"); int t = 0; int meesteIn = 0, nuIn = 0;
+        for (; t < 20 * (stil ? 260 : 330); t += 10) { ctx.waitTicks(10);
+            if (stil) { nuIn = sp.computeOnServer(s -> { int n = 0; var a = (net.minecraft.world.Container) s.overworld().getBlockEntity(in); for (int i = 0; i < a.getContainerSize(); i++) n += a.getItem(i).getCount(); return n; }); meesteIn = Math.max(meesteIn, nuIn); if (meesteIn > 0 && nuIn == 0) break; continue; }
             sp.runOnServer(s -> { var l = s.overworld(); var a = (net.minecraft.world.Container) l.getBlockEntity(in); var b = (net.minecraft.world.Container) l.getBlockEntity(uit); int n = 5;
                 for (int i = 0; i < a.getContainerSize() && n > 0; i++) { var st = a.getItem(i); boolean cob = st.is(net.minecraft.world.item.Items.COBBLESTONE); if (!cob && !st.is(net.minecraft.world.item.Items.STONE)) continue;
                     int k = Math.min(n, st.getCount()); var w = new net.minecraft.world.item.ItemStack(cob ? net.minecraft.world.item.Items.STONE : net.minecraft.world.item.Items.SMOOTH_STONE, k);
@@ -477,6 +479,7 @@ final class Scenarios {
                     int weg = k - w.getCount(); st.shrink(weg); n -= weg; a.setChanged(); b.setChanged(); } });
             if (t > 400 && ctx.computeOnClient(ClientTests::idle)) break; }
         ClientMods.testMaterials = null; var got = inLabelled(sp, doel);
+        if (stil) { check(meesteIn > 900 && meesteIn < 1200 && nuIn == 0, "stille smelter: hooguit " + meesteIn + " erin en alles er weer uit na " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20); return; }
         check(got.getOrDefault("minecraft:smooth_stone@shulker", 0) >= 1000 && got.getOrDefault("minecraft:deepslate_tiles@shulker", 0) >= 700, "smelter met werk tussendoor: " + got + " in " + t / 20 + " s"); log("laatste: " + lastSaid(ctx, 5)); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Packed ice dat gewoon te hakken is, hoeft niet uit 9 keer zoveel ice. */
