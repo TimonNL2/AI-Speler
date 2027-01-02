@@ -980,12 +980,16 @@ final class Gather implements Skills.Task {
         boolean needShulker = out == null && shulkers, needChest = out == null && !shulkers;
         // Een portie die in de inventaris past.
         int free = Skills.free(c);
-        int n = rest; Crafting.Result plan = null;
+        int n = rest, hoog = rest; Crafting.Result plan = null;
         while (n > 0) {
             plan = planFor(c, item, n, needChest, have);
-            var hold = new HashMap<>(plan.raw()); hold.merge(item, n, Integer::sum);
-            if (plan.missing().isEmpty() && Crafting.slots(hold, Gather::stackSize) <= free + slotsOf(c, hold) - (needShulker ? 2 : 1)) break;
-            n = plan.missing().isEmpty() ? n / 2 : n - Math.max(1, n / 4);
+            if (plan.missing().isEmpty() && past(c, plan, item, n, free, needShulker)) break;
+            hoog = n; n = plan.missing().isEmpty() ? n / 2 : n - Math.max(1, n / 4);
+        }
+        // Halveren schiet door (21.302 smooth stone werd 665 per keer, terwijl er ruim 1.700 in de tas passen): opzoeken hoeveel er echt past.
+        for (int i = 0, top = Math.min(hoog, n + 27 * stackSize(item)); i < 6 && n > 0 && top - n > Math.max(1, n / 16); i++) {
+            int m = (n + top) / 2; var pm = planFor(c, item, m, needChest, have);
+            if (pm.missing().isEmpty() && past(c, pm, item, m, free, needShulker)) { n = m; plan = pm; } else top = m;
         }
         // Past alleen een klein deel omdat er iets ontbreekt dat ik zelf kan halen (hout voor sticks): eerst dat halen, dan de
         // rest in één keer (gezien 25-12: item frames per stuk, met voor elke frame een netherreis voor 1 leather).
@@ -2176,9 +2180,9 @@ final class Gather implements Skills.Task {
     }
     /** Grondstof voor de lijst die zelf niet op de lijst staat: die mag onderweg in een shulker. */
     static boolean bulk(String id) { var g = current; return g != null && !g.finished && !g.wants(id) && g.ingredient(id); }
-    /** Een shulker die ik onderweg met grondstoffen vulde (geen label, en minstens één soort die niet zelf op de lijst staat). */
+    /** Een shulker die ik onderweg met grondstoffen vulde (geen eigen naam, hooguit een volgnummer, en minstens één soort die niet zelf op de lijst staat). */
     static boolean veld(ItemStack s) {
-        if (!Skills.shulker(s) || empty(s) || !Skills.shulkerLabel(s, Memory.current).isBlank()) return false;
+        if (!Skills.shulker(s) || empty(s) || !Skills.shulkerLabel(s, Memory.current).matches("\\s*|\\d+") || Memory.current != null && Memory.current.shulkerOff(Skills.shulkerLabel(s, Memory.current))) return false; // een volgnummer geeft hij er zelf aan
         var in = s.get(net.minecraft.core.component.DataComponents.CONTAINER).nonEmptyItemCopyStream().map(Workbench::id).toList();
         return in.stream().allMatch(Gather::wanted) && in.stream().anyMatch(Gather::bulk);
     }
@@ -2212,6 +2216,23 @@ final class Gather implements Skills.Task {
         return false;
     }
     /** Vakken die deze items nu al innemen (die komen niet bovenop de vrije vakken). */
+    private boolean past(Minecraft c, Crafting.Result plan, String item, int n, int free, boolean needShulker) {
+        var hold = new HashMap<>(plan.raw()); hold.merge(item, 0, Integer::sum);
+        return piek(plan, Gather::stackSize) <= free + slotsOf(c, hold) - (needShulker ? 3 : 2);
+    }
+    /** Zoveel vakken zijn er tegelijk nodig: grondstoffen en resultaat liggen niet samen in de tas, want elke stap verbruikt het ene en
+     *  geeft het andere. Bij smelten telt de marge mee. */
+    static int piek(Crafting.Result plan, java.util.function.ToIntFunction<String> stack) {
+        var h = new HashMap<>(plan.raw());
+        for (var st : plan.steps()) if (st.recipe().kind().equals(Recipes.SMELT)) h.computeIfPresent(st.chosen().getFirst(), (k, v) -> v + Stations.margin(st.crafts()));
+        int top = Crafting.slots(h, stack);
+        for (var st : plan.steps()) {
+            for (var in : st.chosen()) if (in != null && !in.isEmpty()) h.computeIfPresent(in, (k, v) -> v <= st.crafts() ? null : v - st.crafts());
+            h.merge(st.recipe().result(), st.crafts() * st.recipe().count(), Integer::sum);
+            top = Math.max(top, Crafting.slots(h, stack));
+        }
+        return top;
+    }
     private int slotsOf(Minecraft c, Map<String, Integer> items) {
         int n = 0;
         for (var s : c.player.getInventory().getNonEquipmentItems()) if (!s.isEmpty() && items.containsKey(Workbench.id(s))) n++;

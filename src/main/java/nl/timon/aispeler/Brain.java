@@ -1528,7 +1528,7 @@ public final class Brain {
             if (spot == null) return Skills.failing("Hier kan ik geen shulker neerzetten.");
             return new Skills.Seq(List.of(new Skills.PlaceAt(spot, Gather::veldRuimte, "shulker voor onderweg"), new Skills.Chest(spot, false, what, ALL, "In de shulker leggen"), Skills.pickUpShulker(spot, "Shulker weer oppakken")));
         }), new Skills.Later("Verder", () -> { var mc = Minecraft.getInstance(); if (Skills.free(mc) > vrij[0] + 3) veldFails = 0; else veldFails++;
-            Log.d("OPSLAG", "verder met " + Skills.free(mc) + " vrije vakken; shulkers van onderweg bij me: " + Skills.count(mc, Gather::veld) + " van " + Skills.count(mc, Skills::shulker)); return new Skills.Wait(0); }))),
+            Log.d("OPSLAG", "verder met " + Skills.free(mc) + " vrije vakken; shulkers van onderweg bij me: " + Skills.count(mc, Gather::veld) + " van " + Skills.count(mc, Skills::shulker)); for (var st : mc.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(st) && !Gather.veld(st)) Log.d("OPSLAG", "  niet van onderweg: leeg " + Gather.empty(st) + ", label '" + Skills.shulkerLabel(st, memory) + "', " + Skills.shulkerPrint(st)); return new Skills.Wait(0); }))),
             () -> { veldFails++; Log.d("OPSLAG", "shulker vullen onderweg lukte niet (" + veldFails + "x)"); return new Skills.Wait(0); });
     }
     /** Lege shulkers uit een kist die ik daarvoor mag gebruiken, elke kleur; pas als die er niet is zelf craften (29-12: "mis ik 2x chest"
