@@ -555,7 +555,7 @@ public final class Brain {
         if (!memory.mayTake(ch)) return false;
         var lvl = Minecraft.getInstance().level; var at = new BlockPos(ch.x(), ch.y(), ch.z());
         // Alleen te zien als dat stuk wereld geladen is; daarna onthouden (gezien: hij vloog er van 800 blocks ver weer heen).
-        if (ch.dim().equals(dim) && lvl != null && World.has(lvl, at)) memory.hot(ch, World.hot(lvl, at));
+        if (ch.dim().equals(dim) && lvl != null && World.has(lvl, at)) memory.hot(ch, LavaOk.hot(lvl, at));
         return !memory.hot(ch);
     }
     /** Iron om te ruilen voor emeralds: ook uit shulkers, en uit een oude testkist die nog als doelkist staat (timon 25-12: die shulker met
@@ -2380,7 +2380,7 @@ public final class Brain {
             if (item != null ? !takeOk(ch, item) : !memory.label(ch.dim(), ch.x(), ch.y(), ch.z()).equals("opslag") || memory.hot(ch) || !memory.mayTake(ch)) continue;
             // Een hopper of iets anders dan een kist, vat of shulker is geen opslag (gezien 25-12: de hopper bij de lava van de iron farm).
             var lvl0 = Minecraft.getInstance().level; var at0 = new BlockPos(ch.x(), ch.y(), ch.z());
-            if (lvl0 != null && World.has(lvl0, at0)) { String bid = World.id(lvl0.getBlockState(at0)); if (bid.endsWith("hopper") || bid.endsWith("dropper") || bid.endsWith("dispenser") || bid.endsWith("furnace") || World.hot(lvl0, at0)) continue; }
+            if (lvl0 != null && World.has(lvl0, at0)) { String bid = World.id(lvl0.getBlockState(at0)); if (bid.endsWith("hopper") || bid.endsWith("dropper") || bid.endsWith("dispenser") || bid.endsWith("furnace") || LavaOk.hot(lvl0, at0)) continue; }
             long d = (long) (ch.x() - x) * (ch.x() - x) + (long) (ch.z() - z) * (ch.z() - z);
             if (d <= bd) { bd = d; best = ch; }
         }

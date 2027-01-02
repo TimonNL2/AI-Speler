@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.206
+
+- Nieuw: "@ai de kisten op x y z t/m x y z mogen ondanks lava". Dan pakt hij ook uit een opslag naast een farm met lava. "mogen niet meer ondanks lava" zet het weer uit.
+- Verse shovels legt hij niet meer weg als dubbel gereedschap zolang er een materialenlijst loopt.
+
 ## 0.15.65.205
 
 - Zonder passend gereedschap hakt hij nu echt met een lege hand. Eerder won een bucket of zijn netherite pickaxe, omdat die in de hotbar stond, en die pickaxe sleet daarvan.

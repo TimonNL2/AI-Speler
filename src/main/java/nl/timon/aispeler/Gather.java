@@ -160,6 +160,8 @@ final class Gather implements Skills.Task {
             if (k.equals("_shovel") && !s.isEnchanted() && System.currentTimeMillis() - schepT < 1_800_000) continue; // net gemaakt voor deze haalrit
             // Bows van skeletons: hooguit één op zak (2-1: 13 bows, daardoor paste er geen steen meer bij), behalve als ze in deze lijst nodig zijn.
             if (k.equals(":bow") && current != null && (current.wants("minecraft:bow") || current.ingredient("minecraft:bow"))) continue;
+            // Goede shovels voor het graafwerk van deze lijst houd ik allemaal (2-1: 6 verse shovels weggelegd, de versleten bleef).
+            if (k.equals("_shovel") && current != null && current.bezig() && !Skills.worn(s.getMaxDamage(), s.getDamageValue())) continue;
             int v = tier(Workbench.id(s)) * 10 + (k.startsWith(":") && s.getMaxDamage() > 0 ? 9 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage() : 0); for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
             v = v * 10 + (s.getMaxDamage() > 0 ? 9 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage() : 0); // bij gelijke tools de minst versleten houden
             tools.add(s); kinds.add(k); spec.add(new int[] { v, Stations.level(s, "minecraft:silk_touch") > 0 ? 1 : 0 });
@@ -491,7 +493,7 @@ final class Gather implements Skills.Task {
         if (Skills.Open.FAILS.getOrDefault(p, 0) >= 2) { farOff(ch.dim(), p, true); return false; }
         if (farOff(ch.dim(), p, false)) return false;
         // Lava of vuur vlakbij: niet uit pakken (gezien: open lava boven een kist van je iron farm, en een noodstop daar).
-        if (World.hot(Minecraft.getInstance().level, p)) return false;
+        if (LavaOk.hot(Minecraft.getInstance().level, p)) return false;
         // "Smelter uit": ook de kisten van de smelter niet als voorraad (gezien 25-12: hij haalde cobblestone uit de uitvoerkist
         // terwijl timon de smelter repareerde).
         if (Brain.smelterUit) { String r = Memory.role(memory.label(ch.dim(), ch.x(), ch.y(), ch.z())); if (r.equals("uitvoer") || r.equals("invoer")) return false; }
