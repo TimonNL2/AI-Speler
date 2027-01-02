@@ -45,6 +45,8 @@ final class Scenarios {
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
+        if (only.contains("grotuit")) caveMouth(ctx, sp);
+        if (only.contains("shulkerdicht")) stuckBox(ctx, sp);
         if (only.contains("kistgrens")) chestLimit(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
@@ -80,6 +82,36 @@ final class Scenarios {
         check(eigen.getAsInt() == 1 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
             "alleen eigen chests weg, inhoud bewaard: nog " + eigen.getAsInt() + " op de lijst, anderen blijven " + blijft + ", inhoud " + in + " in " + t / 20 + " s");
         say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: na "Naar boven" vloog hij vanuit de opening dezelfde grot weer in. Nu eerst boven het land uit, dan pas op weg. */
+    static void caveMouth(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8200; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        for (int y = -60; y < -36; y += 8) cmd(sp, "fill " + (X - 20) + " " + y + " -20 " + (X + 20) + " " + (y + 7) + " 20 stone");
+        cmd(sp, "fill " + (X - 3) + " -59 -3 " + (X + 19) + " -52 3 air"); cmd(sp, "fill " + X + " -52 0 " + X + " -37 0 air");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 64");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -59, .5); ctx.waitTicks(60); say(ctx, "@ai ga naar " + X + " -59 2"); ctx.waitTicks(3);
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(Skills.travel(c, new net.minecraft.core.BlockPos(X + 44, -58, 0), "naar huis om weg te leggen")); q.push(DigOut.toSurface()); } catch (Exception e) { throw new RuntimeException(e); } });
+        boolean uit = false; double laagst = 99, ver = 0; int t = 0;
+        for (; t < 20 * 60 && ver < X + 42; t++) { ctx.waitTicks(1); double y = ctx.computeOnClient(c -> c.player.getY()); ver = Math.max(ver, ctx.computeOnClient(c -> c.player.getX())); if (y > -35) uit = true; if (uit && ver < X + 20) laagst = Math.min(laagst, y); }
+        ctx.takeScreenshot("grotuit"); check(uit && ver >= X + 42 && laagst > -37.5, "uit de grot en niet weer omlaag: laagst " + laagst + ", aangekomen " + (ver >= X + 42) + " in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: zijn eigen shulker ging niet open. Hier komt er een blok op het deksel zodra de eerste staat: hij moet hem elders neerzetten. */
+    static void stuckBox(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7800; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        var doel = chests(sp, X + 10, -60, 6, List.of()); know(ctx, sp, doel); label(doel.getFirst(), "farm");
+        cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " oak_planks 192"); cmd(sp, "give " + me + " shulker_box 2"); cmd(sp, "give " + me + " netherite_pickaxe");
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60); say(ctx, "@ai verzamel 64 oak_planks in kist farm");
+        boolean dicht = false; int t = 0, in = 0;
+        for (; t < 20 * 90 && in < 64; t++) {
+            ctx.waitTicks(1);
+            if (!dicht) {
+                var q = ctx.computeOnClient(c -> { for (var p : net.minecraft.core.BlockPos.betweenClosed(X - 20, -61, -20, X + 20, -57, 20)) if (World.id(c.level.getBlockState(p)).endsWith("shulker_box")) return p.immutable(); return null; });
+                if (q != null) { dicht = true; cmd(sp, "setblock " + q.getX() + " " + (q.getY() + 1) + " " + q.getZ() + " stone"); log("deksel dicht op " + q.toShortString()); }
+            }
+            if (t % 20 == 0) in = inLabelled(sp, List.of(doel.getFirst(), doel.getFirst().east())).getOrDefault("minecraft:oak_planks@shulker", 0);
+        }
+        ctx.takeScreenshot("shulkerdicht"); check(dicht && in >= 64, "shulker die niet opengaat ergens anders neergezet: " + in + "/64 in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** Daggrens: 7 doelkisten vandaag, dan mag er voor een lijst nog één bij en geen tweede. */
     static void chestLimit(ClientGameTestContext ctx, TestServerContext sp) {

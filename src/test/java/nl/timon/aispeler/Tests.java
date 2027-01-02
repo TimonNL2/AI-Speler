@@ -1579,6 +1579,9 @@ public class Tests {
         ok(!OwnChests.mayAdd(ownC, nu) && OwnChests.mayAdd(ownC, nu.plusHours(24)), "hooguit " + OwnChests.DAG + " chests per etmaal");
         var doel = new ArrayList<OwnChests.Own>(); for (int i = 0; i < 7; i++) doel.add(new OwnChests.Own(i, 64, 0, nu.minusHours(1), "minecraft:overworld", i % 2 == 0 ? "kist \"materials\"" : "tweede helft van \"materials\""));
         ok(OwnChests.mayAdd(doel, nu, 1) && !OwnChests.mayAdd(doel, nu, 2), "doelkisten tellen ook mee, en een dubbele telt als twee");
+        ok(DigOut.boven(60, 64) == 68 && DigOut.boven(80, 64) == 80 && DigOut.boven(40, 90) == 64, "na een grot eerst boven het land uit");
+        ok(Plan.quickList("verzamel 64 glass, 64 orange_concrete, 64 cut_copper, 16 packed_ice, 64 poplar_stairs, 8 hopper, 4 target en 32 short_grass in kist test9 vers") instanceof Plan.Lijst l9 && l9.items().size() == 8 && l9.kist().equals("test9") && l9.vers(), "lange lijst zonder taalmodel");
+        ok(AiSpeler.zonderVoorvoegsel("@ai verzamel 64 glass", "@ai").equals("verzamel 64 glass") && AiSpeler.zonderVoorvoegsel("stop", "@ai").equals("stop") && AiSpeler.zonderVoorvoegsel("@aistop", "@ai").equals("@aistop"), "opdracht van buiten met voorvoegsel");
         ok(Gather.kistSchuld("Kist ging niet open.") && Gather.kistSchuld("Geen weg naar de kist bij 1, 2, 3: x") && !Gather.kistSchuld("Ik heb geen hout.") && !Gather.kistSchuld(null), "fout van één kist herkennen");
         ok(OwnChests.counts("kist voor stone") && OwnChests.counts("kist \"materials\"") && !OwnChests.counts("chest") && !OwnChests.counts("kist \"test1\" verplaatst") && !OwnChests.counts("kist \"test1\" terug"), "welke chests meetellen");
         ok(ownC.getFirst().equals(OwnChests.parse(ownC.getFirst().line())) && ownC.get(1).equals(OwnChests.parse(ownC.get(1).line())) && OwnChests.parse("kapot") == null, "lijst met eigen chests lezen en schrijven");

@@ -97,6 +97,9 @@ final class DigOut implements Skills.Task {
         for (int ox = -1; ox <= 1; ox++) for (int oy = -1; oy <= 1; oy++) for (int oz = -1; oz <= 1; oz++) if (WorldMap.danger(dim, x + ox, y + oy, z + oz)) return -1;
         return so ? 1 : 0;
     }
+    private boolean raised;
+    /** Hoe hoog na het naar boven komen: 4 boven het land eromheen, hooguit 24 hoger dan nu. */
+    static int boven(int y, int land) { return Math.max(y, Math.min(y + 24, land + 4)); }
     static DigOut toSurface() { return new DigOut(true); }
     boolean surfacing() { return up; }
     /** Hoogte van de grond. In mijn eigen schacht (één blok breed, open naar boven) is dat de rand eromheen en niet de bodem. */
@@ -252,6 +255,13 @@ final class DigOut implements Skills.Task {
             // Echt aan het einde? (26-12: "buiten bij y -5" terwijl mijn weg naar y 63 ging; de vlucht meldde klaar zonder er te zijn.)
             var end = path.getLast();
             if (me.distSqr(end) > 3 * 3 && (deep(c) || !c.level.canSeeSky(me.above()))) { again("niet bij het einde van mijn weg (" + me.toShortString() + ", einde " + end.toShortString() + ")"); return Skills.Status.BUSY; }
+            // Buiten, maar nog in de opening van de grot (2-1: 56 minuten lang plande de vlucht naar huis vanaf y 60 steeds weer omlaag, dezelfde grot in):
+            // eerst recht omhoog tot boven het land eromheen, dan is de weg naar huis open.
+            if (up && !raised && Skills.Fly.canFly(c) && c.level.canSeeSky(me.above())) {
+                raised = true; int land = -1000; for (int dx = -6; dx <= 6; dx += 3) for (int dz = -6; dz <= 6; dz += 3) land = Math.max(land, top(c, me.getX() + dx, me.getZ() + dz));
+                int y = boven(me.getY(), land);
+                if (y > me.getY()) { Log.d("UITGANG", "boven de opening uit: van y " + me.getY() + " naar " + y); var f = Skills.Fly.to(c, me.getX(), y, me.getZ(), "Boven de grot uit").precise(.4); f.raw = true; sub = f; return Skills.Status.BUSY; }
+            }
             Log.d("UITGANG", "buiten bij " + me.toShortString()); return Skills.Status.done("");
         }
         var next = path.get(i);

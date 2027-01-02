@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.199";
+    static final String VERSION = "0.15.65.200";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -897,6 +897,7 @@ public final class AiSpeler implements ClientModInitializer {
     }
 
     // ------------------------------------------------------------------ opdrachten
+    static String zonderVoorvoegsel(String t, String pre) { String s = t.strip(); return !pre.isBlank() && s.length() > pre.length() && s.toLowerCase(Locale.ROOT).startsWith(pre.toLowerCase(Locale.ROOT)) && !Character.isLetterOrDigit(s.charAt(pre.length())) ? s.substring(pre.length()).replaceFirst("^[\\s,:]+", "") : s; }
     void command(Minecraft c, String text, String source) {
         Recorder.command(text, source);
         addLog("jij", text);
@@ -1872,7 +1873,8 @@ public final class AiSpeler implements ClientModInitializer {
             case "/opdracht" -> {
                 if (!o.has("tekst")) throw new IllegalArgumentException("tekst ontbreekt.");
                 // "via":"gesprek": dezelfde weg als de chat en de webpagina, om het gesprek ook van buiten te kunnen testen.
-                command(c, o.get("tekst").getAsString(), "gesprek".equals(VideoLes.text(o, "via", 16)) ? "gesprek" : "extern"); return "";
+                // "@ai verzamel ..." van buiten: zonder het voorvoegsel, anders herkent hij de vaste opdrachten niet en maakt het taalmodel er iets anders van (2-1).
+                command(c, zonderVoorvoegsel(o.get("tekst").getAsString(), prefix()), "gesprek".equals(VideoLes.text(o, "via", 16)) ? "gesprek" : "extern"); return "";
             }
             case "/plan" -> {
                 if (!allowed()) throw new IllegalStateException("AI staat uit op deze server.");

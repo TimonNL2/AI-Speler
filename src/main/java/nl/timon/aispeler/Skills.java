@@ -1052,6 +1052,16 @@ final class Skills {
         }
         return null;
     }
+    /** Een zichtbaar punt op de bovenkant van de vloer onder deze plek, of null. */
+    private static Vec3 floorAim(Minecraft c, BlockPos at) {
+        Vec3 eye = c.player.getEyePosition(); if (c.level.getBlockEntity(at.below()) != null || World.usable(c.level.getBlockState(at.below()))) return null;
+        for (double x : new double[] { .5, .25, .75 }) for (double z : new double[] { .5, .25, .75 }) {
+            var v = new Vec3(at.getX() + x, at.getY() + .001, at.getZ() + z); var end = v.add(v.subtract(eye).normalize().scale(1.2));
+            var hit = c.level.clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, c.player));
+            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(at.below()) && hit.getDirection() == net.minecraft.core.Direction.UP && eye.distanceTo(hit.getLocation()) <= REACH) return hit.getLocation();
+        }
+        return null;
+    }
     /** Het eerste zachte blok (gras, bloemen, leaf_litter) tussen mijn oog en de vloer van deze plek, of null. own: ook wat op de plek zelf staat. */
     private static BlockHitResult softBefore(Minecraft c, BlockPos at, boolean own) {
         Vec3 eye = c.player.getEyePosition();
@@ -1642,8 +1652,14 @@ final class Skills {
             var st = tick0(c, h);
             // Niet kunnen mikken is vaak een kwestie van opnieuw proberen: pas na 3 keer telt de kist als onbereikbaar (gezien: blue_ice
             // overgeslagen omdat de kist met packed_ice één keer niet in het vizier kwam).
-            if (st.state() == State.MISLUKT) { int n = FAILS.merge(box.immutable(), 1, Integer::sum); if (n >= 3 || !st.info().contains("vizier")) UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info()); }
+            if (st.state() == State.MISLUKT) { int n = FAILS.merge(box.immutable(), 1, Integer::sum); if (n >= 3 || !st.info().contains("vizier")) UNREACHABLE.add(box.immutable()); Walk.stop(c, h); Fly.stop(c, h); Log.d("OPENEN", "mislukt, kist " + box.toShortString() + " overgeslagen: " + st.info() + deksel(c)); }
             return st;
+        }
+        /** Een shulker die niet opengaat: welke kant het deksel op wijst en wat ervoor staat. */
+        private String deksel(Minecraft c) {
+            var bs = c.level.getBlockState(box); var f = net.minecraft.world.level.block.ShulkerBoxBlock.FACING;
+            if (!bs.hasProperty(f) || !World.id(bs).endsWith("shulker_box")) return " (" + World.id(bs) + ")";
+            var d = bs.getValue(f); return " (deksel naar " + d + ", daar staat " + World.id(c.level.getBlockState(box.relative(d))) + ", in mijn hand " + Workbench.id(c.player.getMainHandItem()) + ")";
         }
         /** Vliegend een plek met zicht op de kist: erboven als daar ruimte is, anders schuin ernaast (gezien: de uitvoerkist
          * van je smelter ligt recht onder de invoerkist; erboven hangen gaf 12 keer "niet zien of bereiken"). */
@@ -3320,7 +3336,8 @@ final class Skills {
             // Vangnet voor de daggrens: wie het ook vraagt, hier komt er geen chest te veel bij.
             if (t == 0 && held == net.minecraft.world.item.Items.CHEST && OwnChests.counts(name) && !OwnChests.mayAdd(1)) return Status.fail("Ik zette vandaag al " + OwnChests.DAG + " chests bij, meer doe ik niet.");
             if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
-            Vec3 aim = placeAim(c, at);
+            // Een shulker het liefst op de vloer klikken: op een zijkant geklikt ligt hij op zijn kant, en met een blok voor het deksel gaat hij niet open.
+            Vec3 aim = shulker(inv.getItem(slot)) ? floorAim(c, at) : null; if (aim == null) aim = placeAim(c, at);
             // Gras of leaf_litter voor of op de plek: eerst wegslaan, zoals een speler doet (24-12: de tweede chest miste 5 keer).
             if (aim == null || t > 40) {
                 var soft = softBefore(c, at, t > 40);

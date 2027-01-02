@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.200
+
+- 2-1 05:58-06:17 niets weggelegd: na DigOut.toSurface stond hij op y 60 in de opening van de grot, en WorldMap.plan leidde de vlucht naar huis weer door de grot omlaag. DigOut gaat nu eerst naar DigOut.boven (4 boven het land, hooguit 24 omhoog).
+- Skills.floorAim: shulkers op de vloer klikken. Skills.Open.deksel logt waar het deksel heen wijst. Waarom de shulker om 04:35 niet openging is niet bewezen; met een blok op het deksel pakt hij nu een andere.
+- AiSpeler.zonderVoorvoegsel: "@ai verzamel ..." via de koppeling ging naar het taalmodel in plaats van Plan.quickList.
+- Getest: Build.java (862) en clienttests grotuit, volgat en shulkerdicht. In het spel nog te zien.
+
 ## 2027-01-02, versie 0.15.65.199
 
 - Daggrens van 8 chests telde alleen chests voor een volle tas; doelkisten, tweede helften en kisten per soort niet. OwnChests.counts en mayAdd(n) tellen nu alles behalve de eigen opslag, "plaats een chest" en verplaatste kisten. Extra vangnet in Skills.PlaceAt.
