@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.208
+
+- .206 in het spel: 402 gray_concrete in ongeveer 6,5 minuut vanaf een vaste plek, maar 2 en 8 blokken niet teruggezien nadat hij van zijn plek weg was. Concrete raapt nu op bij terugkomst en na het dichtmaken, en een mislukt pad naar de plek telt pas na 8 pogingen.
+- Getest: Build.java (872) en clienttests concrete en concreteveel (nu met een verplaatsing halverwege): 70/70, niets kwijt. In het spel nog te zien. .207 (netherite) zit hier niet in.
+
 ## 2027-01-02, versie 0.15.65.206
 
 - De volle kist van timons cobblestone farm sloeg hij over door de lava van de farm zelf. LavaOk: door timon goedgekeurde kisten (aispeler/lava-mag.txt). Alleen voor het openen en pakken; vliegen en landen blijven World.hot gebruiken.

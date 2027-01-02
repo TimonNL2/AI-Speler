@@ -109,7 +109,7 @@ final class Concrete implements Skills.Task {
         if (fetch != null) { var s = fetch.tick(c, h); if (s.state() == Skills.State.BEZIG) return s; fetch = null; return Skills.Status.BUSY; }
         if (sub != null) {
             var s = sub.tick(c, h); if (s.state() == Skills.State.BEZIG || s.state() == Skills.State.OPSLAG_NODIG) return s;
-            sub = null; if (s.state() == Skills.State.MISLUKT) { Log.d("CONCRETE", wat + " lukte niet: " + s.info()); if (fase == 1 || fase == 2) return opnieuw("plek " + plek.sta().toShortString() + " valt af"); }
+            sub = null; if (s.state() == Skills.State.MISLUKT) { Log.d("CONCRETE", wat + " lukte niet: " + s.info()); } // de tellers (lopen, t) bepalen wanneer deze plek afvalt
             return Skills.Status.BUSY;
         }
         return switch (fase) { case 0 -> kies(c); case 1 -> graaf(c, h); case 2 -> water(c, h); case 3 -> serie(c, h); default -> ruimOp(c, h); };
@@ -137,9 +137,10 @@ final class Concrete implements Skills.Task {
         var p = c.player; var s = plek.sta();
         if (p.blockPosition().equals(s) && p.onGround() && !Skills.Fly.flying(c) && mik(c, plek.kuil()) != null && mik(c, plek.water()) != null) { lopen = 0; return true; }
         los(c, h); lopen++;
+        if (p.blockPosition().distSqr(s) > 6) weggeweest = true;
         if (p.blockPosition().equals(s) && !p.onGround() && !Skills.Fly.flying(c) && lopen % 20 != 0) return false; // nog aan het vallen
         if (Skills.Fly.flying(c) && p.blockPosition().distSqr(s) <= 9 && Skills.Land.groundBelow(c)) { doe(new Skills.Land(), "landen"); return false; }
-        doe(p.blockPosition().distSqr(s) > 100 ? new Skills.Go(s, "de vaste plek") : new Skills.Walk(s, lopen % 2 == 1 ? 0 : .2, "de vaste plek"), "naar mijn vaste plek"); return false;
+        doe(p.blockPosition().distSqr(s) > 100 || lopen % 3 == 0 ? new Skills.Go(s, "de vaste plek") : new Skills.Walk(s, lopen % 2 == 1 ? 0 : .2, "de vaste plek"), "naar mijn vaste plek"); return false;
     }
     private Skills.Status graaf(Minecraft c, Hands h) {
         // De grond niet apart oprapen: onderin het kuiltje kom ik er niet bij, en straks drijft hij met het water omhoog (clienttest 2-1).
@@ -147,7 +148,9 @@ final class Concrete implements Skills.Task {
             return ++t > 6 ? opnieuw("kuiltjes graven lukt niet") : doe(new Skills.Mine(List.of(plek.kuil(), plek.water()), bs -> !bs.isAir() && bs.getFluidState().isEmpty(), "Kuiltjes graven", null), "kuiltjes graven");
         fase = 2; t = 0; Log.d("CONCRETE", "kuiltjes open, grond in de tas: " + grondIn(c)); return Skills.Status.BUSY;
     }
-    private int grond;
+    private int grond, veeg, kwijt; private boolean weggeweest;
+    /** Neergezet, maar nog niet als concrete in de tas. */
+    private int mist(Minecraft c) { return powder0 - Skills.count(c, Skills.item(in)) - got(); }
     private boolean tekort(Minecraft c) { for (String id : Set.copyOf(dicht.values())) if (Skills.count(c, Skills.item(id)) < Collections.frequency(dicht.values(), id)) return true; return false; }
     private static String grondIn(Minecraft c) { return Skills.count(c, Skills.item("dirt")) + " dirt, " + Skills.count(c, Skills.item("sand")) + " sand"; }
     private boolean bron(Minecraft c) { var s = c.level.getBlockState(plek.water()); return World.id(s).equals("minecraft:water") && s.getFluidState().isSource(); }
@@ -168,6 +171,8 @@ final class Concrete implements Skills.Task {
         if (!bron(c)) { los(c, h); if (++wacht < 10) return Skills.Status.BUSY; wacht = 0; if (slot(c, "minecraft:water_bucket") < 0) return opnieuw("het water is weg"); fase = 2; t = 0; return Skills.Status.BUSY; }
         if (lopen > 8) return opnieuw("ik kom niet goed op mijn plek");
         if (!opPlek(c, h)) return Skills.Status.BUSY;
+        // Weg geweest (slapen, vluchten, tas legen; 2-1: 2 en 8 blokken kwijt): eerst oprapen wat hier nog ligt.
+        if (weggeweest) { weggeweest = false; if (mist(c) > 0) return doe(new Skills.Optional(new Skills.PickUp(plek.kuil()), "Oprapen"), "achtergebleven blokken oprapen"); }
         wat = "neerzetten en hakken";
         boolean on = Skills.lookAt(c, plek.kuil(), mik(c, plek.kuil()), 1);
         var st = c.level.getBlockState(plek.kuil()); String id = World.id(st);
@@ -189,7 +194,7 @@ final class Concrete implements Skills.Task {
         if (powder <= 0 || weg > 0 && got() + weg >= want || weg > 128) {
             if (++rest < 40) return Skills.Status.BUSY;
             if (rest == 40) return doe(new Skills.Optional(new Skills.PickUp(plek.kuil()), "Oprapen"), "drijvende items oprapen");
-            Log.d("CONCRETE", weg + " stuks niet teruggezien"); powder0 -= weg; rest = 0;
+            Log.d("CONCRETE", weg + " stuks niet teruggezien"); powder0 -= weg; kwijt += weg; rest = 0;
             if (powder <= 0) { fase = 4; t = 0; }
             return Skills.Status.BUSY;
         }
@@ -229,6 +234,10 @@ final class Concrete implements Skills.Task {
                 return Skills.Status.BUSY;
             }
         }
+        // Kuiltjes dicht: wat onderin lag is nu omhoog geduwd. Nog een keer vegen voor ik hier wegga.
+        if (plek != null && mist(c) + kwijt > 0 && veeg++ < 2) return doe(new Skills.Optional(new Skills.PickUp(plek.sta()), "Oprapen"), "laatste blokken oprapen");
+        if (got() < want && mist(c) + kwijt > 0) Log.d("CONCRETE", "nog " + (mist(c) + kwijt) + " stuks kwijt na het opruimen");
+        powder0 = Skills.count(c, Skills.item(in)) + got(); kwijt = 0; veeg = 0; weggeweest = false;
         plek = null; fase = 0; t = 0; lopen = 0; giet = 0;
         Log.d("CONCRETE", got() + "/" + want + " " + out + " in " + (System.currentTimeMillis() - begon) / 1000 + " s");
         if (perStukStraks && got() < want) { perStuk = true; }

@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.208
+
+- Concrete: gaat hij halverwege van zijn vaste plek weg (slapen, vluchten of spullen wegleggen), dan raapt hij bij terugkomst eerst de blokken op die er nog liggen. Na het dichtmaken van de kuiltjes kijkt hij nog een keer. Kan hij zijn plek even niet bereiken, dan probeert hij het opnieuw in plaats van de plek op te geven.
+
 ## 0.15.65.206
 
 - Nieuw: "@ai de kisten op x y z t/m x y z mogen ondanks lava". Dan pakt hij ook uit een opslag naast een farm met lava. "mogen niet meer ondanks lava" zet het weer uit.
