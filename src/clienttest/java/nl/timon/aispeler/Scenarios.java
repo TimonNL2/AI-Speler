@@ -46,6 +46,7 @@ final class Scenarios {
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
         if (only.contains("concrete")) concrete(ctx, sp);
+        if (only.contains("concreteveel")) concreteSeries(ctx, sp);
         if (only.contains("grasje")) grass(ctx, sp);
         if (only.contains("grotuit")) caveMouth(ctx, sp);
         if (only.contains("shulkerdicht")) stuckBox(ctx, sp);
@@ -95,6 +96,23 @@ final class Scenarios {
         tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60); say(ctx, "@ai craft 8 orange_concrete"); int t = 0, n = 0;
         for (; t < 20 * 150 && n < 8; t += 10) { ctx.waitTicks(10); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:orange_concrete"))); }
         ctx.takeScreenshot("concrete"); check(n >= 8, "concrete op open gras met een eigen bucket: " + n + "/8 in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: 535 gray_concrete ging per blok, steeds op een nieuwe plek. Nu in serie vanaf een vaste plek, daarna losse kleuren. */
+    static void concreteSeries(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9400, N = Integer.getInteger("aispeler.stuks", 535); String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        cmd(sp, "fill " + (X - 20) + " -61 -20 " + (X + 20) + " -61 20 grass_block");
+        cmd(sp, "give " + me + " gray_concrete_powder " + N); cmd(sp, "give " + me + " red_concrete_powder 1"); cmd(sp, "give " + me + " lime_concrete_powder 1"); cmd(sp, "give " + me + " water_bucket");
+        cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60);
+        for (var w : List.of(Map.entry("gray_concrete", N), Map.entry("red_concrete", 1), Map.entry("lime_concrete", 1))) {
+            say(ctx, "@ai craft " + w.getValue() + " " + w.getKey()); int t = 0, n = 0, eerste = -1; var plekken = new HashSet<Object>();
+            for (; t < 20 * 480 && n < w.getValue(); t += 5) { ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item(w.getKey()))); if (n > 0) { if (eerste < 0) eerste = t; plekken.add(ctx.computeOnClient(c -> c.player.blockPosition())); } if (t == 600) ctx.takeScreenshot("concreteveel"); }
+            check(n == w.getValue() && t / 20 <= 25 + w.getValue() * .8, w.getKey() + ": " + n + "/" + w.getValue() + " in " + t / 20 + " s (eerste na " + eerste / 20 + " s), plekken " + plekken.size());
+            ctx.waitTicks(200);
+        }
+        int gaten = ctx.computeOnClient(c -> { int k = 0; for (var q : net.minecraft.core.BlockPos.betweenClosed(X - 20, -61, -20, X + 20, -61, 20)) if (!c.level.getBlockState(q).isCollisionShapeFullBlock(c.level, q)) k++; return k; });
+        ctx.takeScreenshot("concreteveel-na"); check(gaten == 0 && ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:water_bucket"))) == 1, "kuiltjes weer dicht en water mee: " + gaten + " gaten"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** 2-1: short_grass werd overgeslagen. Met shears van een veld halen. */
     static void grass(ClientGameTestContext ctx, TestServerContext sp) {
@@ -255,7 +273,7 @@ final class Scenarios {
     }
     /** 2-1: gevlucht met 6,9 levens en zonder eten, en meteen terug de grot in. Nu eerst eten halen en herstellen. Daarna een skeleton verderop. */
     static void noFood(ClientGameTestContext ctx, TestServerContext sp) {
-        int X = 9400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me); cmd(sp, "gamemode survival " + me); cmd(sp, "difficulty normal");
+        int X = 9400, N = Integer.getInteger("aispeler.stuks", 535); String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me); cmd(sp, "gamemode survival " + me); cmd(sp, "difficulty normal");
         var weinig = chests(sp, X + 3, -60, 3, List.of("carrot 1")); var veel = chests(sp, X - 15, -60, 15, List.of("cooked_porkchop 64")); var all = new ArrayList<>(weinig); all.addAll(veel); know(ctx, sp, all);
         cmd(sp, "give " + me + " diamond_sword"); tp(ctx, sp, X + .5, -60, .5); cmd(sp, "effect give " + me + " hunger 5 120"); ctx.waitTicks(110); cmd(sp, "effect clear " + me); cmd(sp, "effect give " + me + " instant_health 1 5"); ctx.waitTicks(25); cmd(sp, "damage " + me + " 13 generic"); ctx.waitTicks(10);
         float begin = ctx.computeOnClient(c -> c.player.getHealth()); ctx.runOnClient(c -> Skills.Flee.ended = System.currentTimeMillis());

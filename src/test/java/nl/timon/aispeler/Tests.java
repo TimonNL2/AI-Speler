@@ -1623,6 +1623,10 @@ public class Tests {
         ok(":bow".equals(Gather.toolKind("minecraft:bow")) && Gather.spareIndex(List.of(":bow", ":bow", ":bow"), List.of(new int[] { 11, 0 }, new int[] { 19, 0 }, new int[] { 12, 0 })).equals(List.of(0, 2)), "hooguit een bow op zak: de beste");
         ok(Brain.foodCost(5, 1) > Brain.foodCost(370, 64) && Brain.eerstHerstel(6.9f, 1000, false) && !Brain.eerstHerstel(6.9f, 1000, true) && !Brain.eerstHerstel(13, 1000, false) && !Brain.eerstHerstel(6, 300_000, false), "na het vluchten eerst herstellen, en eten van thuis");
         ok(Gather.goedeReis(704) && !Gather.goedeReis(12), "goede ritten tellen niet voor de grens");
+        // Concrete in serie: een mikpunt op de bodem van het kuiltje dat ook de bovenkant van het blok raakt, recht voor mij en schuin.
+        for (int[] k : new int[][] { { 1, 0 }, { 1, 1 }, { 0, -1 } }) { var m = Concrete.mikpunt(.5, 64 + 1.62, .5, k[0], 63, k[1]);
+            double f = 1.62 / 2.62; ok(m != null && Math.floor(.5 + (m[0] - .5) * f) == k[0] && Math.floor(.5 + (m[2] - .5) * f) == k[1] && Math.floor(m[0]) == k[0] && Math.floor(m[2]) == k[1], "mikpunt kuiltje"); }
+        ok(Concrete.mikpunt(.5, 65.62, .5, 3, 63, 0) == null, "kuiltje te ver om van boven te raken");
         ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
         ok(Galerij.loont("minecraft:stone", 96) && !Galerij.loont("minecraft:stone", 40) && !Galerij.loont("minecraft:sand", 500), "een gang van 3 breed alleen voor veel steen");
