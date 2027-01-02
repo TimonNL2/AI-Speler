@@ -2,6 +2,10 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.210
+
+- `Mine.collect` terug van 40 naar 20 blokken. Clienttest helling, na 134 s: 62 gravel met 40, 106 gravel met 20. Verder gelijk aan .209.
+
 ## 2027-01-02, versie 0.15.65.209
 
 - Porties: `Gather.piek` rekent uit hoeveel vakken er tegelijk nodig zijn, daarna opzoeken wat past (eerst halveren). Tussendoor-werk tijdens het smelten: `metSmelter`, `kanBij`, `bijZaak`; alleen craften of zagen met kisten binnen 64 blokken van de smelter.

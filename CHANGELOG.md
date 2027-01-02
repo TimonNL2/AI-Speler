@@ -2,6 +2,10 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.210
+
+- Gravel, sand en dirt: hij raapt weer na elke 20 blokken op. In .209 was dat 40, en op een helling was hij daardoor ruim een derde trager.
+
 ## 0.15.65.209
 
 - Hij neemt per keer zoveel mee als er echt in de tas past. Eerst rekende hij ruimte voor de grondstoffen en het resultaat tegelijk, en halveerde hij tot het paste.

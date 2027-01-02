@@ -830,7 +830,7 @@ final class Skills {
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
         private boolean collect(Minecraft c, Hands h) {
             if (area == null || free(c) == 0 || noPickup || pickOnly != null) return false;
-            if (collectT == 0 && broken - collectedAt < 40) return false;
+            if (collectT == 0 && broken - collectedAt < 20) return false;
             var p = c.player;
             var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < (wet ? 6 : 2.5) && (wet || e.onGround()) && !skipItems.contains(e.getId()));
             if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }
