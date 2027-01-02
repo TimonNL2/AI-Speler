@@ -18,6 +18,8 @@ final class OwnChests {
     private OwnChests() { }
     /** Zoveel losse chests (twee per dubbele) mag ik per etmaal uit mezelf bijzetten, waarvoor dan ook. */
     static final int DAG = 8;
+    /** Afgeleid (een losse helft naast een chest van mij, niet zelf gelogd): alleen weg als hij meteen leeg is, anders gebruikt iemand hem. */
+    static final String LEEG = "alleen-leeg";
     static final String VOL = "kist", VOL2 = "tweede kist (dubbelkist)";
     record Own(int x, int y, int z, LocalDateTime tijd, String dim, String why) {
         BlockPos at() { return new BlockPos(x, y, z); }
@@ -90,7 +92,7 @@ final class OwnChests {
      * schijf, dus na een onderbreking gaat hij verder waar hij was. */
     static final class Sweep implements Skills.Task {
         private final String dim; private final Predicate<BlockPos> storage; private final java.util.function.Function<Predicate<ItemStack>, Skills.Store> store; private final Consumer<String> say; private final BlockPos home; private int far;
-        private final Set<BlockPos> listed = new HashSet<>(), skipped = new LinkedHashSet<>(), later = new LinkedHashSet<>(); private final Set<String> own = new HashSet<>(); private final List<ItemStack> boxes = new ArrayList<>();
+        private final Set<BlockPos> onlyEmpty = new HashSet<>(), listed = new HashSet<>(), skipped = new LinkedHashSet<>(), later = new LinkedHashSet<>(); private final Set<String> own = new HashSet<>(); private final List<ItemStack> boxes = new ArrayList<>();
         private Skills.Task sub; private String step = ""; private BlockPos at, other; private boolean read, empty, wasFull; private int tries, broken, stores, begin = -1, rounds;
         Sweep(String dim, Predicate<BlockPos> storage, java.util.function.Function<Predicate<ItemStack>, Skills.Store> store, Consumer<String> say, BlockPos home) { this.home = home; this.dim = dim; this.storage = storage; this.store = store; this.say = say; }
         public String titel() { return "Mijn chests opruimen (" + broken + " weg)" + (sub == null ? "" : ": " + sub.titel()); }
@@ -113,7 +115,7 @@ final class OwnChests {
             if (begin < 0) {
                 var l = all(); var mid = home != null ? home : c.player.blockPosition();
                 // Ver van de base is geen opslag voor de inhoud: die laat ik staan en noem ik.
-                for (var o : l) if (o.dim().equals(dim)) { if (Math.hypot(o.x() - mid.getX(), o.z() - mid.getZ()) <= 200) listed.add(o.at()); else far++; }
+                for (var o : l) if (o.dim().equals(dim)) { if (Math.hypot(o.x() - mid.getX(), o.z() - mid.getZ()) <= 200) { listed.add(o.at()); if (o.why().equals(LEEG)) onlyEmpty.add(o.at()); } else far++; }
                 begin = listed.size(); if (begin == 0) return Skills.Status.done("Ik heb geen chests op mijn lijst om op te ruimen.");
                 for (var s : c.player.getInventory().getNonEquipmentItems()) { if (Skills.shulker(s)) boxes.add(s.copy()); else if (Skills.tool(s) || Skills.food(s)) own.add(Workbench.id(s)); }
                 say.accept("Ik ruim de chests op die ik zelf neerzette (" + begin + " op mijn lijst). De inhoud gaat eerst naar andere kisten.");
@@ -123,6 +125,8 @@ final class OwnChests {
                 if (step.equals("kijken") && c.gui.screen() instanceof AbstractContainerScreen<?> s && s.getMenu() instanceof net.minecraft.world.inventory.ChestMenu m && m.getStateId() > 0) {
                     read = true; empty = m.slots.stream().allMatch(q -> q.container == c.player.getInventory() || q.getItem().isEmpty()); if (!empty) wasFull = true;
                 }
+                // Voor er iets uit gaat: een afgeleide chest met spullen erin laat ik staan zoals hij is.
+                if (step.equals("kijken") && read && !empty && (onlyEmpty.contains(at) || other != null && onlyEmpty.contains(other))) { Hands.closeScreen(c); skip("er zit iets in en het is niet zeker mijn chest"); return Skills.Status.BUSY; }
                 // Tas bijna vol: dicht en eerst wegleggen, in plaats van 100 keer klikken op wat niet past.
                 if (step.equals("kijken") && read && !empty && Skills.free(c) <= 1 && Resources.Toss.stacks(c, this::loot) > 0) { Hands.closeScreen(c); sub = null; return Skills.Status.BUSY; }
                 var r = sub.tick(c, h);
