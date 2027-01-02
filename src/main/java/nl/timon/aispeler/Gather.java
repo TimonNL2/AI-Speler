@@ -723,6 +723,9 @@ final class Gather implements Skills.Task {
                     outChest.remove(k2); ours.remove(spotNow); placed.remove(spotNow); returnTo.remove(spotNow); badSpots.add(spotNow.immutable());
                 }
                 Log.d("GATHER", "item " + batchItem + ": maken/wegleggen mislukt (" + (makeFails + 1) + "x): " + s.info());
+                // Lag het aan één kist (die slaat hij nu over), dan niet de hele soort doorschuiven (2-1: 41.423 polished deepslate naar later na
+                // twee keer een kist die niet openging). Hooguit 4 keer per soort zonder dat er iets bij kwam.
+                if (kistSchuld(s.info()) && kistFouten.merge(batchItem, 1, Integer::sum) <= 4) { Log.d("GATHER", "ligt aan één kist, " + batchItem + " gaat door met een andere"); return Skills.Status.BUSY; }
                 // Eén keer opnieuw (met wat er nu is); de tweede keer door naar het volgende item.
                 if (++makeFails < 2) { say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging iets mis (" + s.info() + "). Ik probeer het nog een keer."); return Skills.Status.BUSY; }
                 // Eén laatste poging aan het eind (dan sta ik ergens anders en is er misschien meer voorraad).
@@ -736,7 +739,7 @@ final class Gather implements Skills.Task {
                 say.accept("Bij " + batchItem.replace("minecraft:", "") + " ging het twee keer mis (" + s.info() + "). " + delivered.getOrDefault(batchItem, 0) + " van " + want(batchItem) + " weggelegd. Ik ga door met het volgende item.");
                 idx++; noProgress = 0; makeFails = 0; return Skills.Status.BUSY;
             }
-            makeFails = 0;
+            makeFails = 0; if (delivered.getOrDefault(batchItem, 0) > deliveredBefore) kistFouten.remove(batchItem);
             noProgress = delivered.getOrDefault(batchItem, 0) > deliveredBefore ? 0 : noProgress + 1;
             Log.d("GATHER", "item " + batchItem + ": " + delivered.getOrDefault(batchItem, 0) + " van " + want(batchItem) + " weggelegd" + (noProgress > 0 ? " (geen voortgang " + noProgress + "x)" : ""));
             return Skills.Status.BUSY;
@@ -1253,6 +1256,7 @@ final class Gather implements Skills.Task {
                 batch = new Skills.Go(base, "het beginpunt"); batchItem = null; fetching = false;
                 return Skills.Status.BUSY;
             }
+            if (!shulkers && !OwnChests.mayAdd(1)) return stop("ik zette vandaag al " + OwnChests.DAG + " chests bij, meer doe ik niet");
             out = spot(c);
             if (out == null) return stop("geen plek meer voor een nieuwe " + (shulkers ? "shulkerbox" : "kist") + " bij " + base.toShortString());
             outChest.put(key, out); ours.add(out); placed.add(out.immutable()); final BlockPos fout = out;
@@ -1367,6 +1371,9 @@ final class Gather implements Skills.Task {
         if (!(bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) || bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.SINGLE) return false;
         return Skills.Chest.seenFull(net.minecraft.world.level.block.ChestBlock.getConnectedBlockPos(q, bs));
     }
+    private final Map<String, Integer> kistFouten = new HashMap<>();
+    /** Ging het mis bij één kist (ging niet open, niet in het vizier, geen weg erheen)? Dan ligt het niet aan het item. */
+    static boolean kistSchuld(String info) { return info != null && (info.contains("Kist ging niet open") || info.contains("niet in het vizier") || info.contains("Geen weg naar de kist")); }
     private BlockPos looseChest(Minecraft c) {
         BlockPos best = null; double bd = Double.MAX_VALUE; var me = c.player.blockPosition();
         String want = storeIn.isEmpty() ? "opslag" : storeIn;
@@ -1375,7 +1382,7 @@ final class Gather implements Skills.Task {
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
             if (ours.contains(q) || Skills.Chest.seenFull(q) || halfFull(c, q) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), want)) continue;
             if (freeSlots(c, q, ch) - planned.getOrDefault(q, 0) <= 1) continue;
-            double d = q.distSqr(me);
+            double d = q.distSqr(me) + (Skills.Open.UNREACHABLE.contains(q) ? 1e12 : 0); // ging niet open: liever een andere met dit label
             if (d < bd) { bd = d; best = q; }
         }
         // Net zelf neergezet en nog niet geopend (gezien 25-12: kist test5 stond er al, maar was nog niet in het geheugen; de lege
@@ -1392,7 +1399,7 @@ final class Gather implements Skills.Task {
             var q = new BlockPos(ch.x(), ch.y(), ch.z());
             if (ours.contains(q) || Skills.Chest.seenFull(q) || halfFull(c, q) || ch.type().endsWith("shulker_box") || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
             if (freeSlots(c, q, ch) - planned.getOrDefault(q, 0) <= 0) continue;
-            double d = q.distSqr(at);
+            double d = q.distSqr(at) + (Skills.Open.UNREACHABLE.contains(q) ? 1e12 : 0);
             if (d < bd) { bd = d; best = q; }
         }
         // Een kist met dit label die ik nog nooit opende (26-12: na elke ronde een nieuwe kist "deepslate", 3 stuks): leeg, dus plek.
@@ -1409,6 +1416,7 @@ final class Gather implements Skills.Task {
     private final List<BlockPos> newChestSpots = new ArrayList<>();
     /** Een enkele kist met het doellabel dubbel maken: een kist ernaast, met dezelfde kant naar voren. */
     private Skills.Task makeDouble(Minecraft c) {
+        if (!OwnChests.mayAdd(1)) return null;
         for (var ch : memory.chests()) {
             if (!ch.dim().equals(dim) || !Memory.labelIn(memory.label(dim, ch.x(), ch.y(), ch.z()), storeIn)) continue;
             var p = new BlockPos(ch.x(), ch.y(), ch.z()); var st = c.level.getBlockState(p);
@@ -1460,6 +1468,11 @@ final class Gather implements Skills.Task {
     private boolean signed; private int signLooks;
     private List<Skills.Task> newChest(Minecraft c, List<Skills.Task> get) {
         if (newChests >= 8) return null;
+        if (!OwnChests.mayAdd(1)) {
+            Log.d("GATHER", "geen nieuwe kist \"" + storeIn + "\": ik zette er vandaag al " + OwnChests.DAG + " bij");
+            if (!capTold) { capTold = true; say.accept("De kist \"" + storeIn + "\" is vol of er niet, maar ik heb vandaag al " + OwnChests.DAG + " chests bijgezet. Ik zet er geen meer bij."); }
+            return null;
+        }
         infra = true;
         try { return newChest0(c, get); } finally { infra = false; }
     }
@@ -1605,7 +1618,7 @@ final class Gather implements Skills.Task {
     private int want(String item) { for (var e : items) if (e.getKey().equals(item)) return e.getValue(); return 0; }
     int total() { return delivered.values().stream().mapToInt(Integer::intValue).sum(); }
     private boolean wrapping;
-    private int newChests; private boolean cleaned;
+    private int newChests; private boolean cleaned, capTold;
     private boolean craftingShulker; private int shulkerCraftFails; private String shulkerFail;
     private Skills.Status stop(String why) {
         if (!problems.contains(why)) problems.add(why);

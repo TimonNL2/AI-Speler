@@ -140,7 +140,7 @@ final class Tidy {
                 }
                 case 2 -> sub = new Skills.Chest(from, true, st -> !st.isEmpty(), 1, "Is kist \"" + label + "\" leeg?");
                 case 3 -> sub = new Skills.Seq(List.of(Skills.area(from, from, bs -> World.id(bs).endsWith("chest"), "Lege kist hakken"), new Skills.Optional(new Skills.PickUp(from), "Kist oprapen")));
-                case 4 -> sub = new Skills.PlaceAt(to, Skills.item("chest"), "kist \"" + label + "\"");
+                case 4 -> sub = new Skills.PlaceAt(to, Skills.item("chest"), "kist \"" + label + "\" verplaatst");
                 case 5 -> {
                     var real = Skills.PlaceAt.MOVED.getOrDefault(to, to);
                     sub = putBack(real);

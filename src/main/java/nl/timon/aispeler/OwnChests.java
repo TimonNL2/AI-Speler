@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemStack;
  * bij. Daarom: eerst een eigen chest met plek gebruiken, hooguit DAG chests per etmaal, en alleen deze lijst mag ik opruimen. */
 final class OwnChests {
     private OwnChests() { }
-    /** Zoveel losse chests (twee per dubbele) mag ik per etmaal bijzetten omdat mijn tas vol is. */
+    /** Zoveel losse chests (twee per dubbele) mag ik per etmaal uit mezelf bijzetten, waarvoor dan ook. */
     static final int DAG = 8;
     static final String VOL = "kist", VOL2 = "tweede kist (dubbelkist)";
     record Own(int x, int y, int z, LocalDateTime tijd, String dim, String why) {
@@ -29,13 +29,20 @@ final class OwnChests {
         var p = line.strip().split("\\s+", 6); if (p.length < 5) return null;
         try { return new Own(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]), LocalDateTime.parse(p[3]), p[4], p.length > 5 ? p[5] : ""); } catch (RuntimeException e) { return null; }
     }
-    static boolean mayAdd(Collection<Own> all, LocalDateTime now) {
-        return all.stream().filter(o -> o.overflow() && o.tijd().isAfter(now.minusHours(24))).count() < DAG;
+    /** Telt mee voor de daggrens: alles wat ik uit mezelf bijzet, ook doelkisten van een lijst, hun tweede helft en een kist per soort (2-1: die
+     * telden niet mee). Niet: mijn eigen opslag en "plaats een chest" (naam "chest"), en een bestaande kist die ik alleen verplaats. */
+    static boolean counts(String why) { return !why.equals("chest") && !why.endsWith("verplaatst") && !why.endsWith("terug"); }
+    static boolean mayAdd(Collection<Own> all, LocalDateTime now) { return mayAdd(all, now, 1); }
+    static boolean mayAdd(Collection<Own> all, LocalDateTime now, int n) {
+        return all.stream().filter(o -> counts(o.why()) && o.tijd().isAfter(now.minusHours(24))).count() + n <= DAG;
     }
+    /** Mag ik er nu n bijzetten? Is de lijst er wel maar niet te lezen, dan niet: anders telt hij vanaf nul. */
+    static synchronized boolean mayAdd(int n) { var l = all(); return !unreadable && mayAdd(l, LocalDateTime.now(), n); }
+    private static boolean unreadable;
     private static Path file() { try { return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("aispeler").resolve("eigen-kisten.txt"); } catch (Throwable t) { return null; } }
     static synchronized List<Own> all() {
-        var out = new ArrayList<Own>(); var f = file();
-        try { if (f != null && Files.exists(f)) for (var l : Files.readAllLines(f)) { var o = parse(l); if (o != null) out.add(o); } } catch (Exception e) { Log.d("EIGENKIST", "lijst niet te lezen: " + e); }
+        var out = new ArrayList<Own>(); var f = file(); unreadable = false;
+        try { if (f != null && Files.exists(f)) for (var l : Files.readAllLines(f)) { var o = parse(l); if (o != null) out.add(o); } } catch (Exception e) { unreadable = true; Log.d("EIGENKIST", "lijst niet te lezen: " + e); }
         return out;
     }
     private static synchronized void write(List<Own> l) {
@@ -43,9 +50,9 @@ final class OwnChests {
         try { Files.createDirectories(f.getParent()); var t = f.resolveSibling("eigen-kisten.tmp"); Files.writeString(t, sb.toString()); Files.move(t, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { Log.d("EIGENKIST", "lijst niet te schrijven: " + e); }
     }
     static synchronized void add(BlockPos p, String dim, String why) {
-        var l = all(); l.removeIf(o -> o.at().equals(p) && o.dim().equals(dim)); l.add(new Own(p.getX(), p.getY(), p.getZ(), LocalDateTime.now().withNano(0), dim, why)); write(l);
+        var l = all(); if (unreadable) return; l.removeIf(o -> o.at().equals(p) && o.dim().equals(dim)); l.add(new Own(p.getX(), p.getY(), p.getZ(), LocalDateTime.now().withNano(0), dim, why)); write(l);
     }
-    static synchronized void remove(BlockPos p, String dim) { var l = all(); if (l.removeIf(o -> o.at().equals(p) && o.dim().equals(dim))) write(l); }
+    static synchronized void remove(BlockPos p, String dim) { var l = all(); if (!unreadable && l.removeIf(o -> o.at().equals(p) && o.dim().equals(dim))) write(l); }
 
     /** Mijn eigen chest in het veld (of de andere helft ervan): die beschermt geen 80 blokken om zich heen (1-1: zijn eigen chest in de mijn hield al het
      * deepslate eromheen tegen). Bij een base staan er altijd andere chests, labels of plekken die dat wel doen. */

@@ -3317,6 +3317,8 @@ final class Skills {
             if (slot >= 9) { fetch = new ToHotbar(slot); return Status.BUSY; }
             if (inv.getSelectedSlot() != slot) { h.hotbar(c, slot); return Status.BUSY; }
             held = inv.getItem(slot).getItem();
+            // Vangnet voor de daggrens: wie het ook vraagt, hier komt er geen chest te veel bij.
+            if (t == 0 && held == net.minecraft.world.item.Items.CHEST && OwnChests.counts(name) && !OwnChests.mayAdd(1)) return Status.fail("Ik zette vandaag al " + OwnChests.DAG + " chests bij, meer doe ik niet.");
             if (++t > 80) { Log.d("PLAATS", why(c, at)); return Status.fail("Kon de " + name + " niet neerzetten."); }
             Vec3 aim = placeAim(c, at);
             // Gras of leaf_litter voor of op de plek: eerst wegslaan, zoals een speler doet (24-12: de tweede chest miste 5 keer).

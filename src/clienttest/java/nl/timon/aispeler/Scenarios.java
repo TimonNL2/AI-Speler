@@ -45,6 +45,7 @@ final class Scenarios {
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
+        if (only.contains("kistgrens")) chestLimit(ctx, sp);
         if (only.contains("volletas")) fullOfItself(ctx, sp);
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulkwater")) bulkWater(ctx, sp);
@@ -79,6 +80,17 @@ final class Scenarios {
         check(eigen.getAsInt() == 1 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
             "alleen eigen chests weg, inhoud bewaard: nog " + eigen.getAsInt() + " op de lijst, anderen blijven " + blijft + ", inhoud " + in + " in " + t / 20 + " s");
         say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** Daggrens: 7 doelkisten vandaag, dan mag er voor een lijst nog één bij en geen tweede. */
+    static void chestLimit(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        ctx.runOnClient(c -> { for (int i = 0; i < OwnChests.DAG - 1; i++) OwnChests.add(new net.minecraft.core.BlockPos(X + 200 + i * 3, -60, 200), OW, "kist \"oud\""); });
+        cmd(sp, "give " + me + " chest 16"); cmd(sp, "give " + me + " cooked_beef 32"); cmd(sp, "give " + me + " oak_planks 256"); cmd(sp, "give " + me + " shulker_box 4");
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60);
+        for (var doel : List.of("nieuwa", "nieuwb")) { say(ctx, "@ai verzamel 64 oak_planks in kist " + doel); ctx.waitTicks(20 * 40); say(ctx, "@ai stop"); ctx.waitTicks(20); }
+        int lijst = ctx.computeOnClient(c -> OwnChests.all().size());
+        int echt = ctx.computeOnClient(c -> { int n = 0; for (var q : net.minecraft.core.BlockPos.betweenClosed(X - 40, -62, -40, X + 40, -55, 40)) if (OwnChests.chest(c, q)) n++; return n; });
+        ctx.takeScreenshot("kistgrens"); check(lijst == OwnChests.DAG && echt == 1, "daggrens voor doelkisten: " + echt + " neergezet, " + lijst + " op de lijst");
     }
     /** Stone met de silk touch pickaxe heel hakken, ook met een snellere fortune pickaxe erbij; bijna op: stoppen. */
     static void wholeStone(ClientGameTestContext ctx, TestServerContext sp) {

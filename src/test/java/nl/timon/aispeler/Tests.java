@@ -1577,6 +1577,10 @@ public class Tests {
         var nu = java.time.LocalDateTime.of(2026, 12, 31, 23, 0); var ownC = new ArrayList<OwnChests.Own>();
         for (int i = 0; i < OwnChests.DAG; i++) { ok(OwnChests.mayAdd(ownC, nu), "nog een chest mag: " + i); ownC.add(new OwnChests.Own(i, 64, 0, nu.minusHours(1), "minecraft:overworld", i % 2 == 0 ? OwnChests.VOL : OwnChests.VOL2)); }
         ok(!OwnChests.mayAdd(ownC, nu) && OwnChests.mayAdd(ownC, nu.plusHours(24)), "hooguit " + OwnChests.DAG + " chests per etmaal");
+        var doel = new ArrayList<OwnChests.Own>(); for (int i = 0; i < 7; i++) doel.add(new OwnChests.Own(i, 64, 0, nu.minusHours(1), "minecraft:overworld", i % 2 == 0 ? "kist \"materials\"" : "tweede helft van \"materials\""));
+        ok(OwnChests.mayAdd(doel, nu, 1) && !OwnChests.mayAdd(doel, nu, 2), "doelkisten tellen ook mee, en een dubbele telt als twee");
+        ok(Gather.kistSchuld("Kist ging niet open.") && Gather.kistSchuld("Geen weg naar de kist bij 1, 2, 3: x") && !Gather.kistSchuld("Ik heb geen hout.") && !Gather.kistSchuld(null), "fout van één kist herkennen");
+        ok(OwnChests.counts("kist voor stone") && OwnChests.counts("kist \"materials\"") && !OwnChests.counts("chest") && !OwnChests.counts("kist \"test1\" verplaatst") && !OwnChests.counts("kist \"test1\" terug"), "welke chests meetellen");
         ok(ownC.getFirst().equals(OwnChests.parse(ownC.getFirst().line())) && ownC.get(1).equals(OwnChests.parse(ownC.get(1).line())) && OwnChests.parse("kapot") == null, "lijst met eigen chests lezen en schrijven");
         ok(Plan.ownGearOrder("pak je eigen gear terug uit -10 64 20") instanceof Plan.EigenGear g0 && g0.uit() != null && g0.uit().x() == -10 && Plan.ownGearOrder("pak de gear uit -10 64 20") == null && Owned.mist(2, 1) && !Owned.mist(1, 1), "eigen gear terugpakken uit een kist");
         ok(Plan.ownGearOrder("deze tools zijn van jou") != null && Plan.ownGearOrder("deze tools zijn van mij") == null, "deze tools zijn van jou");

@@ -1663,7 +1663,7 @@ public final class Brain {
         if (!hasShulker && !fetched) {
             var old = OwnChests.withRoom(c, dim, q -> label(c, q).equals("opslag"));
             if (old != null) { Log.d("KIST", "geen nieuwe kist: ik gebruik die van mij op " + old.toShortString()); return new Skills.Chest(old, false, keep, ALL, "In mijn eerdere kist leggen"); }
-            if (!OwnChests.mayAdd(OwnChests.all(), java.time.LocalDateTime.now())) {
+            if (!OwnChests.mayAdd(1)) {
                 Log.d("KIST", "geen nieuwe kist: ik zette er vandaag al " + OwnChests.DAG + " bij");
                 if (System.currentTimeMillis() - capT > 3_600_000) { capT = System.currentTimeMillis(); say.accept("Mijn tas is vol, maar ik heb vandaag al genoeg chests bijgezet. Maak plek in een kist, dan ga ik verder."); }
                 return null;
@@ -1672,7 +1672,7 @@ public final class Brain {
         // Bij je basis zonder ruimte (timon: dan mag hij extra dubbelkisten bijbouwen bij de base): een dubbelkist zetten,
         // en zelf de kisten maken als ik er geen twee heb.
         if (!hasShulker && (build || Resources.nearBases(p.blockPosition(), 64))) {
-            var side = doubleSide(c, spot);
+            var side = OwnChests.mayAdd(2) ? doubleSide(c, spot) : null;
             if (side != null && !(fetched && !hasChest) || !hasChest && !fetched) {
                 int chests = 0;
                 for (int i = 0; i < 36; i++) if (itemId(inv.getItem(i)).equals("minecraft:chest")) chests += inv.getItem(i).getCount();
