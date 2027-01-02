@@ -143,7 +143,8 @@ final class Skills {
             if (stukjes(World.id(state)) && silk(s)) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
-            double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
+            // Alleen voor echt gereedschap: anders won een bucket of pickaxe in de hotbar met 1.01 van de lege hand (2-1, clay).
+            double score = (right ? speed : 0) + (i < 9 && speed > 1 ? .01 : 0);
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;

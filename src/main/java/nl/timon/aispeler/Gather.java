@@ -1071,7 +1071,7 @@ final class Gather implements Skills.Task {
                 // Clay, sand, gravel en dirt: eerst een shovel (zie Resources.noShovel). Lukt het niet, dan gaat hij toch graven.
                 if (nbk != null && System.currentTimeMillis() - shovelT > 600_000 && Resources.noShovel(c, nbk)) {
                     int ns = Resources.shovels(amount / Resources.per(m.getKey()));
-                    var ms = ns > 0 ? Resources.makeShovels(ns) : null;
+                    var ms = ns > 0 ? Resources.makeShovels(ns, false) : null;
                     if (ms != null) { shovelT = System.currentTimeMillis(); Log.d("GEREEDSCHAP", "geen shovel voor " + nbk + ": ik maak er eerst " + ns); get.add(new Skills.Optional(ms, "Shovel maken")); }
                 }
                 if (nbk != null && Resources.needsSilk(m.getKey()) && !Resources.hasSilk()) {

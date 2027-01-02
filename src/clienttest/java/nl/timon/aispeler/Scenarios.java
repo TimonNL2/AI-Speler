@@ -529,7 +529,9 @@ final class Scenarios {
         cmd(sp, "fill " + (X + 24) + " -61 -6 " + (X + 35) + " -61 5 clay");
         tp(ctx, sp, X + .5, -60, .5);
         for (var i : List.of("water_bucket", "iron_ingot 4", "stick 16", "crafting_table", "cooked_beef 16")) cmd(sp, "give " + me + " " + i);
-        ctx.waitTicks(40); say(ctx, "@ai verzamel 400 clay_ball"); int t = 0, n = 0, bucket = 0, schep = 0;
+        ctx.waitTicks(20); cmd(sp, "give " + me + " diamond_pickaxe"); ctx.waitTicks(20);
+        check(ctx.computeOnClient(c -> Skills.bestTool(c, net.minecraft.world.level.block.Blocks.CLAY.defaultBlockState())) < 0 && ctx.computeOnClient(c -> { int i = Skills.handSlot(c); return i >= 0 && c.player.getInventory().getItem(i).isEmpty(); }), "clay zonder shovel: lege hand, geen bucket of pickaxe");
+        ctx.waitTicks(20); say(ctx, "@ai verzamel 400 clay_ball"); int t = 0, n = 0, bucket = 0, schep = 0;
         for (; t < 20 * 150 && n < 400; t += 5) {
             ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:clay_ball")));
             String hand = ctx.computeOnClient(c -> c.options.keyAttack.isDown() && c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && World.id(c.level.getBlockState(b.getBlockPos())).equals("minecraft:clay") ? Workbench.id(c.player.getMainHandItem()) : "");
