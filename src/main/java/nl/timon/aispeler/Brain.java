@@ -1854,7 +1854,7 @@ public final class Brain {
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
         g.clearMore = keep -> forceRoom(Minecraft.getInstance(), keep);
-        g.clearInv = () -> new Skills.Seq(List.of(storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
+        g.clearInv = () -> new Skills.Seq(List.of(new Skills.Later("dubbel gereedschap", () -> Gather.spares(Minecraft.getInstance()).isEmpty() ? null : new Skills.Optional(toolStore(Minecraft.getInstance()), "Dubbel gereedschap wegleggen")), storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
         return g;
     }
     /** Wegleggen in kisten binnen 200 blokken (zie Skills.Store), met de shulker of een nieuwe kist als reserve. */

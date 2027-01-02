@@ -39,6 +39,7 @@ final class Scenarios {
         if (only.contains("nieuwepick")) newPick(ctx, sp);
         if (only.contains("heks")) witch(ctx, sp);
         if (only.contains("zwaardweg")) swordInBag(ctx, sp);
+        if (only.contains("bowtas")) bowsInBag(ctx, sp);
         if (only.contains("geenshulker")) makeBoxes(ctx, sp);
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
@@ -173,6 +174,17 @@ final class Scenarios {
         for (; t < 20 * 60 && laagst > 0; t += 5) { ctx.waitTicks(5); laagst = Math.min(laagst, ctx.computeOnClient(c -> c.player.getHealth())); zwaard |= ctx.computeOnClient(c -> c.player.getMainHandItem().is(net.minecraft.world.item.Items.DIAMOND_SWORD));
             if (ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X - 29.5, -60, 20.5)) < 3)) break; }
         check(zwaard && laagst > 4 && t < 20 * 60, "sword uit de tas in een grot met mobs: gepakt " + zwaard + ", laagste hp " + laagst + ", klaar na " + t / 20 + " s"); say(ctx, "@ai stop"); cmd(sp, "kill @e[type=witch]"); cmd(sp, "kill @e[type=zombie]"); ctx.waitTicks(40);
+    }
+    /** 2-1: 13 bows en dubbel gereedschap in de tas, dus geen plek voor de lijst. Eerst weg, op één na. */
+    static void bowsInBag(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9000; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me); cmd(sp, "difficulty peaceful");
+        var target = chests(sp, X - 5, -60, 15, List.of("white_shulker_box", "white_shulker_box")); var store = chests(sp, X - 12, -60, 15, List.of("oak_log 64")); var all = new ArrayList<>(target); all.addAll(store); know(ctx, sp, all); label(target.getFirst(), "farm");
+        cmd(sp, "give " + me + " diamond_pickaxe"); cmd(sp, "give " + me + " cooked_beef 32"); for (int i = 0; i < 14; i++) cmd(sp, "give " + me + " bow[damage=" + (i * 20) + "]");
+        cmd(sp, "give " + me + " diorite " + 64 * 18); tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(40);
+        int vrij = ctx.computeOnClient(Skills::free); say(ctx, "@ai verzamel 192 oak_planks in kist farm"); int t = 0, in = 0;
+        for (; t < 20 * 90 && in < 192; t += 20) { ctx.waitTicks(20); in = inLabelled(sp, List.of(target.getFirst(), target.getFirst().east())) /* hij maakt hem dubbel */.getOrDefault("minecraft:oak_planks@shulker", 0); }
+        int bij = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:bow"))), weg = inLabelled(sp, all).getOrDefault("minecraft:bow", 0);
+        check(in >= 192 && bij == 1 && weg == 13, "bows uit de tas: " + bij + " bij me, " + weg + " in de kist, " + in + "/192 oak_planks in " + t / 20 + " s (vrij was " + vrij + ")"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** De oude silk touch pickaxe kan niet meer op het anvil: midden in zijn werk zelf een nieuwe maken, zonder mending. */
     static void newPick(ClientGameTestContext ctx, TestServerContext sp) {

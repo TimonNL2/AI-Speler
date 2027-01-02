@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.197
+
+- Hij houdt hooguit één bow op zak. De rest legt hij thuis weg, net als ander dubbel gereedschap, tenzij de lijst bows nodig heeft.
+- Dubbel gereedschap gaat nu elke keer weg als zijn tas bijna vol is, niet alleen voor de eerste reis.
+- Bij een grote soort blijft hij wegleggen als zijn tas vol is. Na drie keer sloeg hij de soort over.
+
 ## 0.15.65.196
 
 - Zit zijn sword of axe niet in de hotbar, dan pakt hij die eerst uit zijn tas als hij aangevallen wordt. Hij vocht met een bow en kwam op 1,9 levens.

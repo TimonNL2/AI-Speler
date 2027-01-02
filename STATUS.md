@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.197
+
+- Polished andesite overgeslagen met een volle tas (13 bows). Gather.toolKind kent nu ook bow en crossbow, en Gather.clearInv legt dubbel gereedschap als eerste weg.
+- Getest: Build.java en clienttests bowtas en volletas.
+
 ## 2027-01-01, versie 0.15.65.196
 
 - Bijna dood in een grot (drie zombies en een witch): Skills.weapon keek alleen in de hotbar, en daar zaten bows. Defend haalt het wapen nu met ToHotbar.wapen uit de tas. Skills.binnenWeg bepaalt wanneer hij onder een dak vlucht.

@@ -144,9 +144,11 @@ final class Gather implements Skills.Task {
         return keep;
     }
     java.util.function.Supplier<Skills.Task> clearInv; private int fulls; private long fullT;
+    /** Drie keer wegleggen per item, en na 5 minuten weer opnieuw (2-1: een item van uren was na drie keer op, en werd overgeslagen met "past niet"). */
+    private long clearsT; private boolean clearsOud(String item) { return !item.equals(clearsFor) || System.currentTimeMillis() - clearsT > 5 * 60_000; }
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
     private int pickaxes;
-    java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed;
+    java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed; private long stashT;
     /** Wat op een reis thuis kan blijven: van elke soort gereedschap alles behalve het beste stuk, en bij pickaxes ook het beste
      * met Silk Touch. Op identiteit, zodat van twee gelijke stukken er altijd één bij me blijft. */
     static Set<ItemStack> spares(Minecraft c) {
@@ -155,13 +157,15 @@ final class Gather implements Skills.Task {
         var tools = new ArrayList<ItemStack>(); var spec = new ArrayList<int[]>(); var kinds = new ArrayList<String>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) {
             String k = toolKind(Workbench.id(s)); if (s.isEmpty() || k == null || Skills.mine(s)) continue; // timons netherite telt niet mee
-            int v = tier(Workbench.id(s)) * 10; for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
+            // Bows van skeletons: hooguit één op zak (2-1: 13 bows, daardoor paste er geen steen meer bij), behalve als ze in deze lijst nodig zijn.
+            if (k.equals(":bow") && current != null && (current.wants("minecraft:bow") || current.ingredient("minecraft:bow"))) continue;
+            int v = tier(Workbench.id(s)) * 10 + (k.startsWith(":") && s.getMaxDamage() > 0 ? 9 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage() : 0); for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
             tools.add(s); kinds.add(k); spec.add(new int[] { v, Stations.level(s, "minecraft:silk_touch") > 0 ? 1 : 0 });
         }
         for (int i : spareIndex(kinds, spec)) out.add(tools.get(i));
         return out;
     }
-    static String toolKind(String id) { for (var k : List.of("_pickaxe", "_axe", "_shovel", "_hoe", "_sword")) if (id.endsWith(k)) return k; return null; }
+    static String toolKind(String id) { for (var k : List.of("_pickaxe", "_axe", "_shovel", "_hoe", "_sword", ":bow", ":crossbow")) if (id.endsWith(k)) return k; return null; }
     private static int tier(String id) { return id.contains("netherite") ? 6 : id.contains("diamond") ? 5 : id.contains("iron") ? 3 : id.contains("copper") || id.contains("stone") ? 2 : 1; }
     static List<Integer> spareIndex(List<String> kinds, List<int[]> spec) {
         var keep = new HashSet<Integer>();
@@ -1010,9 +1014,9 @@ final class Gather implements Skills.Task {
             int room = Math.max(1, free - 2) * 64;
             // Eerst ruimte maken, dan pas zelf halen (gezien 24-12: "zelf halen: 5x spruce_log" met een volle inventory, en
             // "oak_planks kwam niet in mijn inventaris" tientallen keren bij de hoppers).
-            if (!item.equals(clearsFor)) { clearsFor = item; clears = 0; } // drie keer per item, niet per opdracht
+            if (clearsOud(item)) { clearsFor = item; clears = 0; } // drie keer per item, niet per opdracht
             if (free < 4 && clearInv != null && clears < 3) {
-                clears++;
+                clears++; clearsT = System.currentTimeMillis();
                 say.accept("Mijn inventaris is bijna vol. Eerst leg ik wat ik hiervoor niet nodig heb in een kist.");
                 Log.d("GATHER", "inventaris bijna vol voor zelf halen bij " + item + " (vrij " + free + "): wegleggen");
                 // De tweede keer ook steen weggooien, ook als de lijst er wat van nodig heeft (gezien 26-12: 105 cobblestone, 79 cobbled
@@ -1126,8 +1130,8 @@ final class Gather implements Skills.Task {
                 }
                 Log.d("GATHER", "bows nodig maar ik ken geen villagers (zeg \"onthoud villagers\" bij de hall)");
             }
-            if (!get.isEmpty() && !stashed && stashTools != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
-                stashed = true; var t = stashTools.get();
+            if (!get.isEmpty() && (!stashed || System.currentTimeMillis() - stashT > 10 * 60_000 && spares(c).size() >= 3) && stashTools != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
+                stashed = true; stashT = System.currentTimeMillis(); var t = stashTools.get();
                 if (t != null) { Log.d("GATHER", "dubbel gereedschap wegleggen voor de reis"); get.addFirst(new Skills.Optional(t, "Dubbel gereedschap wegleggen")); }
             }
             if (!get.isEmpty()) {
@@ -1139,9 +1143,9 @@ final class Gather implements Skills.Task {
             if (fitN > 0 && fitPlan != null && fitPlan.missing().isEmpty()) { n = fitN; plan = fitPlan; break portion; } // niets te halen: dan toch de kleine portie
             // Geen plek in mijn inventaris: eerst wegleggen wat niet voor deze opdracht is (in een opslagkist).
             // Per item opnieuw tellen (gezien 25-12: na drie keer eerder op de dag "past niet" met 9 vrije vakken).
-            if (!item.equals(clearsFor)) { clearsFor = item; clears = 0; }
+            if (clearsOud(item)) { clearsFor = item; clears = 0; }
             if (p.missing().isEmpty() && clearInv != null && clears < 3) {
-                clears++;
+                clears++; clearsT = System.currentTimeMillis();
                 say.accept("Mijn inventaris is te vol. Eerst leg ik wat ik hiervoor niet nodig heb in een kist.");
                 Log.d("GATHER", "inventaris vol bij " + item + " (vrij " + free + "): wegleggen");
                 // Legt dat niets weg (alles lijkt nodig), dan de tweede keer ook puin en rommel weggooien (gezien 25-12: twee keer
