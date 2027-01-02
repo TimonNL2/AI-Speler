@@ -107,8 +107,9 @@ final class Scenarios {
         sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
         tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60);
         for (var w : List.of(Map.entry("gray_concrete", N), Map.entry("red_concrete", 1), Map.entry("lime_concrete", 1))) {
-            say(ctx, "@ai craft " + w.getValue() + " " + w.getKey()); int t = 0, n = 0, eerste = -1; var plekken = new HashSet<Object>();
-            for (; t < 20 * 480 && n < w.getValue(); t += 5) { ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item(w.getKey()))); if (n > 0) { if (eerste < 0) eerste = t; plekken.add(ctx.computeOnClient(c -> c.player.blockPosition())); } if (t == 600) ctx.takeScreenshot("concreteveel"); }
+            say(ctx, "@ai craft " + w.getValue() + " " + w.getKey()); int t = 0, n = 0, eerste = -1; boolean weg = false; var plekken = new HashSet<Object>();
+            for (; t < 20 * 480 && n < w.getValue(); t += 5) { ctx.waitTicks(5); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item(w.getKey()))); if (n > 0) { if (eerste < 0) eerste = t; plekken.add(ctx.computeOnClient(c -> c.player.blockPosition())); } if (t == 600) ctx.takeScreenshot("concreteveel");
+                if (!weg && n >= 20) { weg = true; tp(ctx, sp, X - 14.5, -60, 12.5); } } // halverwege weg van zijn plek, met losse blokken in het water
             check(n == w.getValue() && t / 20 <= 25 + w.getValue() * .8, w.getKey() + ": " + n + "/" + w.getValue() + " in " + t / 20 + " s (eerste na " + eerste / 20 + " s), plekken " + plekken.size());
             ctx.waitTicks(200);
         }
