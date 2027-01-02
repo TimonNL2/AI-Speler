@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.204
+
+- Concrete ging per blok (7,6 s, timon: "steeds 1 voor 1 en steeds een nieuw plekje"). Nieuwe klasse Concrete: twee kuiltjes in natuurlijke grond, een vast mikpunt voor neerzetten en hakken, losse items hooguit per 128 oprapen. Vindt hij geen plek, of staat zelf graven uit, dan doet Stations.Strip het per blok zoals eerst.
+- Getest: Build.java en clienttests concrete en concreteveel (server, 150 ms): 535 in 302 s (die run was nog zonder de fix voor het dichtmaken), daarna 70 in 42 s en losse stuks in 4 tot 6 s, kuiltjes weer dicht.
+- Nog te zien in het spel: een volle tas halverwege, en mobs tijdens het converten.
+
 ## 2027-01-02, versie 0.15.65.203
 
 - timon zag hem clay hakken met een water bucket in de hand. Nergens haalde of maakte hij een shovel: Skills.bestTool gaf -1 en Mine hield de hand zoals die was. Resources.noShovel/makeShovels, vooraf in Gather en halverwege in Dig; Skills.handSlot kiest een lege hand.
