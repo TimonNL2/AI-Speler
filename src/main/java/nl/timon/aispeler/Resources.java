@@ -174,9 +174,9 @@ final class Resources {
     /** Zoveel iron shovels voor zoveel blokken: 250 keer hakken per stuk, hooguit 4. Voor een paar blokken is het de moeite niet. */
     static int shovels(int blocks) { return blocks < 24 ? 0 : Math.min(4, blocks / 240 + 1); }
     /** Shovels maken: van iron, en anders van cobblestone. Null als het niet kan. */
-    static Skills.Task makeShovels(int n) {
+    static Skills.Task makeShovels(int n, boolean stone) {
         if (supply == null) return null;
-        var t = supply.apply("iron_shovel", n);
+        var t = stone ? null : supply.apply("iron_shovel", n);
         return t != null ? t : supply.apply("stone_shovel", n);
     }
     /** Heb ik nu een silk touch pickaxe om stone heel te hakken? Bijgewerkt bij elk item van een lijst. */
@@ -1365,7 +1365,7 @@ final class Resources {
             if (craft == null && shovelTries < 2 && c.gui.screen() == null && System.currentTimeMillis() > craftWait && c.player.onGround()) {
                 int rest = goal - (start < 0 ? 0 : have(c) - start) / per(item), n = rest < 48 ? 0 : shovels(rest);
                 if (n > 0 && noShovel(c, block)) {
-                    shovelTries++; var ms = makeShovels(n);
+                    var ms = makeShovels(n, ++shovelTries > 1); // iron lukte net niet: dan stone
                     if (ms != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null; craft = new Skills.Optional(ms, "Shovel maken"); Log.d("GEREEDSCHAP", "geen shovel voor " + block.replace("minecraft:", "") + ", nog " + rest + " blokken: ik maak er " + n); }
                 }
             }

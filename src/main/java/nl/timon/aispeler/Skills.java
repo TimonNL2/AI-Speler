@@ -143,7 +143,8 @@ final class Skills {
             if (stukjes(World.id(state)) && silk(s)) continue;
             double speed = s.getDestroySpeed(state);
             boolean right = !state.requiresCorrectToolForDrops() || s.isCorrectToolForDrops(state);
-            double score = (right ? speed : 0) + (i < 9 ? .01 : 0);
+            // Alleen voor echt gereedschap: anders won een bucket of pickaxe in de hotbar met 1.01 van de lege hand (2-1, clay).
+            double score = (right ? speed : 0) + (i < 9 && speed > 1 ? .01 : 0);
             // Silk touch: nodig voor ice (anders smelt het weg), en juist niet voor ertsen (quartz ore blijft dan ore).
             // Ores met Fortune: meer diamonds en lapis per blok.
             if (right && World.id(state).endsWith("_ore") && Stations.level(s, "minecraft:fortune") > 0) score += 50;
@@ -1475,7 +1476,7 @@ final class Skills {
             }
             // Lava of vuur bij de kist, nu het stuk wereld geladen is: niet heen (gezien op Stonehaven: hij vloog voor iron
             // ingots de put van je iron farm in, met lava naast de kist). Deze kist slaat hij daarna over.
-            if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && World.hot(c.level, box)) {
+            if (take && screen == null && opened < 0 && c.player.blockPosition().distSqr(box) < 64 * 64 && LavaOk.hot(c.level, box)) {
                 Open.UNREACHABLE.add(box.immutable());
                 if (Memory.current != null) Memory.current.hotAt(c.level.dimension().identifier().toString(), box.getX(), box.getY(), box.getZ());
                 Log.d("VEILIG", "lava of vuur bij de kist " + box.toShortString() + ", ik pak hier niets");

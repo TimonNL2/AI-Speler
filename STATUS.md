@@ -2,6 +2,17 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.206
+
+- De volle kist van timons cobblestone farm sloeg hij over door de lava van de farm zelf. LavaOk: door timon goedgekeurde kisten (aispeler/lava-mag.txt). Alleen voor het openen en pakken; vliegen en landen blijven World.hot gebruiken.
+- Gather.spares: goede shovels tellen niet als dubbel tijdens een lijst.
+- Getest: Build.java. In het spel nog te zien.
+
+## 2027-01-02, versie 0.15.65.205
+
+- Skills.bestTool gaf elk item in de hotbar .01 extra, ook met snelheid 1. Zo won een water bucket of netherite_pickaxe bij clay. Nu alleen bij echt gereedschap. Resources.makeShovels: tweede poging stone.
+- Getest: Build.java en clienttests schep en concrete.
+
 ## 2027-01-02, versie 0.15.65.204
 
 - Concrete ging per blok (7,6 s, timon: "steeds 1 voor 1 en steeds een nieuw plekje"). Nieuwe klasse Concrete: twee kuiltjes in natuurlijke grond, een vast mikpunt voor neerzetten en hakken, losse items hooguit per 128 oprapen. Vindt hij geen plek, of staat zelf graven uit, dan doet Stations.Strip het per blok zoals eerst.
