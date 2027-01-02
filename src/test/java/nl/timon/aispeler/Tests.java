@@ -1762,7 +1762,7 @@ public class Tests {
         }
         ok(Resources.Kit.fits("minecraft:iron_pickaxe", "minecraft:diamond_ore") && !Resources.Kit.fits("minecraft:stone_pickaxe", "minecraft:diamond_ore") && Resources.Kit.fits("minecraft:stone_pickaxe", "minecraft:lapis_ore")
             && !Resources.Kit.fits("minecraft:iron_pickaxe", "minecraft:ancient_debris") && !Resources.Kit.fits("minecraft:iron_axe", "minecraft:diamond_ore")
-            && Resources.shovels(10) == 0 && Resources.shovels(80) == 1 && Resources.shovels(500) == 3 && Resources.shovels(5000) == 4 && Resources.Kit.extra(8) == 2 && Resources.Kit.extra(250) == 1 && Resources.Kit.extra(1500) == 0
+            && Resources.shovels(10) == 0 && Resources.shovels(80) == 1 && Resources.shovels(500) == 3 && Resources.shovels(5000) == 8 && Resources.Kit.extra(8) == 2 && Resources.Kit.extra(250) == 1 && Resources.Kit.extra(1500) == 0
             && Resources.Kit.wanted(100, 0).isEmpty() && Resources.Kit.wanted(30, 100).isEmpty() && Resources.Kit.wanted(30, 0).getFirst().equals("minecraft:stone_pickaxe") && Resources.Kit.wanted(0, 100).equals(List.of("minecraft:iron_pickaxe")), "genoeg pickaxe voor een mijnreis");
         {
             // Mijn eigen trap ligt open, maar begint 30 blokken verderop: die nemen, niet recht omhoog hakken. Zonder trap: geen open weg.

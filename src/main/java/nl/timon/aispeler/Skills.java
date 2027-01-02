@@ -135,7 +135,7 @@ final class Skills {
             if (s.isEmpty() || !nood && (mine(s) || GearSet.reserved(c, s))) continue;
             if (s.isDamageableItem() && s.getMaxDamage() - s.getDamageValue() <= Resources.Kit.spare(s)) continue;
             // Een bijna versleten tool niet voor zachte blokken die ook met de hand gaan (gezien 25-12: bamboo met een sword, 84 schade in 40 s).
-            if (s.isDamageableItem() && worn(s.getMaxDamage(), s.getDamageValue()) && !state.requiresCorrectToolForDrops() && state.getBlock().defaultDestroyTime() <= 1.0f) continue;
+            if (s.isDamageableItem() && worn(s.getMaxDamage(), s.getDamageValue()) && !(Workbench.id(s).endsWith("_shovel") && !s.isEnchanted() /* gewone shovel: gewoon opmaken */) && !state.requiresCorrectToolForDrops() && state.getBlock().defaultDestroyTime() <= 1.0f) continue;
             // Het sword is om te vechten: geen blokken mee breken (2 schade per blok; gezien 25-12: sword 356 -> 841 van 1561 voor ~130
             // bamboo). Cobweb voor string is de uitzondering. Bamboo gaat met de axe.
             if (!nood && Workbench.id(s).endsWith("_sword") && !World.id(state).equals("minecraft:cobweb")) continue;
@@ -830,7 +830,7 @@ final class Skills {
         /** Liggen er na een stuk of 20 blokken spullen vlak bij (binnen 7 blokken, ongeveer op mijn hoogte)? Dan even oprapen, hooguit 4 seconden. */
         private boolean collect(Minecraft c, Hands h) {
             if (area == null || free(c) == 0 || noPickup || pickOnly != null) return false;
-            if (collectT == 0 && broken - collectedAt < 20) return false;
+            if (collectT == 0 && broken - collectedAt < 40) return false;
             var p = c.player;
             var items = c.level.getEntitiesOfClass(ItemEntity.class, area.inflate(2), e -> e.distanceToSqr(p) < 49 && Math.abs(e.getY() - p.getY()) < (wet ? 6 : 2.5) && (wet || e.onGround()) && !skipItems.contains(e.getId()));
             if (items.isEmpty() || ++collectT > 80) { collectT = 0; collectedAt = broken; collectWalk = null; Walk.stop(c, h); return false; }

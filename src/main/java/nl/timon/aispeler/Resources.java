@@ -172,7 +172,7 @@ final class Resources {
         return t < 0 || !Workbench.id(c.player.getInventory().getItem(t)).endsWith("_shovel");
     }
     /** Zoveel iron shovels voor zoveel blokken: 250 keer hakken per stuk, hooguit 4. Voor een paar blokken is het de moeite niet. */
-    static int shovels(int blocks) { return blocks < 24 ? 0 : Math.min(4, blocks / 240 + 1); }
+    static int shovels(int blocks) { return blocks < 24 ? 0 : Math.min(8, blocks / 240 + 1); }
     /** Shovels maken: van iron, en anders van cobblestone. Null als het niet kan. */
     static Skills.Task makeShovels(int n, boolean stone) {
         if (supply == null) return null;
@@ -219,7 +219,7 @@ final class Resources {
         rawWanted = item.contains(":") ? item : "minecraft:" + item;
         // Hoeveel er nog moet: op een volgende plek niet weer het hele aantal.
         int[] s0 = { -1 };
-        java.util.function.IntSupplier left = () -> { int have = Skills.count(Minecraft.getInstance(), Skills.item(item)); if (s0[0] < 0 || have < s0[0]) s0[0] = have; return Math.max(1, n - (have - s0[0])); };
+        java.util.function.IntSupplier left = () -> { int have = Gather.draag(Minecraft.getInstance(), item); if (s0[0] < 0 || have < s0[0]) s0[0] = have; return Math.max(1, n - (have - s0[0])); };
         left.getAsInt();
         boolean over = Minecraft.getInstance().level.dimension().identifier().toString().equals("minecraft:overworld");
         if (block.equals("minecraft:sheep")) return AiSpeler.digAllowed() ? Sheep.obtain(item, n) : null;
@@ -1365,7 +1365,10 @@ final class Resources {
             if (craft == null && shovelTries < 2 && c.gui.screen() == null && System.currentTimeMillis() > craftWait && c.player.onGround()) {
                 int rest = goal - (start < 0 ? 0 : have(c) - start) / per(item), n = rest < 48 ? 0 : shovels(rest);
                 if (n > 0 && noShovel(c, block)) {
-                    var ms = makeShovels(n, ++shovelTries > 1); // iron lukte net niet: dan stone
+                    // Ter plekke uit wat ik bij me heb. Anders alleen voor een grote rest een stone shovel: voor iron vloog hij in de
+                    // test kilometers ver om 1 raw iron te minen, voor de laatste 108 gravel.
+                    var ms = Kit.here(c, List.of("minecraft:iron_shovel", "minecraft:stone_shovel", "minecraft:wooden_shovel")); shovelTries++;
+                    if (ms == null && rest >= 300) ms = makeShovels(n, true);
                     if (ms != null) { Skills.Mine.release(c, h); Skills.Walk.stop(c, h); mine = null; craft = new Skills.Optional(ms, "Shovel maken"); Log.d("GEREEDSCHAP", "geen shovel voor " + block.replace("minecraft:", "") + ", nog " + rest + " blokken: ik maak er " + n); }
                 }
             }

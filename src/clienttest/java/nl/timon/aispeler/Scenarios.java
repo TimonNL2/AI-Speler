@@ -57,6 +57,7 @@ final class Scenarios {
         if (only.contains("bulkwater")) bulkWater(ctx, sp);
         if (only.contains("bulklava")) bulkLava(ctx, sp);
         if (only.contains("helling")) digHill(ctx, sp);
+        if (only.contains("groterit")) bigTrip(ctx, sp);
         if (only.contains("klei")) digClay(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
@@ -412,6 +413,33 @@ final class Scenarios {
         ctx.takeScreenshot("bulklava"); check(got >= 400 && keer >= 3 && hp >= 18 && brand == 0, "verborgen lava in de gang: " + got + " cobblestone in " + t / 20 + " s, laagste hp " + hp + ", in brand " + brand);
         say(ctx, "@ai stop"); ctx.waitTicks(20); cmd(sp, "difficulty peaceful");
     }
+    /** Grondstof ver van huis met een tas vol spullen (2-1: 96 clay balls per rit): eerst de tas leeg, lege shulkers mee, ter plekke vullen en in één rit terug. */
+    static void bigTrip(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 7600; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 40, -40, X + 40, 40); cmd(sp, "clear " + me); cmd(sp, "gamerule spawn_mobs false");
+        int F = X + 240; cmd(sp, "forceload add " + (F - 20) + " -20 " + (F + 20) + " 20"); ctx.waitTicks(40);
+        cmd(sp, "fill " + (F - 16) + " -62 -16 " + (F + 16) + " -61 16 clay");
+        var opslag = chests(sp, X - 12, -60, -8, List.of("dirt 64")); var leeg = chests(sp, X - 12, -60, 4, List.of("white_shulker_box", "white_shulker_box", "white_shulker_box", "white_shulker_box", "white_shulker_box")); var doel = chests(sp, X + 10, -60, 8, List.of());
+        cmd(sp, "setblock " + X + " -60 12 crafting_table");
+        for (int k = 0; k < 4; k++) cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:" + (k + 1) + "}]");
+        cmd(sp, "give " + me + " diamond_shovel[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 64"); cmd(sp, "give " + me + " cobblestone 111");
+        for (var id : List.of("oak_log", "andesite", "diorite", "flint", "string", "bone")) cmd(sp, "give " + me + " " + id + " 5"); cmd(sp, "give " + me + " cooked_beef 1088");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        var all = new ArrayList<>(opslag); all.addAll(leeg); all.addAll(doel); know(ctx, sp, all); label(doel.getFirst(), "ritdoel");
+        Memory.current.remember("base1", "minecraft:overworld", X, -60, 0, System.currentTimeMillis()); Memory.current.chooseHome("base1");
+        Memory.current.vindplaats("clay", new Memory.Place("minecraft:overworld", F, -60, 0, System.currentTimeMillis()));
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(40);
+        var order = new LinkedHashMap<String, Integer>(); order.put("minecraft:clay", 260);
+        ClientMods.testMaterials = new ClientMods.Materials("Rit", order, false);
+        say(ctx, "@ai haal en craft al deze items van deze schematic met de naam Rit stop alles in shulkerboxes en stop alle shulker boxes in de kist met tag ritdoel"); ctx.waitTicks(60); say(ctx, "@ai ja");
+        int ritten = 0, t = 0; boolean weg = false; int meeste = 0;
+        for (; t < 20 * 480; t += 10) {
+            ctx.waitTicks(10); var r = ctx.computeOnClient(c -> new Object[] { c.player.getX(), Gather.draag(c, "minecraft:clay_ball"), ClientTests.idle(c) });
+            boolean nu = (double) r[0] > F - 60; if (nu && !weg) ritten++; if (nu || (double) r[0] < X + 60) weg = nu; meeste = Math.max(meeste, (int) r[1]); if (t > 400 && (boolean) r[2]) break;
+        }
+        ClientMods.testMaterials = null; var got = inLabelled(sp, doel); ctx.takeScreenshot("groterit");
+        check(ritten == 1 && got.getOrDefault("minecraft:clay", 0) >= 260, "grote rit: " + got + " in " + ritten + " ritten en " + t / 20 + " s, hooguit " + meeste + " clay balls bij me"); log("laatste: " + lastSaid(ctx, 6));
+        say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
     /** Gravel op een steile, hobbelige helling (zoals windswept gravelly hills): hoe snel, en waar blijft de tijd? */
     static void digHill(ClientGameTestContext ctx, TestServerContext sp) {
         int X = 6400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
@@ -451,7 +479,7 @@ final class Scenarios {
             Object[] r = ctx.computeOnClient(c -> {
                 boolean hit = c.options.keyAttack.isDown(); boolean on = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
                 String d = dig.doing().replaceAll("-?\\d+, -?\\d+, -?\\d+", "").replaceAll("\\d+", "#");
-                return new Object[] { (hit && on ? "SLAAT" : d) + (c.player.onGround() ? "" : " (lucht)"), Skills.count(c, Skills.item(item)), c.player.getHealth() };
+                return new Object[] { (hit && on ? "SLAAT " + World.id(c.level.getBlockState(((net.minecraft.world.phys.BlockHitResult) c.hitResult).getBlockPos())).replace("minecraft:", "") + " met " + c.player.getMainHandItem().getItem() : d) + (c.player.onGround() ? "" : " (lucht)"), Skills.count(c, Skills.item(item)), c.player.getHealth() };
             });
             got = (int) r[1]; hp = Math.min(hp, (float) r[2]); if (first < 0 && got > 0) first = t; if (first >= 0) where.merge((String) r[0], 1, Integer::sum);
             if (got >= goal) break;

@@ -1479,6 +1479,9 @@ public final class Brain {
                     extra.push(new Skills.Optional(Resources.supply.apply(pr[1].replace("minecraft:", ""), n), "Compact maken")); return;
                 }
             }
+            // Lege shulkers bij me: hier vullen en doorwerken, in plaats van naar huis te vliegen.
+            var veld = far && veldFails < 3 && !dim.equals("minecraft:the_nether") ? veldShulker(c) : null;
+            if (veld != null) { storageRepeats = 0; lastStorage = 0; extra.push(veld); return; }
             // Ver van huis en hier nergens plek (26-12: ice hakken 3000 blokken van base1, lijst gestopt): naar huis, daar
             // wegleggen en terug naar het werk, in plaats van op te geven.
             var hm = home();
@@ -1507,6 +1510,26 @@ public final class Brain {
         // Kisten binnen 200 blokken: eerst waar het al in zit, dan lege of onbekende, dan met ruimte. Anders shulker of nieuwe kist.
         if (!sortAway(c, back, true)) { fullBag(c, "er is niets dat ik zomaar weg kan leggen"); return; }
         say.accept("Inventaris vol. Ik leg alles weg in kisten in de buurt (binnen 200 blokken) en kom terug.");
+    }
+    private int veldFails;
+    /** De grondstoffen uit mijn tas in een shulker die ik bij me heb: neerzetten, vullen en weer oppakken. Null als dat niet kan. */
+    private Skills.Task veldShulker(Minecraft c) {
+        java.util.function.Predicate<net.minecraft.world.item.ItemStack> what = s -> goods(s) && Gather.bulk(itemId(s));
+        int n = Resources.Toss.stacks(c, what); if (n < 6 || Skills.count(c, Gather::veldRuimte) == 0) return null;
+        // Eerst vaste grond: in de lucht of in het water kan er niets neer.
+        int[] vrij = { Skills.free(c) };
+        Log.d("OPSLAG", "vol en ver van huis: " + n + " stapels in een shulker die ik bij me heb");
+        return new Skills.OnFail(new Skills.Seq(List.of(new Skills.Later("Naar de kant", () -> {
+            // Boven of in het water: eerst naar land.
+            var mc = Minecraft.getInstance(); if (!mc.player.isInWater() && Skills.freeSpot(mc, Set.of(), 16) != null) return new Skills.Wait(0);
+            var land = Skills.shore(mc, 40, true); return land.isEmpty() ? new Skills.Wait(0) : new Skills.Optional(Skills.travel(mc, land.getLast(), "de kant"), "Naar de kant");
+        }), new Skills.Later("Shulker vullen", () -> {
+            var mc = Minecraft.getInstance(); var spot = Skills.freeSpot(mc, Set.of(), 16);
+            if (spot == null) return Skills.failing("Hier kan ik geen shulker neerzetten.");
+            return new Skills.Seq(List.of(new Skills.PlaceAt(spot, Gather::veldRuimte, "shulker voor onderweg"), new Skills.Chest(spot, false, what, ALL, "In de shulker leggen"), Skills.pickUpShulker(spot, "Shulker weer oppakken")));
+        }), new Skills.Later("Verder", () -> { var mc = Minecraft.getInstance(); if (Skills.free(mc) > vrij[0] + 3) veldFails = 0; else veldFails++;
+            Log.d("OPSLAG", "verder met " + Skills.free(mc) + " vrije vakken; shulkers van onderweg bij me: " + Skills.count(mc, Gather::veld) + " van " + Skills.count(mc, Skills::shulker)); return new Skills.Wait(0); }))),
+            () -> { veldFails++; Log.d("OPSLAG", "shulker vullen onderweg lukte niet (" + veldFails + "x)"); return new Skills.Wait(0); });
     }
     /** Lege shulkers uit een kist die ik daarvoor mag gebruiken, elke kleur; pas als die er niet is zelf craften (29-12: "mis ik 2x chest"
      * terwijl er tientallen lege klaarlagen). */
@@ -1874,6 +1897,9 @@ public final class Brain {
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
         g.foodAlong = () -> foodAlong(Minecraft.getInstance());
         g.clearMore = keep -> forceRoom(Minecraft.getInstance(), keep);
+        g.legeShulkers = n -> memory.chests().stream().anyMatch(ch -> ch.dim().equals(dim) && ch.items().getOrDefault("shulker:leeg", 0) > 0 && g.emptySource(ch)) ? emptyShulkers(Minecraft.getInstance(), n) : null;
+        g.kanWeg = () -> { var mc = Minecraft.getInstance(); var sp = Gather.spares(mc); return Resources.Toss.stacks(mc, s -> goods(s) && (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) || sp.contains(s) && !itemId(s).contains("netherite")); };
+        g.veldWeg = () -> { var st = new Skills.Store(Gather::veld, 200, pos -> { var ch = memory.chestAt(dim, pos.getX(), pos.getY(), pos.getZ()); return ch == null ? null : ch.items(); }, () -> Skills.failing("Geen kist met plek voor de shulkers van onderweg.")); st.labelOf = pos -> storeLabel(Minecraft.getInstance(), pos); return st; };
         g.clearInv = () -> new Skills.Seq(List.of(new Skills.Later("dubbel gereedschap", () -> Gather.spares(Minecraft.getInstance()).isEmpty() ? null : new Skills.Optional(toolStore(Minecraft.getInstance()), "Dubbel gereedschap wegleggen")), storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
         return g;
     }
@@ -2168,7 +2194,7 @@ public final class Brain {
     }
     /** Dubbel gereedschap in een opslagkist, voor een lange reis. */
     private Skills.Task toolStore(Minecraft c) {
-        var st = new Skills.Store(s -> !Owned.blijft(s) && Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
+        var st = new Skills.Store(s -> (!Owned.blijft(s) || !itemId(s).contains("netherite")) && Gather.spares(Minecraft.getInstance()).contains(s), 200, pos -> {
             if (memory == null) return null;
             for (var ch : memory.chests()) if (ch.dim().equals(dim) && ch.x() == pos.getX() && ch.y() == pos.getY() && ch.z() == pos.getZ()) return ch.items();
             return null;

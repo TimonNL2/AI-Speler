@@ -157,15 +157,17 @@ final class Gather implements Skills.Task {
         var tools = new ArrayList<ItemStack>(); var spec = new ArrayList<int[]>(); var kinds = new ArrayList<String>();
         for (var s : c.player.getInventory().getNonEquipmentItems()) {
             String k = toolKind(Workbench.id(s)); if (s.isEmpty() || k == null || Skills.mine(s)) continue; // timons netherite telt niet mee
+            if (k.equals("_shovel") && !s.isEnchanted() && System.currentTimeMillis() - schepT < 1_800_000) continue; // net gemaakt voor deze haalrit
             // Bows van skeletons: hooguit één op zak (2-1: 13 bows, daardoor paste er geen steen meer bij), behalve als ze in deze lijst nodig zijn.
             if (k.equals(":bow") && current != null && (current.wants("minecraft:bow") || current.ingredient("minecraft:bow"))) continue;
             int v = tier(Workbench.id(s)) * 10 + (k.startsWith(":") && s.getMaxDamage() > 0 ? 9 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage() : 0); for (int lv : Stations.enchantsOf(s).values()) v += lv * 2;
+            v = v * 10 + (s.getMaxDamage() > 0 ? 9 * (s.getMaxDamage() - s.getDamageValue()) / s.getMaxDamage() : 0); // bij gelijke tools de minst versleten houden
             tools.add(s); kinds.add(k); spec.add(new int[] { v, Stations.level(s, "minecraft:silk_touch") > 0 ? 1 : 0 });
         }
         for (int i : spareIndex(kinds, spec)) out.add(tools.get(i));
         return out;
     }
-    private long shovelT; // laatste keer shovels gemaakt
+    private static long schepT; private long shovelT; // laatste keer shovels gemaakt
     static String toolKind(String id) { for (var k : List.of("_pickaxe", "_axe", "_shovel", "_hoe", "_sword", ":bow", ":crossbow")) if (id.endsWith(k)) return k; return null; }
     private static int tier(String id) { return id.contains("netherite") ? 6 : id.contains("diamond") ? 5 : id.contains("iron") ? 3 : id.contains("copper") || id.contains("stone") ? 2 : 1; }
     static List<Integer> spareIndex(List<String> kinds, List<int[]> spec) {
@@ -662,7 +664,7 @@ final class Gather implements Skills.Task {
                 for (var e : obtainCounts.entrySet()) if (inv.getOrDefault(e.getKey(), 0) > e.getValue()) { gained = true; obtainTries.remove(e.getKey()); }
                 // Niet stapelbaar (buckets): 481 stuks vraagt tientallen reizen, die tellen niet mee voor de grens.
                 boolean single = batchItem == null && idx < items.size() && stackSize(items.get(idx).getKey()) == 1 && inv.getOrDefault(items.get(idx).getKey(), 0) > obtainCounts.getOrDefault(items.get(idx).getKey(), 0);
-                int meer = invTotal(c) - obtainBefore; for (var e : obtainCounts.entrySet()) meer = Math.max(meer, inv.getOrDefault(e.getKey(), 0) - e.getValue());
+                int meer = invTotal(c) - obtainBefore; for (var e : obtainCounts.entrySet()) { int er = draag(c, e.getKey()) - e.getValue(); if (er > 0) { gained = true; obtainTries.remove(e.getKey()); } meer = Math.max(meer, er); }
                 if (single || goedeReis(meer)) obtainTries.clear();
                 else if ((invTotal(c) > obtainBefore + 8 || gained) && ++obtainTrips < 12) obtainTries.clear();
                 obtainBefore = -1; obtainCounts.clear();
@@ -809,6 +811,14 @@ final class Gather implements Skills.Task {
         }
         // Een gevulde doelshulker die uit een kist kwam: eerst terugleggen.
         if (!toReturn.isEmpty()) { var at = toReturn.poll(); batch = putBack(c, at); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+        // Shulkers die ik onderweg vulde: thuis in een opslagkist, dan telt de inhoud mee als voorraad.
+        if (veldWeg != null && !storing && System.currentTimeMillis() - veldT > 300_000 && Skills.count(c, Gather::veld) > 0) {
+            veldT = System.currentTimeMillis(); var hm = home(); var l = new ArrayList<Skills.Task>();
+            Log.d("GATHER", Skills.count(c, Gather::veld) + " shulkers met grondstoffen van onderweg: eerst thuis wegleggen");
+            if (hm != null && hm.distSqr(c.player.blockPosition()) > 64 * 64) l.add(new Skills.Optional(Skills.travel(c, hm, "naar huis met de shulkers"), "Naar huis"));
+            l.add(new Skills.Later("Shulkers van onderweg wegleggen", veldWeg));
+            batch = new Skills.Optional(new Skills.Seq(l), "Shulkers van onderweg wegleggen"); batchItem = null; fetching = false; return Skills.Status.BUSY;
+        }
         // Aan het eind nog één ronde over wat overgeslagen is, met verse zoekpogingen (gezien: dirt en blue_ice na één
         // mislukte zoektocht meteen overgeslagen, terwijl ze elders wel te halen waren).
         // timon 26-12: "zorg dat mijn ai alles fixt, ik wil jou niet meer nodig hebben": niet na één ronde opgeven, maar tot drie
@@ -1012,6 +1022,7 @@ final class Gather implements Skills.Task {
                     return Skills.Status.BUSY;
                 }
             }
+            if (item.equals("minecraft:packed_ice") && rest >= 64 && zoekPacked(c)) return Skills.Status.BUSY;
             var p = Crafting.plan(Map.of(item, rest), have, item.matches("minecraft:(dispenser|bow|crossbow)") ? noWebString(noBambooSticks(recipes, Map.of())) : noBambooSticks(recipes, Map.of()));
             // Wat niet in je kisten ligt en niet te maken is, maar wel zelf te halen: hout hakken, steen afgraven.
             var get = new ArrayList<Skills.Task>(); var bases = baseSpots();
@@ -1043,7 +1054,7 @@ final class Gather implements Skills.Task {
                 if (tries >= 1 || room <= 0) continue; // niets gevonden: nog eens zoeken op dezelfde plek helpt niet
                 // Een vol bucket stapelt niet: een vak is er dan één, geen 64 (29-12: "448 water buckets in één keer" met 7 vrije vakken).
                 int per = stackSize(m.getKey()), fitsNow = Math.max(1, room / 64 * per);
-                int amount = Math.min(m.getValue(), fitsNow);
+                int amount = Math.min(m.getValue(), fitsNow); int nodig = m.getValue();
                 // Uit de nether (quartz): in één reis voor alle items die het nog nodig hebben, niet per item (gezien: een
                 // netherreis voor 36 quartz voor alleen de smooth quartz slabs, terwijl er ~880 nodig waren).
                 var nb = Resources.blockFor(m.getKey());
@@ -1059,6 +1070,23 @@ final class Gather implements Skills.Task {
                     // plan al 20 oak en 24 dark oak noemde; elke soort log is goed voor planks en sticks).
                     if (m.getKey().endsWith("_log")) { int logs = 0; for (var en1 : toObtain(all).entrySet()) if (en1.getKey().endsWith("_log") && !en1.getKey().contains("stripped")) logs += en1.getValue(); tot = Math.max(tot, logs); }
                     Log.d("GATHER", "totaal zelf halen " + m.getKey() + ": " + tot + " (dit item " + m.getValue() + ", ruimte " + room + ")");
+                    nodig = Math.max(nodig, tot);
+                    // Eerst de tas leeg als de rit anders te klein wordt (2-1: 96 clay balls per rit, met 5 shulkers, 4 diamond pickaxes en 111 cobblestone bij me).
+                    boolean thuis = dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96;
+                    if (thuis && nodig > fitsNow && free < 26 && clearInv != null && kanWeg != null && !(leegVoor.equals(item) && System.currentTimeMillis() - leegT < 600_000) && kanWeg.getAsInt() >= 2) {
+                        leegT = System.currentTimeMillis(); leegVoor = item;
+                        Log.d("GATHER", "voor een grote haalrit (" + nodig + "x " + m.getKey() + ", vrij " + free + "): eerst " + kanWeg.getAsInt() + " stapels wegleggen");
+                        batch = new Skills.Optional(clearInv.get(), "Tas legen voor de reis"); batchItem = null; fetching = false; return Skills.Status.BUSY;
+                    }
+                    boolean nether = Resources.NETHER.contains(nb), compact = m.getKey().equals("minecraft:ice") && wants("minecraft:packed_ice");
+                    if (!nether && per >= 16 && !compact && legeShulkers != null && thuis && !shulkersItem.equals(item + m.getKey())) {
+                        int mee = shulkersMee(nodig, free - 2, per, legeBijMe(c));
+                        if (mee > 0) {
+                            shulkersItem = item + m.getKey(); var ls = legeShulkers.apply(mee);
+                            if (ls != null) { Log.d("GATHER", "lege shulkers mee voor " + nodig + "x " + m.getKey() + ": " + mee); batch = new Skills.Optional(ls, "Lege shulkers meenemen"); batchItem = null; fetching = false; return Skills.Status.BUSY; }
+                        }
+                    }
+                    if (!nether && !Resources.DEEP.contains(nb)) fitsNow = Math.max(fitsNow, ritRuimte(room / 64, per, legeBijMe(c), compact));
                     if (tot > amount) { amount = Math.min(tot, fitsNow); Log.d("GATHER", "zelf halen: " + amount + "x " + m.getKey() + " in één keer (voor alle items samen " + tot + ")"); }
                 }
                 // Silk Touch nodig (ice, grass) en geen bij me: eerst een Silk Touch tool uit een kist halen (gezien: "ik mis 9x
@@ -1072,7 +1100,7 @@ final class Gather implements Skills.Task {
                 if (nbk != null && System.currentTimeMillis() - shovelT > 600_000 && Resources.noShovel(c, nbk)) {
                     int ns = Resources.shovels(amount / Resources.per(m.getKey()));
                     var ms = ns > 0 ? Resources.makeShovels(ns, false) : null;
-                    if (ms != null) { shovelT = System.currentTimeMillis(); Log.d("GEREEDSCHAP", "geen shovel voor " + nbk + ": ik maak er eerst " + ns); get.add(new Skills.Optional(ms, "Shovel maken")); }
+                    if (ms != null) { shovelT = schepT = System.currentTimeMillis(); Log.d("GEREEDSCHAP", "geen shovel voor " + nbk + ": ik maak er eerst " + ns); get.add(new Skills.Optional(ms, "Shovel maken")); }
                 }
                 if (nbk != null && Resources.needsSilk(m.getKey()) && !Resources.hasSilk()) {
                     var sb = silkChest(c);
@@ -1150,7 +1178,7 @@ final class Gather implements Skills.Task {
             if (!get.isEmpty()) {
                 say.accept("Voor " + item.replace("minecraft:", "") + " mis ik " + Log.items(p.missing()) + ". Dat ga ik zelf halen.");
                 batch = new Skills.Seq(get); obtainBefore = invTotal(c); batchItem = null; fetching = false;
-                obtainCounts.clear(); var inv0 = inventory(c); for (var k : obtainTries.keySet()) obtainCounts.put(k, inv0.getOrDefault(k, 0));
+                obtainCounts.clear(); for (var k : obtainTries.keySet()) obtainCounts.put(k, draag(c, k));
                 return Skills.Status.BUSY;
             }
             if (fitN > 0 && fitPlan != null && fitPlan.missing().isEmpty()) { n = fitN; plan = fitPlan; break portion; } // niets te halen: dan toch de kleine portie
@@ -1317,7 +1345,7 @@ final class Gather implements Skills.Task {
         var steps = p.steps();
         for (int i = steps.size() - 1; i >= 0; i--) {
             var st = steps.get(i); String r = st.recipe().result();
-            if (Resources.blockFor(r) != null && !Resources.log(r) && !RARE.contains(r) && !tried.contains(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
+            if (Resources.blockFor(r) != null && !Resources.log(r) && (!RARE.contains(r) || heel(r, st.crafts() * st.recipe().count())) && !tried.contains(r)) { out.put(r, st.crafts() * st.recipe().count()); return out; }
         }
         // Quartz al geprobeerd: niet nog een reis voor hetzelfde ore, maar dan met Silk Touch. Alleen als het blok zelf op de lijst staat.
         p.missing().forEach((k, v) -> { if (Resources.blockFor(k) != null && !(k.endsWith("nether_quartz_ore") && tried.contains("minecraft:quartz"))) out.put(k, v); });
@@ -1328,6 +1356,18 @@ final class Gather implements Skills.Task {
     /** Komt in de wereld te weinig vrijliggend voor om op te rekenen: altijd uit de grondstof craften. */
     // terracotta: gezien 24-12, 163 s zoekvlucht naar badlands voor cyan terracotta terwijl clay bij de base ligt.
     static final Set<String> RARE = Set.of("minecraft:blue_ice", "minecraft:packed_ice", "minecraft:terracotta");
+    /** Packed ice heel hakken waar het volgens de seed gewoon aan de oppervlakte ligt (ice spikes, frozen peaks): 9 keer minder blokken dan ice. */
+    private static java.util.concurrent.CompletableFuture<Biomes.Spot> packed; private static long packedT;
+    static boolean heel(String id, int n) {
+        if (!id.equals("minecraft:packed_ice") || n < 64 || packed == null || !packed.isDone()) return false;
+        try { return packed.getNow(null) != null; } catch (RuntimeException e) { return false; }
+    }
+    /** Nog aan het opzoeken of er packed ice in de wereld te vinden is: hooguit 15 s wachten. */
+    private boolean zoekPacked(Minecraft c) {
+        if (!wants("minecraft:packed_ice") || !dim.equals("minecraft:overworld") || !Biomes.ready()) return false;
+        if (packed == null || packed.isDone() && System.currentTimeMillis() - packedT > 1_800_000) { var me = c.player.blockPosition(); packedT = System.currentTimeMillis(); packed = Biomes.find("packed_ice", false, me.getX(), me.getZ(), List.of()); }
+        return !packed.isDone() && System.currentTimeMillis() - packedT < 15_000;
+    }
     static int totalFor(Crafting.Result all, String key) {
         int n = all.missing().getOrDefault(key, 0);
         int made = 0;
@@ -2134,6 +2174,35 @@ final class Gather implements Skills.Task {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
         return cont != null && cont.nonEmptyItemCopyStream().findAny().isPresent() && cont.nonEmptyItemCopyStream().allMatch(x -> ids.contains(Workbench.id(x)));
     }
+    /** Grondstof voor de lijst die zelf niet op de lijst staat: die mag onderweg in een shulker. */
+    static boolean bulk(String id) { var g = current; return g != null && !g.finished && !g.wants(id) && g.ingredient(id); }
+    /** Een shulker die ik onderweg met grondstoffen vulde (geen label, en minstens één soort die niet zelf op de lijst staat). */
+    static boolean veld(ItemStack s) {
+        if (!Skills.shulker(s) || empty(s) || !Skills.shulkerLabel(s, Memory.current).isBlank()) return false;
+        var in = s.get(net.minecraft.core.component.DataComponents.CONTAINER).nonEmptyItemCopyStream().map(Workbench::id).toList();
+        return in.stream().allMatch(Gather::wanted) && in.stream().anyMatch(Gather::bulk);
+    }
+    /** Een shulker waar onderweg nog grondstoffen in mogen. */
+    static boolean veldRuimte(ItemStack s) { return Skills.shulker(s) && Skills.shulkerRoom(s) >= 4 && (empty(s) && Skills.shulkerLabel(s, Memory.current).isBlank() && !(current != null && current.wants(Workbench.id(s))) || veld(s)); }
+    static int legeBijMe(Minecraft c) { return Skills.count(c, s -> veldRuimte(s) && empty(s)); }
+    /** Zoveel van dit item heb ik bij me, ook in shulkers in mijn tas en als packed ice (9 ice). */
+    static int draag(Minecraft c, String item) {
+        String id = item.contains(":") ? item : "minecraft:" + item; int n = Skills.count(c, Skills.item(id));
+        for (var s : c.player.getInventory().getNonEquipmentItems()) if (Skills.shulker(s) && !empty(s))
+            n += s.get(net.minecraft.core.component.DataComponents.CONTAINER).nonEmptyItemCopyStream().filter(x -> Workbench.id(x).equals(id)).mapToInt(ItemStack::getCount).sum();
+        if (id.equals("minecraft:ice") && listed("minecraft:packed_ice")) n += 9 * Skills.count(c, Skills.item("minecraft:packed_ice"));
+        return n;
+    }
+    /** Hoeveel er op een haalrit mee terug kan: vrije vakken, lege shulkers bij me, en ice dat onderweg packed ice wordt. */
+    static int ritRuimte(int vrijeVakken, int stapel, int legeShulkers, boolean compact) { return Math.max(1, vrijeVakken) * stapel * (compact ? 7 : 1) + (compact || stapel < 16 ? 0 : legeShulkers * 26 * stapel); }
+    /** Zoveel lege shulkers meenemen: genoeg voor wat niet in de tas past, hooguit 4. */
+    static int shulkersMee(int nodig, int vrijeVakken, int stapel, int alBijMe) {
+        if (stapel < 16 || nodig <= vrijeVakken * stapel) return 0;
+        int over = nodig - Math.max(1, vrijeVakken - 4) * stapel; return Math.max(0, Math.min(4, (over + 27 * stapel - 1) / (27 * stapel)) - alBijMe);
+    }
+    /** Lege shulkers uit een kist (gezet door Brain), de stapels die thuis kunnen blijven, en gevulde shulkers van onderweg wegleggen. */
+    java.util.function.IntFunction<Skills.Task> legeShulkers; java.util.function.IntSupplier kanWeg; java.util.function.Supplier<Skills.Task> veldWeg;
+    private long leegT, veldT; private String leegVoor = ""; private String shulkersItem = "";
     static boolean empty(ItemStack s) {
         var cont = s.get(net.minecraft.core.component.DataComponents.CONTAINER);
         return cont == null || cont.nonEmptyItemCopyStream().findAny().isEmpty();
