@@ -40,6 +40,7 @@ final class Scenarios {
         if (only.contains("heks")) witch(ctx, sp);
         if (only.contains("zwaardweg")) swordInBag(ctx, sp);
         if (only.contains("bowtas")) bowsInBag(ctx, sp);
+        if (only.contains("geeneten")) noFood(ctx, sp);
         if (only.contains("geenshulker")) makeBoxes(ctx, sp);
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
@@ -185,6 +186,21 @@ final class Scenarios {
         for (; t < 20 * 90 && in < 192; t += 20) { ctx.waitTicks(20); in = inLabelled(sp, List.of(target.getFirst(), target.getFirst().east())) /* hij maakt hem dubbel */.getOrDefault("minecraft:oak_planks@shulker", 0); }
         int bij = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:bow"))), weg = inLabelled(sp, all).getOrDefault("minecraft:bow", 0);
         check(in >= 192 && bij == 1 && weg == 13, "bows uit de tas: " + bij + " bij me, " + weg + " in de kist, " + in + "/192 oak_planks in " + t / 20 + " s (vrij was " + vrij + ")"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: gevlucht met 6,9 levens en zonder eten, en meteen terug de grot in. Nu eerst eten halen en herstellen. Daarna een skeleton verderop. */
+    static void noFood(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me); cmd(sp, "gamemode survival " + me); cmd(sp, "difficulty normal");
+        var weinig = chests(sp, X + 3, -60, 3, List.of("carrot 1")); var veel = chests(sp, X - 15, -60, 15, List.of("cooked_porkchop 64")); var all = new ArrayList<>(weinig); all.addAll(veel); know(ctx, sp, all);
+        cmd(sp, "give " + me + " diamond_sword"); tp(ctx, sp, X + .5, -60, .5); cmd(sp, "effect give " + me + " hunger 5 120"); ctx.waitTicks(110); cmd(sp, "effect clear " + me); cmd(sp, "effect give " + me + " instant_health 1 5"); ctx.waitTicks(25); cmd(sp, "damage " + me + " 13 generic"); ctx.waitTicks(10);
+        float begin = ctx.computeOnClient(c -> c.player.getHealth()); ctx.runOnClient(c -> Skills.Flee.ended = System.currentTimeMillis());
+        say(ctx, "@ai ga naar " + (X + 35) + " -60 -35"); int t = 0; float bij = 0;
+        for (; t < 20 * 120; t += 5) { ctx.waitTicks(5); if (ctx.computeOnClient(c -> c.player.position().distanceTo(new net.minecraft.world.phys.Vec3(X + 35.5, -60, -34.5)) < 4)) { bij = ctx.computeOnClient(c -> c.player.getHealth()); break; } }
+        int eten = ctx.computeOnClient(c -> Skills.count(c, Skills::food));
+        check(bij >= 14 && eten >= 8, "gewond zonder eten: van " + begin + " naar " + bij + " levens voor hij verder ging, " + eten + " eten bij me, " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+        cmd(sp, "time set midnight"); tp(ctx, sp, X + .5, -60, -20.5); cmd(sp, "fill " + (X + 4) + " -60 -24 " + (X + 4) + " -58 -21 stone"); ctx.waitTicks(20);
+        cmd(sp, "summon skeleton " + (X + 11) + " -60 -19 {PersistenceRequired:1b}"); say(ctx, "@ai volg mij niet, wacht 40 seconden"); float laagst = 20; int n = 1;
+        for (t = 0; t < 20 * 40 && n > 0; t += 5) { ctx.waitTicks(5); laagst = Math.min(laagst, ctx.computeOnClient(c -> c.player.getHealth())); n = ctx.computeOnClient(c -> c.level.getEntitiesOfClass(net.minecraft.world.entity.monster.skeleton.Skeleton.class, c.player.getBoundingBox().inflate(40), e -> e.isAlive()).size()); }
+        check(n == 0 && laagst > 6, "skeleton op 11 blokken: nog " + n + ", laagste hp " + laagst + " na " + t / 20 + " s"); say(ctx, "@ai stop"); cmd(sp, "kill @e[type=skeleton]"); cmd(sp, "time set day"); ctx.waitTicks(20);
     }
     /** De oude silk touch pickaxe kan niet meer op het anvil: midden in zijn werk zelf een nieuwe maken, zonder mending. */
     static void newPick(ClientGameTestContext ctx, TestServerContext sp) {

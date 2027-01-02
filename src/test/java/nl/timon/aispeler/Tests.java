@@ -1607,6 +1607,7 @@ public class Tests {
         ok(OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 6, -27, 5) && OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 5, -27, 5) && !OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 7, -27, 5) && !OwnChests.eigen(List.of(), 5, -27, 5), "eigen chest in het veld beschermt de mijn niet");
         ok(Skills.binnenWeg(9.5f, 1, true) && Skills.binnenWeg(12, 3, true) && Skills.binnenWeg(12, 1, false) && !Skills.binnenWeg(12, 2, true) && !Skills.binnenWeg(13, 5, false), "in een grot op tijd weg van de mobs");
         ok(":bow".equals(Gather.toolKind("minecraft:bow")) && Gather.spareIndex(List.of(":bow", ":bow", ":bow"), List.of(new int[] { 11, 0 }, new int[] { 19, 0 }, new int[] { 12, 0 })).equals(List.of(0, 2)), "hooguit een bow op zak: de beste");
+        ok(Brain.foodCost(5, 1) > Brain.foodCost(370, 64) && Brain.eerstHerstel(6.9f, 1000, false) && !Brain.eerstHerstel(6.9f, 1000, true) && !Brain.eerstHerstel(13, 1000, false) && !Brain.eerstHerstel(6, 300_000, false), "na het vluchten eerst herstellen, en eten van thuis");
         ok(Gather.goedeReis(704) && !Gather.goedeReis(12), "goede ritten tellen niet voor de grens");
         ok(Arrays.equals(Resources.Seek.verderop(10, -1, 20, 0, "deepslate"), new int[] { 54, -12, 20 }) && Arrays.equals(Resources.Seek.verderop(10, 50, 20, 3, "andesite"), new int[] { 10, 50, -24 }), "lege vindplaats: 44 blokken verder");
         ok(Gather.volMetZelf(1117, 2) && !Gather.volMetZelf(1117, 20) && !Gather.volMetZelf(100, 2), "tas vol met het item zelf: eerst inpakken");
@@ -1759,7 +1760,7 @@ public class Tests {
         ok(Schuil.moet(14, 1) && Schuil.moet(5, 4) && !Schuil.moet(15, 4) && !Schuil.moet(5, 0), "schuilen voor phantoms onder de 14 levens");
         ok(Schuil.klaar(19, true, 0) && !Schuil.klaar(12, true, 9999) && !Schuil.klaar(12, false, 100) && Schuil.klaar(12, false, 601), "pas onder het dak weg als ik weer heel ben, of zonder eten als ze weg zijn");
         ok(Schuil.deksel("minecraft:dirt", false) && !Schuil.deksel("minecraft:cobblestone", false) && Schuil.deksel("minecraft:cobblestone", true), "een deksel dat ik er zelf weer af krijg");
-        ok(Brain.foodCost(20, 2) > Brain.foodCost(100, 64) && Brain.foodCost(20, 2) < Brain.foodCost(300, 64), "liever een kist met genoeg eten");
+        ok(Brain.foodCost(20, 2) > Brain.foodCost(100, 64) && Brain.foodCost(20, 2) > Brain.foodCost(300, 64) && Brain.foodCost(20, 10) < Brain.foodCost(300, 64), "liever een kist met genoeg eten");
         ok(Raap.waarde("minecraft:netherite_boots") < Raap.waarde("minecraft:white_shulker_box") && Raap.waarde("minecraft:bow") < Raap.waarde("minecraft:basalt"), "na doodgaan eerst mijn gear oprapen");
         b.fromJson("kapot{"); b.clear(); ok(b.next(k, java.util.EnumSet.noneOf(Coach.Act.class), false) == null, "meekijken: zonder mogelijke acties niets");
     }

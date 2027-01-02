@@ -2,6 +2,12 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.198
+
+- Na het vluchten eet en herstelt hij eerst voordat hij weer aan het werk gaat. Heeft hij geen eten, dan haalt hij dat thuis.
+- Hij neemt altijd minstens 16 stuks eten mee als hij thuis vertrekt, en kiest een kist waar genoeg in ligt.
+- Een skeleton die van een afstand schiet, gaat hij achterna in plaats van door te graven.
+
 ## 0.15.65.197
 
 - Hij houdt hooguit één bow op zak. De rest legt hij thuis weg, net als ander dubbel gereedschap, tenzij de lijst bows nodig heeft.

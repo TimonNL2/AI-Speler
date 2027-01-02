@@ -634,6 +634,8 @@ public final class Brain {
     private List<net.minecraft.world.entity.LivingEntity> fight(Minecraft c, boolean farm, double r) {
         var p = c.player; long now = System.currentTimeMillis(); boolean hit = p.hurtTime > 0;
         if (Skills.Fly.flying(c) && !p.onGround() && p.getLastDamageSource() == null || farm && !hit || now < Skills.Defend.quiet && !hit) return List.of();
+        // Geraakt door een skeleton verderop: ook die telt (2-1: van 15 naar 12 levens terwijl hij doorgroef).
+        if (hit && !farm && p.getLastDamageSource() != null && p.getLastDamageSource().getEntity() instanceof net.minecraft.world.entity.monster.RangedAttackMob) r = Math.max(r, 14);
         return Skills.threats(c, now - Skills.Defend.ended < 5000 && !hit ? 3 : r);
     }
     /** Een open kist of ander menu dicht voordat ik vecht of vlucht; de taak opent het straks zelf weer. */
@@ -861,6 +863,11 @@ public final class Brain {
                 Log.d("VEILIG", "weg van de mobs: " + (int) p.getHealth() + " levens, " + near.size() + " mobs dichtbij" + (creeper ? ", creeper" : "")); hands.releaseAll(c); shut(c); extra.push(new Skills.Flee()); fleeing = true;
             }
         }
+        if (!fleeing && !p.isInLava() && !p.isOnFire() && !p.isUnderWater() && !extra.contains(herstel) && !(extra.peek() instanceof Herstel) && !(extra.peek() instanceof Skills.Defend) && !(extra.peek() instanceof DigOut)
+            && System.currentTimeMillis() - herstelT > 60_000 && eerstHerstel(p.getHealth(), System.currentTimeMillis() - Skills.Flee.ended, !Skills.threats(c, 8).isEmpty())) {
+            herstelT = System.currentTimeMillis(); Log.d("VEILIG", "gevlucht met " + (int) p.getHealth() + " levens: eerst herstellen, dan pas weer aan het werk");
+            hands.releaseAll(c); shut(c); herstel = new Skills.Optional(new Herstel(), "Eerst herstellen"); extra.push(herstel);
+        }
         // Weinig levens: niet de opdracht afbreken en blijven hangen (30-12: 1,6 levens boven de lava in de nether, zonder eten), maar naar huis en eten.
         var top = extra.peek();
         boolean vecht = top instanceof Skills.Defend && Skills.witch(c, 14) != null;
@@ -965,13 +972,17 @@ public final class Brain {
         // timon 23-12: "zorg dat hij blijft eten als de hunger low is". Bij 14 of minder (7 drumsticks) eten, steeds weer tot
         // het weer vol genoeg is; bij 6 of minder ook midden in een bijzaak.
         boolean hungry = food <= 14 || p.getHealth() < 18 && food < 20;
+        // Helemaal geen eten bij me: halen voordat het nodig is.
+        if (!hungry && extra.isEmpty() && ++etenNo % 100 == 0 && dim.equals("minecraft:overworld") && c.gui.screen() == null && System.currentTimeMillis() - foodFetch > 600_000 && Skills.count(c, Skills::food) == 0) {
+            foodFetch = System.currentTimeMillis(); var t = fetchFood(c, 600); if (t != null) extra.push(new Skills.Optional(t, "Eten meenemen"));
+        }
         boolean eatPause = System.currentTimeMillis() - Skills.Eat.failT < (food <= 6 ? 10_000 : 60_000);
         if (hungry && !eatPause && (extra.isEmpty() || food <= 6 && !(extra.peek() instanceof Skills.Eat)) && !(task instanceof Skills.Eat)) {
             if (Skills.count(c, Skills::food) > 0) extra.push(new Skills.Eat());
             else if (memory != null && System.currentTimeMillis() - foodFetch > 120_000) {
                 // Geen eten bij me: uit de dichtstbijzijnde kist die ik ken met eten erin.
                 foodFetch = System.currentTimeMillis();
-                var best = foodChest(c, food <= 10 ? 1500 : 300); // ver van huis zonder eten: wel terug, anders genees ik niet meer (30-12)
+                var best = foodChest(c, food <= 10 ? 1500 : 600); // ver van huis zonder eten: wel terug, anders genees ik niet meer (30-12)
                 if (best != null) {
                     Log.d("ETEN", "honger en geen eten bij me: eten halen uit de kist bij " + best.x() + " " + best.y() + " " + best.z());
                     extra.push(new Skills.Chest(new BlockPos(best.x(), best.y(), best.z()), true, Skills::food, 32, "Eten ophalen"));
@@ -1330,10 +1341,10 @@ public final class Brain {
     }
     private int tossN; private long tossT;
     private java.util.ArrayDeque<Long> dives;
-    private int rescues, gevaarNo; private long rescueAt;
+    private int rescues, gevaarNo, etenNo; private long rescueAt;
     /** De dichtstbijzijnde kist met eten in deze wereld waar ik uit mag pakken, of null. */
     /** Een kist met maar een paar stuks eten telt als 150 blokken verder (30-12: twee carrots gepakt met 5 levens). */
-    static double foodCost(double dist, int n) { return n < 16 ? dist + 150 : dist; }
+    static double foodCost(double dist, int n) { return n < 8 ? dist + 1000 : n < 16 ? dist + 150 : dist; } // 2-1: één carrot in de mijn in plaats van de porkchop thuis
     private Memory.Chest foodChest(Minecraft c, double max) {
         if (memory == null) return null;
         String here = c.level.dimension().identifier().toString(); Memory.Chest best = null; double bd = 1e18; var me = c.player.blockPosition();
@@ -1384,6 +1395,14 @@ public final class Brain {
         Log.d("ETEN", "eten halen uit de kist bij " + ch.x() + " " + ch.y() + " " + ch.z());
         return new Skills.Chest(new BlockPos(ch.x(), ch.y(), ch.z()), true, Skills::food, 32, "Eten ophalen");
     }
+    private long etenMee; private Skills.Task herstel; private long herstelT;
+    /** Thuis voor een reis: minder dan 16 stuks eten bij me, dan eerst bijvullen (2-1: zonder eten in een grot, 6,9 levens). Hooguit eens per 10 minuten. */
+    private Skills.Task foodAlong(Minecraft c) {
+        if (Skills.count(c, Skills::food) >= 16 || System.currentTimeMillis() - etenMee < 600_000) return null;
+        etenMee = System.currentTimeMillis(); return fetchFood(c, 300);
+    }
+    /** Net gevlucht en nog gewond: eerst herstellen, niet terug naar dezelfde mobs (2-1). */
+    static boolean eerstHerstel(float hp, long sindsVlucht, boolean mobs) { return hp < 12 && sindsVlucht < 120_000 && !mobs; }
     /** Weinig levens: uit de nether, eten halen als ik niets heb, eten en bijkomen. Daarna gaat de opdracht gewoon verder. */
     private final class Herstel implements Skills.Task {
         private Skills.Task sub; private int t, foods, backs, rest;
@@ -1853,6 +1872,7 @@ public final class Brain {
         // Geen pickaxe die ik mag gebruiken: zelf een iron pickaxe maken (niet uit zijn kisten lenen).
         Resources.pickaxe = () -> make(c, new Plan.Maak("iron_pickaxe", 1));
         g.stashTools = () -> Gather.spares(c).isEmpty() ? null : toolStore(c);
+        g.foodAlong = () -> foodAlong(Minecraft.getInstance());
         g.clearMore = keep -> forceRoom(Minecraft.getInstance(), keep);
         g.clearInv = () -> new Skills.Seq(List.of(new Skills.Later("dubbel gereedschap", () -> Gather.spares(Minecraft.getInstance()).isEmpty() ? null : new Skills.Optional(toolStore(Minecraft.getInstance()), "Dubbel gereedschap wegleggen")), storeTask(c, s -> (!g.wants(itemId(s)) || g.doneItem(itemId(s)) || g.skipped(itemId(s))) && !g.ingredient(itemId(s)) && !itemId(s).matches("minecraft:(wheat_seeds|bone_meal|.*_hoe)")), reserveChests()));
         return g;

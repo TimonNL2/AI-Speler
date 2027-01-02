@@ -3878,7 +3878,7 @@ final class Skills {
     /** Slaat mobs die mij aanvallen dood, zoals een speler: wapen pakken, richten, wachten tot de slag vol is, slaan.
      * Klaar als er twee seconden niemand meer aanvalt, of na 40 seconden. */
     static final class Defend implements Task {
-        private int ticks, calm, far, switched = -1, heksT, pakT; private ToHotbar pak; private Walk naar; private BlockPos naarPlek;
+        private int ticks, calm, far, switched = -1, heksT, pakT, schutT; private ToHotbar pak; private Walk naar; private BlockPos naarPlek;
         /** Tot dan geen witch meer achterna: ik kwam er 15 s niet bij, dus dan is vluchten beter. */
         static volatile long heksWeg;
         /** Wanneer het laatste gevecht klaar was. */
@@ -3900,7 +3900,7 @@ final class Skills {
             if (pak != null) { if (pak.tick(c, h).state() == State.BEZIG) return Status.BUSY; pak = null; }
             if (weapon(c) < 0 && pakT < 3) { int ver = weapon(c, 36); if (ver >= 9) { pakT++; h.hold(c, Hands.Key.GEBRUIK, false); h.hold(c, Hands.Key.VOORUIT, false); if (naar != null) { naar = null; Walk.stop(c, h); } Log.d("VEILIG", "mijn wapen zit in de tas: eerst pakken"); pak = ToHotbar.wapen(ver); return Status.BUSY; } }
             LivingEntity best = null; double bd = 1e9;
-            for (var e : threats(c, 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
+            for (var e : threats(c, schutT > 0 ? 14 : 8)) { double d = e.distanceToSqr(p.getEyePosition()); if (d < bd && p.hasLineOfSight(e)) { bd = d; best = e; } }
             // Een mob die tegen mij aan staat eerst; anders de witch.
             if (heks != null && (best == null || bd > 3 * 3)) { best = heks; bd = heks.distanceToSqr(p.getEyePosition()); }
             if (best == null) { if (naar != null) { naar = null; Walk.stop(c, h); } h.hold(c, Hands.Key.VOORUIT, false); if (++calm > 40) { ended = System.currentTimeMillis(); return Status.done(""); } return Status.BUSY; }
@@ -3913,6 +3913,14 @@ final class Skills {
                 if (Fly.flying(c)) Fly.stop(c, h);
                 var q = heks.blockPosition();
                 if (naar == null || naarPlek.distSqr(q) > 4) { if (naar == null) Log.d("VEILIG", "op de witch af (" + (int) Math.sqrt(bd) + " blokken, " + (int) p.getHealth() + " levens)"); naar = new Walk(q, 1.5, "de witch"); naar.quick = true; naarPlek = q; }
+                if (naar.tick(c, h).state() != State.BEZIG) naar = null;
+                return Status.BUSY;
+            }
+            // Een skeleton schiet van afstand: er ook om een hoek heen, hooguit 8 s. Niet in de nether, daar is lava.
+            if (best instanceof net.minecraft.world.entity.monster.skeleton.AbstractSkeleton && bd > 3.2 * 3.2 && c.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD) && p.onGround() && !World.hot(c.level, p.blockPosition()) && !World.hot(c.level, best.blockPosition())) {
+                if (++schutT > 20 * 8) { schutT = 0; naar = null; Walk.stop(c, h); quiet = System.currentTimeMillis() + 15_000; Log.d("VEILIG", "ik kom niet bij de skeleton"); return Status.done(""); }
+                var q = best.blockPosition();
+                if (naar == null || naarPlek.distSqr(q) > 4) { naar = new Walk(q, 1.5, "de skeleton"); naar.quick = true; naarPlek = q; }
                 if (naar.tick(c, h).state() != State.BEZIG) naar = null;
                 return Status.BUSY;
             }

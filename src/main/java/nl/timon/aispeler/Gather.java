@@ -148,7 +148,7 @@ final class Gather implements Skills.Task {
     private long clearsT; private boolean clearsOud(String item) { return !item.equals(clearsFor) || System.currentTimeMillis() - clearsT > 5 * 60_000; }
     /** Dubbel gereedschap wegleggen (gezet door Brain), één keer vóór de eerste reis. Null = niets weg te leggen. */
     private int pickaxes;
-    java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed; private long stashT;
+    java.util.function.Supplier<Skills.Task> foodAlong; java.util.function.Supplier<Skills.Task> stashTools; private boolean stashed; private long stashT;
     /** Wat op een reis thuis kan blijven: van elke soort gereedschap alles behalve het beste stuk, en bij pickaxes ook het beste
      * met Silk Touch. Op identiteit, zodat van twee gelijke stukken er altijd één bij me blijft. */
     static Set<ItemStack> spares(Minecraft c) {
@@ -1129,6 +1129,9 @@ final class Gather implements Skills.Task {
                     return Skills.Status.BUSY;
                 }
                 Log.d("GATHER", "bows nodig maar ik ken geen villagers (zeg \"onthoud villagers\" bij de hall)");
+            }
+            if (!get.isEmpty() && foodAlong != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
+                var t = foodAlong.get(); if (t != null) { Log.d("GATHER", "te weinig eten bij me: eerst bijvullen"); get.addFirst(new Skills.Optional(t, "Eten meenemen")); }
             }
             if (!get.isEmpty() && (!stashed || System.currentTimeMillis() - stashT > 10 * 60_000 && spares(c).size() >= 3) && stashTools != null && dim.equals("minecraft:overworld") && base != null && c.player.blockPosition().distSqr(base) < 96 * 96) {
                 stashed = true; stashT = System.currentTimeMillis(); var t = stashTools.get();

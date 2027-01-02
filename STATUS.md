@@ -2,6 +2,11 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.198
+
+- Na een vlucht met 6,9 levens en zonder eten ging hij terug dezelfde grot in. Brain.eerstHerstel zet nu Herstel voor het werk, Brain.foodAlong vult eten bij voor een reis, en Defend loopt naar skeletons toe.
+- Getest: Build.java en clienttests geeneten, zwaardweg en heks.
+
 ## 2027-01-02, versie 0.15.65.197
 
 - Polished andesite overgeslagen met een volle tas (13 bows). Gather.toolKind kent nu ook bow en crossbow, en Gather.clearInv legt dubbel gereedschap als eerste weg.
