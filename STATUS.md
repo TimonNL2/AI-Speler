@@ -2,6 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.206
+
+- De volle kist van timons cobblestone farm sloeg hij over door de lava van de farm zelf. LavaOk: door timon goedgekeurde kisten (aispeler/lava-mag.txt). Alleen voor het openen en pakken; vliegen en landen blijven World.hot gebruiken.
+- Gather.spares: goede shovels tellen niet als dubbel tijdens een lijst.
+- Getest: Build.java. In het spel nog te zien.
+
 ## 2027-01-02, versie 0.15.65.205
 
 - Skills.bestTool gaf elk item in de hotbar .01 extra, ook met snelheid 1. Zo won een water bucket of netherite_pickaxe bij clay. Nu alleen bij echt gereedschap. Resources.makeShovels: tweede poging stone.

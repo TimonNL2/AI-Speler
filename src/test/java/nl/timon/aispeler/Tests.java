@@ -1620,6 +1620,8 @@ public class Tests {
           ok(Memory.fromJson("{}").vindplaats("stone") == null, "oud geheugen zonder vindplaatsen"); }
         ok(OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 6, -27, 5) && OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 5, -27, 5) && !OwnChests.eigen(List.of(new int[] { 5, -27, 5 }), 7, -27, 5) && !OwnChests.eigen(List.of(), 5, -27, 5), "eigen chest in het veld beschermt de mijn niet");
         ok(Skills.binnenWeg(9.5f, 1, true) && Skills.binnenWeg(12, 3, true) && Skills.binnenWeg(12, 1, false) && !Skills.binnenWeg(12, 2, true) && !Skills.binnenWeg(13, 5, false), "in een grot op tijd weg van de mobs");
+        { var q = LavaOk.lees("de kisten op 10 61 -5 t/m 10 61 5 mogen ondanks lava"); var v = q == null ? null : LavaOk.Vak.of("o", q.a(), q.b()); var een = LavaOk.lees("kist 1 2 3 mag niet meer ondanks lava");
+        ok(v != null && q.aan() && v.in("o", 11, 61, 0) && !v.in("o", 10, 62, 0) && !v.in("n", 10, 61, 0) && !v.in("o", 13, 61, 0) && v.equals(LavaOk.Vak.lees(v.regel())) && een != null && !een.aan() && LavaOk.lees("blijf weg bij lava") == null, "kisten bij lava goedkeuren"); }
         ok(":bow".equals(Gather.toolKind("minecraft:bow")) && Gather.spareIndex(List.of(":bow", ":bow", ":bow"), List.of(new int[] { 11, 0 }, new int[] { 19, 0 }, new int[] { 12, 0 })).equals(List.of(0, 2)), "hooguit een bow op zak: de beste");
         ok(Brain.foodCost(5, 1) > Brain.foodCost(370, 64) && Brain.eerstHerstel(6.9f, 1000, false) && !Brain.eerstHerstel(6.9f, 1000, true) && !Brain.eerstHerstel(13, 1000, false) && !Brain.eerstHerstel(6, 300_000, false), "na het vluchten eerst herstellen, en eten van thuis");
         ok(Gather.goedeReis(704) && !Gather.goedeReis(12), "goede ritten tellen niet voor de grens");

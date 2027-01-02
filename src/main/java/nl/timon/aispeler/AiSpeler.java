@@ -32,7 +32,7 @@ import java.util.concurrent.*;
 /** Ingang van de mod: opname, geheugen, opdrachten in de chat, de virtuele handen en de lokale koppeling. */
 public final class AiSpeler implements ClientModInitializer {
     static final Logger LOG = LoggerFactory.getLogger("AI-speler");
-    static final String VERSION = "0.15.65.205";
+    static final String VERSION = "0.15.65.206";
     static boolean litematica, minihud;
     private static AiSpeler self;
 
@@ -957,6 +957,12 @@ public final class AiSpeler implements ClientModInitializer {
             Biomes.biomeAt(dim.endsWith("the_nether"), p.getX(), p.getY(), p.getZ()).whenComplete((b, e) -> c.execute(() -> tell(e != null || b == null || b.isEmpty() ? "Ik kon de seed niet controleren." : b.equals(real) ? "De seed klopt: hier is " + real + ". Materialen die ik niet zie, zoek ik nu in de juiste biome."
                 : "Let op: volgens de seed is hier " + b + ", maar ik sta in " + real + ". Sta je op de rand van een biome, probeer het dan ergens anders.")));
             return;
+        }
+        // Opslag naast een farm met lava: jij keurt die kisten goed (2-1: de volle kist van de cobblestone farm sloeg hij over).
+        var lavaOk = LavaOk.lees(low);
+        if (lavaOk != null) {
+            LavaOk.zet(dim, lavaOk); Skills.Open.UNREACHABLE.removeIf(q -> LavaOk.mag(dim, q.getX(), q.getY(), q.getZ()));
+            tell(lavaOk.aan() ? "Goed, uit die kisten pak ik, ook al is er lava in de buurt." : "Goed, daar blijf ik weer weg."); return;
         }
         // Een overgeslagen item weer aanzetten: ook zonder lopende lijst, meteen en zonder taalmodel.
         String weer = Gather.unskipText(low), weerId = weer == null ? null : Gather.itemId(weer);
