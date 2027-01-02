@@ -2,6 +2,15 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.201
+
+- Eerste testlijst met andere materials op .200: glass, packed_ice, hopper en target gelukt; orange_concrete, cut_copper, poplar_stairs en short_grass niet. 0 nieuwe chests, 26 minuten.
+- Resources.blockFor: raw_copper (DEEP, gang op y 48) en short_grass; Biomes: poplar_log in dappled_forest. Wide.Roam.LEEG onthoudt een uur waar iets niet lag.
+- Stations.Strip (concrete): vullen() regelt de bucket vóór het neerzetten, WheatPlot.verderop zoekt open gras, pour wacht op weggelopen water. WheatPlot.meer rekent bone meal uit.
+- .200 bewees de oorzaak van de dichte shulker: het deksel wees naar een andere shulker. Skills.floorAim voorkomt dat bij nieuwe.
+- Getest: Build.java (865) en clienttests concrete en grasje. Copper mijnen en poplar zoeken alleen met een losse controle; in het spel nog te zien.
+- Nog open: werkbank -1768 63 -2988 ging een keer niet open ("Het recept gaf niets"), terugvliegen naar een werkplek onder de grond.
+
 ## 2027-01-02, versie 0.15.65.200
 
 - 2-1 05:58-06:17 niets weggelegd: na DigOut.toSurface stond hij op y 60 in de opening van de grot, en WorldMap.plan leidde de vlucht naar huis weer door de grot omlaag. DigOut gaat nu eerst naar DigOut.boven (4 boven het land, hooguit 24 omhoog).

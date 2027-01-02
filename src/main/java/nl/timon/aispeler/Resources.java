@@ -37,6 +37,7 @@ final class Resources {
             case "lapis_lazuli" -> "minecraft:lapis_ore";
             case "raw_iron" -> "minecraft:iron_ore"; // geen iron in de kisten: zelf minen en smelten
             case "coal" -> "minecraft:coal_ore";
+            case "raw_copper" -> "minecraft:copper_ore"; // 2-1: 64 cut_copper werd elke ronde overgeslagen ("ik mis 554x copper_ore")
             case "quartz", "nether_quartz_ore" -> "minecraft:nether_quartz_ore"; // het ore-blok zelf: met Silk Touch
             case "ancient_debris" -> "minecraft:ancient_debris"; // timon 23-12: netherite, pas als de gear klaar is
             case "warped_stem", "crimson_stem" -> "minecraft:" + id; // alleen in de nether (warped forest vlak bij je portaal)
@@ -46,6 +47,7 @@ final class Resources {
             // timon 26-12 (geen farms): wilde melons (jungle, met silk touch heel), vines met shears, hay bales (villages).
             case "melon" -> "minecraft:melon";
             case "vine" -> "minecraft:vine";
+            case "short_grass" -> "minecraft:short_grass"; // met shears, net als vines
             case "hay_block" -> "minecraft:hay_block";
             case "snowball" -> "minecraft:snow_block"; // met een shovel: 4 snowballs per blok (het blok zelf craft hij daarvan)
             default -> null;
@@ -95,7 +97,7 @@ final class Resources {
         static int extra(int uses) { return uses >= 450 ? 0 : uses >= 200 ? 1 : 2; }
         /** Welke pickaxes ik nu moet craften (de eerste die kan), leeg = nog genoeg. */
         /** Iron en coal: daar is een stone pickaxe goed genoeg voor (en iron is juist wat ik mis). */
-        static boolean simple(String block) { return block.endsWith("iron_ore") || block.endsWith("coal_ore"); }
+        static boolean simple(String block) { return block.endsWith("iron_ore") || block.endsWith("coal_ore") || block.endsWith("copper_ore"); }
         static List<String> wanted(int ore, int other, boolean simple) {
             if (simple) return ore <= 5 || ore <= 40 && other <= 0 ? List.of("minecraft:stone_pickaxe") : List.of();
             return wanted(ore, other);
@@ -184,9 +186,9 @@ final class Resources {
     /** Uit de nether iets meer dan nodig, dat scheelt een tweede reis (gezien 25-12: 64 gehaald, 68 nodig). */
     static int margin(int n) { return n < 16 ? n : n + Math.max(8, n / 8); }
     /** Hoeveel items één blok oplevert. */
-    static int per(String item) { return item.endsWith("clay_ball") || item.endsWith("snowball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : item.endsWith("glowstone_dust") ? 2 : 1; }
+    static int per(String item) { return item.endsWith("clay_ball") || item.endsWith("snowball") ? 4 : item.endsWith("lapis_lazuli") ? 6 : item.endsWith("glowstone_dust") ? 2 : item.endsWith("raw_copper") ? 3 : 1; }
     /** Zit diep in de overworld: daarvoor graaf ik een eigen gang, ver van alles wat ik ken. */
-    static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore", "minecraft:iron_ore", "minecraft:coal_ore");
+    static final Set<String> DEEP = Set.of("minecraft:diamond_ore", "minecraft:lapis_ore", "minecraft:iron_ore", "minecraft:coal_ore", "minecraft:copper_ore");
     static boolean deep(String item) { var b = blockFor(item); return b != null && DEEP.contains(b); }
     /** Mag ook met "zelf graven uit": hiervoor maakt hij een eigen mijnreis, ver van alles wat ik ken. */
     static boolean own(String item) { return deep(item) || "minecraft:ancient_debris".equals(blockFor(item)); }
@@ -240,7 +242,7 @@ final class Resources {
         var t = Seek.of(item, block, seen.apply(mk), seen.apply(mk));
         var all = wide ? roam(item, block, EXPLORE, t, mk) : t;
         if (block.equals("minecraft:stone") && needsSilk(item)) return new MetSilk(all);
-        return block.endsWith("_leaves") ? new Skills.Seq(List.of(Wide.needShears("leaves"), all)) : all;
+        return block.endsWith("_leaves") || block.equals("minecraft:short_grass") ? new Skills.Seq(List.of(Wide.needShears(block.replace("minecraft:", "")), all)) : all;
     }
     /** Stone heel hakken kan alleen met een goede silk touch pickaxe. Is die op, dan meteen stoppen en niet langs alle plekken vliegen (31-12). */
     static final class MetSilk implements Skills.Task {
@@ -2030,8 +2032,8 @@ final class Resources {
         /** Tussen welke hoogtes ik zoek, en op welke hoogte de gang rechtdoor gaat. Diamonds: gang op y -52, net boven de
          * lava die onder y -54 ligt. */
         int lo() { return block.endsWith("diamond_ore") ? -63 : block.endsWith("lapis_ore") ? -40 : block.endsWith("coal_ore") ? 30 : 8; }
-        int hi() { return block.endsWith("diamond_ore") ? -20 : block.endsWith("lapis_ore") ? 40 : block.endsWith("iron_ore") ? 56 : block.endsWith("coal_ore") ? 90 : 24; }
-        int level() { return block.endsWith("diamond_ore") ? -52 : block.endsWith("lapis_ore") ? 0 : block.endsWith("iron_ore") ? 16 : block.endsWith("coal_ore") ? 48 : 15; }
+        int hi() { return block.endsWith("diamond_ore") ? -20 : block.endsWith("lapis_ore") ? 40 : block.endsWith("iron_ore") ? 56 : block.endsWith("coal_ore") ? 90 : block.endsWith("copper_ore") ? 80 : 24; }
+        int level() { return block.endsWith("diamond_ore") ? -52 : block.endsWith("lapis_ore") ? 0 : block.endsWith("iron_ore") ? 16 : block.endsWith("coal_ore") || block.endsWith("copper_ore") ? 48 : 15; }
         /** Kortste rechte gang (max 3 blokken) van lucht naar p, door blokken die je gewoon kunt breken. Null: geen. */
         static List<BlockPos> tunnel(Minecraft c, BlockPos p, int max) {
             var lvl = c.level; List<BlockPos> best = null;

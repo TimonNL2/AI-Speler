@@ -103,6 +103,10 @@ final class Wide {
             // De taak zelf weet niets meer: deze plek laten en verder zoeken.
             Log.d("ZOEKEN", "vast (" + why + "): deze plek voor " + name + " laat ik"); leave(); return true;
         }
+        /** Waar ik een materiaal niet zag: {x, z, tijd}. Een uur lang daar niet weer zoeken. */
+        private static final Map<String, List<long[]>> LEEG = new java.util.concurrent.ConcurrentHashMap<>();
+        static void leeg(String wat, int x, int z, long now) { var l = LEEG.computeIfAbsent(wat, k -> new java.util.concurrent.CopyOnWriteArrayList<>()); l.removeIf(v -> now - v[2] > 3_600_000 || Math.hypot(v[0] - x, v[1] - z) < 32); l.add(new long[] { x, z, now }); }
+        static boolean alLeeg(String wat, int x, int z, long now) { return LEEG.getOrDefault(wat, List.of()).stream().anyMatch(v -> now - v[2] <= 3_600_000 && Math.hypot(v[0] - x, v[1] - z) < 96); }
         private final Set<Long> gezocht = new HashSet<>(); private boolean hinted, travelled, saved; private BlockPos from, outAt;
         private String spotName() { return ids.iterator().next().replace("minecraft:", "") + " vindplaats"; }
         private static boolean near(Memory.Place p, BlockPos me, int r) { return Math.hypot(p.x() - me.getX(), p.z() - me.getZ()) < r; }
@@ -160,8 +164,12 @@ final class Wide {
                     cur = Skills.travel(c, new BlockPos(v.x(), Math.max(v.y() + 20, 100), v.z()), "bekende plek met " + name); return Skills.Status.BUSY;
                 }
             }
+            if (hops > 0) { var hier = c.player.blockPosition(); leeg(here + " " + name, hier.getX(), hier.getZ(), now); }
             if (hop >= hops || !Skills.Fly.canFly(c) || !c.level.dimension().identifier().toString().equals("minecraft:overworld")) return last;
             if (origin == null) origin = c.player.blockPosition();
+            // Niet nog eens hetzelfde rondje (2-1: vijf keer 10 stops voor poplar, samen ruim 11 minuten).
+            while (hop < hops) { var v = hop(hop + 1); if (!alLeeg(here + " " + name, origin.getX() + v[0] * HOP, origin.getZ() + v[1] * HOP, now)) break; hop++; }
+            if (hop >= hops) { Log.d("ZOEKEN", "hier in de buurt zocht ik net al naar " + name); return last; }
             var d = hop(++hop); var to = new BlockPos(origin.getX() + d[0] * HOP, Math.max(150, c.player.blockPosition().getY()), origin.getZ() + d[1] * HOP);
             Log.d("ZOEKEN", "nergens " + name + " in wat ik zie: verkennen " + hop + "/" + hops);
             moving = true; travelled = true; cur = Skills.travel(c, to, "verkennen voor " + name); return Skills.Status.BUSY;

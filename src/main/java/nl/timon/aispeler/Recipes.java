@@ -29,7 +29,7 @@ final class Recipes {
             } catch (RuntimeException ignored) { /* vreemd recept: overslaan */ }
         }
         // Strippen met een axe: log of wood neerzetten, rechtsklikken, weer hakken (gezien 25-12: stripped_dark_oak_wood kon hij niet maken).
-        for (String w : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"))
+        for (String w : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "poplar"))
             for (String k : List.of("_log", "_wood")) strip(out, w + k);
         for (String w : List.of("crimson", "warped")) for (String k : List.of("_stem", "_hyphae")) strip(out, w + k);
         strip(out, "bamboo_block");

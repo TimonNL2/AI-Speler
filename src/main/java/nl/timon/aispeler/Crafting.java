@@ -87,7 +87,7 @@ final class Crafting {
             // Wool verven alleen als het moet: voor een painting of bed is elke wool goed (gezien 25-12: dyes voor lime/magenta wool).
             if (r.result().endsWith("_wool") && !r.result().equals("minecraft:white_wool") && r.cells().stream().anyMatch(cl -> cl.stream().anyMatch(i -> i.endsWith("_dye")))) score += 3000;
             // Iron: is er niets van in huis, dan raw iron, want dat kan hij zelf minen.
-            if (score >= 1000 && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:raw_iron"))) score -= 500;
+            if (score >= 1000 && r.cells().stream().anyMatch(cl -> cl.contains("minecraft:raw_iron") || cl.contains("minecraft:raw_copper"))) score -= 500;
             if (score < bestScore) { bestScore = score; best = r; }
         }
         return best;

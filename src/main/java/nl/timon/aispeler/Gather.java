@@ -1094,7 +1094,7 @@ final class Gather implements Skills.Task {
                 var l = new ArrayList<Skills.Task>();
                 if (Skills.count(c, st -> Workbench.id(st).endsWith("_hoe")) == 0) l.add(new Skills.Optional(Resources.supply.apply("stone_hoe", 2), "Hoe maken"));
                 if (Skills.count(c, Skills.item("minecraft:wheat_seeds")) < 9 && Stations.Strip.fetchN != null) l.add(new Skills.Optional(Stations.Strip.fetchN.apply("wheat_seeds", 32), "Wheat seeds halen"));
-                if (Skills.count(c, Skills.item("minecraft:bone_meal")) < 27) l.add(new Skills.Optional(Resources.supply.apply("bone_meal", Math.min(192, nW * 2)), "Bone meal maken"));
+                if (Skills.count(c, Skills.item("minecraft:bone_meal")) < 27) l.add(new Skills.Optional(Resources.supply.apply("bone_meal", WheatPlot.meer(nW)), "Bone meal maken"));
                 l.add(new WheatPlot(nW));
                 batch = new Skills.Seq(l); batchItem = null; fetching = false; return Skills.Status.BUSY;
             }

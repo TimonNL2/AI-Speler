@@ -45,6 +45,8 @@ final class Scenarios {
         if (only.contains("leegplek")) emptySpot(ctx, sp);
         if (only.contains("volgat")) fullInCave(ctx, sp);
         if (only.contains("kistenvloed")) chestFlood(ctx, sp);
+        if (only.contains("concrete")) concrete(ctx, sp);
+        if (only.contains("grasje")) grass(ctx, sp);
         if (only.contains("grotuit")) caveMouth(ctx, sp);
         if (only.contains("shulkerdicht")) stuckBox(ctx, sp);
         if (only.contains("kistgrens")) chestLimit(ctx, sp);
@@ -82,6 +84,26 @@ final class Scenarios {
         check(eigen.getAsInt() == 1 && blijft && in.getOrDefault("minecraft:cobblestone", 0) == 64 && in.getOrDefault("minecraft:oak_log", 0) == 32 && in.getOrDefault("minecraft:diamond", 0) == 5,
             "alleen eigen chests weg, inhoud bewaard: nog " + eigen.getAsInt() + " op de lijst, anderen blijven " + blijft + ", inhoud " + in + " in " + t / 20 + " s");
         say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: concrete tussen de kisten en zonder bucket: naar open gras, zelf een bucket maken. */
+    static void concrete(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 9000; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        for (int x = -10; x <= 10; x += 2) for (int z = -10; z <= 10; z += 2) if (x != 0 || z != 0) cmd(sp, "setblock " + (X + x) + " -60 " + z + " barrel");
+        cmd(sp, "fill " + (X + 24) + " -61 -12 " + (X + 44) + " -61 12 grass_block"); cmd(sp, "fill " + (X + 24) + " -61 20 " + (X + 27) + " -61 23 water");
+        cmd(sp, "give " + me + " orange_concrete_powder 8"); cmd(sp, "give " + me + " iron_ingot 3"); cmd(sp, "give " + me + " crafting_table"); cmd(sp, "give " + me + " iron_pickaxe"); cmd(sp, "give " + me + " cooked_beef 32");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60); say(ctx, "@ai craft 8 orange_concrete"); int t = 0, n = 0;
+        for (; t < 20 * 150 && n < 8; t += 10) { ctx.waitTicks(10); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:orange_concrete"))); }
+        ctx.takeScreenshot("concrete"); check(n >= 8, "concrete op open gras met een eigen bucket: " + n + "/8 in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
+    }
+    /** 2-1: short_grass werd overgeslagen. Met shears van een veld halen. */
+    static void grass(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 8600; String me = player(ctx); area(ctx, sp, X, 0, 48); clear(sp, X - 32, -32, X + 32, 32); cmd(sp, "clear " + me);
+        for (int i = 0; i < 60; i++) { int gx = X - 14 + (i % 10) * 2, gz = -14 + (i / 10) * 4; cmd(sp, "setblock " + gx + " -61 " + gz + " grass_block"); cmd(sp, "setblock " + gx + " -60 " + gz + " short_grass"); }
+        cmd(sp, "give " + me + " shears"); cmd(sp, "give " + me + " cooked_beef 32"); tp(ctx, sp, X + .5, -60, .5); ctx.waitTicks(60); say(ctx, "@ai ga naar " + (X + 2) + " -60 2"); ctx.waitTicks(3);
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(Resources.obtain("minecraft:short_grass", 24, List.of())); } catch (Exception e) { throw new RuntimeException(e); } });
+        int t = 0, n = 0; for (; t < 20 * 90 && n < 24; t += 10) { ctx.waitTicks(10); n = ctx.computeOnClient(c -> Skills.count(c, Skills.item("minecraft:short_grass"))); }
+        ctx.takeScreenshot("grasje"); check(n >= 24, "short grass met shears: " + n + "/24 in " + t / 20 + " s"); say(ctx, "@ai stop"); ctx.waitTicks(20);
     }
     /** 2-1: na "Naar boven" vloog hij vanuit de opening dezelfde grot weer in. Nu eerst boven het land uit, dan pas op weg. */
     static void caveMouth(ClientGameTestContext ctx, TestServerContext sp) {

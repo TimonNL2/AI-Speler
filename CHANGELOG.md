@@ -2,6 +2,13 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.201
+
+- Copper mijnt hij nu zelf (raw copper), short grass haalt hij met shears, en poplar zoekt hij in de juiste biome. Eerder sloeg hij die over of vond hij ze niet.
+- Concrete maakt hij op open grond in plaats van tussen de kisten. Hij regelt eerst een volle bucket, en maakt er zelf een als die nergens ligt. Hij wacht tot het water weg is, zodat er geen blokken meer wegspoelen.
+- Bij wheat neemt hij genoeg bone meal mee en maakt hij bij als het op is, in plaats van stil te blijven staan.
+- Hij zoekt een uur lang niet opnieuw op plekken waar hij iets net niet vond.
+
 ## 0.15.65.200
 
 - Komt hij uit een grot, dan gaat hij eerst recht omhoog tot boven het land en vliegt dan pas verder. Eerder vloog hij vanuit de opening steeds dezelfde grot weer in, en legde hij bijna een uur niets weg.

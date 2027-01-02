@@ -74,7 +74,7 @@ final class WheatPlot implements Skills.Task {
         return null;
     }
     /** Hier in de buurt niets: gewoon gras verderop, tot 160 blokken, langs de bovenkant van de grond (30-12: hij stond midden in de opslag bij de seeds). */
-    private static BlockPos verderop(Minecraft c) {
+    static BlockPos verderop(Minecraft c) {
         var me = c.player.blockPosition(); BlockPos best = null; double bd = 1e18;
         for (int dx = -160; dx <= 160; dx += 4) for (int dz = -160; dz <= 160; dz += 4) {
             double d = dx * dx + dz * dz; int x = me.getX() + dx, z = me.getZ() + dz;
@@ -90,7 +90,9 @@ final class WheatPlot implements Skills.Task {
         }
         return best;
     }
-    private int reizen;
+    private int reizen, meals;
+    /** Bone meal per wheat: gemiddeld 2 tot 3 keer tot rijp. */
+    static int meer(int wheat) { return Math.max(16, Math.min(192, wheat * 3 + 6)); }
     /** Dit item in de hand: false = nog bezig (of mislukt via fail). */
     private Boolean hold(Minecraft c, Hands h, Predicate<ItemStack> what) {
         var inv = c.player.getInventory(); int slot = -1;
@@ -137,7 +139,12 @@ final class WheatPlot implements Skills.Task {
                 sub = new Click(q); return Skills.Status.BUSY;
             }
             if (crop.getBlock() instanceof CropBlock cb && !cb.isMaxAge(crop)) {
-                var r = hold(c, h, WheatPlot::meal); if (r == null) return Skills.Status.BUSY; // geen bone meal: gewoon wachten tot het groeit
+                var r = hold(c, h, WheatPlot::meal); 
+                // Geen bone meal meer: bijmaken (2-1: twee keer 25 s stil naast het veldje en toen vastgelopen). Lukt dat niet, dan groeit het ook niet vanzelf op tijd.
+                if (r == null) {
+                    if (meals++ < 3 && Resources.supply != null) { Log.d("WHEAT", "bone meal op: bijmaken"); sub = new Skills.Optional(Resources.supply.apply("bone_meal", meer(want - got())), "Bone meal maken"); sigT = t; return Skills.Status.BUSY; }
+                    return Skills.Status.fail("Mijn bone meal is op (" + got() + "/" + want + " wheat).");
+                }
                 if (!r) return Skills.Status.BUSY;
                 sub = new Click(up); return Skills.Status.BUSY;
             }
