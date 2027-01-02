@@ -694,12 +694,12 @@ final class Gather implements Skills.Task {
                     double dd = q.distSqr(c.player.blockPosition());
                     if (gained && dd <= 32 * 32) continue;
                     // Een volle tas of een kist die dichtging ligt niet aan de kist (26-12: de uitvoerkist van de smelter en de hoofdopslag 3 dagen overgeslagen).
-                    if (s.info() != null && (s.info().contains("ging dicht") || s.info().toLowerCase(Locale.ROOT).contains("vol"))) continue;
+                    if (s.info() != null && (s.info().contains("overgeslagen door jou") /* 2-1: timon sloeg de soort over, niet de kist */ || s.info().contains("ging dicht") || s.info().toLowerCase(Locale.ROOT).contains("vol"))) continue;
                     boolean named = s.info() != null && s.info().contains(q.toShortString());
                     // Na een herstart alleen onthouden als de fout echt over deze kist ging (gezien 26-12: een gewone opslagkist kwam mee op
                     // de lijst, omdat ik er net uit gepakt had toen een andere kist mislukte).
                     if (named) farOff(dim, q, true);
-                    if (dd > 6 * 6 || named) { Skills.Open.UNREACHABLE.add(q); if (named) Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik over (ook na een herstart, 3 dagen): " + s.info()); }
+                    if (dd > 6 * 6 || named) { Skills.Open.UNREACHABLE.add(q); if (named) Skills.Open.FAILS.merge(q, 2, Math::max); Log.d("GATHER", "kist " + q.toShortString() + " sla ik over (" + (named ? "ook na een herstart, 3 dagen" : "tot het spel herstart") + "): " + s.info()); }
                 }
                 fetchFrom.clear();
                 if (fetchFails >= 2) {
