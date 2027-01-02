@@ -2,6 +2,13 @@
 
 Het bovenste bericht is het meest recente.
 
+## 2027-01-02, versie 0.15.65.202
+
+- cut_copper bleef op .201 overgeslagen ("ik mis 122x copper_ore"): 22 ores in de kist trokken het recept naar ores. Crafting.plan rekent nu zonder te kleine orevoorraad als hij dan raw mist.
+- Getest: alleen Build.java. Copper mijnen is in het spel nog nooit gezien.
+- Tweede testlijst op .201 (34 min, 0 nieuwe chests, gestopt omdat timon de bot overnam): orange_concrete, white_stained_glass, short_grass, poplar_stairs en mud_bricks gelukt, moss_block 11 van 16. "boven de opening uit" werkte twee keer in het spel.
+- Nog open: terug naar een werkplek onder de grond vindt geen route (moss, 16:00), TunnelTo naar lush caves "geen veilige gang", 40 s zonder voortgang bij mud, oude shulker op zijn kant die niet opengaat.
+
 ## 2027-01-02, versie 0.15.65.201
 
 - Eerste testlijst met andere materials op .200: glass, packed_ice, hopper en target gelukt; orange_concrete, cut_copper, poplar_stairs en short_grass niet. 0 nieuwe chests, 26 minuten.

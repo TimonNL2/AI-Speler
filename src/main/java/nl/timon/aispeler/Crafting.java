@@ -15,7 +15,19 @@ final class Crafting {
     record Step(Recipe recipe, int crafts, List<String> chosen) {}
     record Result(List<Step> steps, Map<String, Integer> raw, Map<String, Integer> missing) {}
 
+    /** Een paar losse ores in de kist trokken het hele plan naar ores ("ik mis 122x copper_ore", 2-1), terwijl hij raw copper of raw iron
+     * mijnt. Te weinig ores: dan rekenen zonder die ores, als er dan alleen raw mist. */
     static Result plan(Map<String, Integer> want, Map<String, Integer> have, Map<String, List<Recipe>> recipes) {
+        var p = plan0(want, have, recipes);
+        for (var metaal : List.of("copper", "iron")) {
+            var ores = List.of("minecraft:" + metaal + "_ore", "minecraft:deepslate_" + metaal + "_ore");
+            if (ores.stream().noneMatch(p.missing()::containsKey) || ores.stream().anyMatch(want::containsKey)) continue;
+            var h = new HashMap<>(have); ores.forEach(h::remove); var q = plan0(want, h, recipes);
+            if (q.missing().containsKey("minecraft:raw_" + metaal)) { p = q; have = h; }
+        }
+        return p;
+    }
+    private static Result plan0(Map<String, Integer> want, Map<String, Integer> have, Map<String, List<Recipe>> recipes) {
         var avail = new HashMap<>(have);
         var steps = new ArrayList<Step>(); var raw = new LinkedHashMap<String, Integer>(); var missing = new LinkedHashMap<String, Integer>();
         for (var e : want.entrySet()) need(e.getKey(), e.getValue(), avail, recipes, steps, raw, missing, new HashSet<>(), 0);

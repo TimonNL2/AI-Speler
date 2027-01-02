@@ -1131,6 +1131,10 @@ public class Tests {
         ok(p.missing().isEmpty() && p.raw().getOrDefault("minecraft:activator_rail", 0) == 5, "activator rail: 5 uit de kist, rest craften: " + p);
         p = Crafting.plan(Map.of("minecraft:stone_bricks", 8), Map.of("minecraft:cobblestone", 10), all);
         ok(p.missing().isEmpty() && p.steps().stream().anyMatch(s -> s.recipe().kind().equals(Recipes.SMELT)), "steenbakstenen via smelten: " + p.steps().stream().map(s -> s.recipe().kind() + ":" + s.recipe().result()).toList());
+        p = Crafting.plan(Map.of("minecraft:cut_copper", 16), Map.of("minecraft:copper_ore", 22, "minecraft:coal", 64), all);
+        ok(p.missing().getOrDefault("minecraft:raw_copper", 0) == 144 && p.missing().size() == 1, "te weinig copper ore: raw copper minen: " + p.missing());
+        p = Crafting.plan(Map.of("minecraft:cut_copper", 16), Map.of("minecraft:copper_ore", 200, "minecraft:coal", 64), all);
+        ok(p.missing().isEmpty(), "genoeg copper ore: gewoon smelten: " + p.missing());
         p = Crafting.plan(Map.of("minecraft:iron_ingot", 9), Map.of("minecraft:iron_block", 1, "minecraft:raw_iron", 20), all);
         ok(p.missing().isEmpty() && p.raw().containsKey("minecraft:iron_block") && p.steps().getFirst().recipe().kind().equals(Recipes.CRAFT), "ijzerblok openbreken in plaats van smelten: " + p.raw());
         // Alle maakbare items met een ruime basisvoorraad: geen fouten, en het meeste moet lukken.
