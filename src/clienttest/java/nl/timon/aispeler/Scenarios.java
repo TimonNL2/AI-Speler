@@ -54,6 +54,8 @@ final class Scenarios {
         if (only.contains("zijdezacht")) silkOnly(ctx, sp);
         if (only.contains("bulkwater")) bulkWater(ctx, sp);
         if (only.contains("bulklava")) bulkLava(ctx, sp);
+        if (only.contains("helling")) digHill(ctx, sp);
+        if (only.contains("klei")) digClay(ctx, sp);
         if (only.contains("bulkdiep")) bulk(ctx, sp, "minecraft:cobbled_deepslate", "minecraft:deepslate", "deepslate", 320);
     }
 
@@ -390,6 +392,55 @@ final class Scenarios {
         }
         ctx.takeScreenshot("bulklava"); check(got >= 400 && keer >= 3 && hp >= 18 && brand == 0, "verborgen lava in de gang: " + got + " cobblestone in " + t / 20 + " s, laagste hp " + hp + ", in brand " + brand);
         say(ctx, "@ai stop"); ctx.waitTicks(20); cmd(sp, "difficulty peaceful");
+    }
+    /** Gravel op een steile, hobbelige helling (zoals windswept gravelly hills): hoe snel, en waar blijft de tijd? */
+    static void digHill(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 6400; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        sp.runOnServer(s -> { var l = s.overworld(); var rnd = new Random(11);
+            for (int x = -28; x <= 28; x++) for (int z = -28; z <= 28; z++) {
+                int top = -60 + (int) Math.max(0, 22 - Math.hypot(x, z) * .85 + 2.2 * Math.sin(x * .55) + 2.2 * Math.cos(z * .45)), skin = 1 + (int) (1.6 + 1.6 * Math.sin(x * .3 + z * .2));
+                boolean gras = Math.sin(x * .21 + 1) * Math.cos(z * .24) > .55;
+                for (int y = -60; y <= top; y++) l.setBlock(new BlockPos(X + x, y, z), (y <= top - skin ? net.minecraft.world.level.block.Blocks.STONE : gras ? y == top ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK : net.minecraft.world.level.block.Blocks.DIRT : rnd.nextInt(14) == 0 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.GRAVEL).defaultBlockState(), 2);
+            }
+        });
+        cmd(sp, "give " + me + " iron_shovel"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        measure(ctx, sp, X, -30, "helling", new Resources.Dig("minecraft:gravel", "minecraft:gravel", 256, List.of()), "minecraft:gravel", 256, 400);
+    }
+    /** Clay op de bodem van een meer van 5 diep, met een helm met Respiration. */
+    static void digClay(ClientGameTestContext ctx, TestServerContext sp) {
+        int X = 6800; String me = player(ctx); area(ctx, sp, X, 0, 64); clear(sp, X - 48, -48, X + 48, 48); cmd(sp, "clear " + me);
+        sp.runOnServer(s -> { var l = s.overworld();
+            for (int x = -28; x <= 28; x++) for (int z = -28; z <= 28; z++) {
+                double d = Math.hypot(x, z) + 2 * Math.sin(x * .5) + 2 * Math.cos(z * .4); int bed = d > 24 ? -50 : -55 - (int) (1.2 + 1.2 * Math.sin(x * .25 + z * .3));
+                boolean klei = Math.hypot(x - 6, z + 4) < 5 || Math.hypot(x + 9, z - 7) < 4;
+                for (int y = -60; y <= -50; y++) l.setBlock(new BlockPos(X + x, y, z), (y > bed ? net.minecraft.world.level.block.Blocks.WATER : klei && y > bed - 3 ? net.minecraft.world.level.block.Blocks.CLAY : d > 24 && y == -50 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK : net.minecraft.world.level.block.Blocks.DIRT).defaultBlockState(), 2);
+            }
+        });
+        cmd(sp, "item replace entity " + me + " armor.head with netherite_helmet[enchantments={respiration:3,aqua_affinity:1}]");
+        cmd(sp, "give " + me + " iron_shovel"); cmd(sp, "give " + me + " diamond_pickaxe[enchantments={efficiency:5,unbreaking:3}]"); cmd(sp, "give " + me + " cooked_beef 32");
+        measure(ctx, sp, X, -44, "klei", new Resources.Dig("minecraft:clay_ball", "minecraft:clay", 64, List.of()), "minecraft:clay_ball", 256, 400);
+    }
+    /** Laat deze graaftaak lopen en telt per tik waar de tijd blijft. */
+    private static void measure(ClientGameTestContext ctx, TestServerContext sp, int X, int y, String naam, Resources.Dig dig, String item, int goal, int seconden) {
+        cmd(sp, "gamerule spawn_mobs false");
+        sp.runOnServer(s -> { var p = s.getPlayerList().getPlayers().getFirst(); p.getAbilities().mayfly = true; p.onUpdateAbilities(); });
+        tp(ctx, sp, X + .5, y, .5); ctx.waitTicks(60); say(ctx, "@ai ga naar " + X + " " + y + " 3"); ctx.waitTicks(3);
+        ctx.runOnClient(c -> { try { var f = Brain.class.getDeclaredField("extra"); f.setAccessible(true); @SuppressWarnings("unchecked") var q = (Deque<Skills.Task>) f.get(brain()); q.push(dig); } catch (Exception e) { throw new RuntimeException(e); } });
+        var where = new TreeMap<String, Integer>(); int t = 0, first = -1, got = 0; float hp = 20;
+        for (; t < 20 * seconden; t++) {
+            ctx.waitTicks(1);
+            Object[] r = ctx.computeOnClient(c -> {
+                boolean hit = c.options.keyAttack.isDown(); boolean on = c.hitResult instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
+                String d = dig.doing().replaceAll("-?\\d+, -?\\d+, -?\\d+", "").replaceAll("\\d+", "#");
+                return new Object[] { (hit && on ? "SLAAT" : d) + (c.player.onGround() ? "" : " (lucht)"), Skills.count(c, Skills.item(item)), c.player.getHealth() };
+            });
+            got = (int) r[1]; hp = Math.min(hp, (float) r[2]); if (first < 0 && got > 0) first = t; if (first >= 0) where.merge((String) r[0], 1, Integer::sum);
+            if (got >= goal) break;
+        }
+        int ticks = Math.max(1, t - Math.max(0, first)); ctx.takeScreenshot(naam);
+        where.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(16).forEach(e -> log(naam + " tikken " + e.getValue() + " (" + e.getValue() * 100 / ticks + "%) " + e.getKey()));
+        check(got >= goal && hp > 15, naam + ": " + got + "/" + goal + " in " + ticks / 20 + " s, " + (long) got * 72000 / ticks + " per uur, laagste hp " + hp);
+        say(ctx, "@ai stop"); ctx.waitTicks(40);
     }
     /** Hoe snel gaat het minen van grote hoeveelheden? Een berg met andesite, dirt, een grot en lava erin; telt per tik waar de tijd blijft. */
     static void bulk(ClientGameTestContext ctx, TestServerContext sp, String item, String block, String rock, int goal) {
