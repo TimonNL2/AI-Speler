@@ -2,6 +2,11 @@
 
 Het bovenste stuk is de nieuwste versie. Elke versie krijgt een eigen nummer en een eigen release met de JAR en deze tekst: een testversie bij een push naar een werkbranch, de echte release na merge naar main.
 
+## 0.15.65.199
+
+- Het maximum van 8 nieuwe chests per dag geldt nu voor alles wat hij uit zichzelf neerzet, dus ook voor chests voor een lijst. Zijn eigen opslag en een chest die jij hem laat plaatsen tellen niet mee.
+- Gaat één chest niet open, dan gaat hij met dezelfde soort door via een andere chest in plaats van de hele soort naar later te schuiven.
+
 ## 0.15.65.198
 
 - Na het vluchten eet en herstelt hij eerst voordat hij weer aan het werk gaat. Heeft hij geen eten, dan haalt hij dat thuis.

@@ -2,12 +2,12 @@
 
 Het bovenste bericht is het meest recente.
 
-## 2027-01-02, na 0.15.65.198 (nog geen release, wordt .199)
+## 2027-01-02, versie 0.15.65.199
 
 - Daggrens van 8 chests telde alleen chests voor een volle tas; doelkisten, tweede helften en kisten per soort niet. OwnChests.counts en mayAdd(n) tellen nu alles behalve de eigen opslag, "plaats een chest" en verplaatste kisten. Extra vangnet in Skills.PlaceAt.
 - Gather.kistSchuld: gaat één kist niet open, dan gaat dezelfde soort door met een andere kist (hooguit 4 keer zonder winst). Doelkisten die niet opengingen komen achteraan. Alleen Build.java, niet in het spel gezien.
 - Getest: Build.java (859) en clienttests kistgrens, kistenvloed en volletas.
-- Volgende stap: heen en weer vliegen met een volle tas, dan release .199 en in het spel testen met andere materials. Stone farm b is gestopt op verzoek van timon.
+- Volgende stap: heen en weer vliegen met een volle tas, en .199 in het spel testen met andere materials. Stone farm b is gestopt op verzoek van timon.
 
 ## 2027-01-02, versie 0.15.65.198
 
